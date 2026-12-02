@@ -6,7 +6,7 @@
 
 ## Scope
 
-React UI; runtime client; host/WebGPU spike; entity selection; spatial overview; renderer-neutral scene snapshots; LOD/visibility; scene revisioning and stale-result rejection; resource/paging prototype; reconnection; Three.js spatial-renderer evaluation.
+React UI; runtime client; host/WebGPU spike; entity selection; spatial overview; renderer-neutral scene snapshots; LOD/visibility; scene revisioning and stale-result rejection; resource/paging prototype; reconnection; Three.js spatial-renderer evaluation; contextual command interaction prototype.
 
 ## Renderer evaluation
 
@@ -16,7 +16,7 @@ Benchmark representative spatial, hierarchical and graph workloads at increasing
 
 ## Sprint breakdown
 
-S006-01 host spike; S006-02 strategic overview.
+S006-01 host spike; S006-02 strategic overview; S006-03 contextual interaction and command-surface prototype.
 
 ## Acceptance criteria
 
@@ -37,3 +37,8 @@ S006-01 host spike; S006-02 strategic overview.
 - [ ] WebGPU/WebGL capability matrix and fallback behaviour verified on target Linux host
 - [ ] 2D and 3D views compared for task suitability
 - [ ] performance and memory results recorded against declared workload and reference hardware
+- [ ] CIE interaction state machine and typed command contract are specified and prototyped
+- [ ] at least one keyboard-accessible command surface and one optional radial/marking-menu experiment share stable command IDs
+- [ ] preview/cancel produce no domain mutation; commit revalidates context and target
+- [ ] execution feedback waits for runtime/compositor acknowledgement
+- [ ] focus capture/restoration, superseding invocation and capability-loss behaviour are tested
