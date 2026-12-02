@@ -12,4 +12,8 @@ Owns renderer-neutral, derived presentation contracts:
 
 Does not own canonical ontology/entity identity, semantic graph truth, database access, durable user session state, GPU handles, render passes or compositor lifecycle.
 
-Dependencies should point inward to stable domain contracts; do not import SurrealDB SDK types, React components, WebGPU/Vulkan objects or Smithay types. Renderer adapters consume presentation contracts. Runtime owns orchestration and persistence. See [Presentation Engine](../../docs/architecture/PRESENTATION_ENGINE.md), [Scene Graph Model](../../docs/architecture/SCENE_GRAPH_MODEL.md), [LOD and Visibility](../../docs/architecture/LOD_AND_VISIBILITY.md) and [Scene Paging and Resources](../../docs/architecture/SCENE_PAGING_AND_RESOURCES.md).
+Dependencies point inward to stable domain contracts; do not import SurrealDB SDK types, React components, Three.js classes, WebGPU/Vulkan objects or Smithay types. Renderer adapters consume presentation contracts. Runtime owns orchestration and persistence.
+
+Three.js is a candidate backend, not a dependency of this package. The presentation model MUST remain usable by 2D renderers and alternative 3D backends. Keep Three.js scene objects and resource handles inside the strategic UI renderer adapter; selection correspondence uses stable presentation IDs and explicit canonical references.
+
+See Presentation Engine, Scene Graph Model, LOD and Visibility, and Scene Paging and Resources.
