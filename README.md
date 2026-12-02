@@ -38,7 +38,7 @@ The canonical information model, renderer-neutral presentation scene graph and b
 - Spatial continuity tests
 - Contextual interaction verification
 - [Gesture-Driven Application Launcher](docs/architecture/GESTURE_DRIVEN_LAUNCHER.md)
-- Launcher gesture verification (planned)
+- [Launcher gesture verification](docs/testing/LAUNCHER_GESTURE_TESTS.md)
 
 ### Monorepo
 ~~~text
