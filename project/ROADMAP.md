@@ -1,0 +1,18 @@
+# ORRERY Roadmap
+
+| ID | Milestone | Outcome | Status |
+|---|---|---|---|
+| M001 | Native Compositor Foundation | Reliable basic Wayland compositor | Planned |
+| M002 | Runtime Foundation | Typed Node runtime and IPC | Planned |
+| M003 | Information Space and Ontology | Canonical entities, spaces, relationships | Planned |
+| M004 | Spatial Environment and Navigation | Persistent spatial model/navigation | Planned |
+| M005 | Transformation Engine | Typed composable transformations | Planned |
+| M006 | Strategic Interface | First navigable strategic portal | Planned |
+| M007 | Geometric Engine | Euclidean/hyperbolic/conformal foundations | Planned |
+| M008 | Contextual and Semantic Architecture | Context, graph and sheaf-inspired operations | Planned |
+| M009 | Multidimensional Representation | Perspective transitions/interpolation | Planned |
+| M010 | Temporal Information | Historical/current/projected views | Planned |
+| M011 | Persistence and Recovery | Durable state and deterministic recovery | Planned |
+| M012 | Production Hardening | Reliability, performance, packaging, security | Planned |
+
+A milestone completes only when acceptance criteria pass, evidence is linked, defects triaged and tracking updated. Code written is not an outcome demonstrated.
