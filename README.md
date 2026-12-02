@@ -16,6 +16,17 @@ ORRERY is not a window manager with a science-fiction skin. It is an information
 
 Spatial, semantic, hierarchical, temporal, causal, dependency, operational, quantitative, provenance and epistemic spaces retain their own semantics. The Transformation Engine defines explicit projections, embeddings, restrictions, aggregations, interpolations and compositions. A graph embedding is not truth; a projection records what it preserves and loses.
 
+### Architecture and governance
+- [System specification](docs/architecture/SYSTEM_SPECIFICATION.md)
+- [Architecture and separation of duties](docs/architecture/ARCHITECTURE.md)
+- [Project scope and feature admission](docs/architecture/PROJECT_SCOPE.md)
+- [Frame lifecycle and rendering invariants](docs/architecture/FRAME_LIFECYCLE.md)
+- [Configuration architecture](docs/architecture/CONFIGURATION_ARCHITECTURE.md)
+- [Extension and provider boundaries](docs/architecture/EXTENSION_ARCHITECTURE.md)
+- [Development guide](docs/development/DEVELOPMENT_GUIDE.md)
+- [Testing strategy](docs/testing/TESTING_STRATEGY.md)
+- [Spatial continuity tests](docs/testing/SPATIAL_CONTINUITY_TESTS.md)
+
 ### Monorepo
 ~~~text
 apps/runtime/             Node process composition root

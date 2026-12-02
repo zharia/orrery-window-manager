@@ -2,7 +2,9 @@
 
 ## Rules
 
-Read README, specification, architecture, relevant ADRs and active sprint before coding. Work within sprint scope. Every change traces to requirement, ontology term, ADR, milestone or defect. Prefer small reviewable changes. Review dependencies for need, alternatives, licence, maintenance and operational cost. Domain logic stays independent of UI/storage. Compositor stays independent of Node/database. Never claim completion without tests/evidence. Update tracking with status changes. Contradictory evidence requires an ADR, not silent architectural drift.
+Read README, specification, architecture, scope, relevant ADRs and active sprint before coding. Work within sprint scope. Every change traces to requirement, ontology term, ADR, milestone or defect. Prefer small reviewable changes. Review dependencies for need, alternatives, licence, maintenance and operational cost. Domain logic stays independent of UI/storage. Compositor stays independent of Node/database. Never claim completion without tests/evidence. Update tracking with status changes. Contradictory evidence requires an ADR, not silent architectural drift.
+
+Feature proposals must pass [Project Scope](../architecture/PROJECT_SCOPE.md)'s admission test. Do not add a dependency or core subsystem merely because it is convenient.
 
 ## Monorepo and dependency direction
 
@@ -16,13 +18,25 @@ Strict TypeScript, ESM, explicit package exports. Enable strict, noUncheckedInde
 
 Stable Rust and workspace dependency policy. Use types for protocol/lifecycle states. Avoid unsafe; every unsafe block requires safety comment and review. Never block frame/input path on IPC, DB or domain computation. Separate protocol, compositor state and policy adapters. Run fmt, clippy, unit/integration tests. Define graceful degradation.
 
+## Frame and asynchronous work
+
+Follow [Frame Lifecycle](../architecture/FRAME_LIFECYCLE.md). Rendering consumes prepared state; do not perform blocking IPC, database/network calls, ontology validation, unbounded traversal or expensive transformation in render/input-critical callbacks. Expensive work uses bounded workers, immutable revisioned inputs, cancellation and stale-result rejection. Coalesce redundant invalidations without dropping domain events or required acknowledgements.
+
+## Configuration
+
+Follow [Configuration Architecture](../architecture/CONFIGURATION_ARCHITECTURE.md). Keep configuration, session state and ephemeral UI state distinct. Validate complete candidate snapshots before activation. Preserve the last known-good configuration on parse, schema or migration failure. Add migration, precedence, rollback and secret-redaction tests with schema changes.
+
+## UI and visual language
+
+Use semantic design tokens rather than arbitrary per-component colour values. Separate semantic encoding (entity/relationship/epistemic/operational meaning) from theme decoration. A theme may alter presentation but must not erase critical distinctions. Provide reduced-motion behaviour that preserves destination, focus and context cues. Visual components consume typed view models; they do not invent domain semantics.
+
 ## Contracts and errors
 
 Version IPC envelopes. Commands request actions; events report facts. Include correlation ID, sequence and schema version. Define retry/idempotency. Sending is not success; await acknowledgement. Contract changes require compatibility tests and migration notes. Use typed errors/stable codes. Never log secrets or document contents by default. Measure IPC latency, queue age/depth, stale results, transformation duration, persistence lag and frame timing.
 
 ## Naming and code organisation
 
-Use ontology vocabulary. Distinguish information space, display space, coordinate frame and viewport. Name frames world, region, output, viewport and surface. Keep modules cohesive; avoid generic utils dumping grounds. Public APIs require docs/examples.
+Use ontology vocabulary. Distinguish information space, display space, coordinate frame and viewport. Name frames world, region, output-logical, output-physical, viewport and surface. Keep modules cohesive; avoid generic utils dumping grounds. Public APIs require docs/examples.
 
 ## Git and dependencies
 

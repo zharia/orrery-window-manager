@@ -10,13 +10,15 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Pin Rust/Node/pnpm
 - [ ] Nix shell and CI
 - [ ] format/lint/typecheck/test
-- [ ] clean Linux checkout.
+- [ ] clean Linux checkout
+- [ ] establish baseline diagnostics and CI artefact retention.
 
 ### Acceptance
 - [ ] Clean bootstrap and CI
 - [ ] Rust fmt/clippy/test
 - [ ] TS lint/typecheck/test
-- [ ] lockfiles committed.
+- [ ] lockfiles committed
+- [ ] scope, architecture and frame-lifecycle docs included in agent onboarding.
 
 ## S001-02 Smithay Compositor Skeleton
 
@@ -26,13 +28,16 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Evaluate Smithay APIs/backends
 - [ ] crate/entrypoint
 - [ ] nested backend
-- [ ] logs
-- [ ] lifecycle.
+- [ ] logs and frame timing instrumentation
+- [ ] lifecycle
+- [ ] output/coordinate-frame model.
 
 ### Acceptance
 - [ ] Test Wayland client connects/displays
 - [ ] clean shutdown
-- [ ] backend limits documented.
+- [ ] backend limits documented
+- [ ] no runtime/database dependency in frame/input path
+- [ ] coordinate-frame distinctions documented and unit-tested.
 
 ## S001-03 Native Surface, Input and Fallback
 
@@ -42,15 +47,17 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Surface lifecycle
 - [ ] keyboard/pointer focus
 - [ ] close/cycle
-- [ ] outputs
+- [ ] outputs and hotplug baseline
 - [ ] native event model
-- [ ] runtime-absent test.
+- [ ] runtime-absent test
+- [ ] frame scheduling/rendering lifecycle notes and instrumentation.
 
 ### Acceptance
 - [ ] Wayland windows display and receive input
 - [ ] focus/close work
-- [ ] compositor usable without Node.
-
+- [ ] compositor usable without Node
+- [ ] output removal/reconfiguration does not crash compositor
+- [ ] no blocking IPC/database/domain work in frame/input-critical paths.
 
 ## Milestone integration review
 

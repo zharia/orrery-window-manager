@@ -11,11 +11,17 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] driver tests
 - [ ] focus/input/accessibility/multimonitor
 - [ ] runtime protocol
+- [ ] define semantic visual-token roles and theme separation
+- [ ] reduced-motion behaviour and accessibility review
+- [ ] UI frame lifecycle instrumentation
 - [ ] ADR.
 
 ### Acceptance
 - [ ] Host comparison and ADR
-- [ ] fallback demonstrated.
+- [ ] fallback demonstrated
+- [ ] semantic tokens distinguish entity, relationship, epistemic and operational meaning
+- [ ] reduced-motion mode preserves destination/focus/context cues
+- [ ] rendering path avoids blocking IPC, storage and expensive domain work.
 
 ## S006-02 Strategic Spatial Overview
 
@@ -27,13 +33,19 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] selection
 - [ ] LOD/viewport
 - [ ] context detail
-- [ ] reconnect.
+- [ ] reconnect
+- [ ] immutable revisioned view models
+- [ ] deterministic layout and anchor/lock behaviour
+- [ ] spatial continuity journey tests
+- [ ] asynchronous layout cancellation/stale-result handling.
 
 ### Acceptance
 - [ ] UI state derived from runtime
 - [ ] user navigates regions
-- [ ] reconnect consistent.
-
+- [ ] reconnect consistent
+- [ ] unchanged input yields stable layout within declared tolerance
+- [ ] newer navigation cannot be overwritten by stale work
+- [ ] identity/context/provenance preserved through demonstrator journey.
 
 ## Milestone integration review
 

@@ -1,0 +1,64 @@
+# Frame Lifecycle and Rendering Invariants
+
+**Status:** Foundational architecture requirement  
+**Scope:** Native compositor and Strategic Interface; two separate frame pipelines
+
+## Principle
+
+Rendering is a bounded, deadline-sensitive activity. It consumes prepared state; it does not discover domain truth, perform persistence, traverse large semantic graphs or synchronously request runtime work.
+
+ORRERY has two independent frame lifecycles. They exchange versioned state, but neither is a sub-phase of the other.
+
+## Native compositor frame pipeline (Rust)
+
+The compositor owns Wayland presentation and remains operational without Node, database or strategic UI.
+
+1. **Event/input dispatch:** process protocol, device and compositor events; update native state.
+2. **State reconciliation:** apply received resolved commands and reconcile surface/output state.
+3. **Frame scheduling:** determine affected outputs and deadlines.
+4. **Prepare frame:** calculate native scene state, damage, visibility and resource references.
+5. **Render:** render prepared native state using the selected backend.
+6. **Present and complete:** submit/present, process completion and release resources according to backend/protocol lifecycle.
+
+Exact Smithay/backend callbacks may differ; this conceptual ordering is normative. Do not force a global frame loop where the backend is event-driven.
+
+## Strategic Interface frame pipeline
+
+1. **Ingest:** receive snapshots/events and validate envelope/version.
+2. **Reconcile:** update client projection state by revision/sequence.
+3. **Resolve view:** select the active information-space representation from prepared runtime view data.
+4. **Layout:** compute or consume bounded layout results; schedule expensive work outside render callbacks.
+5. **Prepare resources:** upload/update GPU resources, decode assets asynchronously and prepare draw data.
+6. **Render:** draw prepared scene without mutating canonical domain state or initiating blocking work.
+7. **Submit/observe:** submit frame and record timing, dropped frames and resource pressure.
+
+React scheduling, chosen host and WebGPU lifecycle may impose additional constraints; document them rather than assuming browser semantics.
+
+## Scheduling and invalidation
+
+Changes invalidate the smallest necessary scope: data projection, layout, GPU resources or visual frame. A data mutation does not automatically require a full scene rebuild. Coalesce redundant invalidations while preserving domain events and required acknowledgements.
+
+Long-running work MUST be asynchronous, cancellable where meaningful, bounded and tagged with input revisions. Results apply only if source revisions remain compatible with current state. Stale results are discarded or retained only as explicitly labelled cache entries.
+
+## Forbidden work in render-critical phases
+
+No database access, synchronous IPC, network access, ontology validation, unbounded graph traversal, vector search, expensive transformation, blocking asset decode or arbitrary plugin execution in compositor frame/input paths or UI render callbacks.
+
+The UI may perform small bounded presentation calculations. Expensive layout and projection calculations belong in runtime workers or explicitly scheduled UI workers, with immutable inputs and stale-result rejection.
+
+## Multi-output and coordinate invariants
+
+- Domain/information-space coordinates are not physical display coordinates.
+- Distinguish world, region, output-logical, output-physical, viewport and surface coordinate frames.
+- Every conversion declares source/destination frames, scale, transform and precision.
+- Output hotplug, removal, scale/rotation/resolution changes MUST NOT alter entity identity or silently rewrite semantic relationships.
+- A view may be reprojected for a new output topology; canonical information-space state remains independent.
+- Independent output refresh rates and presentation deadlines must not force unnecessary synchronisation between outputs.
+
+## Instrumentation
+
+Record frame interval, render/submit/present duration where observable, missed deadlines, dropped frames, queue age, layout duration, GPU resource pressure and revision lag. Measurements identify output, backend, host, hardware and workload. A single FPS number is insufficient evidence.
+
+## Acceptance
+
+Tests demonstrate that render callbacks do not perform forbidden work; stale asynchronous results cannot overwrite newer state; runtime/database loss does not stop compositor presentation; output topology changes preserve domain identity; and the UI remains responsive during expensive information-space operations.

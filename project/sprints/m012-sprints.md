@@ -9,12 +9,17 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 ### Work
 - [ ] Profile frame/input, transformations/graph, rendering
 - [ ] fault injection
-- [ ] security/dependency review.
+- [ ] security/dependency review
+- [ ] mixed-output scale/refresh workload
+- [ ] verify extension/provider isolation and capability enforcement if implemented
+- [ ] validate stale-result and continuity invariants under concurrent load.
 
 ### Acceptance
 - [ ] Workloads/percentiles documented
 - [ ] critical failures pass
-- [ ] no DB/Node frame dependency.
+- [ ] no DB/Node frame dependency
+- [ ] output topology changes preserve identity and recoverable spatial context
+- [ ] degraded modes and extension/provider failure boundaries demonstrated.
 
 ## S012-02 Packaging and Release Readiness
 
@@ -22,16 +27,19 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 
 ### Work
 - [ ] Nix packaging
-- [ ] config
+- [ ] config schema/migration
 - [ ] upgrade/rollback/recovery
+- [ ] diagnostics
 - [ ] docs
-- [ ] release checklist/provenance.
+- [ ] release checklist/provenance
+- [ ] configuration precedence, invalid-reload rollback and secret-redaction checks.
 
 ### Acceptance
 - [ ] Install/upgrade/rollback tested
 - [ ] diagnostics usable
-- [ ] artefacts reproducible.
-
+- [ ] artefacts reproducible
+- [ ] configuration migration and rollback evidence recorded
+- [ ] no secret values in logs or diagnostics.
 
 ## Milestone integration review
 

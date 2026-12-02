@@ -3,32 +3,53 @@
 Compilation alone never completes a milestone. Test observable contracts and invariants at the lowest owning layer, then exercise boundaries with integration and end-to-end tests.
 
 ## Rust compositor
-Unit tests for pure policy/state; protocol encoding/decoding; nested/headless Wayland integration; manual DRM/KMS, GPU, multi-output and input matrix; runtime-disconnect and malformed-IPC tests.
+
+Unit tests for pure policy/state; protocol encoding/decoding; nested/headless Wayland integration; manual DRM/KMS, GPU, multi-output and input matrix; runtime-disconnect and malformed-IPC tests. Instrument frame scheduling, preparation, render and presentation where observable. Verify no blocking IPC/database/domain dependency in input or frame paths.
 
 ## TypeScript domain
+
 Unit tests for identity, ontology, relationships, contexts, transformations, metrics and navigation; property-based invariants; package API/IPC contract tests; worker cancellation and stale-result tests.
 
 ## Persistence
+
 Repository contract suite independent of vendor; transaction/revision tests; crash/restart and journal replay; queue ordering/coalescing/backpressure/retry; migration/rollback.
 
 ## UI
-Component/interaction tests; accessibility; visual regression; rendering/performance at increasing entity counts; browser/WebGPU host matrix.
+
+Component/interaction tests; accessibility; visual regression; rendering/performance at increasing entity counts; browser/WebGPU host matrix. Verify rendering uses prepared state and expensive projection/layout work is outside render callbacks. Test reduced-motion mode for equivalent navigational information.
+
+## Spatial continuity
+
+Run [Spatial Continuity Test Strategy](SPATIAL_CONTINUITY_TESTS.md). Required invariants include stable identity across representations and output changes, explicit entity correspondence, context/provenance continuity, deterministic placement for unchanged inputs, pinned-anchor preservation, bounded displacement, lossy-projection disclosure and stale-result rejection.
+
+## Configuration and extension boundaries
+
+Configuration tests cover precedence, defaults, schema validation, atomic activation, invalid reload rollback, migration, unsupported versions and secret redaction. Extension contract tests cover manifest validation, API compatibility, capability denial, timeouts, resource limits, provider provenance and failure isolation. These tests do not imply that a plugin runtime has been selected or implemented.
 
 ## System
-End-to-end UI/runtime/compositor/storage journeys; restart/reconnect; multi-monitor and Wayland/XWayland; session restoration; degraded mode.
+
+End-to-end UI/runtime/compositor/storage journeys; restart/reconnect; multi-monitor and Wayland/XWayland; session restoration; degraded mode; output hotplug/fractional scaling/rotation/resolution; navigation interrupted by newer navigation; database/runtime/UI failure isolation.
 
 ## Mathematical/model invariants
+
 Identity stable across representations; coordinate round trips within tolerance; restriction preserves valid information; compatible sections glue and incompatible ones conflict; composition respects contracts; lossy projection leaves source unchanged; conformal maps preserve local angles within tolerance; quasiconformal distortion bounded; geodesics satisfy declared metric; navigation does not move persistent entities; coalescing preserves intended state and never drops domain events; revisions monotonic and durable revision never exceeds committed revision.
 
 Do not assert formal sheaf, fibre-bundle or metric properties until structures are defined.
 
 ## Workloads
-100/500/1,000 windows; 10k/100k relationships; overlapping contexts; multiple projections; high-frequency focus/geometry; slow DB/IPC. Report p50/p95/p99, hardware, dataset, warm/cold state and method.
+
+100/500/1,000 windows; 10k/100k relationships; overlapping contexts; multiple projections; high-frequency focus/geometry; slow DB/IPC; multiple outputs with mixed scale/refresh. Report p50/p95/p99, hardware, dataset, warm/cold state, output configuration, host/backend and method.
 
 Initial hypotheses: directional resolution <10 ms; common spatial lookup <5 ms; semantic lookup <10 ms; local IPC round trip <5 ms nominal; strategic view target 60 FPS on declared reference hardware. These are targets, not guarantees.
 
-Use deterministic fixed-seed synthetic fixtures; include malformed ontology, contradictory/uncertain evidence, dense/disconnected graphs and overlapping contexts. Never commit personal data.
+## Determinism and fixtures
 
-CI gates: formatting, lint/static analysis, typecheck, unit, contract, relevant integration, dependency/licence review, secret scanning, reproducible build and docs checks.
+Use deterministic fixed-seed synthetic fixtures; include malformed ontology, contradictory/uncertain evidence, dense/disconnected graphs and overlapping contexts. Never commit personal data. For layout/continuity tests, record algorithm version, seed, constraints and coordinate-frame definitions.
 
-Critical defects include corruption, identity collision, privilege failure and ordinary compositor crash. High: lost changes, unrecoverable session, broken core navigation. Medium: incorrect secondary view/recoverable integration issue. Low: cosmetic/non-blocking. Every defect records reproduction, expected/actual, versions, evidence and regression test.
+## CI gates
+
+Formatting, lint/static analysis, typecheck, unit, contract, relevant integration, dependency/licence review, secret scanning, reproducible build and docs checks. Visual tests run in a pinned, documented environment; avoid brittle pixel-only assertions where model invariants are the actual requirement.
+
+## Defect severity
+
+Critical: corruption, identity collision, privilege failure and ordinary compositor crash. High: lost changes, unrecoverable session, broken core navigation. Medium: incorrect secondary view/recoverable integration issue. Low: cosmetic/non-blocking. Every defect records reproduction, expected/actual, versions, evidence and regression test.
