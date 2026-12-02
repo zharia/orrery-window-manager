@@ -22,6 +22,7 @@ The canonical information model, renderer-neutral presentation scene graph and b
 - Architecture and separation of duties
 - Presentation Engine
 - Contextual Interaction Engine (input adapters, interaction lifecycle, typed commands and transient command surfaces)
+- Gesture-Driven Application Launcher (semantic invocation, marking-menu grammar, profiles and multimodal adapters)
 - Scene Graph Model
 - LOD and Visibility
 - Scene Paging and Resources
@@ -36,6 +37,8 @@ The canonical information model, renderer-neutral presentation scene graph and b
 - Testing strategy
 - Spatial continuity tests
 - Contextual interaction verification
+- [Gesture-Driven Application Launcher](docs/architecture/GESTURE_DRIVEN_LAUNCHER.md)
+- Launcher gesture verification (planned)
 
 ### Monorepo
 ~~~text
