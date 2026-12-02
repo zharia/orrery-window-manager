@@ -6,7 +6,7 @@
 
 ## Scope
 
-React UI; runtime client; host/WebGPU spike; entity selection; spatial overview; renderer-neutral scene snapshots; LOD/visibility; scene revisioning and stale-result rejection; resource/paging prototype; reconnection; Three.js spatial-renderer evaluation; contextual command interaction prototype.
+React UI; runtime client; host/WebGPU spike; entity selection; spatial overview; renderer-neutral scene snapshots; LOD/visibility; scene revisioning and stale-result rejection; resource/paging prototype; reconnection; Three.js spatial-renderer evaluation; contextual command interaction prototype; gesture-driven semantic launcher prototype.
 
 ## Renderer evaluation
 
@@ -42,3 +42,9 @@ S006-01 host spike; S006-02 strategic overview; S006-03 contextual interaction a
 - [ ] preview/cancel produce no domain mutation; commit revalidates context and target
 - [ ] execution feedback waits for runtime/compositor acknowledgement
 - [ ] focus capture/restoration, superseding invocation and capability-loss behaviour are tested
+- [ ] launcher invocation contract is independent of gesture and presentation surface
+- [ ] keyboard/search launcher is the accessible baseline; radial/marking surface is an optional adapter
+- [ ] gesture recogniser, profile mapper and executor are separate testable modules
+- [ ] visible and learned marking modes preserve stable gesture mappings
+- [ ] profiles detect collisions and context changes do not silently remap learned directions
+- [ ] at least one composite application/context/placement intent is prototyped with explicit partial-failure semantics
