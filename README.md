@@ -8,29 +8,36 @@ ORRERY is not a window manager with a science-fiction skin. It is an information
 ### Technical overview
 - Rust + Smithay: native Wayland protocol, surfaces, input, focus, outputs, frame scheduling and fallback.
 - TypeScript + Node.js LTS: ontology, entity identity, information spaces, relationships, contexts, transformations, navigation policy, sessions and persistence orchestration.
-- React + TypeScript: strategic UI, presentation and interaction; never authoritative domain-state owner.
-- WebGPU: preferred accelerated visualisation backend, subject to Linux host/driver validation.
+- React + TypeScript: strategic UI composition, interaction and accessibility; never authoritative domain-state owner.
+- Three.js: preferred candidate for the first spatial-renderer prototype, subject to M006 Linux host/workload validation; not a canonical information model or production commitment yet.
+- WebGPU/WebGL: renderer backend paths subject to actual host/driver validation and explicit fallback/reduced mode.
 - Embedded SurrealDB/SurrealKV: initial persistence candidate, accessed only by Node and subject to a technical gate.
 - Versioned Unix-domain-socket IPC between compositor and runtime.
 - Nix, Cargo and pnpm for reproducible development.
 
-Spatial, semantic, hierarchical, temporal, causal, dependency, operational, quantitative, provenance and epistemic spaces retain their own semantics. The Transformation Engine defines explicit projections, embeddings, restrictions, aggregations, interpolations and compositions. A graph embedding is not truth; a projection records what it preserves and loses.
+The canonical information model, renderer-neutral presentation scene graph and backend render graph are distinct. Spatial, semantic, hierarchical, temporal, causal, dependency, operational, quantitative, provenance and epistemic spaces retain their own semantics. The Transformation Engine defines explicit projections, embeddings, restrictions, aggregations, interpolations and compositions. A graph embedding is not truth; a projection records what it preserves and loses. Two-dimensional and three-dimensional views are chosen according to the information task.
 
 ### Architecture and governance
-- [System specification](docs/architecture/SYSTEM_SPECIFICATION.md)
-- [Architecture and separation of duties](docs/architecture/ARCHITECTURE.md)
-- [Project scope and feature admission](docs/architecture/PROJECT_SCOPE.md)
-- [Frame lifecycle and rendering invariants](docs/architecture/FRAME_LIFECYCLE.md)
-- [Configuration architecture](docs/architecture/CONFIGURATION_ARCHITECTURE.md)
-- [Extension and provider boundaries](docs/architecture/EXTENSION_ARCHITECTURE.md)
-- [Development guide](docs/development/DEVELOPMENT_GUIDE.md)
-- [Testing strategy](docs/testing/TESTING_STRATEGY.md)
-- [Spatial continuity tests](docs/testing/SPATIAL_CONTINUITY_TESTS.md)
+- System specification
+- Architecture and separation of duties
+- Presentation Engine
+- Scene Graph Model
+- LOD and Visibility
+- Scene Paging and Resources
+- Project scope and feature admission
+- Frame lifecycle and rendering invariants
+- Configuration architecture
+- Extension and provider boundaries
+- ADR-0003 Strategic UI Rendering
+- ADR-0004 Presentation and Rendering Architecture
+- Development guide
+- Testing strategy
+- Spatial continuity tests
 
 ### Monorepo
 ~~~text
 apps/runtime/             Node process composition root
-apps/strategic-ui/        React strategic interface
+apps/strategic-ui/        React strategic interface and renderer adapter
 rust/compositor/          Rust / Smithay compositor
 packages/contracts/       Versioned domain and IPC contracts
 packages/ontology/        Canonical ontology definitions
@@ -38,6 +45,7 @@ packages/information-spaces/
 packages/transformations/
 packages/geometry/
 packages/navigation/
+packages/presentation/    Renderer-neutral scene model, LOD, visibility and paging contracts
 packages/persistence/
 packages/test-support/
 docs/architecture/ development/ ontology/ testing/ decisions/
@@ -45,7 +53,7 @@ project/milestones/ project/sprints/ project/templates/ project/tracking/
 ~~~
 
 ### Current status
-This repository is the initial architecture and project-management scaffold. It does not claim the compositor, runtime or UI is implemented. Begin with M001 and M002. WebGPU host selection and final database adoption remain decision gates.
+This repository is the initial architecture and project-management scaffold. It does not claim the compositor, runtime or UI is implemented. Begin with M001 and M002. WebGPU host selection, Three.js production adoption and final database adoption remain decision gates.
 
 ### Development
 The first bootstrap sprint must pin toolchains and configure these intended commands:
