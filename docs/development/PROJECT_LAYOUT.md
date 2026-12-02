@@ -11,6 +11,7 @@ packages/transformations/     Typed mapping and composition
 packages/geometry/             Geometric models and layout
 packages/navigation/           Focus and traversal
 packages/presentation/         Derived scene model, LOD, visibility, paging contracts
+apps/strategic-ui/interaction/  Logical CIE modules: input, state machine, context, commands, surfaces
 packages/persistence/          Repositories and persistence coordination
 packages/test-support/         Shared fixtures and test utilities
 docs/architecture/
@@ -28,7 +29,7 @@ project/tracking/
 |---|---|---|
 | rust/compositor | Rust subsystem | Native Wayland execution |
 | apps/runtime | Runtime subsystem | Process composition/lifecycle |
-| apps/strategic-ui | UI subsystem | Strategic interaction and rendering adapter |
+| apps/strategic-ui | UI subsystem | Strategic interaction, CIE surfaces/state and rendering adapter |
 | packages/contracts | Cross-boundary owners | Typed versioned contracts |
 | packages/ontology | Ontology steward | Canonical vocabulary/schemas |
 | packages/information-spaces | Domain team | Space definitions |
