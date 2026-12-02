@@ -5,12 +5,21 @@
 - Dependencies: M002, M003, M004.
 
 ## Scope
-React UI; runtime client; host/WebGPU spike; entity selection; spatial overview; renderer-neutral scene snapshots; LOD/visibility; scene revisioning and stale-result rejection; resource/paging prototype; reconnection.
+
+React UI; runtime client; host/WebGPU spike; entity selection; spatial overview; renderer-neutral scene snapshots; LOD/visibility; scene revisioning and stale-result rejection; resource/paging prototype; reconnection; Three.js spatial-renderer evaluation.
+
+## Renderer evaluation
+
+Three.js is the preferred candidate for the first spatial-rendering prototype, not a pre-approved production dependency. Compare direct Three.js integration with React Three Fiber behind the same renderer-neutral presentation contract. Validate WebGPU and WebGL paths on the actual Linux host/driver/browser or embedded host combination. Include fallback/reduced mode and retain 2D views as first-class.
+
+Benchmark representative spatial, hierarchical and graph workloads at increasing density. Evaluate instancing/batching, draw calls, scene traversal, culling, LOD, paging, multi-view, selection/picking, CPU/GPU memory, resource disposal and device/context loss. Record frame-time p50/p95/p99, scene-preparation duration, selection latency, transition duration and resource residency with hardware, driver, backend and workload specified.
 
 ## Sprint breakdown
+
 S006-01 host spike; S006-02 strategic overview.
 
 ## Acceptance criteria
+
 - [ ] UI consumes snapshots/events
 - [ ] not domain owner
 - [ ] host ADR
@@ -23,3 +32,8 @@ S006-01 host spike; S006-02 strategic overview.
 - [ ] visibility states distinguish filtered, offscreen, occluded, paged-out and absent
 - [ ] paging/resource budgets and safe GPU resource retirement are prototyped
 - [ ] at least two independent views can resolve selection to the same canonical identity
+- [ ] Three.js prototype demonstrates selection mapping to canonical identity without using Object3D identity as domain identity
+- [ ] direct Three.js and React Three Fiber integration comparison recorded
+- [ ] WebGPU/WebGL capability matrix and fallback behaviour verified on target Linux host
+- [ ] 2D and 3D views compared for task suitability
+- [ ] performance and memory results recorded against declared workload and reference hardware
