@@ -1,6 +1,6 @@
 # ORRERY System Specification
 
-**ID:** ORR-SPEC-001 | **Version:** 0.2.0 | **Status:** Foundational baseline
+**ID:** ORR-SPEC-001 | **Version:** 0.3.0 | **Status:** Foundational baseline
 
 ## 1. Purpose
 
@@ -60,13 +60,13 @@ A fibre-inspired representation model may associate multiple contextual represen
 
 Focus, keyboard input focus, context, information-space selection, representation selection and spatial position are distinct. Navigation changes attention/view; movement changes persistent location. They MUST remain separate. Support spatial, hierarchical, semantic, graph, temporal, contextual, history and search navigation.
 
-## 9. Presentation Engine
+## 9. Presentation Engine and rendering
 
-The Presentation Engine derives immutable, revisioned presentation scene graphs from canonical runtime projections. It is responsible for scene construction, visual/semantic/structural/data/interaction LOD, visibility/culling, presentation layout coordination, scene paging, resource-demand tracking, transition coordination and derived caches.
+The Presentation Engine derives immutable, revisioned, renderer-neutral presentation scene graphs from canonical runtime projections. The canonical information model, presentation scene graph and renderer render graph MUST remain separate. Scene hierarchy is not semantic containment; visual adjacency is not a semantic relationship; hidden/offscreen/occluded/paged-out content is not nonexistent. Scene nodes explicitly map to canonical entity/representation references. Aggregates declare membership and omission/coverage.
 
-The canonical information model, presentation scene graph and renderer render graph MUST remain separate. Scene hierarchy is not semantic containment; visual adjacency is not a semantic relationship; hidden/offscreen/occluded/paged-out content is not nonexistent. Scene nodes explicitly map to canonical entity/representation references. Aggregates declare membership and omission/coverage.
+Three.js is the preferred candidate for the first M006 spatial-renderer prototype, subject to Linux host and workload validation. It is not the canonical information model or a committed production dependency. React remains the strategic application composition layer. React Three Fiber may be compared with direct Three.js integration, but renderer-neutral contracts MUST NOT depend on either. WebGPU and WebGL support/capability differences must be tested on the actual target host. Two-dimensional renderers remain first-class; ORRERY does not require every information space to be rendered in 3D.
 
-Scene preparation is asynchronous and based on immutable revisions. Stale results MUST be discarded. Resource allocation and expensive traversal MUST NOT occur in compositor frame/input callbacks or React render functions. Multi-view scenes share canonical identity but may have independent presentation state. See [Presentation Engine](PRESENTATION_ENGINE.md), [Scene Graph Model](SCENE_GRAPH_MODEL.md), [LOD and Visibility](LOD_AND_VISIBILITY.md) and [Scene Paging and Resources](SCENE_PAGING_AND_RESOURCES.md).
+Scene preparation is asynchronous and based on immutable revisions. Stale results MUST be discarded. Resource allocation and expensive traversal MUST NOT occur in compositor frame/input callbacks or React render functions. Multi-view scenes share canonical identity but may have independent presentation state. Renderer adapters own backend objects and deterministic GPU-resource retirement. See Presentation Engine, Scene Graph Model, LOD and Visibility, Scene Paging and Resources, ADR-0003, ADR-0004 and ADR-0005.
 
 ## 10. User experience
 
@@ -86,8 +86,8 @@ Compositor MUST provide basic window management if Node/UI/database fails. Ordin
 
 ## 12. Technology direction
 
-Rust + Smithay compositor; TypeScript + Node.js LTS runtime; React + TypeScript UI; WebGPU preferred subject to Linux validation; SurrealDB + SurrealKV initial embedded candidate; Unix sockets; Nix, Cargo and pnpm. Choices remain subject to ADRs and prototype evidence. VSG is a source of architectural patterns, not a committed dependency.
+Rust + Smithay compositor; TypeScript + Node.js LTS runtime; React + TypeScript UI; Three.js candidate for spatial rendering; WebGPU preferred subject to Linux validation with WebGL/fallback strategy; SurrealDB + SurrealKV initial embedded candidate; Unix sockets; Nix, Cargo and pnpm. Choices remain subject to ADRs and prototype evidence. VSG is a source of architectural patterns, not a committed dependency.
 
 ## 13. Central acceptance demonstrator
 
-Select a software project, view its apps spatially, transform to dependency graph, inspect temporal representation, return to original spatial arrangement. Identity, context and provenance remain intact; lossy transformation is disclosed. Presentation snapshots remain consistent across views, and stale preparation cannot replace a newer user-selected context.
+Select a software project, view its apps spatially, transform to dependency graph, inspect temporal representation, return to original spatial arrangement. Identity, context and provenance remain intact; lossy transformation is disclosed. Presentation snapshots remain consistent across views, stale preparation cannot replace a newer user-selected context, and 2D/3D renderings resolve selection to the same canonical entities.
