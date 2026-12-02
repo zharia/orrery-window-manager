@@ -43,6 +43,12 @@ The renderer compiles prepared scene descriptions into backend resources. It res
 
 The UI consumes prepared scene snapshots and runtime events, then sends typed commands. It MUST NOT build canonical truth, mutate the database, or run unbounded domain traversal, blocking IPC/storage, layout solves or resource preparation during render/frame callbacks.
 
+## Contextual interaction boundary
+
+The Contextual Interaction Engine is a logical subsystem of the Strategic Interface. It normalises pointer, keyboard, touch, gamepad and compositor input; manages armed/preview/commit/cancel/pending/result lifecycle; resolves context and capabilities; and presents typed commands through transient surfaces such as marking menus or keyboard palettes. Command IDs and canonical target identity are independent of menu position, gesture direction and renderer objects. The UI previews and submits commands; Node validates semantic intent and owns domain mutation; the compositor reports native capabilities and executes authorised native operations. Preview never mutates. Context and target are revalidated at commit, and success requires acknowledgement. See the CIE architecture and ADR-0006.
+
+The radial/marking menu is optional and temporary. It is not the ontology, information-space hierarchy or persistent spatial layout. Stable directional placement is preferred for common actions to preserve motor memory; contextual availability/emphasis is favoured over arbitrary sector rearrangement. Essential commands retain keyboard and accessibility paths.
+
 ## Database boundary
 
 Initial candidate: embedded SurrealDB/SurrealKV. Only Node opens it. Domain packages use repository ports, not vendor SDK types. Validate packaging, recovery, graph/vector semantics, memory and query/write performance. Database is not live geometry, scene cache or compositor state store. Transient scene pages/GPU resources are rebuildable.
