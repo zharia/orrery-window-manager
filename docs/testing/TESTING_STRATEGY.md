@@ -10,6 +10,20 @@ Unit tests for pure policy/state; protocol encoding/decoding; nested/headless Wa
 
 Unit tests for identity, ontology, relationships, contexts, transformations, metrics and navigation; property-based invariants; package API/IPC contract tests; worker cancellation and stale-result tests.
 
+## Presentation model and renderer adapters
+
+- Deterministic scene snapshots for fixed canonical revisions, policies and seeds.
+- Explicit scene-node → presentation ID → canonical entity/representation correspondence; aggregates declare complete membership/coverage.
+- Same canonical entity remains selectable across independent views and renderer backends.
+- Scene hierarchy/adjacency never mutates or implies canonical semantic relationships.
+- Stale asynchronous scene builds, layout results and resource preparation are discarded.
+- LOD hysteresis, drill-down completeness, aggregation/omission disclosure and pinned-item retention.
+- Visibility distinctions: filtered, outside-region, offscreen, occluded, collapsed, paged-out, loading, unavailable and absent.
+- Paging retries/cancellation, bounded concurrency, memory-pressure degradation and no loss of durable user intent.
+- GPU resource ownership/disposal, shared-resource lifetime, in-flight submission retirement, renderer teardown and WebGPU device/WebGL context loss.
+- Picking/selection latency and correctness at multiple LOD levels; picking resolves via explicit mappings, never renderer object identity.
+- 2D/3D equivalence tests for canonical selection and transformation semantics.
+
 ## Persistence
 
 Repository contract suite independent of vendor; transaction/revision tests; crash/restart and journal replay; queue ordering/coalescing/backpressure/retry; migration/rollback.
@@ -20,7 +34,7 @@ Component/interaction tests; accessibility; visual regression; rendering/perform
 
 ## Spatial continuity
 
-Run [Spatial Continuity Test Strategy](SPATIAL_CONTINUITY_TESTS.md). Required invariants include stable identity across representations and output changes, explicit entity correspondence, context/provenance continuity, deterministic placement for unchanged inputs, pinned-anchor preservation, bounded displacement, lossy-projection disclosure and stale-result rejection.
+Run Spatial Continuity Test Strategy. Required invariants include stable identity across representations and output changes, explicit entity correspondence, context/provenance continuity, deterministic placement for unchanged inputs, pinned-anchor preservation, bounded displacement, lossy-projection disclosure and stale-result rejection.
 
 ## Configuration and extension boundaries
 
@@ -38,9 +52,9 @@ Do not assert formal sheaf, fibre-bundle or metric properties until structures a
 
 ## Workloads
 
-100/500/1,000 windows; 10k/100k relationships; overlapping contexts; multiple projections; high-frequency focus/geometry; slow DB/IPC; multiple outputs with mixed scale/refresh. Report p50/p95/p99, hardware, dataset, warm/cold state, output configuration, host/backend and method.
+100/500/1,000 windows; 10k/100k relationships; overlapping contexts; multiple projections; high-frequency focus/geometry; slow DB/IPC; multiple outputs with mixed scale/refresh. Renderer tests also use 500/2,000/10,000 presentation nodes, varying edge density, labels, transparency, instancing, multi-view and page churn. Report p50/p95/p99, hardware, driver, dataset, warm/cold state, output configuration, host/backend and method. Record CPU/GPU memory, draw calls, GPU timings where supported, selection latency, page-in/out and resource counts.
 
-Initial hypotheses: directional resolution <10 ms; common spatial lookup <5 ms; semantic lookup <10 ms; local IPC round trip <5 ms nominal; strategic view target 60 FPS on declared reference hardware. These are targets, not guarantees.
+Initial hypotheses: directional resolution <10 ms; common spatial lookup <5 ms; semantic lookup <10 ms; local IPC round trip <5 ms nominal; strategic view target 60 FPS on declared reference hardware. These are targets, not guarantees. Renderer targets must be validated against a declared reference machine/workload before becoming release gates.
 
 ## Determinism and fixtures
 
