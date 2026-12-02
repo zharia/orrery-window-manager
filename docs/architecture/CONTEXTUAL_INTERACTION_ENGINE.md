@@ -1,0 +1,129 @@
+# Contextual Interaction Engine
+
+**Status:** Proposed architecture baseline  
+**Origin:** Kando Menu research; adapted to ORRERY's broader information-environment objective.
+
+## 1. Purpose and boundary
+
+The Contextual Interaction Engine (CIE) provides short-lived, context-sensitive command surfaces and a common interaction lifecycle. It supports radial/marking menus, contextual palettes, keyboard command navigation, pointer gestures and future input adapters.
+
+A radial menu is an interaction surface—not an information space, ontology, persistent layout, or canonical navigation model. Kando demonstrates useful interaction discipline: nested command menus, directional selection, input separation, overlay lifecycle management and typed action definitions. ORRERY adopts these principles without adopting Kando's product scope or Electron implementation.
+
+The CIE belongs to the Strategic Interface interaction boundary. It resolves user intent and presents available commands; it does not own domain truth or execute privileged native operations itself.
+
+## 2. Components
+
+- **Input adapters:** pointer, keyboard, touch, gamepad and compositor-originated events. Adapters normalise device events into interaction intents; they do not decide semantic meaning.
+- **Interaction state machine:** owns arming, preview, commit, cancellation and completion lifecycle.
+- **Gesture recogniser:** interprets directional strokes, thresholds, pauses, chords and drag sequences using explicit configurable rules.
+- **Context resolver:** gathers selected entity/representation, active information space, current view, applicable context and available capabilities from runtime/UI state.
+- **Command registry:** exposes typed commands with schemas, applicability predicates, capability requirements, risk classification and execution policy.
+- **Command surfaces:** radial/marking menu, contextual palette, keyboard-accessible list and other transient presentations of the same command identities.
+- **Feedback coordinator:** communicates preview, selection, pending execution, acknowledgement, failure, cancellation and unavailable actions.
+
+These may begin as modules in one application; the boundaries are logical contracts, not a premature microservice decomposition.
+
+## 3. Interaction lifecycle
+
+Normative lifecycle:
+
+1. **Idle** — no active interaction.
+2. **Armed** — invocation recognised; origin, context and initiating input captured.
+3. **Preview** — candidate command/target is highlighted; no durable mutation has occurred.
+4. **Committed** — user explicitly commits an eligible command.
+5. **Pending** — runtime/native execution is in flight and identified by correlation ID.
+6. **Completed / Failed** — execution result is acknowledged and surfaced.
+7. **Cancelled** — interaction is abandoned without committing.
+8. Return to **Idle** after feedback and cleanup.
+
+Transitions must be explicit and testable. A pointer leaving a target, escape, focus loss, output/workspace change, superseding invocation, timeout or capability revocation may cancel according to policy. The initiating context and selected target are snapshotted; if they become stale before commit, revalidate or reject rather than silently retarget.
+
+Preview is not execution. A command requiring confirmation must not execute merely because the pointer passes over it. Commands that can destroy, overwrite, disclose, or materially rearrange information require an appropriate confirmation or reversible/undo path.
+
+## 4. Typed command contract
+
+Commands have stable semantic IDs independent of menu position, icon, label, renderer node or gesture direction. A command definition includes:
+
+- stable command ID and version;
+- input schema and validated arguments;
+- target entity/representation references;
+- applicability and context requirements;
+- required capability/permission;
+- risk and confirmation policy;
+- idempotency/retry policy;
+- execution owner and expected acknowledgement;
+- undo/compensation contract where feasible;
+- result/error schema and provenance.
+
+Examples include focus-window, move-entity, enter-context, transform-view, bookmark-context, inspect-relationship, traverse-relationship and restore-region. These are illustrative contracts, not a frozen API.
+
+The runtime validates semantic commands and owns domain mutation. The compositor exposes native capabilities and performs authorised native operations such as focus or output placement. The UI never executes arbitrary shell strings as a default command mechanism. Any future shell/automation facility must be separately permissioned, validated, auditable and clearly distinguished from ordinary commands.
+
+## 5. Context and capability resolution
+
+Command availability is a function of the current target, active context, view, runtime state and granted capabilities. The menu may filter or disable commands, but it must explain unavailability when useful and must not treat absence from the current surface as absence from the domain.
+
+Capabilities are explicit and queryable. Examples include focus/move native window, query active window, invoke global shortcut, inspect application metadata and perform input injection. The compositor reports actual support; the runtime and UI do not assume universal Wayland authority or infer permissions from desktop environment names.
+
+Context resolution must preserve canonical identity. Selecting a renderer object resolves through a revisioned presentation-to-canonical mapping; Three.js Object3D identity, scene hierarchy and menu item identity are never authoritative.
+
+## 6. Marking-menu geometry and motor memory
+
+Common directional actions should occupy stable sectors where practical. Frequently used commands should not jump around merely because contextual relevance changes. Dynamic context may alter availability, emphasis or secondary placement, but must not gratuitously reorder learned directional mappings.
+
+Design tension: stable motor memory versus contextual optimisation. Prefer stable geometry with context-sensitive enablement/highlighting; use secondary layers or explicit expansion for less frequent commands. If a command's direction changes, provide visible labels and avoid relying on gesture-only recall.
+
+Radial interaction is optional. Every command surface must support keyboard navigation and accessible names; touch, pointer and gamepad are adapters to the same command semantics. Do not require precision gesture input for essential operations.
+
+## 7. Overlay and focus lifecycle
+
+Transient command surfaces must define:
+
+- invocation anchor and pointer origin;
+- focus capture and restoration;
+- activation/deactivation and stacking behaviour;
+- multi-output and scale handling;
+- workspace/context change handling;
+- cancellation and superseding invocation;
+- interaction with operational window focus and spatial memory;
+- reduced-motion and accessibility behaviour.
+
+A command overlay must not unexpectedly move windows, alter persistent spatial arrangement or steal operational focus after dismissal. Restore focus only if the original target remains valid and policy permits; otherwise use a safe, explicit fallback. Native compositor integration is preferred over copying Kando's Electron window lifecycle.
+
+## 8. Presentation and feedback
+
+Interaction state is separate from canonical domain state and renderer resources. Visual language should distinguish target, focus, hover/preview, selected command, pending operation, success, failure, unavailable capability and destructive risk. Colour or animation alone must not convey critical state.
+
+Transitions are interruptible and respect reduced-motion settings. The surface must remain legible in 2D, spatial and accessibility-oriented presentation modes.
+
+## 9. Reliability and invariants
+
+- Input/frame callbacks never perform synchronous database access, blocking IPC or expensive semantic traversal.
+- Context and target are revalidated at commit.
+- A command is not reported successful until an authoritative acknowledgement is received.
+- Duplicate delivery is handled according to command idempotency policy.
+- Cancellation before commit produces no domain mutation.
+- Stale async context/menu results cannot replace a newer invocation.
+- Surface teardown releases input/focus capture and restores state safely.
+- Capability loss during interaction invalidates affected commands.
+- Commands retain identity across menu, keyboard, gesture and future surfaces.
+- Menu geometry never becomes persistent entity geometry or semantic topology.
+
+## 10. Kando-derived knowledge and deliberate non-adoption
+
+Adopt: separated input/gesture logic; preview-versus-commit; stable marking-menu muscle memory; typed action schemas; explicit overlay lifecycle; capability-oriented platform integration; feedback and cancellation discipline.
+
+Do not adopt: menu-tree-as-ontology; radial menu as primary persistent desktop; Electron window architecture; unvalidated arbitrary command execution; renderer-specific menu objects as canonical identity; assumptions that all desktop environments expose the same native capabilities.
+
+## 11. Implementation sequencing
+
+M006 should prototype the interaction contract alongside the strategic UI, without making a production radial menu a prerequisite. Begin with deterministic state machine, keyboard-accessible command palette and one radial/marking-menu experiment. Validate focus restoration, stale context, preview/commit/cancel and capability fallback before adding broad command coverage.
+
+## Related documents
+
+- ADR-0006 — Contextual Interaction and Command Architecture
+- Architecture and Separation of Duties
+- Presentation Engine
+- System Specification
+- Testing and Verification Strategy
+- M006 Strategic Interface Foundation
