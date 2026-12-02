@@ -98,6 +98,39 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] No menu or renderer object becomes canonical entity identity or persistent geometry
 - [ ] Test results are recorded in docs/testing/CONTEXTUAL_INTERACTION_TESTS.md
 
+
+## S006-04 Gesture-Driven Application Launcher
+
+**Goal:** Prototype a semantic launcher with visible and learned marking interaction, independent gesture recognition/mapping, and modality-equivalent command invocation.
+
+### Work
+- [ ] Define typed launcher invocation contract for application, application action, document/project, context/workspace and authorised placement intent
+- [ ] Separate input adapters, gesture recogniser, profile mapper, launcher resolver and command executor
+- [ ] Implement keyboard palette and search as the baseline accessible launcher surface
+- [ ] Define deterministic gesture trace and replay format
+- [ ] Implement recogniser thresholds and profile mapping validation
+- [ ] Prototype visible radial/marking menu with stable labelled sectors
+- [ ] Demonstrate same mapping in visible and learned marking modes
+- [ ] Add profile versioning, inspection, export/recovery and conflict reporting
+- [ ] Test ambiguity, prefix conflicts, duplicate marks and unreachable commands
+- [ ] Define context-sensitive availability without silent directional remapping
+- [ ] Prototype one composite invocation (application + context + placement request) without claiming atomic execution
+- [ ] Record usability measures: false activation, recognition error, completion time, discoverability and learning curve
+
+### Acceptance
+- [ ] Gesture recognition is deterministic and testable independently of UI and execution
+- [ ] Gesture mapping resolves to stable semantic command IDs, never menu indices or renderer identity
+- [ ] Preview, cancellation and ambiguous recognition do not execute
+- [ ] Commit revalidates context, target and capability
+- [ ] Visible and learned modes preserve the same gesture mapping
+- [ ] Essential launcher operations are available through keyboard and accessible navigation
+- [ ] Common sectors remain stable across context changes; deliberate remapping is explicit
+- [ ] Profile collisions are detected and surfaced, not silently prioritised
+- [ ] Executor feedback distinguishes pending, success, partial success and failure
+- [ ] Unsupported native capabilities produce an explicit result, not false success
+- [ ] Input/focus state is cleaned up on cancellation, focus loss and teardown
+- [ ] Verification evidence is recorded in docs/testing/LAUNCHER_GESTURE_TESTS.md
+
 ## Milestone integration review
 
 Record delivered/not delivered, tests and exact commands, evidence/PR, defects/follow-up, ontology/ADR/docs updated.
