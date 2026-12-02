@@ -71,6 +71,33 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Two views resolve selected scene nodes to the same canonical entity
 - [ ] Memory pressure degrades detail without destabilising compositor/UI
 
+## S006-03 Contextual Interaction and Command Surface
+
+**Goal:** Prototype the Contextual Interaction Engine contract and validate a safe, context-sensitive command flow without making radial menus the primary desktop model.
+
+### Work
+- [ ] Define input-intent contract and adapters for pointer/keyboard; document touch/gamepad extension points
+- [ ] Implement deterministic Idle → Armed → Preview → Commit/Pending → Result/Cancel lifecycle in a testable module
+- [ ] Define stable command IDs, schemas, target references, applicability, capability, risk, idempotency and acknowledgement fields
+- [ ] Resolve selected entity/context/view/capability snapshot for a command invocation
+- [ ] Prototype keyboard-accessible command palette
+- [ ] Prototype optional radial/marking menu with stable common sectors and visible labels
+- [ ] Specify overlay activation, focus capture/restoration, dismissal and multi-output handling
+- [ ] Ensure runtime validates commands and owns domain mutation; compositor owns native operations
+- [ ] Add context/target revalidation, stale-result rejection and cancellation paths
+- [ ] Record usability observations and revise geometry without changing command identity
+
+### Acceptance
+- [ ] Preview never executes; cancel before commit leaves domain state unchanged
+- [ ] Commit validates target/context/capability and produces a correlated request
+- [ ] Success/failure is displayed only after authoritative acknowledgement
+- [ ] Duplicate/retry behaviour follows declared idempotency policy
+- [ ] Keyboard operation reaches every essential command and uses the same command ID
+- [ ] Common marking-menu sectors remain stable across context changes or remapping is explicit
+- [ ] Focus/input capture is released on cancel, UI failure and teardown
+- [ ] No menu or renderer object becomes canonical entity identity or persistent geometry
+- [ ] Test results are recorded in docs/testing/CONTEXTUAL_INTERACTION_TESTS.md
+
 ## Milestone integration review
 
 Record delivered/not delivered, tests and exact commands, evidence/PR, defects/follow-up, ontology/ADR/docs updated.
