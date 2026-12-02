@@ -1,18 +1,18 @@
 # ORRERY System Specification
 
-**ID:** ORR-SPEC-001 | **Version:** 0.1.0 | **Status:** Foundational baseline
+**ID:** ORR-SPEC-001 | **Version:** 0.2.0 | **Status:** Foundational baseline
 
 ## 1. Purpose
 
 ORRERY is a continuous multidimensional information environment for Linux. It provides a persistent model of information entities and relationships, multiple contextual representations, and explicit transformations between representations. Its strategic interface is inspired by advanced spacecraft command systems. Users explore information spatially, semantically, hierarchically, temporally and operationally, moving between perspectives without losing identity, context, provenance or orientation.
 
-Normative terms MUST, MUST NOT, SHOULD and MAY are requirements.
+Normative terms MUST, MUST NOT and SHOULD are requirements.
 
 ## 2. Goals and non-goals
 
 Goals: dependable Wayland execution; persistent entities independent of windows; independently defined information spaces; typed relationships and overlapping contexts; explicit transformations; spatial memory; strategic and operational views; graceful failure; no cloud/AI dependency for core operation.
 
-Non-goals: replacing all native applications; forcing all information into one graph or coordinate system; requiring full 3D; warping application content; AI-authoritative state; compositor dependence on Node/database/UI; claiming mathematical structures without implementing their laws.
+Non-goals: replacing all native applications; forcing all information into one graph or coordinate system; requiring full 3D; warping application content; AI-authoritative state; compositor dependence on Node/database/UI; claiming mathematical structures without implementing their laws; treating a renderer scene graph as the canonical ontology.
 
 ## 3. Core ontology
 
@@ -60,7 +60,15 @@ A fibre-inspired representation model may associate multiple contextual represen
 
 Focus, keyboard input focus, context, information-space selection, representation selection and spatial position are distinct. Navigation changes attention/view; movement changes persistent location. They MUST remain separate. Support spatial, hierarchical, semantic, graph, temporal, contextual, history and search navigation.
 
-## 9. User experience
+## 9. Presentation Engine
+
+The Presentation Engine derives immutable, revisioned presentation scene graphs from canonical runtime projections. It is responsible for scene construction, visual/semantic/structural/data/interaction LOD, visibility/culling, presentation layout coordination, scene paging, resource-demand tracking, transition coordination and derived caches.
+
+The canonical information model, presentation scene graph and renderer render graph MUST remain separate. Scene hierarchy is not semantic containment; visual adjacency is not a semantic relationship; hidden/offscreen/occluded/paged-out content is not nonexistent. Scene nodes explicitly map to canonical entity/representation references. Aggregates declare membership and omission/coverage.
+
+Scene preparation is asynchronous and based on immutable revisions. Stale results MUST be discarded. Resource allocation and expensive traversal MUST NOT occur in compositor frame/input callbacks or React render functions. Multi-view scenes share canonical identity but may have independent presentation state. See [Presentation Engine](PRESENTATION_ENGINE.md), [Scene Graph Model](SCENE_GRAPH_MODEL.md), [LOD and Visibility](LOD_AND_VISIBILITY.md) and [Scene Paging and Resources](SCENE_PAGING_AND_RESOURCES.md).
+
+## 10. User experience
 
 Operational Space is restrained: rectangular axis-aligned app windows initially, apps occupy most display, no mandatory dock/panel, contextual clusters and spatial memory persist.
 
@@ -70,16 +78,16 @@ Contextual Space focuses a selected entity/context.
 
 Transitions preserve identity, context and landmarks; communicate destination; are interruptible and avoid unnecessary motion. Initial hypotheses: local focus 60–220 ms, context 150–350 ms, strategic overview 250–400 ms. Validate usability.
 
-## 10. Integration and reliability
+## 11. Integration and reliability
 
 Support Wayland-native and XWayland. Model Application, ApplicationInstance, Window and Surface separately. Native IDs are runtime handles, not domain identity. Apps remain usable without semantic metadata.
 
-Compositor MUST provide basic window management if Node/UI/database fails. Ordinary persistence MUST NOT block input or frame presentation. Critical operations require explicit durability acknowledgement. Runtime reconnection supports snapshot recovery.
+Compositor MUST provide basic window management if Node/UI/database fails. Ordinary persistence MUST NOT block input or frame presentation. Critical operations require explicit durability acknowledgement. Runtime reconnection supports snapshot recovery. Scene preparation/paging failure retains a valid prior view where possible and degrades to lower detail rather than destabilising the desktop.
 
-## 11. Technology direction
+## 12. Technology direction
 
-Rust + Smithay compositor; TypeScript + Node.js LTS runtime; React + TypeScript UI; WebGPU preferred subject to Linux validation; SurrealDB + SurrealKV initial embedded candidate; Unix sockets; Nix, Cargo and pnpm. Choices remain subject to ADRs and prototype evidence.
+Rust + Smithay compositor; TypeScript + Node.js LTS runtime; React + TypeScript UI; WebGPU preferred subject to Linux validation; SurrealDB + SurrealKV initial embedded candidate; Unix sockets; Nix, Cargo and pnpm. Choices remain subject to ADRs and prototype evidence. VSG is a source of architectural patterns, not a committed dependency.
 
-## 12. Central acceptance demonstrator
+## 13. Central acceptance demonstrator
 
-Select a software project, view its apps spatially, transform to dependency graph, inspect temporal representation, return to original spatial arrangement. Identity, context and provenance remain intact; lossy transformation is disclosed.
+Select a software project, view its apps spatially, transform to dependency graph, inspect temporal representation, return to original spatial arrangement. Identity, context and provenance remain intact; lossy transformation is disclosed. Presentation snapshots remain consistent across views, and stale preparation cannot replace a newer user-selected context.

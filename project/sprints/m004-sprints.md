@@ -11,12 +11,16 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] transforms
 - [ ] hierarchy
 - [ ] anchors
-- [ ] planar index evaluation.
+- [ ] planar index evaluation
+- [ ] scene-node bounds and renderer-neutral layout inputs
+- [ ] stable layout constraints and deterministic snapshot inputs.
 
 ### Acceptance
 - [ ] Frame types prevent mixing
 - [ ] display changes do not rewrite world coordinates
-- [ ] index replaceable.
+- [ ] index replaceable
+- [ ] layout outputs identify coordinate frame and source revision
+- [ ] repeated layout for identical inputs is stable within declared tolerance.
 
 ## S004-02 Navigation and Spatial Memory
 
@@ -28,13 +32,16 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] history/bookmarks
 - [ ] pinned anchors
 - [ ] bounded layout
-- [ ] keys.
+- [ ] keys
+- [ ] scene transitions preserve anchor/entity correspondence across context changes.
 
 ### Acceptance
 - [ ] Deterministic focus
 - [ ] navigation does not move
 - [ ] anchors persist
-- [ ] history restores context.
+- [ ] history restores context
+- [ ] stale layout results cannot overwrite current navigation
+- [ ] scene hierarchy is not persisted as canonical containment.
 
 
 ## Milestone integration review
