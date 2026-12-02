@@ -21,6 +21,7 @@ The canonical information model, renderer-neutral presentation scene graph and b
 - System specification
 - Architecture and separation of duties
 - Presentation Engine
+- Contextual Interaction Engine (input adapters, interaction lifecycle, typed commands and transient command surfaces)
 - Scene Graph Model
 - LOD and Visibility
 - Scene Paging and Resources
@@ -30,9 +31,11 @@ The canonical information model, renderer-neutral presentation scene graph and b
 - Extension and provider boundaries
 - ADR-0003 Strategic UI Rendering
 - ADR-0004 Presentation and Rendering Architecture
+- ADR-0006 Contextual Interaction and Command Architecture
 - Development guide
 - Testing strategy
 - Spatial continuity tests
+- Contextual interaction verification
 
 ### Monorepo
 ~~~text
