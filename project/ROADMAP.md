@@ -7,7 +7,7 @@
 | M003 | Information Space and Ontology | Canonical entities, spaces, relationships and presentation/domain boundary | Planned |
 | M004 | Spatial Environment and Navigation | Persistent spatial model/navigation, coordinate frames and scene layout contracts | Planned |
 | M005 | Transformation Engine | Typed composable transformations | Planned |
-| M006 | Strategic Interface | Navigable strategic portal with revisioned scene snapshots, LOD and visibility | Planned |
+| M006 | Strategic Interface | Navigable strategic portal with revisioned scene snapshots, LOD, visibility and evaluated Three.js spatial-renderer prototype | Planned |
 | M007 | Geometric Engine | Euclidean/hyperbolic/conformal foundations | Planned |
 | M008 | Contextual and Semantic Architecture | Context, graph and sheaf-inspired operations | Planned |
 | M009 | Multidimensional Representation | Perspective transitions/interpolation | Planned |
@@ -15,4 +15,4 @@
 | M011 | Persistence and Recovery | Durable state and deterministic recovery | Planned |
 | M012 | Production Hardening | Reliability, performance, paging/resource budgets, packaging, security | Planned |
 
-A milestone completes only when acceptance criteria pass, evidence is linked, defects triaged and tracking updated. Code written is not an outcome demonstrated. Presentation scene data and GPU resources are derived/rebuildable; durable user intent remains runtime-owned.
+A milestone completes only when acceptance criteria pass, evidence is linked, defects triaged and tracking updated. Code written is not an outcome demonstrated. Presentation scene data and GPU resources are derived/rebuildable; durable user intent remains runtime-owned. Three.js production adoption remains a decision gate, not an assumed outcome of M006.
