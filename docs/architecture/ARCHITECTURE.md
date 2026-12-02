@@ -4,10 +4,10 @@
 
 1. Rust/Smithay native Wayland compositor.
 2. TypeScript/Node.js Information Environment Runtime.
-3. React/TypeScript Strategic Interface with an explicit Presentation Engine boundary; WebGPU preferred for accelerated rendering subject to Linux validation.
+3. React/TypeScript Strategic Interface with an explicit Presentation Engine boundary; Three.js is the preferred candidate for spatial rendering, subject to M006 validation; WebGPU is preferred where supported.
 4. Embedded database owned exclusively by Node.
 
-Normative companion documents: [Project Scope](PROJECT_SCOPE.md), [Frame Lifecycle](FRAME_LIFECYCLE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [Extension Architecture](EXTENSION_ARCHITECTURE.md), [Presentation Engine](PRESENTATION_ENGINE.md), [Scene Graph Model](SCENE_GRAPH_MODEL.md), [LOD and Visibility](LOD_AND_VISIBILITY.md), [Scene Paging and Resources](SCENE_PAGING_AND_RESOURCES.md).
+Normative companion documents: Project Scope, Frame Lifecycle, Configuration Architecture, Extension Architecture, Presentation Engine, Scene Graph Model, LOD and Visibility, Scene Paging and Resources.
 
 ## Rust compositor owns native execution
 
@@ -23,24 +23,25 @@ Owns stable ORRERY identity/lifecycle, ontology and validation, information-spac
 
 Node MUST NOT own Wayland protocol implementation, DRM/KMS, libinput, surface buffer lifecycle, frame scheduling or input dispatch. It is authoritative domain-state owner while running; database is durable storage. On restart it reconstructs consistent state and reconciles compositor facts.
 
-Expensive graph, projection, layout and scene preparation work uses bounded asynchronous workers with immutable/versioned inputs, cancellation where meaningful and stale-result rejection. The runtime exposes prepared, revisioned view models. Presentation preparation is logically separate from domain truth and may be packaged as internal modules initially.
+Expensive graph, projection, layout and scene preparation work uses bounded asynchronous workers with immutable/versioned inputs, cancellation where meaningful and stale-result rejection. Presentation preparation is logically separate from domain truth and may be packaged as internal modules initially.
 
 ## Presentation Engine boundary
 
 The Presentation Engine derives renderer-neutral scene snapshots from canonical runtime projections. It owns logical scene construction, LOD, visibility/culling policy, presentation layout coordination, paging demand, resource-demand metadata, transitions and derived presentation caches. It does not own entity identity, semantic truth, durable session state or renderer-specific GPU objects.
 
-Keep three models distinct:
-- canonical information model (runtime-owned);
-- presentation scene graph (derived, immutable, revisioned);
-- render graph (renderer/backend-owned GPU passes and resources).
+Keep three models distinct: canonical information model (runtime-owned); presentation scene graph (derived, immutable, revisioned); render graph (renderer/backend-owned GPU passes and resources).
 
 Scene hierarchy, adjacency, visibility and omission MUST NOT be interpreted as semantic relationships or domain absence. Every scene node maps explicitly to canonical entity/representation references; aggregates declare membership. Multiple views may have independent scene snapshots while sharing canonical identity.
 
-## React strategic UI owns interaction and presentation
+## React, Three.js and renderer ownership
 
-Owns visual composition, controls, accessibility, transient interaction state, view/camera state and animation. It consumes prepared scene snapshots and runtime events, then sends typed commands. It MUST NOT build canonical truth, mutate the database, or run unbounded domain traversal, blocking IPC/storage, layout solves or resource preparation during render/frame callbacks.
+React owns application composition, controls, panels, accessibility, transient interaction state and orchestration. Three.js is the preferred candidate for the M006 spatial renderer prototype, not a committed production dependency. It owns backend scene objects, camera, geometry, materials, renderer loop and GPU resources within its adapter.
 
-The renderer compiles scene descriptions into backend resources. Backend-specific handles never leak into canonical contracts or persisted scene descriptions. WebGPU remains preferred pending host/driver validation; fallback/reduced modes are required.
+React Three Fiber may be evaluated as an integration option, but renderer-neutral contracts MUST NOT depend on it. Direct Three.js and R3F are adapter implementation choices, not different domain architectures.
+
+The renderer compiles prepared scene descriptions into backend resources. It resolves picking through explicit, revisioned presentation-to-canonical correspondence. Three.js Object3D identity, hierarchy and userData MUST NOT become canonical identity or semantic truth. WebGPU/WebGL capabilities and differences are adapter concerns. React/SVG/canvas remain valid for 2D views; dimensionality follows the information task.
+
+The UI consumes prepared scene snapshots and runtime events, then sends typed commands. It MUST NOT build canonical truth, mutate the database, or run unbounded domain traversal, blocking IPC/storage, layout solves or resource preparation during render/frame callbacks.
 
 ## Database boundary
 
