@@ -10,7 +10,7 @@ Deliver a Linux desktop combining Context-based containerised development-enviro
 
 **Context:** persistent identity and lifecycle owner of a containerised execution environment. Applications launched into the Context execute inside its container. Separate Contexts have distinct container execution domains by default. Context definitions and explicitly persistent data survive container recreation; process state follows explicit lifecycle policy.
 
-**Environment:** declarative, versioned configuration used to construct/configure a Context container. It is informed by Dev Container concepts and includes more than environment variables: base image/rootfs, workspace, mounts, user, variables, secret references, features/provisioning, lifecycle, resource policy and requested host integration.
+**Dev Container configuration:** standard `devcontainer.json` and the Dev Container specification define the definitive base configuration for a Context. An ORRERY Context is a superset, adding namespaced, versioned extensions for persistent identity, lifecycle/data policy, isolation enforcement and mediated desktop integration. Standard fields retain their native semantics; ORRERY does not duplicate them in a parallel Environment schema.
 
 **Workspace:** spatial presentation/navigation domain. Each native top-level window has exactly one Workspace assignment. Workspace operations do not affect container or process lifecycle.
 
@@ -24,7 +24,7 @@ Deliver a Linux desktop combining Context-based containerised development-enviro
 - Every Context owns a containerised execution environment.
 - Separate Contexts have distinct container execution domains by default.
 - Required isolation failure prevents launch; no host-process fallback.
-- Environment configuration is declarative and resolves to an immutable versioned Context specification for create/rebuild.
+- Dev Container configuration plus ORRERY extensions resolve to an immutable, versioned execution plan for create/rebuild.
 - Persistent Context data is distinguished from disposable container state.
 - Host integrations are explicit and mediated; no unrestricted host filesystem/session/device exposure by default.
 - Workspace presentation/window placement is independent of Context membership.
@@ -46,7 +46,7 @@ systemd services/scopes may manage outer lifecycle; cgroups govern resources. Ne
 
 ## 6. Configuration contract
 
-Environment profiles are declarative and Dev Container-informed. One Environment reference per Context initially. Resolve an immutable specification for create/rebuild. Persistent workspace/home/configuration data is explicit and survives rebuild only according to declared policy. Secrets are separate and redacted. Unsupported configuration is reported/rejected, not silently ignored.
+`devcontainer.json` is the definitive base specification. ORRERY-specific extensions are additive and namespaced. Resolve an immutable execution plan for create/rebuild using the upstream Dev Container CLI/ecosystem wherever possible. Persistent workspace/home/configuration data is explicit and survives rebuild only according to declared policy. Secrets are separate and redacted. Unsupported configuration is reported/rejected, not silently ignored.
 
 ## 7. Host integration contract
 
