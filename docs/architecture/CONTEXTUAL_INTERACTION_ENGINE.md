@@ -57,7 +57,7 @@ Normative lifecycle:
 7. **Cancelled** — interaction is abandoned without committing.
 8. Return to **Idle** after feedback and cleanup.
 
-Transitions must be explicit and testable. A pointer leaving a target, escape, focus loss, output/Workspace change, superseding invocation, timeout or capability revocation may cancel according to policy. The initiating context and selected target are snapshotted; if they become stale before commit, revalidate or reject rather than silently retarget.
+Transitions must be explicit and testable. A pointer leaving a target, escape, focus loss, output/Workspace change, superseding invocation, timeout or native-operation support or policy revocation may cancel according to policy. The initiating context and selected target are snapshotted; if they become stale before commit, revalidate or reject rather than silently retarget.
 
 Preview is not execution. A command requiring confirmation must not execute merely because the pointer passes over it. Commands that can destroy, overwrite, disclose, or materially rearrange information require an appropriate confirmation or reversible/undo path.
 
@@ -69,7 +69,7 @@ Commands have stable semantic IDs independent of menu position, icon, label, ren
 - input schema and validated arguments;
 - target entity/representation references;
 - applicability and context requirements;
-- required capability/permission;
+- required host-operation support and runtime-policy condition;
 - risk and confirmation policy;
 - idempotency/retry policy;
 - execution owner and expected acknowledgement;
@@ -78,7 +78,7 @@ Commands have stable semantic IDs independent of menu position, icon, label, ren
 
 Examples include focus-window, move-entity, select-active-context, launch-application-in-context, transform-view, bookmark-context, inspect-relationship, traverse-relationship and restore-region. These are illustrative contracts, not a frozen API. A Context selection command changes the default launch target only; it is not a process migration operation.
 
-The runtime validates semantic commands and owns domain mutation. The compositor exposes native capabilities and performs authorised native operations such as focus or output placement. The UI never executes arbitrary shell strings as a default command mechanism. Any future shell/automation facility must be separately permissioned, validated, auditable and clearly distinguished from ordinary commands.
+The runtime validates semantic commands and owns domain mutation. The compositor reports supported native operations and performs authorised native operations such as focus or output placement. The UI never executes arbitrary shell strings as a default command mechanism. Any future shell/automation facility must be separately permissioned, validated, auditable and clearly distinguished from ordinary commands.
 
 ## 5. Context and host-operation resolution
 
@@ -115,7 +115,7 @@ A command overlay must not unexpectedly move windows, alter persistent spatial a
 
 ## 8. Presentation and feedback
 
-Interaction state is separate from canonical domain state and renderer resources. Visual language should distinguish target, focus, hover/preview, selected command, pending operation, success, failure, unavailable capability and destructive risk. Colour or animation alone must not convey critical state.
+Interaction state is separate from canonical domain state and renderer resources. Visual language should distinguish target, focus, hover/preview, selected command, pending operation, success, failure, unavailable native operation and destructive risk. Colour or animation alone must not convey critical state.
 
 Transitions are interruptible and respect reduced-motion settings. The surface must remain legible in 2D, spatial and accessibility-oriented presentation modes.
 
@@ -134,9 +134,9 @@ Transitions are interruptible and respect reduced-motion settings. The surface m
 
 ## 10. Kando-derived knowledge and deliberate non-adoption
 
-Adopt: separated input/gesture logic; preview-versus-commit; stable marking-menu muscle memory; typed action schemas; explicit overlay lifecycle; capability-oriented platform integration; feedback and cancellation discipline.
+Adopt: separated input/gesture logic; preview-versus-commit; stable marking-menu muscle memory; typed action schemas; explicit overlay lifecycle; explicit host-operation support reporting; feedback and cancellation discipline.
 
-Do not adopt: menu-tree-as-ontology; radial menu as primary persistent desktop; Electron window architecture; unvalidated arbitrary command execution; renderer-specific menu objects as canonical identity; assumptions that all desktop environments expose the same native capabilities.
+Do not adopt: menu-tree-as-ontology; radial menu as primary persistent desktop; Electron window architecture; unvalidated arbitrary command execution; renderer-specific menu objects as canonical identity; assumptions that all desktop environments expose the same native-operation support.
 
 ## 11. Implementation sequencing
 
