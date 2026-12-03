@@ -49,6 +49,8 @@
 - [ ] Workspace switching does not alter Context membership or process/container lifecycle.
 - [ ] Every managed top-level window has exactly one Workspace assignment.
 - [ ] Host integrations are explicit, mediated and tested on supported hosts.
+- [ ] `devcontainer.json` is the Context's definitive base specification; ORRERY-specific fields are additive and namespaced.
+- [ ] No parallel native schema redefines standard Dev Container concepts; upstream CLI/ecosystem behaviour is preferred.
 - [ ] Secrets are not exposed in ordinary configuration, logs or diagnostics.
 - [ ] Mathematical claims match implemented definitions.
 - [ ] Dropped Resource/capability/broker concepts do not re-enter under new terminology.
