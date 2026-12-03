@@ -16,7 +16,7 @@ This ADR corrects the foundational model and prevents implementation simplificat
 1. A Context is a persistent owner of a containerised execution environment, its lifecycle, isolation policy and explicitly persistent data.
 2. Applications launched into a Context execute inside that Context's container.
 3. Different Contexts have distinct container execution domains by default.
-4. Environment is a declarative, versioned configuration profile used to construct/configure the Context container. It is broader than environment variables and is informed by Dev Container architecture.
+4. The Context's base configuration is the standard Dev Container specification and `devcontainer.json`; ORRERY adds Context-specific extensions. This configuration decision is superseded and refined by ADR-0009.
 5. The container runtime is accessed through an ORRERY-owned adapter. Docker/OCI are not mandatory domain dependencies; runtime selection is an implementation decision.
 6. Required filesystem and namespace isolation, resource governance and security controls must be established before launch.
 7. Missing required isolation fails closed. There is no direct-host-process fallback.
