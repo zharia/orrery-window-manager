@@ -104,6 +104,19 @@ Budgets account for CPU/GPU memory, decoded assets, scene-node counts and concur
 
 Renderer adapters MUST deterministically dispose geometries, materials, textures, render targets and other owned resources. Removing a node from a Three.js scene does not itself release every referenced resource. Shared resources need explicit ownership/reference counting. Device/context loss and renderer teardown are tested lifecycle events.
 
+## 9.1 Presentation-node lifecycle and ownership
+
+Presentation-node lifecycle MUST distinguish reversible detachment from final destruction:
+
+- **Attach/detach:** changes parentage or membership in a published/prepared scene. Detachment alone does not imply destruction; a node may be reparented or retained for reuse.
+- **Destroy:** terminal, idempotent transition. It unregisters the node from indexes, releases node-owned CPU resources and subscriptions, invalidates interaction/focus references and schedules release of node-owned backend resources.
+- **Recursive destroy:** explicit operation for owners that own an entire subtree. Parent destruction MUST NOT silently destroy independently owned/shared children.
+- **Retirement:** backend resources referenced by submitted GPU work remain alive until the relevant completion/fence/lifetime condition is satisfied.
+
+Each resource has one declared owner or an explicit shared-ownership/reference-count policy. Disposal is deterministic and idempotent; shared assets are released only when their final owner/reference is gone. Reparenting must not trigger final cleanup. Renderer teardown, device/context loss, failed preparation, cancellation and partial construction all exercise the same ownership rules.
+
+These rules apply to ORRERY's renderer-neutral presentation objects and adapter-owned resources, without importing a third-party class hierarchy or lifecycle API.
+
 ## 10. Multi-view and coordinate frames
 
 Views may share canonical state but maintain independent snapshots, camera/navigation, LOD, viewport and budgets. Cross-view selection resolves through canonical identity, not shared scene-node pointers.
