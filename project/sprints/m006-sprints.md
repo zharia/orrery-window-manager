@@ -134,14 +134,14 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Gesture recognition is deterministic and testable independently of UI and execution
 - [ ] Gesture mapping resolves to stable semantic command IDs, never menu indices or renderer identity
 - [ ] Preview, cancellation and ambiguous recognition do not execute
-- [ ] Commit revalidates target Context, target instance affinity and capability
+- [ ] Commit revalidates target Context, target instance affinity and required native-operation support/policy
 - [ ] Selecting a different active Context does not alter any running ApplicationInstance affinity
 - [ ] Visible and learned modes preserve the same gesture mapping
 - [ ] Essential launcher operations are available through keyboard and accessible navigation
 - [ ] Common sectors remain stable across context changes; deliberate remapping is explicit
 - [ ] Profile collisions are detected and surfaced, not silently prioritised
 - [ ] Executor feedback distinguishes pending, success, partial success and failure
-- [ ] Unsupported native capabilities produce an explicit result, not false success
+- [ ] Unsupported native operations produce an explicit result, not false success
 - [ ] Input/focus state is cleaned up on cancellation, focus loss and teardown
 - [ ] Verification evidence is recorded in docs/testing/LAUNCHER_GESTURE_TESTS.md
 
