@@ -192,6 +192,7 @@ These are design influences, not dependencies or compatibility commitments.
 ## Related normative documents
 
 - [System Specification](SYSTEM_SPECIFICATION.md)
+- [Context and Execution Model](CONTEXT_EXECUTION_MODEL.md)
 - [Architecture and Separation of Duties](ARCHITECTURE.md)
 - [Contextual Interaction Engine](CONTEXTUAL_INTERACTION_ENGINE.md)
 - [Gesture-Driven Application Launcher](GESTURE_DRIVEN_LAUNCHER.md)
