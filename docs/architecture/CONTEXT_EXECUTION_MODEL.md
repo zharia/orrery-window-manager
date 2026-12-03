@@ -25,11 +25,13 @@ A Context is persistent as a definition and storage domain; its running containe
 
 ## 2. Relationship to Dev Containers
 
-The Dev Container model is a foundational architectural reference, not a passing analogy. ORRERY MUST adopt its central design ideas: declarative environment description, reproducible setup, workspace and filesystem configuration, environment variables, user identity, lifecycle operations, features/provisioning, port forwarding and explicit host integration.
+The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context. An ORRERY Context is a superset of a Dev Container: standard fields retain their native semantics, while ORRERY adds persistent identity, lifecycle state, data policy, isolation enforcement and desktop integration.
 
-ORRERY is not required to implement every Dev Container specification feature or claim full specification compatibility. Docker and OCI are not mandatory domain dependencies. The selected Linux container runtime is an implementation decision behind an ORRERY-owned adapter. A compatible runtime MAY be used where it meets ORRERY's requirements.
+ORRERY MUST NOT translate standard Dev Container fields into a competing native Environment schema. It SHOULD use the upstream Dev Container CLI and ecosystem for standard configuration, image/build, Features and lifecycle behaviour. Implementation may be staged against an explicit compatibility matrix, but the base specification itself is not optional or merely inspirational.
 
-See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) for the normative mapping and compatibility boundary.
+ORRERY-specific configuration is additive, namespaced and versioned, using the specification's `customizations` mechanism where appropriate. Runtime and host policy may reject unsupported or unsafe requests, but must report them clearly and must not silently change standard semantics or weaken isolation.
+
+See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) for the normative extension and runtime boundary.
 
 ## 3. Core ontology
 
@@ -37,11 +39,13 @@ See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) for the normativ
 
 A persistent execution-environment identity and lifecycle owner. A Context has one active container execution domain at a time. Rebuild/recreate operations may replace the container instance while preserving Context identity and explicitly designated persistent data.
 
-### Environment
+### Context configuration
 
-A reusable, versioned declarative configuration profile used to construct a Context's container environment. It is broader than a dotenv file: it can describe the base image/root filesystem, workspace mounts, user, environment variables, secrets references, features/provisioning, lifecycle operations, resource policy and requested host integrations. Runtime-resolved configuration is immutable for a particular container creation/rebuild.
+The Context's base development-environment configuration is a standard `devcontainer.json`, whose fields and semantics are defined by the Dev Container specification. ORRERY-specific extensions supplement that file in a documented namespace; they do not redefine standard fields.
 
-Initially support one Environment profile reference per Context. Do not infer that this restriction reduces the Environment schema to variables alone.
+A Context may reference a particular configuration revision or source location. The resolved execution plan is immutable for a particular create/rebuild operation and combines the standard Dev Container configuration with validated ORRERY policy and runtime facts.
+
+Initially support one base Dev Container configuration per Context. Do not create a parallel ORRERY Environment schema for image, workspace, mounts, users, variables, Features or lifecycle.
 
 ### Workspace
 
