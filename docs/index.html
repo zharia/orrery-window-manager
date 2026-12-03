@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#050914">
-  <meta name="description" content="ORRERY is a reimagining of the Linux desktop: spatial workspaces, persistent development contexts and isolated containerised execution.">
+  <meta name="description" content="ORRERY is rethinking the Linux desktop around projects, spatial workspaces and persistent, isolated execution environments.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="ORRERY — A desktop with its own orbit">
-  <meta property="og:description" content="A spatial Linux desktop built around the way projects, applications and working environments belong together.">
+  <meta property="og:description" content="A new desktop model: spatial workspaces for how you see work, isolated contexts for where it runs, and declarative environments for how it is built.">
   <meta property="og:image" content="https://zharia.github.io/orrery-window-manager/assets/branding/ORRERY_%20Cosmic%20Orbital%20Emblem.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -119,6 +119,23 @@
     .feature .index { color: var(--blue); font-size: .7rem; letter-spacing: .18em; }
     .feature h3 { margin: 35px 0 12px; font-size: 1.42rem; font-weight: 600; letter-spacing: -.035em; }
     .feature p { margin: 0; max-width: 300px; color: var(--muted); font-size: .94rem; }
+
+    .innovation-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+    .innovation-item { padding: 32px; min-height: 245px; background: linear-gradient(145deg, rgba(12, 29, 51, .96), rgba(5, 13, 26, .98)); }
+    .innovation-item .index { color: var(--cyan); font-size: .7rem; letter-spacing: .18em; }
+    .innovation-item h3, .importance-row h3 { margin: 24px 0 10px; font: 600 1.35rem "Manrope", sans-serif; letter-spacing: -.035em; }
+    .innovation-item p, .importance-row p { margin: 0; max-width: 660px; color: var(--muted); font-size: .94rem; }
+    .thesis { margin-top: 26px; padding: 35px 40px; border-left: 2px solid var(--cyan); background: rgba(15, 37, 63, .52); }
+    .thesis p { max-width: 880px; margin: 14px 0 0; font: 500 clamp(1.5rem, 3.2vw, 2.5rem)/1.3 "Manrope", sans-serif; letter-spacing: -.045em; }
+    .thesis em { color: #8fc5ff; font-style: normal; }
+    .importance-list { border-top: 1px solid var(--line); }
+    .importance-row { display: grid; grid-template-columns: 76px 1fr; gap: 20px; padding: 28px 0 32px; border-bottom: 1px solid var(--line); }
+    .importance-number { padding-top: 4px; color: var(--cyan); font: 600 1.1rem "Manrope", sans-serif; }
+    .importance-row h3 { margin: 0 0 8px; }
+    .future-panel { position: relative; overflow: hidden; padding: 54px; border: 1px solid rgba(121,182,255,.23); background: radial-gradient(ellipse at 90% 0%, rgba(35,104,168,.25), transparent 42%), linear-gradient(125deg, rgba(12,31,54,.96), rgba(5,13,26,.96)); }
+    .future-panel h2 { max-width: 850px; margin: 17px 0; font: 600 clamp(2.3rem, 4.8vw, 4.1rem)/1.08 "Manrope", sans-serif; letter-spacing: -.06em; }
+    .future-panel p { max-width: 780px; margin: 0; color: var(--muted); font-size: 1.04rem; }
+
     .architecture {
       display: grid; grid-template-columns: .85fr 1.15fr; gap: 86px;
       border-top: 1px solid var(--line); padding-top: 72px;
@@ -146,6 +163,8 @@
       .hero-art { min-height: 390px; margin-top: -5px; }
       .hero-art img { max-width: 470px; }
       .features { grid-template-columns: 1fr; }
+      .innovation-grid { grid-template-columns: 1fr; }
+      .future-panel { padding: 32px; }
       .feature { min-height: 220px; }
       .architecture { grid-template-columns: 1fr; gap: 22px; }
       .status-panel { align-items: flex-start; flex-direction: column; }
@@ -162,6 +181,8 @@
       section { padding: 78px 0; }
       .status { padding-bottom: 78px; }
       .status-panel { padding: 27px; }
+      .thesis { padding: 27px; }
+      .importance-row { grid-template-columns: 42px 1fr; gap: 12px; }
       .foot { align-items: flex-start; flex-direction: column; }
       .signal .wrap { gap: 12px 22px; }
     }
@@ -177,6 +198,8 @@
       <a class="wordmark" href="#top" aria-label="ORRERY home">ORR<span>E</span>RY</a>
       <div class="navlinks">
         <a href="#concept">The concept</a>
+        <a href="#innovation">What is different</a>
+        <a href="#importance">Why it matters</a>
         <a href="#architecture">Architecture</a>
         <a href="https://github.com/zharia/orrery-window-manager">Repository ↗</a>
       </div>
@@ -188,7 +211,7 @@
       <div>
         <div class="eyebrow">A different way to inhabit the desktop</div>
         <h1>Your work.<br><span>In its own orbit.</span></h1>
-        <p class="intro">A new perspective on the Linux desktop. ORRERY brings spatial workspaces and persistent, isolated development environments into one coherent system — giving projects room to breathe, without losing the relationships between them.</p>
+        <p class="intro">The desktop has barely changed its fundamental organising metaphor: applications open windows, and people must impose the structure around them. ORRERY starts from a different premise. Work is organised around projects, tools, environments and persistent activity. The desktop should understand those relationships — not force people to reconstruct them every morning.</p>
         <div class="actions">
           <a class="button primary" href="https://github.com/zharia/orrery-window-manager">Explore ORRERY on GitHub <span aria-hidden="true">↗</span></a>
           <a class="button secondary" href="#concept">Discover the idea</a>
@@ -212,7 +235,7 @@
       <div class="section-head">
         <div class="kicker">The desktop, reconsidered</div>
         <h2>Not another pile of windows.</h2>
-        <p>Modern work is a constellation of projects, tools and working environments. ORRERY is being designed around that reality: separating where work appears from where it executes, while making both dimensions deliberate and navigable.</p>
+        <p>Modern work is a constellation of projects, tools, data and working environments. Yet the desktop remains largely application-centric: windows are arranged by hand, project boundaries are informal, and execution environments are assembled elsewhere. ORRERY is being designed around the structure of work itself — separating where work appears from where it executes, while making both dimensions deliberate, persistent and navigable.</p>
       </div>
       <div class="features">
         <article class="feature">
@@ -230,6 +253,94 @@
           <h3>Configuration that travels</h3>
           <p>Reusable Environment profiles describe how a Context is constructed and configured, making working environments reproducible without confusing configuration with execution.</p>
         </article>
+      </div>
+    </section>
+
+
+    <section id="innovation" class="wrap">
+      <div class="section-head">
+        <div class="kicker">The innovation is in the relationship</div>
+        <h2>Three dimensions.<br>One coherent desktop.</h2>
+        <p>ORRERY does not claim to have invented spatial window management, containers or declarative development environments. Its proposition is to bring these capabilities together under a consistent model, with explicit boundaries and responsibilities.</p>
+      </div>
+      <div class="innovation-grid">
+        <article class="innovation-item">
+          <div class="index">01 / DECOUPLE</div>
+          <h3>Stop confusing space with state</h3>
+          <p>A Workspace is not a project container. A Context is not a visual desktop. Moving between Workspaces should not move processes, rewrite configuration or change execution identity. Presentation and execution evolve independently.</p>
+        </article>
+        <article class="innovation-item">
+          <div class="index">02 / PERSIST</div>
+          <h3>Make working contexts first-class</h3>
+          <p>A Context has an identity, lifecycle, execution boundary and persistent data. It is more than a terminal session or a collection of host processes. Applications launched into it share a managed execution domain.</p>
+        </article>
+        <article class="innovation-item">
+          <div class="index">03 / REPRODUCE</div>
+          <h3>Describe environments, don't improvise them</h3>
+          <p>Environment profiles declaratively describe how a Context is constructed. Versioned configuration makes rebuilds and deliberate change possible, rather than relying on undocumented machine state and personal setup scripts.</p>
+        </article>
+        <article class="innovation-item">
+          <div class="index">04 / MEDIATE</div>
+          <h3>Make host integration intentional</h3>
+          <p>Isolation is useful only if the desktop remains usable. ORRERY's architecture treats access to display, audio, clipboard, devices, files and other host services as integrations that must be explicitly mediated and tested.</p>
+        </article>
+      </div>
+      <div class="thesis">
+        <span class="kicker">The central idea</span>
+        <p>A workspace is where work is <em>seen</em>. A Context is where work is <em>done</em>. An Environment describes how that place of execution is <em>made</em>.</p>
+      </div>
+    </section>
+
+    <section id="importance" class="wrap">
+      <div class="section-head">
+        <div class="kicker">Why this matters</div>
+        <h2>The desktop is infrastructure for human thought and work.</h2>
+        <p>Our computers have become the workshops, laboratories, studios and offices in which an extraordinary amount of modern civilisation is built. Their organising model deserves more ambition than a stack of application windows.</p>
+      </div>
+      <div class="importance-list">
+        <article class="importance-row">
+          <div class="importance-number">01</div>
+          <div>
+            <h3>Less cognitive overhead</h3>
+            <p>People should spend their attention solving the problem, not continually reconstructing the state of their workspace. Persistent spatial arrangements and meaningful Contexts can make returning to complex work more direct and legible.</p>
+          </div>
+        </article>
+        <article class="importance-row">
+          <div class="importance-number">02</div>
+          <div>
+            <h3>Safer boundaries for everyday work</h3>
+            <p>Different projects often require different dependencies, credentials, tools and trust assumptions. Context-owned container environments provide a foundation for separating those concerns, with host access mediated rather than granted indiscriminately. Containers are not virtual machines, and the security value depends on correctly implemented and tested isolation.</p>
+          </div>
+        </article>
+        <article class="importance-row">
+          <div class="importance-number">03</div>
+          <div>
+            <h3>Reproducibility beyond the command line</h3>
+            <p>Declarative environments can reduce the distance between a documented project setup and the environment in which it actually runs. This matters to teams, open-source maintainers, educators, researchers and anyone who must revisit or reproduce complex work.</p>
+          </div>
+        </article>
+        <article class="importance-row">
+          <div class="importance-number">04</div>
+          <div>
+            <h3>A more capable open desktop</h3>
+            <p>Linux makes it possible to rethink the desktop from the compositor upward. An open architecture can be inspected, challenged, extended and adapted — without making a proprietary cloud service the authority over a person's working environment.</p>
+          </div>
+        </article>
+        <article class="importance-row">
+          <div class="importance-number">05</div>
+          <div>
+            <h3>A foundation for increasingly complex work</h3>
+            <p>As software development, scientific computing, creative production and AI-assisted workflows become more interconnected, people need to coordinate more tools and more execution environments. ORRERY explores a desktop model intended to make that complexity manageable rather than merely hiding it.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="wrap">
+      <div class="future-panel">
+        <div class="kicker">A larger ambition</div>
+        <h2>Not just a better way to manage windows. A better substrate for work.</h2>
+        <p>We see the desktop as an active environment: one that gives people a clear spatial view of their activity, provides dependable boundaries for execution, and makes working environments understandable and repeatable. ORRERY is an exploration of what personal computing can become when the desktop is designed around the work people actually do.</p>
       </div>
     </section>
 
