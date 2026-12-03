@@ -46,9 +46,11 @@ A supervisor, systemd scope or cgroup alone does not prove isolation. Do not wri
 - Required integration failure fails the operation; optional integration follows an explicit degraded policy.
 - Tests inspect actual process namespaces/root filesystem after launch and confirm no host fallback.
 
-## Dev Container-informed configuration
+## Dev Container configuration and conformance
 
-Test Environment schema validation, version migration, deterministic resolution, build inputs, workspace folder, mounts, user mapping, environment variables, secret references, features/provisioning, lifecycle hooks, ports and unsupported-field handling. Verify provenance and reproducibility inputs.
+Test standard `devcontainer.json` parsing and semantics using the upstream Dev Container CLI/ecosystem wherever possible. Cover schema/version handling, image/build, workspace folder, mounts, user mapping, container/remote environment, Features, lifecycle hooks, ports, metadata and rebuild behaviour. Test ORRERY extensions separately for namespace/version validation and ensure they do not shadow standard fields.
+
+Verify provenance and reproducibility inputs. Unsupported or policy-denied required fields must be surfaced and rejected; test that they are not silently dropped or reinterpreted. Maintain an explicit supported-feature/conformance matrix for staged implementation.
 
 Test lifecycle operation timeout, cancellation, idempotence/retry and required/optional failure policy. Feature sources and versions require supply-chain validation. Secrets must not appear in logs, diagnostics or ordinary configuration snapshots.
 
