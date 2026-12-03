@@ -1,45 +1,56 @@
 # M008 — Contextual and Semantic Architecture
 
 - Status: Planned
-- Objective: Deliver semantic graph foundations and the settled Context/Environment/Workspace model.
+- Objective: Deliver semantic graph foundations and the normative Context/Environment/Workspace model, including Context-owned container execution.
 - Dependencies: M003, M005.
 
 ## Scope
+
 - Typed semantic relationships, provenance and confidence.
 - Analytical section/restriction/compatibility operations where formally defined.
-- Persistent Context definitions and shared Context execution/lifecycle contract.
-- Context Supervisor and process-population orchestration.
+- Persistent Context definitions and Context-owned container execution environments.
+- Container runtime adapter and Context lifecycle orchestration.
+- Declarative Environment profiles informed by Dev Container architecture.
+- Explicit Context filesystem, mounts, persistent data and resource policy.
+- Required namespace/filesystem isolation and fail-closed host capability validation.
 - LaunchAttempt outcomes and confirmed ApplicationInstance-to-Context affinity.
-- Environment profiles and resolved configuration snapshots.
 - Workspace/Context independence and one-Workspace-per-window presentation.
-- Linux-native process supervision and ordinary desktop integration.
+- Explicitly mediated desktop integration.
 
 ## Explicit exclusions
-- Contexts as security sandboxes or hostile-code isolation.
-- Per-Context Linux namespaces in the initial implementation.
+
+- Virtual-machine equivalence or protection against kernel compromise.
+- Mandatory Docker/OCI dependency.
+- Full Dev Container specification compatibility unless separately approved.
 - General Resource ontology/provider/reconciliation.
 - Application capability declarations, registry, grants or negotiation.
-- Host Capability Broker.
+- Generic Host Capability Broker.
 - Universal application launch compatibility framework.
-- Per-application execution domains inside a Context.
-- Docker/OCI dependency.
-- Lifecycle hooks and reusable provisioning features in initial scope.
+- Per-application containers inside a Context.
+- Automatic process migration between Contexts.
+- Simultaneous multi-Workspace window cloning.
+- Unrestricted host filesystem/session/device exposure.
 
 ## Acceptance criteria
+
 - [ ] Shared identity and typed relationships are stable.
 - [ ] Explicit/inferred edges remain distinct.
 - [ ] Restriction and compatibility operations are deterministic and accurately defined.
+- [ ] Every Context owns a containerised execution environment.
+- [ ] Different Contexts have distinct container execution domains by default.
+- [ ] Required filesystem and namespace isolation is enforced and tested.
+- [ ] Missing required runtime/isolation capabilities fail closed; no host-process fallback.
+- [ ] Context container lifecycle is deterministic and reconciled.
+- [ ] Container recreation preserves Context identity and explicitly persistent data.
+- [ ] Environment schema captures the approved Dev Container-inspired declarative subset.
+- [ ] Unsupported Environment fields are rejected or reported, never silently ignored.
 - [ ] Every confirmed ApplicationInstance has exactly one immutable Context association.
-- [ ] Applications launched into one Context descend from its supervisor and share its process population.
-- [ ] Different Contexts have distinct supervisors and cgroups.
-- [ ] cgroups are not represented as security isolation.
-- [ ] Workspace switching does not alter Context membership or process lifecycle.
+- [ ] ApplicationInstance creation requires verified process membership inside the target container.
+- [ ] Workspace switching does not alter Context membership or process/container lifecycle.
 - [ ] Every managed top-level window has exactly one Workspace assignment.
-- [ ] Environment configuration resolves to versioned snapshots.
-- [ ] Running processes are not silently reconfigured by Environment edits.
-- [ ] Delegated/unattributed launch requests do not create false ApplicationInstances.
-- [ ] Host execution and desktop-integration assumptions are documented and tested.
+- [ ] Host integrations are explicit, mediated and tested on supported hosts.
+- [ ] Secrets are not exposed in ordinary configuration, logs or diagnostics.
 - [ ] Mathematical claims match implemented definitions.
 - [ ] Dropped Resource/capability/broker concepts do not re-enter under new terminology.
 
-See [Context Execution Model](../../docs/architecture/CONTEXT_EXECUTION_MODEL.md), [Context Integration Model](../../docs/architecture/CONTEXT_INTEGRATION_MODEL.md) and [Architecture Closure](../../docs/architecture/ARCHITECTURE_CLOSURE.md).
+See [Context Execution Model](../../docs/architecture/CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](../../docs/architecture/DEV_CONTAINER_ARCHITECTURE.md), [Context Integration Model](../../docs/architecture/CONTEXT_INTEGRATION_MODEL.md) and [Architecture Closure](../../docs/architecture/ARCHITECTURE_CLOSURE.md).
