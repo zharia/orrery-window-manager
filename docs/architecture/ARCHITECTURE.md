@@ -1,5 +1,9 @@
 # Architecture and Separation of Duties
 
+## Governing design principles
+
+[Design Principles](DESIGN_PRINCIPLES.md) is the normative guide for ontology and cross-system consistency. The primary domain concepts are Context (relevance), Environment (functional composition) and Workspace (spatial arrangement/interaction). Entity and typed-relationship primitives support them. Information-space families are analytical views, not additional primary desktop containers. Applications remain autonomous functionality providers.
+
 ## Execution domains
 
 1. Rust/Smithay native Wayland compositor.
@@ -19,7 +23,7 @@ Compositor receives resolved commands (focus surface, move window, set output) a
 
 ## Node.js runtime owns information semantics
 
-Owns stable ORRERY identity/lifecycle, ontology and validation, information-space registry, relationships/provenance/confidence, context operations, transformations, geometry/layout policy, semantic graph traversal, optional embedding adapters, high-level navigation/focus intent, native-handle reconciliation, sessions/bookmarks, persistence coordination, configuration validation and protocol orchestration.
+Owns stable ORRERY entity identity/lifecycle, typed relationships and provenance, Context/Environment/Workspace domain semantics, analytical view and transformation registries, geometry/layout policy, navigation intent, native-handle reconciliation, sessions/bookmarks, persistence coordination, configuration validation and protocol orchestration. Information-space families are typed analytical models over entities and relationships, not competing primary containers.
 
 Node MUST NOT own Wayland protocol implementation, DRM/KMS, libinput, surface buffer lifecycle, frame scheduling or input dispatch. It is authoritative domain-state owner while running; database is durable storage. On restart it reconstructs consistent state and reconciles compositor facts.
 
@@ -53,11 +57,13 @@ The radial/marking menu is optional and temporary. It is not the ontology, infor
 
 Initial candidate: embedded SurrealDB/SurrealKV. Only Node opens it. Domain packages use repository ports, not vendor SDK types. Validate packaging, recovery, graph/vector semantics, memory and query/write performance. Database is not live geometry, scene cache or compositor state store. Transient scene pages/GPU resources are rebuildable.
 
-## IPC
+## Messaging and IPC
 
-Compositor ↔ Node: versioned typed Unix-domain-socket commands/events/acks/errors/snapshots, correlation IDs, monotonic sequence, bounded queues, backpressure, reconnect, capability negotiation, reconciliation and idempotency where appropriate.
+Hyrx is the preferred typed messaging substrate between runtime logical subsystems. Use its in-process broker for local composition where practical; use HyrxMQ for brokered or external integration only when the requirement justifies that boundary. Messaging transports commands, events and acknowledgements; it is not canonical state or authority. Node validates semantic mutations and owns domain state.
 
-UI ↔ Node: separately versioned client protocol. It carries typed view requests, prepared scene snapshots/deltas, selection mappings, commands and acknowledgements. Never expose database queries or internal object graphs as UI protocol. Snapshot revisions and request generations support stale-result rejection.
+Compositor ↔ Node remains a bounded, versioned native protocol over a Unix-domain socket, isolated behind an adapter. A Hyrx bridge may connect it to runtime messaging, but the compositor must not depend on the broker and must remain operational when Node/Hyrx is unavailable. The protocol uses typed commands/events/acks/errors/snapshots, correlation IDs, monotonic sequence, bounded queues, backpressure, reconnect, capability negotiation, reconciliation and idempotency where appropriate.
+
+UI ↔ Node uses a separately versioned client protocol. It carries typed view requests, prepared scene snapshots/deltas, selection mappings, commands and acknowledgements. Never expose database queries or internal object graphs as UI protocol. Snapshot revisions and request generations support stale-result rejection. Prefer snapshot-plus-event recovery to polling; do not imply global ordering or cross-system atomicity unless guaranteed.
 
 ## Outputs and coordinate frames
 
@@ -68,6 +74,12 @@ Information-space/world coordinates are independent of output physical pixels. D
 Configuration is divided into system settings, user preferences, environment configuration, session state and ephemeral UI state. Schemas are versioned; candidate snapshots are validated before atomic activation; invalid reload retains the last known-good snapshot.
 
 Extension/provider boundaries are designed but the public plugin runtime is deferred. Third-party code is not implicitly trusted. Extensions receive versioned contracts and explicitly granted capabilities; they never open the database or bypass ontology/provenance governance.
+
+## Spatial and interaction invariants
+
+Spatial layout is a presentation/workspace concern, not ontology. Preserve focused content against unrelated window changes where practical; new resources must not gratuitously rearrange established placements. Navigation changes viewpoint; movement changes persistent placement. Overview is an active navigation/manipulation mode. Animations never delay semantic state changes and are interruptible by newer intent. Scrollable tiling is an available layout technique, not a universal workspace rule.
+
+All input modalities resolve to stable typed command identities through the Contextual Interaction Engine. Preview does not mutate; commit revalidates context, target and capability; success requires authoritative acknowledgement. Marking menus are transient and optional.
 
 ## Failure behaviour
 
