@@ -143,4 +143,4 @@ Test recogniser and mapper separately from UI rendering and execution.
 7. Add additional adapters incrementally; preserve semantic contract.
 8. Evaluate composite application/context/placement requests against actual compositor capabilities.
 
-The launcher is a Strategic Interface feature using the CIE. It does not own canonical application identity, Context/Environment/Workspace ontology, persistent spatial layout or native execution authority.
+The launcher is a Strategic Interface feature using the CIE. See [ORRERY Design Principles](DESIGN_PRINCIPLES.md) for the normative Context/Environment/Workspace distinctions and provider model. It does not own canonical application identity, Context/Environment/Workspace ontology, persistent spatial layout or native execution authority.
