@@ -34,31 +34,37 @@ Visual proximity, scene hierarchy, window stacking and common membership MUST NO
 
 ### 2.2 Context
 
-A **Context** expresses the circumstances under which entities, attributes and relationships are relevant. It may include purpose, task, user intent, constraints, temporal validity and selected scope.
+A **Context** is a persistent, user-defined logical grouping of application instances, resources, services and capabilities, together with the policy governing their availability and execution. Examples include Hyrx Development and BluePages Development.
 
-A context is not a screen, window, directory, workspace or container. Contexts may overlap; a shared entity retains one identity across them. Context changes alter relevance and available operations, not the identity of resources.
+A Context is not a screen, window, Workspace, Environment, directory or single Linux namespace. It is non-spatial. Its filesystem view is a principal manifestation of its resource boundary, while its canonical identity and policy remain independent of paths, process IDs and kernel handles.
+
+Each **ApplicationInstance** belongs to exactly one Context for its entire lifetime. It is launched into that Context's execution domain and cannot switch Contexts while running. Changing the active Context changes the default destination for subsequent launches; it does not migrate, reconfigure or terminate existing processes.
+
+A Context may be represented in multiple Workspaces. Its applications may be presented alongside applications from other Contexts without merging their execution boundaries.
 
 ### 2.3 Environment
 
-An **Environment** is a composed working arrangement for an activity. It brings together applications, resources, services and capabilities under one or more contexts.
+An **Environment** is a functional composition for an activity. It brings together application instances, resources, services and capabilities that cooperate to accomplish a task. An Environment may compose members from one or more Contexts and may be represented in one or more Workspaces.
 
-An environment describes what is available and how its functional parts cooperate. Applications remain autonomous functionality providers; ORRERY discovers, invokes and coordinates them through explicit contracts rather than absorbing their internal functionality.
+An Environment describes functional cooperation, not process ownership or execution isolation. It MUST NOT override Context policy or grant ambient access across Context boundaries. Cross-Context cooperation requires explicit shared resources, mediated APIs or declared transfer operations.
 
-An environment is not merely a visual group of windows, nor is it a synonym for context or workspace.
+An Environment is not merely a visual group of windows, nor is it a synonym for Context or Workspace.
 
 ### 2.4 Workspace
 
-A **Workspace** is a spatial arrangement and interaction surface through which resources and environments are presented and manipulated. It owns spatial organisation, anchors, layout constraints, viewport/navigation state and relevant session continuity.
+A **Workspace** is a spatial arrangement and interaction surface through which application instances, resources and Environments are presented and manipulated. It owns spatial organisation, anchors, layout constraints, viewport/navigation state and relevant session continuity.
 
-A workspace is not the semantic meaning of its contents. Moving, zooming, scrolling, hiding or rearranging a representation MUST NOT silently change the underlying entity, context or relationship.
+A Workspace may present application instances from multiple Contexts. A Context's application instances may be represented across multiple Workspaces. Workspace membership is a presentation association and MUST NOT change Context affinity, filesystem visibility or execution policy.
+
+A Workspace is not the semantic meaning or execution boundary of its contents. Moving, zooming, scrolling, hiding or rearranging a representation MUST NOT silently change the underlying entity, Context or relationship.
 
 ### 2.5 The distinctions are invariant
 
-- Context answers: **under what circumstances is this relevant?**
-- Environment answers: **what functional arrangement supports this activity?**
-- Workspace answers: **where and how is it spatially arranged and interacted with?**
+- Context answers: **which logical execution and resource domain does this application instance belong to?**
+- Environment answers: **what functional arrangement supports this activity, possibly across Contexts?**
+- Workspace answers: **where and how are those resources and application instances spatially arranged and interacted with?**
 
-A user may work in one context across several workspaces; one workspace may present resources relevant to multiple contexts; an environment may be represented in more than one workspace. Do not force these concepts into a single parent-child lifecycle.
+A Workspace may present several Contexts; a Context may appear across several Workspaces; an Environment may compose resources and application instances from several Contexts and be represented in several Workspaces. These are typed associations, not a forced parent-child lifecycle.
 
 ## 3. Applications are autonomous providers
 
@@ -112,13 +118,17 @@ All interaction modalities MUST resolve to the same stable command identities an
 
 The Contextual Interaction Engine is a logical subsystem. Do not create separate processes or duplicate command registries for each modality.
 
-## 7. Resource identity and namespace-like views
+## 7. Context execution and resource namespaces
 
-Plan 9 contributes a useful principle: resources should have stable identities and be composed into views appropriate to a context. ORRERY may expose different contextual namespaces or resource views over the same underlying entities.
+A Context is a canonical policy-defined resource and execution domain. The Linux filesystem view is a major enforcement surface: the same stable resource may be exposed through different Context-specific paths and rights without duplicating its identity.
 
-Such views are projections and addressing policies, not copied resources or new canonical identities. Resolution must be explicit, scoped and auditable. A resource can appear through more than one view without becoming multiple resources.
+The Context Execution Manager compiles Context policy into established Linux facilities. Mount namespaces and controlled mounts construct filesystem views; Landlock adds restrictions; user/PID/network namespaces, capabilities and seccomp provide other isolation controls; cgroups v2 govern resource budgets; systemd user scopes/services may support lifecycle management. These mechanisms have distinct responsibilities. chroot alone is not a security boundary, and cgroups are not access control.
 
-Adopt composability and consistent resource addressing where they reduce integration friction. Do not adopt 9P, plan9port, v9fs, diod or a Plan 9 compatibility layer as part of this architecture. No new protocol is justified merely by the analogy.
+A Context is not synonymous with a kernel namespace, container, cgroup or directory. Compatible processes may share an execution domain where policy and lifecycle permit; incompatible policies must remain isolated. Prefer rootless operation and narrow privileged helpers. Host capability probing and explicit degraded/denied outcomes are required.
+
+Resources retain stable identity across Context-specific views. Explicit sharing may expose one resource to multiple Contexts with different rights; it does not merge those Contexts. GUI sockets, D-Bus, portals, PipeWire, GPU devices, notifications and file selection are security-sensitive integration boundaries and must not be exposed indiscriminately.
+
+See [Context and Execution Model](CONTEXT_EXECUTION_MODEL.md) for normative process affinity, cardinalities, launch lifecycle, Linux mechanisms, cross-Context composition and verification requirements.
 
 ## 8. Messaging and authority
 
