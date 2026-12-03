@@ -7,12 +7,12 @@
 | M003 | Information Space and Ontology | Canonical entities, spaces, relationships and presentation/domain boundary | Planned |
 | M004 | Spatial Environment and Navigation | Persistent spatial model/navigation, coordinate frames and scene layout contracts | Planned |
 | M005 | Transformation Engine | Typed composable transformations | Planned |
-| M006 | Strategic Interface | Navigable strategic portal with revisioned scene snapshots, LOD, visibility and evaluated Three.js spatial-renderer prototype | Planned |
-| M007 | Geometric Engine | Euclidean/hyperbolic/conformal foundations | Planned |
-| M008 | Contextual and Semantic Architecture | Persistent Context execution/resource model, application affinity, semantic graph and analytical section operations | Planned |
+| M006 | Strategic Interface | Navigable strategic portal with revisioned scene snapshots, LOD, visibility and evaluated spatial-renderer prototype | Planned |
+| M007 | Geometric Engine | Euclidean/hyperbolic/conformal foundations where justified | Planned |
+| M008 | Contextual and Semantic Architecture | Semantic graph, shared Context execution domains, Environment configuration and Workspace independence | Planned |
 | M009 | Multidimensional Representation | Perspective transitions/interpolation | Planned |
 | M010 | Temporal Information | Historical/current/projected views | Planned |
 | M011 | Persistence and Recovery | Durable state and deterministic recovery | Planned |
-| M012 | Production Hardening | Reliability, performance, paging/resource budgets, Linux Context isolation enforcement, packaging and security validation | Planned |
+| M012 | Production Hardening | Reliability, performance, Context isolation enforcement, packaging and security validation | Planned |
 
-A milestone completes only when acceptance criteria pass, evidence is linked, defects triaged and tracking updated. Code written is not an outcome demonstrated. Presentation scene data and GPU resources are derived/rebuildable; durable user intent remains runtime-owned. Three.js production adoption remains a decision gate, not an assumed outcome of M006.
+A milestone completes only when acceptance criteria pass, evidence is linked, defects triaged and tracking updated. Presentation scene data and GPU resources are derived/rebuildable. Three.js production adoption remains a decision gate.
