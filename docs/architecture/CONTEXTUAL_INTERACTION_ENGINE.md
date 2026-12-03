@@ -16,7 +16,7 @@ The CIE belongs to the Strategic Interface interaction boundary. It resolves use
 - **Input adapters:** pointer, keyboard, touch, gamepad and compositor-originated events. Adapters normalise device events into interaction intents; they do not decide semantic meaning.
 - **Interaction state machine:** owns arming, preview, commit, cancellation and completion lifecycle.
 - **Gesture recogniser:** interprets directional strokes, thresholds, pauses, chords and drag sequences using explicit configurable rules.
-- **Context resolver:** gathers selected entity/representation, active information space, current view, applicable context and available capabilities from runtime/UI state.
+- **Context resolver:** gathers selected entity/representation, applicable Context, active Environment, Workspace, analytical view and available capabilities from runtime/UI state. These concepts remain distinct; a view or focused surface does not define Context or Environment.
 - **Command registry:** exposes typed commands with schemas, applicability predicates, capability requirements, risk classification and execution policy.
 - **Command surfaces:** radial/marking menu, contextual palette, keyboard-accessible list and other transient presentations of the same command identities.
 - **Feedback coordinator:** communicates preview, selection, pending execution, acknowledgement, failure, cancellation and unavailable actions.
@@ -36,7 +36,7 @@ Normative lifecycle:
 7. **Cancelled** — interaction is abandoned without committing.
 8. Return to **Idle** after feedback and cleanup.
 
-Transitions must be explicit and testable. A pointer leaving a target, escape, focus loss, output/workspace change, superseding invocation, timeout or capability revocation may cancel according to policy. The initiating context and selected target are snapshotted; if they become stale before commit, revalidate or reject rather than silently retarget.
+Transitions must be explicit and testable. A pointer leaving a target, escape, focus loss, output/Workspace change, superseding invocation, timeout or capability revocation may cancel according to policy. The initiating context and selected target are snapshotted; if they become stale before commit, revalidate or reject rather than silently retarget.
 
 Preview is not execution. A command requiring confirmation must not execute merely because the pointer passes over it. Commands that can destroy, overwrite, disclose, or materially rearrange information require an appropriate confirmation or reversible/undo path.
 
@@ -61,7 +61,7 @@ The runtime validates semantic commands and owns domain mutation. The compositor
 
 ## 5. Context and capability resolution
 
-Command availability is a function of the current target, active context, view, runtime state and granted capabilities. The menu may filter or disable commands, but it must explain unavailability when useful and must not treat absence from the current surface as absence from the domain.
+Command availability is a function of the current target, Context, Environment, Workspace, analytical view, runtime state and granted capabilities. Context determines relevance; Environment describes the functional arrangement; Workspace describes spatial presentation. The menu may filter or disable commands, but it must explain unavailability when useful and must not treat absence from the current surface as absence from the domain.
 
 Capabilities are explicit and queryable. Examples include focus/move native window, query active window, invoke global shortcut, inspect application metadata and perform input injection. The compositor reports actual support; the runtime and UI do not assume universal Wayland authority or infer permissions from desktop environment names.
 
@@ -83,7 +83,7 @@ Transient command surfaces must define:
 - focus capture and restoration;
 - activation/deactivation and stacking behaviour;
 - multi-output and scale handling;
-- workspace/context change handling;
+- Workspace, Environment and Context change handling;
 - cancellation and superseding invocation;
 - interaction with operational window focus and spatial memory;
 - reduced-motion and accessibility behaviour.
