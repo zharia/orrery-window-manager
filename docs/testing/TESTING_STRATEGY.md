@@ -32,9 +32,22 @@ Repository contract suite independent of vendor; transaction/revision tests; cra
 
 Component/interaction tests; accessibility; visual regression; rendering/performance at increasing entity counts; browser/WebGPU host matrix. Verify rendering uses prepared state and expensive projection/layout work is outside render callbacks. Test reduced-motion mode for equivalent navigational information.
 
-## Domain and spatial coherence
+## Domain, Context execution and spatial coherence
 
-Verify the core ontology distinctions: Context expresses relevance; Environment expresses functional composition; Workspace expresses spatial arrangement and interaction. Test that these concepts can vary independently without forced lifecycle transitions. Applications remain autonomous providers. Analytical information models and visual representations do not become new canonical containers.
+Verify the core ontology distinctions: Context is a persistent logical execution/resource grouping; Environment is functional composition; Workspace is spatial arrangement and interaction. Test that these concepts vary independently without forced lifecycle transitions. A Workspace may present application instances from multiple Contexts; a Context may be represented across multiple Workspaces; an Environment may compose resources from multiple Contexts without merging their execution domains. Applications remain autonomous providers. Analytical information models and visual representations do not become new canonical containers.
+
+Context execution tests MUST cover the normative requirements in [Context and Execution Model](../architecture/CONTEXT_EXECUTION_MODEL.md), including:
+- ApplicationInstance receives exactly one Context at launch and retains immutable affinity until termination.
+- Switching active Context changes the target for new launches only; existing processes, descendants and permissions do not migrate.
+- The same application provider can have separate instances in distinct Contexts, with distinct filesystem views and credentials.
+- Workspace presentation across Contexts and across multiple Workspaces does not duplicate processes or mutate Context affinity.
+- Explicit resource sharing grants only declared rights and does not expose unrelated Context resources.
+- Kernel-boundary tests verify mount namespace construction, Landlock restrictions, namespace/capability/seccomp policy and cgroups v2 resource limits independently.
+- cgroups are never accepted as evidence of access control; chroot alone is never accepted as evidence of isolation.
+- Unsupported host features, policy compilation errors and denied operations produce explicit outcomes and do not silently weaken required restrictions.
+- Child processes, D-Bus activation, single-instance forwarding, browser profiles and helper daemons cannot silently cross Context boundaries.
+- Context deactivation, Context shutdown, Workspace switching and application termination are distinct lifecycle operations.
+- GUI integration tests exercise Wayland, D-Bus, portals, PipeWire, GPU/render access, notifications and file selection under least-privilege policy where supported.
 
 Navigation changes viewpoint; explicit movement changes persistent Workspace placement. Unrelated window changes do not gratuitously displace focused content. Overview remains navigable at reduced detail. Animation never delays semantic state changes or command acknowledgement; newer intent supersedes older transitions.
 
@@ -60,7 +73,7 @@ Do not assert formal sheaf, fibre-bundle or metric properties until structures a
 
 ## Workloads
 
-100/500/1,000 windows; 10k/100k relationships; overlapping contexts; multiple projections; high-frequency focus/geometry; slow DB/IPC; multiple outputs with mixed scale/refresh. Renderer tests also use 500/2,000/10,000 presentation nodes, varying edge density, labels, transparency, instancing, multi-view and page churn. Report p50/p95/p99, hardware, driver, dataset, warm/cold state, output configuration, host/backend and method. Record CPU/GPU memory, draw calls, GPU timings where supported, selection latency, page-in/out and resource counts.
+100/500/1,000 windows; 10k/100k relationships; multiple overlapping Contexts and Workspaces; application instances shared across Workspace presentations; multiple projections; high-frequency focus/geometry; slow DB/IPC; multiple outputs with mixed scale/refresh. Include multiple instances of the same provider under distinct Context policies and realistic process trees. Renderer tests also use 500/2,000/10,000 presentation nodes, varying edge density, labels, transparency, instancing, multi-view and page churn. Report p50/p95/p99, hardware, driver, dataset, warm/cold state, output configuration, host/backend and method. Record CPU/GPU memory, draw calls, GPU timings where supported, selection latency, page-in/out and resource counts.
 
 Initial hypotheses: directional resolution <10 ms; common spatial lookup <5 ms; semantic lookup <10 ms; local IPC round trip <5 ms nominal; strategic view target 60 FPS on declared reference hardware. These are targets, not guarantees. Renderer targets must be validated against a declared reference machine/workload before becoming release gates.
 
