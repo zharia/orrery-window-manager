@@ -16,23 +16,25 @@ Non-goals: replacing all native applications; forcing all information into one g
 
 ## 3. Core ontology
 
-The primary domain concepts are **Context**, **Environment** and **Workspace**. Their definitions are normative and deliberately distinct.
+The primary domain concepts are **Context**, **Environment** and **Workspace**. Their definitions and associations are normative.
 
-- **Context:** the circumstances under which entities, attributes and relationships are relevant. It may express purpose, task, intent, constraints, temporal validity and scope. Context is not a screen, window, directory or container; contexts may overlap and shared entities retain one identity.
-- **Environment:** a composed working arrangement for an activity, bringing together applications, resources, services and capabilities under one or more contexts. It describes functional composition and cooperation, not merely a visual window group.
-- **Workspace:** a spatial arrangement and interaction surface. It owns spatial organisation, anchors, layout constraints and viewport/navigation state. It is not the semantic meaning of its contents.
+- **Context:** a persistent, user-defined logical grouping of application instances, resources, services and capabilities, with an execution and resource-access policy. It is non-spatial. Every ApplicationInstance belongs to exactly one Context for its lifetime.
+- **Environment:** a functional composition for an activity, bringing together application instances, resources, services and capabilities. It may compose resources from multiple Contexts, subject to each Context's policy.
+- **Workspace:** a spatial arrangement and interaction surface. It may present application instances from multiple Contexts; a Context may be represented across multiple Workspaces.
 
-The distinctions are invariant: Context answers what is relevant and under which circumstances; Environment answers what functional arrangement supports the activity; Workspace answers where and how the arrangement is spatially presented and manipulated. These concepts do not require a forced parent-child lifecycle.
+The cardinalities are deliberate: Context → ApplicationInstance is one-to-many; Workspace ↔ Context is many-to-many at the presentation level; Environment ↔ application instances/resources is many-to-many at the functional-composition level. These are typed associations, not a parent-child hierarchy. Workspace membership never changes Context membership or execution policy.
 
-**Entity and Relationship** are the generic identity substrate supporting the primary concepts. An Entity is a persistently identifiable resource, occurrence or functionality provider. A Relationship is an explicitly typed association, optionally directed and carrying provenance, confidence, context and validity. Visual proximity, window stacking or scene hierarchy MUST NOT imply semantic association.
+**Application** is an autonomous functionality provider. **ApplicationInstance** is a particular running invocation of that provider. One Application may have multiple simultaneous instances in different Contexts. An ApplicationInstance has immutable Context affinity from process creation to termination. It cannot switch Contexts while running.
 
-Applications are autonomous functionality providers. ORRERY may discover and invoke them through explicit metadata, capability and command contracts; it does not absorb their internal functionality.
+Changing the active Context changes the default target for subsequent application launches. It does not migrate, reconfigure or terminate existing processes. Switching Workspace changes spatial presentation; it does not change Context. Keyboard focus is independent of both.
+
+An **Entity and Relationship** are the generic identity substrate supporting the primary concepts. An Entity is a persistently identifiable resource, occurrence or functionality provider. A Relationship is an explicitly typed association, optionally directed and carrying provenance, confidence, Context and validity. Visual proximity, window stacking or scene hierarchy MUST NOT imply semantic association.
 
 A **Representation** is a concrete view of an entity or relationship (for example a native window, graph node, timeline item, table row or status indicator). It retains explicit canonical correspondence and is not an independent source of truth.
 
 An **Information model** (spatial, semantic, hierarchical, temporal, causal, dependency, operational, quantitative, provenance or epistemic) is a typed analytical view over entities and relationships. These models are not additional primary desktop containers.
 
-A **Transformation** is a typed mapping between models or representations. It declares inputs/outputs, entity correspondence, pre/postconditions, preserved and discarded properties, information loss, reversibility, context and provenance.
+A **Transformation** is a typed mapping between models or representations. It declares inputs/outputs, entity correspondence, pre/postconditions, preserved and discarded properties, information loss, reversibility, Context and provenance.
 
 Entity identity MUST be independent of native surface IDs, process IDs, database IDs, coordinates and representation IDs.
 
@@ -64,7 +66,7 @@ A fibre-inspired representation model may associate multiple contextual represen
 
 ## 8. Navigation and focus
 
-Focus, keyboard input focus, Context, Environment, Workspace, analytical model selection, representation selection and spatial position are distinct. Navigation changes attention/view; movement changes persistent Workspace placement. They MUST remain separate. Support spatial, hierarchical, semantic, graph, temporal, contextual, history and search navigation. An overview is an active navigation/manipulation mode, not merely a minimap.
+Active Context, active Workspace, keyboard focus, Environment selection, analytical model selection, representation selection and spatial position are distinct. Active Context is the default execution target for new launches, not necessarily the Context of the focused window. Navigation changes attention/view; movement changes persistent Workspace placement. Switching Context does not migrate processes. Switching Workspace does not alter Context affinity. They MUST remain separate. Support spatial, hierarchical, semantic, graph, temporal, contextual, history and search navigation. An overview is an active navigation/manipulation mode, not merely a minimap.
 
 ## 9. Presentation Engine and rendering
 
@@ -78,7 +80,7 @@ Scene preparation is asynchronous and based on immutable revisions. Stale result
 
 Workspace presentation begins restrained: rectangular axis-aligned application windows, applications occupy most of the display, no mandatory dock/panel, and user-authored spatial arrangements persist.
 
-Strategic overview provides global spatial orientation, Environment inspection, Context selection, relationship inspection, perspective changes, rearrangement, bookmarks and restoration. Contextual interaction focuses a selected entity or command target without creating a separate ontology.
+Strategic overview provides global spatial orientation, Environment inspection, Context selection, relationship inspection, perspective changes, rearrangement, bookmarks and restoration. A Workspace may combine application instances from multiple Contexts; Context identity and visual grouping remain inspectable. A Context may have instances represented across several Workspaces. Context selection sets the default destination for new launches; it does not reassign existing applications. Contextual interaction focuses a selected entity or command target without creating a separate ontology.
 
 Preserve spatial continuity: unrelated window changes SHOULD NOT move focused content; new resources SHOULD NOT rearrange established placements; navigation changes viewpoint while explicit move operations change persistent placement. Scrollable tiling is one possible layout strategy, not a universal rule. Overview supports active navigation and manipulation at reduced detail.
 
@@ -87,6 +89,10 @@ Transitions preserve identity, context and landmarks; communicate destination; a
 ## 11. Integration and reliability
 
 Support Wayland-native and XWayland. Model Application, ApplicationInstance, Window and Surface separately. Native IDs are runtime handles, not domain identity. Apps remain usable without semantic metadata.
+
+Each ApplicationInstance MUST be launched into exactly one Context execution domain and retain that affinity until termination. Context selection affects subsequent launches only. Workspaces may present instances from multiple Contexts, and instances from one Context may be presented in multiple Workspaces. Application single-instance activation, D-Bus forwarding, browser profile reuse and delegated helper processes MUST NOT silently cross Context boundaries.
+
+The Context Execution Manager is a logical Node runtime module that compiles Context policy into Linux isolation and lifecycle mechanisms. It does not replace the kernel sandbox, own native Wayland protocol, or require a separate daemon. Filesystem views, access restrictions, namespace isolation, capability reduction and cgroup resource governance have distinct responsibilities. See [Context and Execution Model](CONTEXT_EXECUTION_MODEL.md).
 
 Compositor MUST provide basic window management if Node/UI/database fails. Ordinary persistence MUST NOT block input or frame presentation. Critical operations require explicit durability acknowledgement. Runtime reconnection supports snapshot recovery. Scene preparation/paging failure retains a valid prior view where possible and degrades to lower detail rather than destabilising the desktop.
 
