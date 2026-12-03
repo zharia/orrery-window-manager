@@ -1,6 +1,6 @@
 # ORRERY System Specification
 
-**ID:** ORR-SPEC-001 | **Version:** 0.3.0 | **Status:** Foundational baseline
+**ID:** ORR-SPEC-001 | **Version:** 0.4.0 | **Status:** Foundational baseline
 
 ## 1. Purpose
 
@@ -10,27 +10,33 @@ Normative terms MUST, MUST NOT and SHOULD are requirements.
 
 ## 2. Goals and non-goals
 
-Goals: dependable Wayland execution; persistent entities independent of windows; independently defined information spaces; typed relationships and overlapping contexts; explicit transformations; spatial memory; strategic and operational views; graceful failure; no cloud/AI dependency for core operation.
+Goals: dependable Wayland execution; persistent entities independent of windows; a minimal and consistent domain model; typed relationships; explicit transformations and representations; spatial continuity; strategic and operational views; graceful failure; no cloud/AI dependency for core operation.
 
 Non-goals: replacing all native applications; forcing all information into one graph or coordinate system; requiring full 3D; warping application content; AI-authoritative state; compositor dependence on Node/database/UI; claiming mathematical structures without implementing their laws; treating a renderer scene graph as the canonical ontology.
 
 ## 3. Core ontology
 
-**Entity:** persistently identifiable object, process, resource, concept or occurrence. Examples: application, instance, window, document, project, service, device, event, dataset.
+The primary domain concepts are **Context**, **Environment** and **Workspace**. Their definitions are normative and deliberately distinct.
 
-**Information space:** domain in which entities are organised, queried, traversed, measured or transformed. It declares schema, semantics, addressing, topology/metric where applicable, operations and representations. It need not be geometric.
+- **Context:** the circumstances under which entities, attributes and relationships are relevant. It may express purpose, task, intent, constraints, temporal validity and scope. Context is not a screen, window, directory or container; contexts may overlap and shared entities retain one identity.
+- **Environment:** a composed working arrangement for an activity, bringing together applications, resources, services and capabilities under one or more contexts. It describes functional composition and cooperation, not merely a visual window group.
+- **Workspace:** a spatial arrangement and interaction surface. It owns spatial organisation, anchors, layout constraints and viewport/navigation state. It is not the semantic meaning of its contents.
 
-**Relationship:** typed, optionally directed association. May carry strength, confidence, provenance, source, context and validity interval. Visual proximity MUST NOT imply semantic association.
+The distinctions are invariant: Context answers what is relevant and under which circumstances; Environment answers what functional arrangement supports the activity; Workspace answers where and how the arrangement is spatially presented and manipulated. These concepts do not require a forced parent-child lifecycle.
 
-**Context:** conditions under which entities, attributes and relationships are relevant or valid. Contexts may overlap or nest; shared entities are not duplicated.
+**Entity and Relationship** are the generic identity substrate supporting the primary concepts. An Entity is a persistently identifiable resource, occurrence or functionality provider. A Relationship is an explicitly typed association, optionally directed and carrying provenance, confidence, context and validity. Visual proximity, window stacking or scene hierarchy MUST NOT imply semantic association.
 
-**Representation:** concrete manifestation such as application window, graph node, timeline event, table row, cluster, thumbnail or status indicator. It references the underlying entity/model and is not an independent source of truth.
+Applications are autonomous functionality providers. ORRERY may discover and invoke them through explicit metadata, capability and command contracts; it does not absorb their internal functionality.
 
-**Transformation:** typed mapping between spaces or representations. It declares inputs/outputs, pre/postconditions, preserved properties, information loss, reversibility, context and provenance.
+A **Representation** is a concrete view of an entity or relationship (for example a native window, graph node, timeline item, table row or status indicator). It retains explicit canonical correspondence and is not an independent source of truth.
+
+An **Information model** (spatial, semantic, hierarchical, temporal, causal, dependency, operational, quantitative, provenance or epistemic) is a typed analytical view over entities and relationships. These models are not additional primary desktop containers.
+
+A **Transformation** is a typed mapping between models or representations. It declares inputs/outputs, entity correspondence, pre/postconditions, preserved and discarded properties, information loss, reversibility, context and provenance.
 
 Entity identity MUST be independent of native surface IDs, process IDs, database IDs, coordinates and representation IDs.
 
-## 4. Information-space families
+## 4. Analytical information models
 
 Spatial (position, adjacency, regions, orientation); semantic (meaning, classification, conceptual relationships, similarity); hierarchical (composition, containment, abstraction); temporal (events, intervals, history, projections); causal (causal influence, not sequence); dependency (requirements and prerequisites); operational (execution, health, status); quantitative (measurements, units and precision); provenance (origin, ownership, lineage); epistemic (evidence, confidence, uncertainty and conflicting claims).
 
@@ -58,7 +64,7 @@ A fibre-inspired representation model may associate multiple contextual represen
 
 ## 8. Navigation and focus
 
-Focus, keyboard input focus, context, information-space selection, representation selection and spatial position are distinct. Navigation changes attention/view; movement changes persistent location. They MUST remain separate. Support spatial, hierarchical, semantic, graph, temporal, contextual, history and search navigation.
+Focus, keyboard input focus, Context, Environment, Workspace, analytical model selection, representation selection and spatial position are distinct. Navigation changes attention/view; movement changes persistent Workspace placement. They MUST remain separate. Support spatial, hierarchical, semantic, graph, temporal, contextual, history and search navigation. An overview is an active navigation/manipulation mode, not merely a minimap.
 
 ## 9. Presentation Engine and rendering
 
@@ -70,13 +76,13 @@ Scene preparation is asynchronous and based on immutable revisions. Stale result
 
 ## 10. User experience
 
-Operational Space is restrained: rectangular axis-aligned app windows initially, apps occupy most display, no mandatory dock/panel, contextual clusters and spatial memory persist.
+Workspace presentation begins restrained: rectangular axis-aligned application windows, applications occupy most of the display, no mandatory dock/panel, and user-authored spatial arrangements persist.
 
-Strategic Space (initially Super+Space) provides global overview, hierarchy, context selection, relationship inspection, perspective switching, rearrangement, bookmarks and restoration.
+Strategic overview provides global spatial orientation, Environment inspection, Context selection, relationship inspection, perspective changes, rearrangement, bookmarks and restoration. Contextual interaction focuses a selected entity or command target without creating a separate ontology.
 
-Contextual Space focuses a selected entity/context.
+Preserve spatial continuity: unrelated window changes SHOULD NOT move focused content; new resources SHOULD NOT rearrange established placements; navigation changes viewpoint while explicit move operations change persistent placement. Scrollable tiling is one possible layout strategy, not a universal rule. Overview supports active navigation and manipulation at reduced detail.
 
-Transitions preserve identity, context and landmarks; communicate destination; are interruptible and avoid unnecessary motion. Initial hypotheses: local focus 60–220 ms, context 150–350 ms, strategic overview 250–400 ms. Validate usability.
+Transitions preserve identity, context and landmarks; communicate destination; are interruptible and avoid unnecessary motion. Animation MUST NOT delay semantic state changes, command acknowledgement or newer user intent. Initial timing hypotheses remain subject to usability validation.
 
 ## 11. Integration and reliability
 
@@ -86,7 +92,7 @@ Compositor MUST provide basic window management if Node/UI/database fails. Ordin
 
 ## 12. Technology direction
 
-Rust + Smithay compositor; TypeScript + Node.js LTS runtime; React + TypeScript UI; Three.js candidate for spatial rendering; WebGPU preferred subject to Linux validation with WebGL/fallback strategy; SurrealDB + SurrealKV initial embedded candidate; Unix sockets; Nix, Cargo and pnpm. Choices remain subject to ADRs and prototype evidence. VSG is a source of architectural patterns, not a committed dependency.
+Rust + Smithay compositor; TypeScript + Node.js LTS runtime; React + TypeScript UI; Three.js candidate for spatial rendering; WebGPU preferred subject to Linux validation with WebGL/fallback strategy; SurrealDB + SurrealKV initial embedded candidate; Hyrx for typed runtime messaging, HyrxMQ where brokered/external integration is justified; bounded Unix-domain-socket protocol for compositor integration; Nix, Cargo and pnpm. Choices remain subject to ADRs and prototype evidence. VSG is a source of architectural patterns, not a committed dependency.
 
 ## 13. Central acceptance demonstrator
 
