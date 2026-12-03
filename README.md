@@ -21,6 +21,7 @@ The primary domain concepts are Context (persistent logical execution/resource g
 ### Architecture and governance
 - [Design Principles](docs/architecture/DESIGN_PRINCIPLES.md) — coherent ontology, subsystem ownership and lessons adopted from Plan 9, Niri and Kando
 - [Context and Execution Model](docs/architecture/CONTEXT_EXECUTION_MODEL.md) — Context affinity, Workspace relationships and Linux-native execution isolation
+- [Context Integration and Host Capability Model](docs/architecture/CONTEXT_INTEGRATION_MODEL.md) — Dev Container lessons, declarative Context configuration, Wayland/clipboard/portal/PipeWire integration, host capability mediation and security verification
 - System specification
 - Architecture and separation of duties
 - Presentation Engine
@@ -79,4 +80,3 @@ cargo test --workspace
 Every change traces to a requirement, ontology term, ADR, milestone or defect. Ontology changes require review and compatibility analysis. Tests and tracking updates accompany implementation. Do not claim completion without reproducible evidence.
 
 **Licence:** TBD. No licence is asserted until selected by the repository owner.
-- [Context Integration and Host Capability Model](docs/architecture/CONTEXT_INTEGRATION_MODEL.md) — Dev Container lessons, declarative Context configuration, Wayland/clipboard/portal/PipeWire integration, host capability mediation and security verification
