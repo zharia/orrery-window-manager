@@ -23,6 +23,27 @@ The CIE belongs to the Strategic Interface interaction boundary. It resolves use
 
 These may begin as modules in one application; the boundaries are logical contracts, not a premature microservice decomposition.
 
+## 2.1 Command and input routing
+
+The CIE owns one host-agnostic command-routing model. It does not create a second command registry or treat keyboard shortcuts as the command model. Stable typed command IDs remain the semantic unit; keyboard bindings, pointer gestures, marking-menu sectors, palettes and accessibility actions are input/presentation adapters that resolve to those IDs.
+
+Routing is organised as disposable, ordered binding layers. A layer may be global or scoped to a focus target (exact focus or focus-within ancestry) and may declare priority, applicability conditions, bindings and sequence definitions. The active focus path and current interaction mode determine eligible layers. Precedence MUST be deterministic: higher explicit priority first, then a documented stable registration order. Tree depth alone MUST NOT silently outrank priority. Conflicts and ambiguous bindings are detected at registration/configuration time where possible and surfaced to the user where user-configurable.
+
+The router supports:
+- direct event handling for controls that genuinely own raw input (for example text editing);
+- local component bindings for behaviour confined to one control;
+- routed named commands when the same operation is available through multiple surfaces or scopes;
+- bounded multi-stroke sequences with a visible/queryable pending state and reachable continuations;
+- active-command/shortcut queries for command palettes, help, discoverability and accessibility.
+
+A focus-path change, target destruction, mode change, interaction cancellation, timeout or invalidating context change clears any pending sequence unless an explicit command policy says otherwise. A sequence prefix MUST NOT leave the interface trapped in an ambiguous state. The router reports whether an event was consumed, passed through or rejected; it does not execute arbitrary shell text.
+
+Focus is not equivalent to the active Context or focused native window. Strategic UI focus, compositor keyboard focus, selected presentation target, active Workspace and default launch Context are distinct inputs to command applicability. Adapters must provide explicit focus/context snapshots rather than infer one from another.
+
+Layer registration returns a disposer. Disposing a layer removes only its own bindings/subscriptions and clears a pending sequence only when that sequence depends on the removed layer. Target destruction automatically invalidates target-scoped layers. Teardown is idempotent.
+
+The initial implementation SHOULD keep this router inside the existing CIE. Do not adopt the OpenTUI keymap package as a dependency: use its host-agnostic layering, focus-path, sequence and query concepts as design evidence, while retaining ORRERY's own command schemas, runtime validation, compositor boundary and lifecycle.
+
 ## 3. Interaction lifecycle
 
 Normative lifecycle:
