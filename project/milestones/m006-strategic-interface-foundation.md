@@ -20,7 +20,9 @@ S006-01 host spike; S006-02 strategic overview; S006-03 contextual interaction a
 
 ## Acceptance criteria
 
-- [ ] Strategic UI and runtime use the normative Context/Environment/Workspace distinctions: relevance, functional composition and spatial arrangement respectively
+- [ ] Strategic UI and runtime use the normative Context/Environment/Workspace distinctions: persistent logical execution/resource grouping, functional composition and spatial arrangement respectively
+- [ ] A Workspace can present application instances from multiple Contexts; a Context can be represented across multiple Workspaces
+- [ ] ApplicationInstance has exactly one Context affinity; selecting another active Context changes the default target for new launches and does not migrate existing instances
 - [ ] Context, Environment and Workspace can vary independently; no forced lifecycle or parent-child coupling is introduced
 - [ ] Applications are represented as autonomous functionality providers with explicit invocation/capability contracts
 - [ ] Overview is an active navigation/manipulation mode with identity-preserving selection at reduced detail
@@ -55,3 +57,5 @@ S006-01 host spike; S006-02 strategic overview; S006-03 contextual interaction a
 - [ ] visible and learned marking modes preserve stable gesture mappings
 - [ ] profiles detect collisions and context changes do not silently remap learned directions
 - [ ] at least one composite application/context/placement intent is prototyped with explicit partial-failure semantics
+- [ ] launcher invocation names the target Context explicitly and creates a new ApplicationInstance there; it never reassigns an existing instance
+- [ ] Context execution policy and Linux enforcement architecture are documented; kernel sandbox implementation and security validation are not falsely claimed as delivered by this strategic-interface milestone
