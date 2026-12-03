@@ -2,37 +2,29 @@
 
 ## Purpose
 
-Define the declarative configuration used to construct and operate persistent Context-owned container environments. Dev Container concepts are foundational input. Configuration is not limited to dotenv variables and is not a general Resource ontology.
+Define the configuration used to construct and operate persistent Context-owned container environments. The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context; an ORRERY Context is a superset. Configuration is not a parallel native schema and is not a general Resource ontology.
 
 | Class | Owner | Lifetime | Examples |
 |---|---|---|---|
 | System configuration | Deployment | Installation/update | Runtime selection, paths, host integration backends |
 | User preferences | User/session profile | Persistent | UI preferences, key bindings |
-| Environment profile | Environment domain | Persistent/versioned | Base image/rootfs, workspace, mounts, user, variables, features, lifecycle, resource policy |
-| Context configuration | Context domain | Persistent/versioned | Environment reference, isolation policy, persistence and lifecycle policy |
-| Resolved Context specification | Runtime preparation | Immutable per build/start revision | Validated rootfs, mounts, user mapping, variables, secrets references, resource and integration policy |
+| Dev Container configuration | Context definition | Persistent/versioned | Standard `devcontainer.json` fields and native Dev Container semantics |
+| ORRERY Context extensions | Context domain | Persistent/versioned | Context identity, lifecycle/persistence policy, isolation and host-integration extensions |
+| Resolved Context execution plan | Runtime preparation | Immutable per build/start revision | Upstream-resolved Dev Container configuration plus validated ORRERY policy, secrets references and runtime facts |
 | Context persistent data | Context storage | Persistent by explicit policy | Workspace data, selected home/config/state volumes |
 | Container runtime state | Runtime | Transient/recreatable | Container ID, namespace handles, supervisor/process handles |
 | Session state | Runtime/presentation | As specified | Active Context, Workspace, placements |
 | Ephemeral UI state | UI | Transient | Open menu, hover, preview |
 
-## Environment profiles
+## Dev Container base configuration and ORRERY extensions
 
-An Environment is a reusable, versioned declarative configuration profile. It may describe:
-- Base image or root filesystem source and build inputs.
-- Workspace folder and working directory.
-- Bind mounts and named/persistent volumes, each with explicit source, destination, mode and lifecycle.
-- Container user and user mapping.
-- Environment variables and separately managed secret references.
-- Features, tools and reproducible provisioning stages.
-- Lifecycle commands/hooks with declared execution phase, timeout, idempotence and failure policy.
-- Resource limits and container security settings.
-- Network policy and explicit port forwarding.
-- Requested host integrations/devices, each with an explicit policy and mediation level.
+The standard `devcontainer.json` is authoritative for all base development-environment configuration. Standard fields retain their Dev Container specification semantics, including image/build, workspace, mounts, user, environment, Features, lifecycle commands, ports and customizations.
 
-This is deliberately informed by the Dev Container specification. ORRERY may define a native schema and adapter rather than promise complete specification compatibility. Preserve a clear mapping to Dev Container concepts and avoid proprietary semantics where established concepts suffice.
+ORRERY MUST NOT duplicate those concepts in a parallel Environment profile schema. It uses the upstream Dev Container CLI/ecosystem wherever possible. The resolved execution plan combines the standard configuration with ORRERY-specific, namespaced and versioned extensions for persistent Context identity, desired lifecycle, data policy, isolation constraints and host integration.
 
-Initially support one Environment reference per Context. This is a cardinality constraint, not a reduction of Environment capability. Inheritance/composition is deferred; no implicit precedence is permitted.
+ORRERY extensions SHOULD use the `customizations.orrery` namespace where appropriate. Context identity and runtime observations may be stored in the ORRERY registry rather than embedded in the base configuration. Extensions must not shadow standard fields.
+
+The implementation may stage feature support, but must document the supported Dev Container version and feature matrix. Unsupported or policy-denied required configuration is reported and rejected; it is never silently ignored or translated into different semantics.
 
 ## Context persistence
 
