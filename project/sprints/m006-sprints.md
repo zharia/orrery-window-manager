@@ -38,6 +38,9 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] WebGPU/WebGL differences and unsupported features are documented
 - [ ] Direct Three.js vs React Three Fiber comparison includes lifecycle, scheduling, performance and maintenance
 - [ ] GPU resource disposal and context/device-loss behaviour are tested
+- [ ] Resolved geometry is shared by rendering, clipping, visibility, paint order and hit-testing; stale picks are rejected
+- [ ] Strategic UI frame requests are demand-driven, coalesced and idle when clean; continuous rendering has explicit termination conditions
+- [ ] Headless tests cover scene snapshots, geometry, hit-testing, lifecycle, scheduling and command routing
 
 ## S006-02 Strategic Spatial Overview
 
@@ -85,8 +88,8 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 ### Work
 - [ ] Define input-intent contract and adapters for pointer/keyboard; document touch/gamepad extension points
 - [ ] Implement deterministic Idle → Armed → Preview → Commit/Pending → Result/Cancel lifecycle in a testable module
-- [ ] Define stable command IDs, schemas, target references, applicability, capability, risk, idempotency and acknowledgement fields
-- [ ] Resolve selected entity/Context/Environment/Workspace/view/capability snapshot for a command invocation
+- [ ] Define stable command IDs, schemas, target references, applicability, compositor/runtime permission requirements, risk, idempotency and acknowledgement fields
+- [ ] Resolve selected entity/Context/Environment/Workspace/view and actual host-operation support snapshot for a command invocation
 - [ ] Prototype keyboard-accessible command palette
 - [ ] Prototype optional radial/marking menu with stable common sectors and visible labels
 - [ ] Specify overlay activation, focus capture/restoration, dismissal and multi-output handling
@@ -111,7 +114,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 **Goal:** Prototype a semantic launcher with visible and learned marking interaction, independent gesture recognition/mapping, and modality-equivalent command invocation.
 
 ### Work
-- [ ] Define typed launcher invocation contract for application, application action, document/project, Context/Environment/Workspace and authorised placement intent
+- [ ] Define the ORRERY launcher request envelope: selected application, explicit target Context and only generic launch metadata supported by the desktop integration; do not define application-specific action schemas or a universal launch-contract framework
 - [ ] Define immutable ApplicationInstance Context affinity and distinguish active launch Context from focused-window Context
 - [ ] Specify behaviour for single-instance applications and delegated activation that would otherwise cross Context boundaries
 - [ ] Separate input adapters, gesture recogniser, profile mapper, launcher resolver and command executor
@@ -131,20 +134,20 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Gesture recognition is deterministic and testable independently of UI and execution
 - [ ] Gesture mapping resolves to stable semantic command IDs, never menu indices or renderer identity
 - [ ] Preview, cancellation and ambiguous recognition do not execute
-- [ ] Commit revalidates target Context, target instance affinity and capability
+- [ ] Commit revalidates target Context, target instance affinity and required native-operation support/policy
 - [ ] Selecting a different active Context does not alter any running ApplicationInstance affinity
 - [ ] Visible and learned modes preserve the same gesture mapping
 - [ ] Essential launcher operations are available through keyboard and accessible navigation
 - [ ] Common sectors remain stable across context changes; deliberate remapping is explicit
 - [ ] Profile collisions are detected and surfaced, not silently prioritised
 - [ ] Executor feedback distinguishes pending, success, partial success and failure
-- [ ] Unsupported native capabilities produce an explicit result, not false success
+- [ ] Unsupported native operations produce an explicit result, not false success
 - [ ] Input/focus state is cleaned up on cancellation, focus loss and teardown
 - [ ] Verification evidence is recorded in docs/testing/LAUNCHER_GESTURE_TESTS.md
 
 ## Consistency gate
 
-Before accepting a sprint, verify that implemented behaviour matches [ORRERY Design Principles](../../docs/architecture/DESIGN_PRINCIPLES.md). In particular, Context, Environment and Workspace must remain distinct; applications are autonomous providers; visual/gesture structures are not ontology; and messaging/presentation mechanisms do not become sources of canonical truth.
+Before accepting a sprint, verify that implemented behaviour matches [ORRERY Design Principles](../../docs/architecture/DESIGN_PRINCIPLES.md). In particular, Context, Environment and Workspace must remain distinct; applications are autonomous; ORRERY does not impose universal application capability declarations or app-specific launch contracts; visual/gesture structures are not ontology; and messaging/presentation mechanisms do not become sources of canonical truth.
 
 ## Milestone integration review
 
