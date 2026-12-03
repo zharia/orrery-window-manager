@@ -49,7 +49,9 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Selection
 - [ ] LOD/viewport
 - [ ] Context, Environment and Workspace represented as distinct state dimensions
-- [ ] Context detail
+- [ ] Workspace presents application instances from at least two Contexts without merging their identity or execution membership
+- [ ] A Context's application instances can be represented in more than one Workspace without duplication
+- [ ] Context detail distinguishes active launch target from the Context affinity of existing instances
 - [ ] Reconnect
 - [ ] Immutable revisioned view models
 - [ ] Deterministic layout and anchor/lock behaviour
@@ -110,6 +112,8 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 
 ### Work
 - [ ] Define typed launcher invocation contract for application, application action, document/project, Context/Environment/Workspace and authorised placement intent
+- [ ] Define immutable ApplicationInstance Context affinity and distinguish active launch Context from focused-window Context
+- [ ] Specify behaviour for single-instance applications and delegated activation that would otherwise cross Context boundaries
 - [ ] Separate input adapters, gesture recogniser, profile mapper, launcher resolver and command executor
 - [ ] Implement keyboard palette and search as the baseline accessible launcher surface
 - [ ] Define deterministic gesture trace and replay format
@@ -119,6 +123,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Add profile versioning, inspection, export/recovery and conflict reporting
 - [ ] Test ambiguity, prefix conflicts, duplicate marks and unreachable commands
 - [ ] Define context-sensitive availability without silent directional remapping
+- [ ] Explicitly target a Context when launching an application; never interpret Context selection as migration of an existing process
 - [ ] Prototype one composite invocation (application + context + placement request) without claiming atomic execution
 - [ ] Record usability measures: false activation, recognition error, completion time, discoverability and learning curve
 
@@ -126,7 +131,8 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Gesture recognition is deterministic and testable independently of UI and execution
 - [ ] Gesture mapping resolves to stable semantic command IDs, never menu indices or renderer identity
 - [ ] Preview, cancellation and ambiguous recognition do not execute
-- [ ] Commit revalidates context, target and capability
+- [ ] Commit revalidates target Context, target instance affinity and capability
+- [ ] Selecting a different active Context does not alter any running ApplicationInstance affinity
 - [ ] Visible and learned modes preserve the same gesture mapping
 - [ ] Essential launcher operations are available through keyboard and accessible navigation
 - [ ] Common sectors remain stable across context changes; deliberate remapping is explicit
