@@ -9,7 +9,7 @@
 - Different Contexts have distinct container execution domains by default.
 - Every confirmed **ApplicationInstance** belongs to exactly one Context for its lifetime.
 - Active Context changes the default target for future launches only; it never migrates running processes.
-- **Environment** is a declarative, versioned configuration profile used to construct/configure a Context container. It is not merely an environment-variable file.
+- **Context base configuration** is standard `devcontainer.json`, authoritative under the Dev Container specification. ORRERY-specific extensions are additive and namespaced; no parallel schema defines standard fields.
 - **Workspace** is spatial presentation/navigation, independent of execution policy.
 - Each native top-level window belongs to exactly one Workspace at a time. Moving it is an explicit presentation operation; switching Workspaces never clones or migrates it.
 - Application-specific launch contracts are not generalised by ORRERY.
