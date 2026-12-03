@@ -88,3 +88,21 @@ Formatting, lint/static analysis, typecheck, unit, contract, relevant integratio
 ## Defect severity
 
 Critical: corruption, identity collision, privilege failure and ordinary compositor crash. High: lost changes, unrecoverable session, broken core navigation. Medium: incorrect secondary view/recoverable integration issue. Low: cosmetic/non-blocking. Every defect records reproduction, expected/actual, versions, evidence and regression test.
+## Host capability integration verification
+
+Host capability integration tests MUST verify the requirements in [Context Integration and Host Capability Model](../architecture/CONTEXT_INTEGRATION_MODEL.md), including:
+
+- Declarative Context schema validation, migration, unknown-field handling, last-known-good rollback and immutable policy revisions.
+- Requested, approved, effective and enforced capability states remain distinct; UI or broker state alone is not proof of native enforcement.
+- Per-Context Wayland client attribution; ordinary surface presentation is distinct from screencopy, screencast, virtual input, output management and data-control privileges.
+- Clipboard ownership, MIME negotiation, asynchronous/lazy transfer, large payloads, owner exit, intra-Context use, host clipboard policy and explicit cross-Context transfer/denial.
+- File chooser/document portal grants are scoped; stale grants and path escape are rejected; portal failure never falls back to unrestricted host paths.
+- PipeWire playback, microphone capture and camera/video access are separately governed.
+- Notifications and URI activation preserve originating Context and cannot silently route to another Context's single-instance application.
+- Port forwarding defaults to loopback, handles collisions and cleanup, and rejects LAN/public exposure without explicit policy.
+- SSH/GPG agent forwarding does not expose credential files or unrestricted session D-Bus.
+- GPU/device policy is tested on target hardware; broad device-tree exposure is not assumed safe.
+- Broker, portal, PipeWire and network-adapter failure/restart do not silently broaden access; revocation behaviour matches the actual mechanism.
+- Workspace co-presentation and Context sharing across Workspaces never broaden host capability grants.
+
+Maintain a compatibility matrix for kernel/Landlock ABI, compositor protocols, XDG portal backend, PipeWire/session manager, GPU driver and systemd support. Verify policy at native enforcement boundaries; policy-unit tests alone are insufficient.
