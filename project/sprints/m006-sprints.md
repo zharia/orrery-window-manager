@@ -48,10 +48,15 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Spatial overview
 - [ ] Selection
 - [ ] LOD/viewport
+- [ ] Context, Environment and Workspace represented as distinct state dimensions
 - [ ] Context detail
 - [ ] Reconnect
 - [ ] Immutable revisioned view models
 - [ ] Deterministic layout and anchor/lock behaviour
+- [ ] Verify navigation changes viewpoint without mutating persistent Workspace placement
+- [ ] Verify new/unrelated windows do not gratuitously displace focused content
+- [ ] Verify overview supports active selection/navigation at reduced detail
+- [ ] Verify animation does not delay semantic navigation or newer intent
 - [ ] Spatial continuity journey tests
 - [ ] Asynchronous layout cancellation/stale-result handling
 - [ ] Staged visibility/culling and discoverable exclusion states
@@ -79,7 +84,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Define input-intent contract and adapters for pointer/keyboard; document touch/gamepad extension points
 - [ ] Implement deterministic Idle → Armed → Preview → Commit/Pending → Result/Cancel lifecycle in a testable module
 - [ ] Define stable command IDs, schemas, target references, applicability, capability, risk, idempotency and acknowledgement fields
-- [ ] Resolve selected entity/context/view/capability snapshot for a command invocation
+- [ ] Resolve selected entity/Context/Environment/Workspace/view/capability snapshot for a command invocation
 - [ ] Prototype keyboard-accessible command palette
 - [ ] Prototype optional radial/marking menu with stable common sectors and visible labels
 - [ ] Specify overlay activation, focus capture/restoration, dismissal and multi-output handling
@@ -104,7 +109,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 **Goal:** Prototype a semantic launcher with visible and learned marking interaction, independent gesture recognition/mapping, and modality-equivalent command invocation.
 
 ### Work
-- [ ] Define typed launcher invocation contract for application, application action, document/project, context/workspace and authorised placement intent
+- [ ] Define typed launcher invocation contract for application, application action, document/project, Context/Environment/Workspace and authorised placement intent
 - [ ] Separate input adapters, gesture recogniser, profile mapper, launcher resolver and command executor
 - [ ] Implement keyboard palette and search as the baseline accessible launcher surface
 - [ ] Define deterministic gesture trace and replay format
@@ -130,6 +135,10 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Unsupported native capabilities produce an explicit result, not false success
 - [ ] Input/focus state is cleaned up on cancellation, focus loss and teardown
 - [ ] Verification evidence is recorded in docs/testing/LAUNCHER_GESTURE_TESTS.md
+
+## Consistency gate
+
+Before accepting a sprint, verify that implemented behaviour matches [ORRERY Design Principles](../../docs/architecture/DESIGN_PRINCIPLES.md). In particular, Context, Environment and Workspace must remain distinct; applications are autonomous providers; visual/gesture structures are not ontology; and messaging/presentation mechanisms do not become sources of canonical truth.
 
 ## Milestone integration review
 
