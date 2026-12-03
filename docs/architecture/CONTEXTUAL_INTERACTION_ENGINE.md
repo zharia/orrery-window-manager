@@ -121,6 +121,7 @@ M006 should prototype the interaction contract alongside the strategic UI, witho
 
 ## Related documents
 
+- [ORRERY Design Principles](DESIGN_PRINCIPLES.md)
 - ADR-0006 — Contextual Interaction and Command Architecture
 - Architecture and Separation of Duties
 - Presentation Engine
