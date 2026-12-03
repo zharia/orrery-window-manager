@@ -27,7 +27,7 @@ The Dev Container specification and `devcontainer.json` are the definitive base 
 | Context | Persistent owner of a containerised execution environment | Container lifecycle, isolation policy, process population and persistent data |
 | Dev Container configuration | Standard base specification for Context | Standard `devcontainer.json` semantics |
 | ORRERY Context extensions | Additive Context-specific configuration | Persistent identity, lifecycle/data policy, isolation and host integration |
-| LaunchAttempt | Record of an invocation request | Selected target, Environment revision and observable outcome |
+| LaunchAttempt | Record of an invocation request | Selected target, Context configuration revision and observable outcome |
 | ApplicationInstance | Confirmed application invocation | Identity and immutable Context association |
 
 Every managed native top-level window belongs to exactly one Workspace at a time. It may be moved explicitly, but is not cloned across Workspaces. An ApplicationInstance may own multiple windows; each window has one Workspace assignment.
