@@ -6,7 +6,7 @@
 
 ORRERY is a continuous multidimensional information environment for Linux. It provides a persistent model of information entities and relationships, multiple contextual representations, and explicit transformations between representations. Its strategic interface is inspired by advanced spacecraft command systems. Users explore information spatially, semantically, hierarchically, temporally and operationally, moving between perspectives without losing identity, context, provenance or orientation.
 
-Normative terms MUST, MUST NOT and SHOULD are requirements.
+Normative terms MUST, MUST NOT and SHOULD are requirements. The cross-system coherence rules are defined in [ORRERY Design Principles](DESIGN_PRINCIPLES.md).
 
 ## 2. Goals and non-goals
 
