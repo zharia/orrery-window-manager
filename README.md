@@ -10,7 +10,7 @@
 
 ORRERY combines two concerns without conflating them:
 
-1. **Development-environment management:** persistent Contexts that own containerised execution environments, configured through declarative Environment profiles.
+1. **Development-environment management:** persistent Contexts that own containerised execution environments, based on standard Dev Container configurations and extended by ORRERY Context semantics.
 2. **Spatial window management:** independent Workspaces for window presentation, navigation and interaction.
 
 A **Context is a persistent owner of a containerised execution environment**. Applications launched into a Context execute inside its container and share its execution domain. Different Contexts have distinct container execution domains by default. A Context is not merely a host process group, cgroup, systemd scope or visual grouping.
