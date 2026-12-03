@@ -114,7 +114,7 @@ Use the CIE lifecycle: Activate → Armed → Browse/Mark → Preview → Commit
 - Focus/input capture is released on cancellation, failure, focus loss, teardown and policy invalidation.
 - Invocation is correlated and follows declared idempotency/retry policy.
 - Risky or irreversible commands require suitable confirmation or a reversible/undo strategy.
-- No default arbitrary shell execution. Automation/shell actions require separate capability, policy, audit and clear presentation.
+- No default arbitrary shell execution. Automation/shell actions require explicit runtime policy, audit and clear presentation.
 
 ## 9. Verification requirements
 
@@ -141,6 +141,6 @@ Test recogniser and mapper separately from UI rendering and execution.
 5. Prototype visible radial/marking menu with stable sectors.
 6. Add optional learned marks with confidence/ambiguity handling.
 7. Add additional adapters incrementally; preserve semantic contract.
-8. Evaluate composite application/context/placement requests against actual compositor capabilities.
+8. Evaluate composite application/Context/placement requests against actual compositor support.
 
 The launcher is a Strategic Interface feature using the CIE. See [ORRERY Design Principles](DESIGN_PRINCIPLES.md) for the normative Context/Environment/Workspace distinctions and provider model. It does not own canonical application identity, Context/Environment/Workspace ontology, persistent spatial layout or native execution authority.
