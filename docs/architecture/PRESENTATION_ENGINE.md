@@ -32,6 +32,16 @@ These models MUST NOT be conflated. A scene node is not an entity; a render reso
 
 These are logical responsibilities, not a mandate for one package/process per component.
 
+## 4.1 Resolved geometry and interaction consistency
+
+For each published scene generation, the Presentation Engine MUST provide a resolved geometry result consumed consistently by rendering and interaction. At minimum, the result identifies the presentation node, coordinate frame, resolved transform, bounds, effective clip, visibility/occlusion status, paint-order key and optional interaction region.
+
+Layout, visibility/culling, clipping, paint ordering, pointer hit-testing, hover/selection targeting and accessibility bounds MUST derive from this result or deterministic backend projections of it. A renderer adapter MUST NOT maintain an independent semantic hit-test/layout model that can disagree with the published geometry. Backend pixel coverage may differ at rasterisation boundaries; the adapter must still map hits to the correct presentation-node ID and scene generation.
+
+A hit/pick result is valid only for the scene generation against which it was computed. If the current scene generation has advanced, reject or re-resolve the result; never dispatch an action against a stale node mapping. Hit testing respects clipping, visibility, paint order and interaction policy. Coordinate transforms remain explicitly framed, including output-logical, output-physical, viewport and spatial/world frames.
+
+This is a consistency contract, not a mandate for one geometry library or one layout algorithm. Spatial scene layout, conventional UI layout and native-window geometry may use distinct policies while producing compatible resolved geometry records.
+
 ## 4. Renderer adapter boundary
 
 The engine emits renderer-neutral descriptions: stable presentation-node IDs, canonical correspondence, geometry intent, transforms with named coordinate frames, bounds, semantic style tokens, text/assets, LOD alternatives, interaction affordances and aggregation/omission metadata.
