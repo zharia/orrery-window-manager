@@ -6,7 +6,7 @@
 
 ## 1. Purpose
 
-ORRERY's launcher is a gesture-driven command and application-invocation environment. It supports invoking autonomous application providers, opening resources, selecting Contexts, entering Environments, navigating Workspaces, and requesting authorised arrangement or system operations.
+ORRERY's launcher is a gesture-driven command and application-invocation environment. It supports invoking autonomous application providers, launching instances into a selected Context, selecting the active Context for subsequent launches, composing Environments, navigating Workspaces, and requesting authorised arrangement or system operations.
 
 It is not a conventional icon grid and not merely a radial menu attached to the desktop. The launcher provides a compact, learnable motor interface to the computational environment.
 
@@ -50,7 +50,7 @@ Requirements:
 
 - Stable command IDs are independent of gesture, sector, label, icon and application executable.
 - Common directional sectors should remain stable across contexts wherever practical.
-- Context may change availability, emphasis, preview or secondary choices; it should not silently reorder learned directions.
+- The active Context may change launch defaults, availability, emphasis, preview or secondary choices; it does not change existing application-instance Context affinity and should not silently reorder learned directions.
 - Profiles may deliberately define different mappings for distinct contexts or user workflows.
 - Profiles are versioned, inspectable, exportable and recoverable.
 - Detect prefix ambiguity, duplicate marks and unreachable commands; never resolve collisions by undocumented precedence.
@@ -75,15 +75,15 @@ Do not require camera rotation, depth hunting or occlusion navigation to invoke 
 
 A launcher entry may express more than starting an executable. It resolves to a typed request against the canonical model; it does not own the lifecycle of the referenced application, Context, Environment or Workspace.
 
-- Invoke or focus an application.
-- Open a new instance/window.
+- Invoke or focus an application instance within a specified Context.
+- Open a new instance/window in the active Context or an explicitly named Context.
 - Open a specific document, project, URL or application target.
 - Invoke an application-defined action.
 - Select a Context; enter or compose an Environment; navigate to a Workspace.
 - Request an application placement/arrangement.
 - Invoke a system command, such as locking the session, if authorised.
 
-Represent composite outcomes as typed invocation intent, not as a string macro. For example, “open terminal in development context beside current editor” should declare application, context, target and placement intent. The execution layer may satisfy the request in stages, report partial completion, or reject unsupported capabilities; it must not falsely claim atomicity.
+Represent composite outcomes as typed invocation intent, not as a string macro. For example, “open terminal in Hyrx Development beside current editor” should declare application, target Context and Workspace placement intent. The execution layer creates a new ApplicationInstance in the named Context; it does not move the existing editor into that Context. Existing instances retain immutable Context affinity. The execution layer may satisfy the request in stages, report partial completion, or reject unsupported capabilities; it must not falsely claim atomicity.
 
 Application discovery/metadata and command definitions should be provider-adapted. Do not make desktop-file paths or executable strings the canonical identity of an application entity.
 
