@@ -1,7 +1,7 @@
 # M008 — Contextual and Semantic Architecture
 
 - Status: Planned
-- Objective: Deliver semantic graph foundations and the normative Context/Environment/Workspace model, including Context-owned container execution.
+- Objective: Deliver semantic graph foundations and the normative Context/Dev Container/Workspace model, including Context-owned container execution.
 - Dependencies: M003, M005.
 
 ## Scope
