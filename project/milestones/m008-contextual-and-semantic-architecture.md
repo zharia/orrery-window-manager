@@ -1,32 +1,38 @@
 # M008 — Contextual and Semantic Architecture
 
 - Status: Planned
-- Objective: Typed semantic relationships and coherent overlapping contexts.
+- Objective: Deliver semantic graph foundations and the settled Context/Environment/Workspace model.
 - Dependencies: M003, M005.
 
 ## Scope
-Semantic graph; provenance; contexts; topological regions; sections; restrictions; compatibility; gluing where defined.
+- Typed semantic relationships, provenance and confidence.
+- Analytical section/restriction/compatibility operations where formally defined.
+- Persistent Context definitions and shared Context execution-domain contract.
+- ApplicationInstance-to-Context immutable affinity.
+- Environment profiles and resolved configuration snapshots.
+- Workspace/Context independence and presentation relationships.
+- Linux-native execution and desktop-integration architecture.
 
-## Sprint breakdown
-S008-01 context/graph; S008-02 contextual consistency.
+## Explicit exclusions
+- General Resource ontology/provider/reconciliation.
+- Application capability declarations, registry, grants or negotiation.
+- Host Capability Broker.
+- Universal application launch compatibility framework.
+- Per-application execution domains inside a Context.
+- Docker/OCI dependency.
+- Lifecycle hooks and reusable provisioning features in initial scope.
 
 ## Acceptance criteria
-- [ ] Shared identity
-- [ ] explicit/inferred edges distinct
-- [ ] deterministic restriction
-- [ ] conflicts visible
-- [ ] mathematical claims accurate.
-## Context execution and host integration
+- [ ] Shared identity and typed relationships are stable.
+- [ ] Explicit/inferred edges remain distinct.
+- [ ] Restriction and compatibility operations are deterministic and accurately defined.
+- [ ] Every ApplicationInstance has exactly one immutable Context association.
+- [ ] Applications launched into one Context share its execution domain.
+- [ ] Workspace switching does not alter Context membership or execution policy.
+- [ ] Environment configuration resolves to versioned snapshots.
+- [ ] Running processes are not silently reconfigured by Environment edits.
+- [ ] Linux execution topology and host integration assumptions are documented and tested.
+- [ ] Mathematical claims match implemented definitions.
+- [ ] Dropped Resource/capability/broker concepts do not re-enter under new terminology.
 
-M008 includes the declarative Context execution and host-integration contracts. See [Context and Execution Model](../../docs/architecture/CONTEXT_EXECUTION_MODEL.md) and [Context Integration and Host Capability Model](../../docs/architecture/CONTEXT_INTEGRATION_MODEL.md).
-
-Additional scope:
-- Versioned, validated Context execution policy and immutable policy revisions.
-- ApplicationInstance Context affinity and explicit launch targeting.
-- Linux execution-domain preparation contract.
-- Declarative host capability requests, scoped grants and native enforcement boundaries.
-- Desktop integration for Wayland/display, clipboard, file/document portals, PipeWire, notifications, URI handling, network forwarding, credentials and devices.
-- Lifecycle hooks and reusable Features with bounded privileges and deterministic behaviour.
-- Failure/degraded-mode semantics and enforcement-boundary verification.
-
-M008 defines the architecture and runtime contracts. It does not claim production-grade kernel sandboxing or universal portal/backend support; those require the M012 security and compatibility gates.
+See [Context Execution Model](../../docs/architecture/CONTEXT_EXECUTION_MODEL.md), [Context Integration Model](../../docs/architecture/CONTEXT_INTEGRATION_MODEL.md) and [Architecture Closure](../../docs/architecture/ARCHITECTURE_CLOSURE.md).
