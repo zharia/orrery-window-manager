@@ -34,6 +34,20 @@ Exact Smithay/backend callbacks may differ; this conceptual ordering is normativ
 
 React scheduling, chosen host and WebGPU lifecycle may impose additional constraints; document them rather than assuming browser semantics.
 
+## Strategic Interface scheduling policy
+
+The Strategic Interface renderer SHOULD be demand-driven. It maintains a dirty state with explicit invalidation reasons and requests a frame only when prepared visual state has changed or a bounded animation requires another frame.
+
+- Multiple invalidations before the next scheduled frame are coalesced into one frame request; their required state changes are retained.
+- A frame consumes the latest compatible prepared snapshot, not a queue of obsolete intermediate visual states.
+- After presentation, the renderer returns to idle when no visual work remains.
+- Continuous rendering is permitted only while a declared animation, transition, live visualisation or other time-dependent presentation is active. Every continuous reason has an owner and termination condition.
+- Hidden, occluded or non-presented views SHOULD suspend or reduce visual work where correctness permits; state ingestion and semantic acknowledgements continue independently.
+- Input feedback and accessibility-critical state changes are not deferred behind decorative animation.
+- Frame scheduling is adapter/host-specific. It must not assume browser requestAnimationFrame semantics where the host is an embedded Linux UI runtime.
+
+The compositor's native frame scheduling remains separately governed by Smithay/backend deadlines and damage. Strategic Interface scheduling MUST NOT drive or replace the compositor's frame loop.
+
 ## Scheduling and invalidation
 
 Changes invalidate the smallest necessary scope: data projection, layout, GPU resources or visual frame. A data mutation does not automatically require a full scene rebuild. Coalesce redundant invalidations while preserving domain events and required acknowledgements.
