@@ -2,7 +2,7 @@
 
 ## Governing design principles
 
-[Design Principles](DESIGN_PRINCIPLES.md) is the normative guide for ontology and cross-system consistency. The primary domain concepts are Context (relevance), Environment (functional composition) and Workspace (spatial arrangement/interaction). Entity and typed-relationship primitives support them. Information-space families are analytical views, not additional primary desktop containers. Applications remain autonomous functionality providers.
+[Design Principles](DESIGN_PRINCIPLES.md) and [Context and Execution Model](CONTEXT_EXECUTION_MODEL.md) are normative for ontology and cross-system consistency. Context is a persistent logical execution/resource grouping; Environment is functional composition; Workspace is spatial arrangement and interaction. A Workspace may present application instances from multiple Contexts, and a Context may be represented across multiple Workspaces. Entity and typed-relationship primitives support them. Information-space families are analytical views, not additional primary desktop containers. Applications remain autonomous functionality providers.
 
 ## Execution domains
 
