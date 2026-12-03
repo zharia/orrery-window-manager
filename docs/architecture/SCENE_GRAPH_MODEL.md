@@ -41,6 +41,16 @@ Canonical entity identity, representation identity, scene-node identity and rend
 
 Use hierarchical grouping where it improves traversal, but permit shared references and overlays without duplicating canonical entities. Cycles in semantic relationships MUST NOT be naively expanded into recursive scene children. Represent cross-links as explicit scene edges/overlays or navigable references. Apply bounded traversal depth and aggregation.
 
+## Resolved presentation geometry
+
+The renderer-neutral presentation snapshot MUST expose one authoritative, revisioned geometry result for each rendered or hit-testable presentation node. That result includes its resolved transform, coordinate frame, bounds, effective clip, visibility/occlusion state, paint-order key and interaction region where applicable.
+
+Layout, culling, clipping, paint ordering, pointer hit-testing, hover/selection targeting and accessibility bounds MUST consume this same resolved geometry or deterministic projections of it. A renderer may transform it into backend coordinates, but MUST NOT independently recompute semantic layout or invent a competing hit-test shape. Backend-specific rasterisation may differ at pixel boundaries; the adapter must preserve a documented mapping to presentation-node identity.
+
+Hit-testing MUST respect effective clipping, visibility, paint order and input policy. It MUST resolve to a presentation-node ID and then through the revisioned correspondence map to canonical references. Stale geometry/pick results are rejected when their scene generation is no longer current. Coordinate conversion is explicit; output scale, camera projection and origin rebasing do not mutate canonical geometry.
+
+This is a consistency contract, not a mandate for one geometry library or one layout algorithm. Spatial, 2D, overlay and native-window presentations may use different layout policies while publishing the same resolved geometry result shape.
+
 ## Renderer independence
 
 The scene model should be renderer-neutral. It may describe semantic style tokens, geometry intent, bounds, text, assets and interaction affordances, but MUST NOT embed Vulkan/WebGPU handles, command buffers, shader objects or backend synchronization primitives. Renderer adapters compile scene descriptions into render-graph resources.
