@@ -2,44 +2,42 @@
 
 ## Product definition
 
-ORRERY is a Linux desktop environment combining development-environment management through persistent Contexts and reusable Environment configuration with spatial window management through independent Workspaces. A broader spatial information environment remains a strategic ambition, but must not force speculative ontology into the first usable desktop.
+ORRERY is a Linux desktop environment combining development-environment management through persistent Contexts and declarative, containerised Environments with spatial window management through independent Workspaces. Dev Container architecture is a foundational design reference for Context setup and lifecycle. ORRERY is not merely a host process-grouping tool.
 
 ## In scope
 
 - Native Wayland compositor using Rust/Smithay.
 - Runtime-owned canonical domain state.
-- Persistent Context definitions and shared Context execution/lifecycle domains.
-- One Context Supervisor and process population per active Context.
-- Context-aware application launch targeting and evidence-backed LaunchAttempt outcomes.
-- Confirmed ApplicationInstance association only when process membership is verifiable.
-- Reusable Environment profiles with variables and optional read-only configuration directories.
-- Versioned configuration snapshots.
-- Basic Linux desktop integration.
+- Persistent Context definitions that own containerised execution environments.
+- Distinct container execution domains for separate Contexts by default.
+- Container lifecycle: prepare, create, start, stop, rebuild/recreate, reconcile and delete.
+- Declarative Environment profiles informed by Dev Container concepts.
+- Explicit persistent Context data, workspace mounts and filesystem policy.
+- Container isolation, resource governance and fail-closed host capability validation.
+- Context-aware application launch and evidence-backed LaunchAttempt outcomes.
+- Confirmed ApplicationInstance association only when process membership in the Context container is verifiable.
+- Explicitly mediated desktop/host integration.
 - Independent Workspaces; one Workspace assignment per native top-level window.
 - Renderer-neutral presentation model.
 - Versioned protocols, persistence/recovery, reproducible development and tests.
 
 ## Explicitly out of scope
 
-- Contexts as hostile-code security sandboxes.
-- Per-Context Linux namespace isolation in the initial implementation.
+- Virtual-machine equivalence or protection against kernel compromise.
+- Mandatory Docker or OCI dependency.
+- Full Dev Container specification compatibility unless separately approved.
 - General Resource ontology/provider/reconciliation.
-- Application capability declarations, discovery, registry, grants or negotiation.
-- Generic Host Capability Broker.
-- Universal application compatibility/launch-contract framework.
-- Per-application execution domains inside a Context.
+- Application capability declarations, registry or universal application compatibility.
+- Per-application containers within a Context.
 - Automatic process migration between Contexts.
 - Simultaneous multi-Workspace window cloning.
-- Docker/OCI dependency or Dev Container compatibility promise.
-- General plugin marketplace.
-- Lifecycle hooks and reusable provisioning features until a concrete use case is approved.
-- Advanced networking, port-forwarding and credential-forwarding abstractions as baseline features.
-- Mathematical structures without a validated information task.
+- Unrestricted host filesystem, session D-Bus, Wayland socket or device exposure.
+- Implicitly weakening isolation when host capabilities are unavailable.
 
 ## Architectural boundaries
 
-Context owns process supervision and execution lifecycle, not window position or security isolation. Workspace owns spatial presentation, not process isolation. Environment owns reusable configuration, not execution policy or secrets. LaunchAttempt records a request and evidence-backed outcome. ApplicationInstance records only a confirmed invocation with immutable Context association. App-specific invocation semantics remain outside ORRERY's generic contract.
+Context owns container identity, execution lifecycle, persistent data policy and isolation configuration. The container runtime implements the execution boundary but does not own ORRERY domain identity. Environment owns declarative build/runtime configuration, not container identity. Workspace owns spatial presentation, not execution or container lifecycle. LaunchAttempt records invocation and evidence-backed outcome. ApplicationInstance records only confirmed process membership with immutable Context association.
 
 ## Scope admission
 
-A proposed feature must identify the user journey, canonical owner, state lifecycle, reason existing Linux/Wayland mechanisms are insufficient, failure/security implications, testable acceptance criteria and cost to the first usable desktop. If it does not improve a defined journey or protect an invariant, defer it.
+A proposed feature must identify the user journey, canonical owner, state lifecycle, reason existing Linux/Wayland mechanisms are insufficient, failure/security implications, testable acceptance criteria and cost to the first usable desktop. Any proposal that changes Context isolation, persistence or host integration requires explicit security review and ADR.
