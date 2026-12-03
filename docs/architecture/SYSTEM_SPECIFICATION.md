@@ -70,4 +70,4 @@ Create a Context, resolve its Environment, build/start its isolated container, l
 
 ## 12. Non-goals
 
-Virtual-machine equivalence; protection against kernel compromise; mandatory Docker/OCI dependency; full Dev Container specification compatibility unless separately approved; general Resource ontology; application capabilities; Host Capability Broker; universal app-launch compatibility; per-app containers; automatic process migration; multi-Workspace window cloning.
+Virtual-machine equivalence; protection against kernel compromise; mandatory Docker/OCI domain dependency; general Resource ontology; application capabilities; Host Capability Broker; universal app-launch compatibility; per-app containers; automatic process migration; multi-Workspace window cloning.
