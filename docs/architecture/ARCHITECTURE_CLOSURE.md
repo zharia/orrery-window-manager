@@ -17,7 +17,7 @@
 
 ## Foundational Dev Container decision
 
-Dev Container architecture is a foundational design reference for declarative environment construction and lifecycle. It informs base image/rootfs, workspace folders, mounts, user, environment variables, features, lifecycle hooks, reproducibility, ports and rebuild semantics. Full specification compatibility is not promised. Docker/OCI are not mandatory domain dependencies. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md).
+The Dev Container specification and `devcontainer.json` are the definitive base specification for each Context. An ORRERY Context is a superset; standard fields retain native semantics, and ORRERY adds namespaced, versioned extensions. No parallel schema duplicates standard concepts. The upstream CLI/ecosystem is preferred. Implementation may be staged against a documented conformance matrix. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) and [ADR-0009](../decisions/ADR-0009-devcontainer-as-context-base-spec.md).
 
 ## Context container boundary
 
