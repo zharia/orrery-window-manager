@@ -14,7 +14,7 @@ ORRERY requires fast contextual actions without collapsing its persistent multid
 2. Treat radial/marking menus and contextual palettes as transient command surfaces over stable command IDs and canonical entity references.
 3. Normalise pointer, keyboard, touch, gamepad and compositor events through input adapters into a common interaction lifecycle.
 4. Separate preview from commit; require explicit commit and authoritative acknowledgement for execution.
-5. Resolve command applicability from target, context, view, runtime state and explicit capabilities.
+5. Resolve command applicability from target, Context, view, runtime state and applicable runtime policy.
 6. Keep semantic validation and domain mutation in the Node runtime; keep native protocol and privileged native operations in the compositor.
 7. Keep command identity independent of menu position, gesture direction, renderer object identity and visual label.
 8. Preserve stable directional placement for common marking-menu actions where practical; contextual relevance may change availability/emphasis but should not arbitrarily rearrange learned sectors.
@@ -29,7 +29,7 @@ ORRERY requires fast contextual actions without collapsing its persistent multid
 - Lower interaction latency for frequent contextual operations.
 - Safer handling of consequential commands through preview/commit/acknowledgement.
 - Better testability of gesture, focus and command semantics.
-- Future capability-restricted or remote sessions can expose a truthful subset of operations.
+- Future policy-restricted or remote sessions can expose a truthful subset of operations.
 
 ### Costs and risks
 
@@ -42,9 +42,9 @@ ORRERY requires fast contextual actions without collapsing its persistent multid
 
 - **Use a menu tree as ORRERY's canonical navigation model:** rejected because a menu hierarchy is only one temporary traversal, not the ontology or full graph of information.
 - **Make radial menus the primary persistent desktop:** rejected; ORRERY's persistent spatial and strategic environment remains primary.
-- **Execute commands directly from UI callbacks or arbitrary shell strings:** rejected as the default because it bypasses runtime validation, capability policy and acknowledgement.
+- **Execute commands directly from UI callbacks or arbitrary shell strings:** rejected as the default because it bypasses runtime validation, runtime policy and acknowledgement.
 - **Adopt Kando's implementation architecture wholesale:** rejected because ORRERY owns a native Wayland compositor and has different runtime, identity and persistence responsibilities.
 
 ## Validation required
 
-M006 must demonstrate deterministic interaction state transitions, context/target revalidation, preview without mutation, cancellation, command acknowledgement/error handling, keyboard equivalence, focus restoration, capability fallback and stable directional mapping. Usability testing may revise surface geometry without changing canonical command semantics.
+M006 must demonstrate deterministic interaction state transitions, context/target revalidation, preview without mutation, cancellation, command acknowledgement/error handling, keyboard equivalence, focus restoration, policy/failure fallback and stable directional mapping. Usability testing may revise surface geometry without changing canonical command semantics.

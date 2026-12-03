@@ -5,32 +5,33 @@
 - Dependencies: M001-M011.
 
 ## Scope
-Performance; resilience; security; packaging; configuration; diagnostics; docs; release process; scene paging, LOD, resource budgets and multi-view stress validation.
 
-## Sprint breakdown
-S012-01 hardening; S012-02 release readiness.
+Performance; resilience; security review; packaging; configuration; diagnostics; documentation; release process; scene paging, LOD, presentation resource budgets and multi-view stress validation; Context process supervision and ordinary desktop integration.
 
 ## Acceptance criteria
-- [ ] Workloads documented
-- [ ] critical failures pass
-- [ ] security/dependency review
-- [ ] install/upgrade/rollback tested
-- [ ] scene construction, layout, culling, paging, resource residency, stale discards and frame/present timings instrumented
-- [ ] realistic density workloads meet declared memory/latency budgets
-- [ ] GPU allocation failure and memory pressure degrade gracefully
-- [ ] resources are not retired while in-flight GPU work references them
-- [ ] multi-view and output changes preserve canonical identity and spatial continuity
-## Context security and integration hardening
+- [ ] Workloads documented and reproducible.
+- [ ] Critical failure modes pass.
+- [ ] Security/dependency review completed.
+- [ ] Install/upgrade/rollback tested.
+- [ ] Scene construction, layout, culling, paging and frame/present timings instrumented.
+- [ ] Realistic density workloads meet declared memory/latency budgets.
+- [ ] GPU allocation failure and memory pressure degrade gracefully.
+- [ ] In-flight GPU resources are not retired prematurely.
+- [ ] Multi-view/output changes preserve canonical identity and spatial continuity.
 
-Production readiness includes validation of the [Context Integration and Host Capability Model](../../docs/architecture/CONTEXT_INTEGRATION_MODEL.md) on declared supported host configurations.
+## Context supervision and security-boundary hardening
 
-- [ ] Kernel, namespace, Landlock ABI and systemd compatibility matrix
-- [ ] Wayland protocol/global and request enforcement tests
-- [ ] XDG Desktop Portal backend and document-grant tests
-- [ ] PipeWire/session-manager policy tests
-- [ ] Clipboard data-flow and cross-Context isolation tests
-- [ ] Network forwarding, loopback defaults, collision and exposure tests
-- [ ] Credential-agent and device/GPU access review
-- [ ] Broker/backend restart, revocation, failure-closed and degraded-mode tests
-- [ ] Security review of lifecycle hooks and reusable Feature provenance/privileges
-- [ ] Evidence that no unsupported capability is advertised as enforced
+Validate the [Context Integration Model](../../docs/architecture/CONTEXT_INTEGRATION_MODEL.md) against declared supported host configurations.
+
+- [ ] systemd user service/scope and cgroups v2 compatibility documented.
+- [ ] Supervisor restart, process descendant tracking and deterministic shutdown tested.
+- [ ] Optional CPU/memory/PID resource limits tested separately from access control.
+- [ ] Host UID, namespaces, filesystem and desktop-session sharing documented accurately.
+- [ ] Explicitly verify that Contexts are not advertised as security sandboxes.
+- [ ] Wayland and XDG Desktop Portal integration tested on supported hosts.
+- [ ] PipeWire and session-manager integration tested.
+- [ ] Clipboard, file selection, D-Bus activation and URI behaviour documented and tested.
+- [ ] Supervisor failure and unsupported-host behaviour tested.
+- [ ] Any future security-isolation proposal receives a separate threat model, ADR and native-boundary tests.
+
+No per-Context namespace sandbox, generic Host Capability Broker or application capability registry is a production-hardening deliverable.

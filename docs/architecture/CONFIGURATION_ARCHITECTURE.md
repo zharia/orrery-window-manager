@@ -1,49 +1,47 @@
-# Configuration and User State Architecture
+# Configuration Architecture
 
-**Status:** Foundational design; implementation deferred to relevant milestones
+## Purpose
 
-## Separate configuration from state
+Separate system/user settings from reusable Environment profiles applied to Contexts. Configuration is not a general Resource ontology.
 
-Configuration expresses intended behaviour. Session state records what is happening. They have different lifecycles, validation and durability requirements and MUST NOT be conflated.
+| Class | Owner | Lifetime | Examples |
+|---|---|---|---|
+| System configuration | Deployment | Installation/update | Paths, endpoints, backend selection |
+| User preferences | User/session profile | Persistent | UI preferences, key bindings |
+| Environment profile | Environment domain | Persistent/versioned | Variables, shared config directories |
+| Context configuration | Context domain | Persistent/versioned | Execution policy, Environment reference |
+| Resolved Environment snapshot | Runtime launch preparation | Immutable per launch revision | Resolved variables and directory inputs |
+| Session state | Runtime/presentation | As specified | Active Context, Workspace, placements |
+| Ephemeral UI state | UI | Transient | Open menu, hover, preview |
 
-| Domain | Examples | Owner |
-|---|---|---|
-| System configuration | Backend selection, output policy, compositor defaults | Deployment configuration and compositor adapter |
-| User preferences | Keybindings, theme, accessibility, animation preference | Runtime configuration service |
-| Environment configuration | Default spaces, navigation strategy, layout constraints | Runtime |
-| Session state | Open contexts, bookmarks, active view, spatial arrangement, camera/view state | Runtime session service |
-| Ephemeral state | Hover, drag preview, animation progress, transient selection | UI/compositor in memory |
+## Environment profiles
 
-The database is not the configuration file format. The UI does not write configuration files directly.
+An Environment is a reusable, versioned configuration profile. It may contain environment-variable assignments, optional shared configuration directory declarations and references to separately managed secrets.
 
-## Schema and validation
+Initial implementation should support one Environment reference per Context unless the first end-to-end journey demonstrates a need for composition. Inheritance is deferred. No implicit precedence is permitted.
 
-Every persisted configuration domain has a versioned schema, documented defaults, validation rules and migration path. Reject invalid combinations rather than silently coercing them. Preserve forward-compatible extension fields only where explicitly allowed.
+If multiple profiles are later introduced, define explicit ordering, variable precedence, collision handling, directory merge semantics, snapshot provenance and atomic failure.
 
-Parse and validate into an immutable candidate snapshot. Validate cross-field and capability constraints. Applying configuration is transactional at the owning subsystem boundary: either the new valid snapshot becomes active, or the previous known-good snapshot remains active.
+Shared configuration directories are read-only by default. Writable use requires explicit declaration and documented persistence semantics. This is not a generic mount/resource sharing system.
 
-## Precedence
+Secrets are not ordinary plaintext Environment values. A future secret-provider integration must define resolution, access, lifetime, redaction and failure behaviour.
 
-Define precedence explicitly per setting. Default policy:
-1. Compiled safe defaults.
-2. System/deployment configuration.
-3. User configuration.
-4. Explicit session-scoped overrides, only for settings declared session-overridable.
+## Validation and activation
 
-Higher-precedence sources override lower ones only where the schema permits. Secret material is supplied through an OS-appropriate secret mechanism, not committed configuration.
+- Validate schema and supported version before activation.
+- Resolve Environment references before launch.
+- Produce an immutable resolved snapshot.
+- Reject invalid required configuration without partial activation.
+- Retain last-known-good active configuration when reload fails.
+- Redact secret values from logs, diagnostics and UI.
+- Record configuration revision/provenance without exposing secret material.
 
-## Reload and failure
+## Change semantics
 
-Hot reload is an implementation capability, not a requirement for every setting. Classify settings as live, reinitialisation-required or restart-only. Reload validates the complete candidate before activation. Invalid files, partial writes or incompatible versions leave the active snapshot untouched and produce actionable diagnostics. Debounce watcher events; prefer atomic file replacement.
+Changing an Environment creates a new revision. New launches use the newly resolved snapshot. Existing processes are not silently rewritten. Applying changes to an existing application requires explicit restart/recreation or an application-specific reconfiguration mechanism.
 
-## Schema evolution
+Changing Context execution policy may require Context recreation. Policy changes must not silently alter the security properties of existing processes.
 
-Migrations are deterministic, versioned and testable. Keep backups or provide rollback before destructive migrations. Test upgrades from supported prior schemas and reject unsupported downgrade paths explicitly.
+## Non-goals
 
-## Observability and security
-
-Diagnostics report source, effective value, validation status and provenance without exposing secrets. Never log secret values. Changes affecting keybindings, output topology, trust/capabilities or persistence require an auditable change record.
-
-## Acceptance
-
-Test precedence, defaults, validation, atomic activation, invalid reload rollback, migration, unsupported versions, secret redaction and session/config separation.
+General Resource/provider/reconciliation model; application capability configuration or grants; generic Host Capability Broker; Environment inheritance in initial implementation; lifecycle hooks/provisioning in initial implementation; plaintext secret storage.
