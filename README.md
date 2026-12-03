@@ -16,10 +16,11 @@ ORRERY is not a window manager with a science-fiction skin. It is an information
 - Versioned Unix-domain-socket protocol between compositor and runtime, isolated behind an adapter.
 - Nix, Cargo and pnpm for reproducible development.
 
-The primary domain concepts are Context (relevance), Environment (functional composition) and Workspace (spatial arrangement and interaction). Entities and typed relationships provide the identity substrate; applications remain autonomous functionality providers. Spatial, semantic, temporal and other information models are analytical views over that substrate, not competing desktop containers. The canonical information model, renderer-neutral presentation scene graph and backend render graph remain distinct. Transformations declare correspondence, preserved properties and information loss. A graph embedding is not truth; dimensionality follows the information task.
+The primary domain concepts are Context (persistent logical execution/resource grouping), Environment (functional composition) and Workspace (spatial arrangement and interaction). A Workspace may present application instances from multiple Contexts; a Context may be represented across multiple Workspaces. Each application instance belongs to exactly one Context for its lifetime. The active Context determines the default destination for new launches; it does not migrate running processes. Entities and typed relationships provide the identity substrate; applications remain autonomous functionality providers. Spatial, semantic, temporal and other information models are analytical views over that substrate, not competing desktop containers. The canonical information model, renderer-neutral presentation scene graph and backend render graph remain distinct. Transformations declare correspondence, preserved properties and information loss. A graph embedding is not truth; dimensionality follows the information task.
 
 ### Architecture and governance
 - [Design Principles](docs/architecture/DESIGN_PRINCIPLES.md) — coherent ontology, subsystem ownership and lessons adopted from Plan 9, Niri and Kando
+- [Context and Execution Model](docs/architecture/CONTEXT_EXECUTION_MODEL.md) — Context affinity, Workspace relationships and Linux-native execution isolation
 - System specification
 - Architecture and separation of duties
 - Presentation Engine
