@@ -32,13 +32,21 @@ Repository contract suite independent of vendor; transaction/revision tests; cra
 
 Component/interaction tests; accessibility; visual regression; rendering/performance at increasing entity counts; browser/WebGPU host matrix. Verify rendering uses prepared state and expensive projection/layout work is outside render callbacks. Test reduced-motion mode for equivalent navigational information.
 
-## Spatial continuity
+## Domain and spatial coherence
+
+Verify the core ontology distinctions: Context expresses relevance; Environment expresses functional composition; Workspace expresses spatial arrangement and interaction. Test that these concepts can vary independently without forced lifecycle transitions. Applications remain autonomous providers. Analytical information models and visual representations do not become new canonical containers.
+
+Navigation changes viewpoint; explicit movement changes persistent Workspace placement. Unrelated window changes do not gratuitously displace focused content. Overview remains navigable at reduced detail. Animation never delays semantic state changes or command acknowledgement; newer intent supersedes older transitions.
 
 Run Spatial Continuity Test Strategy. Required invariants include stable identity across representations and output changes, explicit entity correspondence, context/provenance continuity, deterministic placement for unchanged inputs, pinned-anchor preservation, bounded displacement, lossy-projection disclosure and stale-result rejection.
 
 ## Configuration and extension boundaries
 
 Configuration tests cover precedence, defaults, schema validation, atomic activation, invalid reload rollback, migration, unsupported versions and secret redaction. Extension contract tests cover manifest validation, API compatibility, capability denial, timeouts, resource limits, provider provenance and failure isolation. These tests do not imply that a plugin runtime has been selected or implemented.
+
+## Messaging and recovery
+
+Test Hyrx message schemas, correlation, acknowledgement, idempotency, bounded queues, backpressure, reconnect and snapshot-plus-event reconciliation. Verify that messaging is transport rather than authority, and that broker/runtime failure does not disable basic compositor operation. Do not assert global ordering or cross-system atomicity unless the implementation contract guarantees it.
 
 ## System
 
