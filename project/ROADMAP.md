@@ -9,10 +9,10 @@
 | M005 | Transformation Engine | Typed composable transformations | Planned |
 | M006 | Strategic Interface | Navigable strategic portal with revisioned scene snapshots, LOD, visibility and evaluated spatial-renderer prototype | Planned |
 | M007 | Geometric Engine | Euclidean/hyperbolic/conformal foundations where justified | Planned |
-| M008 | Contextual and Semantic Architecture | Semantic graph, shared Context execution domains, Environment configuration and Workspace independence | Planned |
+| M008 | Contextual and Semantic Architecture | Semantic graph, Context-owned container execution, Dev Container-informed Environment configuration and Workspace independence | Planned |
 | M009 | Multidimensional Representation | Perspective transitions/interpolation | Planned |
 | M010 | Temporal Information | Historical/current/projected views | Planned |
-| M011 | Persistence and Recovery | Durable state and deterministic recovery | Planned |
-| M012 | Production Hardening | Reliability, performance, Context isolation enforcement, packaging and security validation | Planned |
+| M011 | Persistence and Recovery | Durable state and deterministic recovery, including Context data/container reconciliation | Planned |
+| M012 | Production Hardening | Reliability, performance, container isolation enforcement, host integration, packaging and security validation | Planned |
 
-A milestone completes only when acceptance criteria pass, evidence is linked, defects triaged and tracking updated. Presentation scene data and GPU resources are derived/rebuildable. Three.js production adoption remains a decision gate.
+A milestone completes only when acceptance criteria pass, evidence is linked, defects triaged and tracking updated. Context containerisation and fail-closed isolation are foundational requirements, not optional M012 hardening. Presentation scene data and GPU resources are derived/rebuildable. Three.js production adoption remains a decision gate.

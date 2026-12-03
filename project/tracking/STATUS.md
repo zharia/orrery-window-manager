@@ -5,15 +5,24 @@
 - Current milestone: M001 planned.
 - Current sprint: S001-01 planned.
 
-Normative model:
-- Workspace: spatial presentation; each native top-level window has one Workspace assignment.
-- Context: persistent operational execution/lifecycle domain, implemented by a Context Supervisor and process population; not a security sandbox.
-- Environment: reusable configuration profile, resolved to immutable launch snapshots.
-- LaunchAttempt: record of invocation request and evidence-backed outcome.
-- ApplicationInstance: confirmed invocation with immutable Context association.
+## Normative model
 
-General Resources ontology, application capabilities and Host Capability Broker are out of current scope. Dev Container is a reference, not a compatibility promise or implementation dependency.
+- Workspace: spatial presentation; each native top-level window has one Workspace assignment.
+- Context: persistent owner of a containerised execution environment, its lifecycle, isolation policy and explicitly persistent data.
+- Environment: declarative, versioned configuration used to construct/configure a Context container; informed by Dev Container concepts and broader than dotenv.
+- LaunchAttempt: record of invocation request and evidence-backed outcome.
+- ApplicationInstance: confirmed invocation with immutable Context association, created only after process membership inside the Context container is verified.
+
+## Foundational constraints
+
+- Every Context executes applications inside a container by default.
+- Different Contexts have distinct container execution domains.
+- Required isolation fails closed; no direct-host-process fallback.
+- Dev Container architecture is foundational design input, not a passing reference.
+- Docker/OCI are not mandatory domain dependencies; runtime selection is an implementation decision behind an adapter.
+- Host integration is explicit and mediated.
+- General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.
 
 Update active milestone/sprint changes with date, commit/PR, evidence and blockers. Do not mark done based on intent.
 
-First implementation session validates toolchain and creates the smallest executable compositor/runtime skeleton. The first integrated Context journey must use two Context Supervisors, verified process attribution and independent Workspace switching.
+First implementation session validates toolchain and creates the smallest executable compositor/runtime skeleton. The first integrated Context journey must create two isolated Context containers, verify process attribution and filesystem/process isolation, exercise explicit desktop integration, and prove Workspace switching is independent.

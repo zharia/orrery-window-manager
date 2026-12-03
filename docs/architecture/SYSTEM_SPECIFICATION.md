@@ -4,65 +4,70 @@
 
 ## 1. Purpose
 
-Deliver a Linux desktop combining Context-based development-environment management with independent spatial Workspaces.
+Deliver a Linux desktop combining Context-based containerised development-environment management with independent spatial Workspaces.
 
 ## 2. Canonical domain concepts
 
-**Workspace:** spatial presentation/navigation domain. Every managed native top-level window belongs to exactly one Workspace at a time.
+**Context:** persistent identity and lifecycle owner of a containerised execution environment. Applications launched into the Context execute inside its container. Separate Contexts have distinct container execution domains by default. Context definitions and explicitly persistent data survive container recreation; process state follows explicit lifecycle policy.
 
-**Context:** persistent shared execution/lifecycle domain. One Context Supervisor owns a process population. Applications launched into it are descendants of the supervisor and inherit the resolved Environment snapshot. Different Contexts have separate supervisors/process populations. Active Context changes future launch defaults only.
+**Environment:** declarative, versioned configuration used to construct/configure a Context container. It is informed by Dev Container concepts and includes more than environment variables: base image/rootfs, workspace, mounts, user, variables, secret references, features/provisioning, lifecycle, resource policy and requested host integration.
 
-**Environment:** reusable configuration profile containing environment variables and optional shared configuration directories. Initial implementation permits one Environment reference per Context. Resolve to an immutable versioned snapshot; running processes retain launch-time configuration. Secrets are separate.
+**Workspace:** spatial presentation/navigation domain. Each native top-level window has exactly one Workspace assignment. Workspace operations do not affect container or process lifecycle.
 
-**LaunchAttempt:** durable record of an invocation request and its observable outcome. A request does not prove process creation or Context membership.
+**LaunchAttempt:** durable record of invocation request and observable outcome. A request does not prove process creation or Context membership.
 
-**ApplicationInstance:** confirmed invocation whose process membership in a Context supervisor/cgroup is established. It belongs to exactly one Context for its lifetime.
+**ApplicationInstance:** confirmed invocation whose process membership inside a Context container is established. It belongs to exactly one Context for its lifetime.
 
 ## 3. Core requirements
 
 - Runtime is canonical owner of Context, Environment, LaunchAttempt and ApplicationInstance domain state.
+- Every Context owns a containerised execution environment.
+- Separate Contexts have distinct container execution domains by default.
+- Required isolation failure prevents launch; no host-process fallback.
+- Environment configuration is declarative and resolves to an immutable versioned Context specification for create/rebuild.
+- Persistent Context data is distinguished from disposable container state.
+- Host integrations are explicit and mediated; no unrestricted host filesystem/session/device exposure by default.
 - Workspace presentation/window placement is independent of Context membership.
 - Each top-level window has exactly one Workspace assignment; no cloning or simultaneous multi-Workspace placement.
-- Context execution is shared among applications launched into that Context.
 - Context switching does not migrate running processes.
-- Launcher resolves selected application and active/explicit Context.
-- Only confirmed process membership creates a Context-bound ApplicationInstance.
+- Only confirmed process membership inside the target container creates an ApplicationInstance.
 - Delegated/unattributed activation is recorded without false Context attribution.
-- Environment configuration is validated and resolved before launch.
-- Running processes are not silently reconfigured after Environment edits.
-- Contexts are operational/lifecycle boundaries, not security sandboxes.
 - Basic compositor operation survives runtime failure.
 
 ## 4. Subsystem ownership
 
-Rust/Smithay owns Wayland, surfaces, focus, outputs, input, DRM/KMS and frame scheduling. Node/TypeScript owns canonical domain, Context Supervisor orchestration, Environment resolution, launch records, Workspace policy, persistence and protocol coordination. React/TypeScript owns UI composition, interaction, accessibility and presentation orchestration. Renderer adapter owns backend scene and GPU resources. Database is accessed exclusively by Node.
+Rust/Smithay owns Wayland, surfaces, focus, outputs, input, DRM/KMS and frame scheduling. Node/TypeScript owns canonical domain, Context and Environment semantics, container-runtime adapter orchestration, launch records, Workspace policy, persistence and protocol coordination. React/TypeScript owns UI composition, interaction, accessibility and presentation orchestration. Container runtime implements OS execution/isolation behind an adapter. Database is accessed exclusively by Node.
 
 ## 5. Context execution contract
 
-Use one long-lived Context Supervisor per active Context, managed by a systemd user service/scope. Launch applications as descendants, passing the immutable Environment snapshot. Group the process population under a Context-owned cgroup v2. Use it for lifecycle/resource accounting and optional limits, not access control.
+Use an ORRERY-owned container-runtime adapter. The concrete runtime is a technical decision. Required container properties include distinct filesystem view, user/mount/PID/IPC/UTS namespaces, network isolation or explicit network policy, cgroups v2 resource governance where supported, reduced capabilities, seccomp and available LSM enforcement. Prefer rootless operation.
 
-Initial implementation shares host UID, mount/PID/network/IPC/UTS namespaces, filesystem and desktop-session services. Contexts are not security boundaries. If process supervision/cgroup semantics cannot be established on a host, fail Context-managed launch explicitly. Per-Context namespaces and security sandboxing are deferred pending a threat model and ADR.
+systemd services/scopes may manage outer lifecycle; cgroups govern resources. Neither alone constitutes container isolation. If required container properties cannot be established, fail Context launch explicitly. Never launch directly on the host as a fallback.
 
 ## 6. Configuration contract
 
-One Environment reference per Context. No inheritance/composition. Shared configuration directories are read-only by default. Secret material is separate and redacted. Changes affect future launches only.
+Environment profiles are declarative and Dev Container-informed. One Environment reference per Context initially. Resolve an immutable specification for create/rebuild. Persistent workspace/home/configuration data is explicit and survives rebuild only according to declared policy. Secrets are separate and redacted. Unsupported configuration is reported/rejected, not silently ignored.
 
-## 7. Workspace contract
+## 7. Host integration contract
+
+Wayland, portals, D-Bus, PipeWire, clipboard, notifications, GPU/devices, filesystem and networking require explicit integration policy, mediation and failure semantics. No unrestricted host session sockets or host-home mounts by default. Direct device access must document security implications.
+
+## 8. Workspace contract
 
 Every managed native top-level window has one Workspace assignment. Moving it explicitly changes the assignment. Switching Workspaces changes visibility/active presentation only. An ApplicationInstance may own multiple windows, each assigned to one Workspace. No window cloning.
 
-## 8. Launch contract
+## 9. Launch contract
 
-Every invocation request creates a LaunchAttempt with outcomes: requested, handed_off, confirmed, delegated_unattributed, failed, timed_out or unknown. Only confirmed creates an ApplicationInstance. Confirmation requires process membership under the selected Context Supervisor/cgroup. App-specific single-instance and D-Bus activation semantics are not generalised.
+Every invocation request creates a LaunchAttempt with outcomes: requested, handed_off, confirmed, delegated_unattributed, failed, timed_out or unknown. Only confirmed creates an ApplicationInstance. Confirmation requires process membership inside the selected Context container. App-specific single-instance and D-Bus activation semantics are not generalised.
 
-## 9. Protocol and recovery
+## 10. Protocol and recovery
 
-Compositor/runtime protocol is versioned, bounded and asynchronous outside latency-critical compositor paths. Runtime state is authoritative; compositor native facts are reconciled after restart. UI reconnect obtains a revisioned snapshot and resumes event processing. LaunchAttempt and ApplicationInstance recovery must distinguish durable request/outcome records from transient PID/surface handles.
+Compositor/runtime protocol is versioned, bounded and asynchronous outside latency-critical compositor paths. Runtime state is authoritative; compositor native facts are reconciled after restart. Container handles and process IDs are transient and must be reconciled against durable Context definitions. UI reconnect obtains a revisioned snapshot.
 
-## 10. Acceptance journey
+## 11. Acceptance journey
 
-Create/select a Context, resolve its Environment snapshot, launch through its supervisor, confirm process membership, assign the resulting window to one Workspace, switch Workspaces without affecting execution, then launch into a second Context and verify separate supervisors/process populations and unchanged first-application affinity.
+Create a Context, resolve its Environment, build/start its isolated container, launch an application inside it, confirm process membership, assign its window to one Workspace, switch Workspaces without affecting execution, then launch into a second Context and verify distinct container identities, process/filesystem isolation, explicit host integration and fail-closed behaviour.
 
-## 11. Non-goals
+## 12. Non-goals
 
-General Resource ontology; application capabilities; Host Capability Broker; universal app-launch compatibility; per-app execution domains; per-Context namespaces/security sandboxing; automatic process migration; multi-Workspace window cloning; Docker/OCI dependency; lifecycle hooks/provisioning features in initial scope.
+Virtual-machine equivalence; protection against kernel compromise; mandatory Docker/OCI dependency; full Dev Container specification compatibility unless separately approved; general Resource ontology; application capabilities; Host Capability Broker; universal app-launch compatibility; per-app containers; automatic process migration; multi-Workspace window cloning.

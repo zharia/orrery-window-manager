@@ -1,47 +1,54 @@
 # Context Integration Model
 
-**Status:** Normative direction; implementation details subject to host validation.
+**Status:** Normative direction; runtime and host-specific implementation details require validation.
 
-ORRERY combines spatial window management with development-environment management. Dev Containers are a reference for declarative setup and reproducibility, not a compatibility mandate. Docker/OCI are not required.
+## Governing model
 
-- **Context:** persistent shared execution and lifecycle domain.
-- **Environment:** reusable configuration profile applied to a Context.
+A Context is a persistent owner of a containerised execution environment. Dev Container architecture is a foundational design reference. A Context is not a host process group with optional future isolation.
+
+- **Context:** persistent identity, container lifecycle, isolated execution domain and persistent data owner.
+- **Environment:** declarative, versioned specification used to build/configure the Context container.
 - **Workspace:** independent spatial presentation/navigation domain.
 - **LaunchAttempt:** invocation request and evidence-backed outcome.
-- **ApplicationInstance:** confirmed invocation bound to exactly one Context.
+- **ApplicationInstance:** confirmed application process membership in exactly one Context.
 
-## Environment configuration
+The container runtime is behind an ORRERY-owned adapter. Docker/OCI are not mandatory domain dependencies. The adapter must expose capabilities and limitations explicitly.
 
-Environment profiles may define environment variables and optional shared configuration directories. They are configuration inputs, not general-purpose resources. Resolve configuration to a versioned immutable snapshot before launch. Editing a profile creates a new revision and does not mutate running processes.
+## Container boundary
 
-Initial implementation supports one Environment reference per Context; no inheritance or composition. Shared configuration directories are read-only by default. Secrets are separate from ordinary Environment values and require a distinct secret mechanism. Never expose secret material in logs or inspection output.
+Each Context MUST execute applications inside a distinct container execution domain by default. Minimum requirements include a separate root filesystem view; user, mount, PID, IPC and UTS namespace separation; network namespace separation or an explicitly declared network policy; cgroups v2 resource governance where supported; reduced capabilities; seccomp; and available LSM enforcement.
 
-## Context Supervisor and process population
+Prefer rootless execution. Exact runtime, rootfs/image handling and narrow privileged helper design are open implementation choices. Do not claim a VM-equivalent boundary or protection against kernel compromise.
 
-Use one long-lived Context Supervisor per active Context, managed as a systemd user service/scope. It launches applications as descendants, passing the resolved Environment snapshot. A Context-owned cgroup v2 groups its process population and supports lifecycle/resource accounting and optional resource limits.
+**Fail closed:** missing required runtime features or isolation enforcement prevents Context launch. Never fall back to direct host execution while retaining the Context label.
 
-The initial implementation deliberately does not create per-Context user, mount, PID, network, IPC or UTS namespaces. Contexts share the logged-in UID, host filesystem view, host namespaces and ordinary desktop session interfaces: D-Bus, Wayland, PipeWire, clipboard, GPU and notifications.
+## Context Supervisor
 
-This is an operational execution/lifecycle boundary, not a security sandbox. Applications in different Contexts retain the user's authority and can generally access the same host resources. Do not advertise hostile-code isolation or treat cgroups as access control. Per-Context security isolation requires a separate threat model, ADR and native enforcement tests.
+A runtime-owned Context Execution Manager coordinates container creation, start/stop/rebuild, process tracking and reconciliation. A supervisor/init process runs inside or is explicitly associated with the container. systemd user services/scopes may manage the outer lifecycle; cgroups v2 provide resource accounting and limits. Neither systemd nor cgroups alone constitutes the container boundary.
 
-If required systemd/cgroup process ownership cannot be established, fail Context-managed launch explicitly. A direct-supervisor fallback is allowed only if it proves deterministic process ownership and shutdown.
+Applications launched into a Context execute inside its container. Their process membership must be independently observable before creating ApplicationInstance. Contexts have distinct container identities and process populations. Active Context selection changes future launch defaults only.
+
+## Dev Container architecture
+
+Dev Container concepts inform declarative setup, base image/rootfs, workspace folder, mounts, container user, environment variables, features, lifecycle hooks, reproducibility, port forwarding and rebuild semantics. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md). Full specification compatibility is not assumed; unsupported fields must be rejected or reported, never silently ignored.
 
 ## Native desktop integration
 
-Wayland display/surface association, keyboard/pointer input, clipboard/primary selection, file selection/document access, D-Bus/session activation, PipeWire audio/video, notifications/URI handlers, GPU/render access and host filesystem/user-session services are ordinary desktop integration concerns.
+Container isolation and desktop usability must coexist through explicit mediation:
+- Wayland access through a Context-aware compositor endpoint/proxy; no unrestricted host socket by default.
+- File/document access through explicit mounts or XDG Desktop Portal mediation.
+- PipeWire access scoped to required playback/capture functions.
+- Clipboard, drag/drop and notifications with defined cross-boundary transfer semantics.
+- D-Bus through portals or narrow proxies, not unrestricted session/system bus exposure.
+- GPU/device exposure only when required, with documented security implications.
+- Network access and port forwarding governed by explicit policy.
 
-Use established Linux mechanisms and protocols. These integrations do not justify an application capability ontology, registry, grant model or generic Host Capability Broker.
-
-## Dev Container lessons
-
-Useful references: declarative configuration, reproducible setup, explicit lifecycle/rebuild semantics, environment variables and working-directory conventions. Lifecycle hooks/features may be reconsidered later.
-
-Not adopted: Docker/OCI, Dev Container compatibility, feature marketplace, default port/credential/device forwarding, generic resource model derived from bind mounts, or generic capability broker.
+For each integration document granted authority, mediation point, direct device/socket exposure, failure behaviour and enforcement tests. Direct access that weakens isolation must be explicit and visible in effective-policy diagnostics.
 
 ## Failure behaviour
 
-A Context Supervisor failure is explicit and reconciled; it must not crash the compositor. A host lacking required supervision/cgroup support must not silently launch with weaker guarantees. Optional desktop integration may be unavailable with a clear degraded outcome. Do not claim security mediation or restriction without native-boundary evidence.
+Container preparation or enforcement failure prevents launch. Missing required host/runtime support yields an explicit unsupported-host or policy-enforcement error. Optional integrations may degrade according to explicit policy; required integrations fail closed. Supervisor/runtime failure must not crash the compositor. Never silently widen host access or launch outside the container.
 
-## Deferred work
+## Deferred implementation choices
 
-Per-Context security namespaces/sandboxing, lifecycle hooks, reusable setup packages, multiple Environment composition, secret-provider integration, networking/port forwarding, cross-Context transfer policy and fine-grained device/GPU mediation require concrete use cases and explicit decisions. None belongs in the initial Context model.
+Specific runtime selection, OCI image compatibility, rootfs construction, per-distro support matrix, exact portal/proxy implementation, GPU mediation strategy, feature supply-chain policy and full Dev Container compatibility require technical spikes and ADRs. These choices do not reopen the foundational requirement that Context execution is containerised.

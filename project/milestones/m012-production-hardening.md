@@ -1,14 +1,15 @@
 # M012 — Production Hardening
 
 - Status: Planned
-- Objective: Reliable daily use and reproducible distribution.
+- Objective: Reliable daily use, secure Context execution and reproducible distribution.
 - Dependencies: M001-M011.
 
 ## Scope
 
-Performance; resilience; security review; packaging; configuration; diagnostics; documentation; release process; scene paging, LOD, presentation resource budgets and multi-view stress validation; Context process supervision and ordinary desktop integration.
+Performance; resilience; security review; packaging; configuration; diagnostics; release process; scene paging, LOD, presentation resource budgets and multi-view stress validation; container runtime compatibility; Context isolation and host-integration enforcement.
 
 ## Acceptance criteria
+
 - [ ] Workloads documented and reproducible.
 - [ ] Critical failure modes pass.
 - [ ] Security/dependency review completed.
@@ -19,19 +20,22 @@ Performance; resilience; security review; packaging; configuration; diagnostics;
 - [ ] In-flight GPU resources are not retired prematurely.
 - [ ] Multi-view/output changes preserve canonical identity and spatial continuity.
 
-## Context supervision and security-boundary hardening
+## Context container and security-boundary hardening
 
 Validate the [Context Integration Model](../../docs/architecture/CONTEXT_INTEGRATION_MODEL.md) against declared supported host configurations.
 
-- [ ] systemd user service/scope and cgroups v2 compatibility documented.
-- [ ] Supervisor restart, process descendant tracking and deterministic shutdown tested.
-- [ ] Optional CPU/memory/PID resource limits tested separately from access control.
-- [ ] Host UID, namespaces, filesystem and desktop-session sharing documented accurately.
-- [ ] Explicitly verify that Contexts are not advertised as security sandboxes.
-- [ ] Wayland and XDG Desktop Portal integration tested on supported hosts.
-- [ ] PipeWire and session-manager integration tested.
-- [ ] Clipboard, file selection, D-Bus activation and URI behaviour documented and tested.
-- [ ] Supervisor failure and unsupported-host behaviour tested.
-- [ ] Any future security-isolation proposal receives a separate threat model, ADR and native-boundary tests.
+- [ ] Container runtime and rootless execution compatibility documented.
+- [ ] Namespace, filesystem/rootfs, user mapping and cgroup enforcement tested.
+- [ ] Capability reduction, seccomp and available LSM policy validated.
+- [ ] Container supervisor restart, process attribution and deterministic shutdown tested.
+- [ ] Required isolation failure is fail-closed; negative tests prove no host-process fallback.
+- [ ] Resource limits tested separately from access-control mechanisms.
+- [ ] Context rebuild/recreate preserves designated persistent data.
+- [ ] Wayland/portal integration tested without unrestricted host socket exposure.
+- [ ] PipeWire playback/capture, clipboard, file selection and D-Bus mediation tested.
+- [ ] GPU/device access policy and limitations documented.
+- [ ] Network isolation, egress policy and port forwarding tested.
+- [ ] Host compatibility matrix and threat model published.
+- [ ] Any stronger security claim is backed by native-boundary evidence.
 
-No per-Context namespace sandbox, generic Host Capability Broker or application capability registry is a production-hardening deliverable.
+No VM-equivalence or kernel-compromise protection claim is made. A generic Host Capability Broker or application capability registry is not implied by this work.

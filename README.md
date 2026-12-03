@@ -1,56 +1,57 @@
 # ORRERY
 
-## A spatial Linux desktop and development-environment manager
+## A spatial Linux desktop and containerised development-environment manager
 
 ORRERY combines two concerns without conflating them:
 
-1. **Development-environment management:** persistent Contexts, reusable Environment configuration, application launching and execution lifecycle.
-2. **Spatial window management:** Workspaces, window presentation, navigation and interaction.
+1. **Development-environment management:** persistent Contexts that own containerised execution environments, configured through declarative Environment profiles.
+2. **Spatial window management:** independent Workspaces for window presentation, navigation and interaction.
 
-A **Context** is a persistent operational execution/lifecycle domain: applications launched into it are descendants of one Context Supervisor, inherit its resolved Environment snapshot and belong to its supervised process population. A **Workspace** is an independent presentation space. Switching Workspaces does not change process execution or lifecycle.
+A **Context is a persistent owner of a containerised execution environment**. Applications launched into a Context execute inside its container and share its execution domain. Different Contexts have distinct container execution domains by default. A Context is not merely a host process group, cgroup, systemd scope or visual grouping.
 
-**Important security boundary:** initial Contexts are not security sandboxes. They share the logged-in user identity, host namespaces, filesystem view and desktop session. Separate Context supervisors/cgroups provide process grouping, lifecycle and optional resource accounting—not hostile-code isolation or access control. Do not run untrusted applications on the assumption that Contexts contain them.
+**Isolation is foundational, not optional future work.** Required container isolation must fail closed. ORRERY MUST NOT silently launch a Context application directly on the host when container runtime capabilities are unavailable. A container is an OS isolation boundary, not a virtual machine or a guarantee against kernel compromise; claims must match tested enforcement.
 
-ORRERY is informed by the Dev Container model, but is not a promise of Dev Container specification compatibility and does not require Docker or OCI. The initial execution implementation is Linux-native.
+Dev Container architecture is a foundational design reference for declarative environment configuration, workspace folders, mounts, users, features, lifecycle, reproducibility and port forwarding. ORRERY does not yet promise full Dev Container specification compatibility and does not mandate Docker/OCI as domain dependencies.
 
 ### Core ontology
 
 | Concept | Meaning | Owns |
 |---|---|---|
 | Workspace | Spatial presentation and navigation domain | Window placement, layout and presentation state |
-| Context | Persistent operational execution/lifecycle domain | Supervisor, process population and application membership |
-| Environment | Reusable configuration profile | Environment variables and optional configuration directories |
+| Context | Persistent owner of a containerised execution environment | Container lifecycle, isolation policy, process population and persistent data |
+| Environment | Declarative, reusable configuration profile | Base image/rootfs, workspace, mounts, user, variables, features, lifecycle and policy |
 | LaunchAttempt | Record of an invocation request | Selected target, Environment revision and observable outcome |
 | ApplicationInstance | Confirmed application invocation | Identity and immutable Context association |
 
 Every managed native top-level window belongs to exactly one Workspace at a time. It may be moved explicitly, but is not cloned across Workspaces. An ApplicationInstance may own multiple windows; each window has one Workspace assignment.
 
-An ApplicationInstance is created only when process membership under the selected Context Supervisor is confirmed. A delegated single-instance or D-Bus activation whose process cannot be attributed remains an unattributed LaunchAttempt; ORRERY does not pretend otherwise.
+An ApplicationInstance is created only when process membership inside the selected Context container is confirmed. A delegated single-instance or D-Bus activation whose process cannot be attributed remains an unattributed LaunchAttempt.
 
-An Environment is resolved into an immutable versioned snapshot before launch. One Environment reference per Context is supported initially. Running processes retain their launch-time configuration. Secrets are handled separately from ordinary configuration.
+Environment configuration is resolved into an immutable, versioned Context specification for each container creation/rebuild. Persistent Context data is distinguished from disposable container state. Secrets are handled separately from ordinary configuration.
 
 ### Technical overview
 
 - Rust + Smithay: native Wayland protocol, surfaces, input, focus, outputs, frame scheduling and fallback.
-- TypeScript + Node.js LTS: canonical domain model, Context/Environment semantics, Workspace presentation policy, lifecycle orchestration and persistence.
-- React + TypeScript: strategic UI composition, interaction and accessibility; never authoritative domain-state owner.
-- Three.js: candidate for the first spatial-renderer prototype, subject to host/workload validation; not a production commitment.
+- TypeScript + Node.js LTS: canonical domain model, Context/Environment semantics, container lifecycle orchestration, Workspace policy and persistence.
+- Container runtime behind an ORRERY-owned adapter; runtime selection is an implementation decision.
+- React + TypeScript: strategic UI composition, interaction and accessibility.
+- Three.js: candidate for the first spatial-renderer prototype, subject to host/workload validation.
 - Embedded SurrealDB/SurrealKV: persistence candidate, accessed only by Node and subject to a technical gate.
 - Hyrx: typed messaging substrate for runtime composition; HyrxMQ only where brokered/external integration is justified.
 - Versioned Unix-domain-socket protocol between compositor and runtime.
 - Nix, Cargo and pnpm for reproducible development.
-
-The canonical domain model, renderer-neutral presentation scene graph and backend render graph remain distinct. The compositor remains operational in a basic mode if the runtime or messaging layer is unavailable.
 
 ### Architecture and governance
 
 - [Design Principles](docs/architecture/DESIGN_PRINCIPLES.md)
 - [Architecture and Separation of Duties](docs/architecture/ARCHITECTURE.md)
 - [Context Execution Model](docs/architecture/CONTEXT_EXECUTION_MODEL.md)
+- [Dev Container Architecture](docs/architecture/DEV_CONTAINER_ARCHITECTURE.md)
 - [Context Integration Model](docs/architecture/CONTEXT_INTEGRATION_MODEL.md)
 - [Configuration Architecture](docs/architecture/CONFIGURATION_ARCHITECTURE.md)
 - [Project Scope](docs/architecture/PROJECT_SCOPE.md)
 - [Architecture Closure and Decision Register](docs/architecture/ARCHITECTURE_CLOSURE.md)
+- [Architecture Review Checklist](docs/architecture/ARCHITECTURE_REVIEW_CHECKLIST.md)
 - [System Specification](docs/architecture/SYSTEM_SPECIFICATION.md)
 - [Testing Strategy](docs/testing/TESTING_STRATEGY.md)
 - [Gesture-Driven Application Launcher](docs/architecture/GESTURE_DRIVEN_LAUNCHER.md)
@@ -76,7 +77,7 @@ project/milestones/ project/sprints/ project/templates/ project/tracking/
 
 ### Current status
 
-This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime or UI is implemented. Begin with M001 and M002. WebGPU host selection, Three.js production adoption and final database adoption remain decision gates.
+This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration or UI is implemented. Begin with M001 and M002. Container runtime selection, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates; these gates do not reopen the requirement that Contexts are containerised.
 
 ### Development
 
@@ -91,6 +92,6 @@ cargo test --workspace
 
 ### Governance
 
-Every change traces to a requirement, ontology term, ADR, milestone or defect. Ontology changes require review and compatibility analysis. Tests and tracking updates accompany implementation. Do not claim completion without reproducible evidence.
+Every change traces to a requirement, ontology term, ADR, milestone or defect. Changes to Context ownership, container isolation, persistent data or host integration require an ADR and affected-document review. Do not weaken the Context container boundary for implementation convenience. Apply the [Architecture Review Checklist](docs/architecture/ARCHITECTURE_REVIEW_CHECKLIST.md) to all changes touching Context execution or host integration. Tests and tracking updates accompany implementation. Do not claim completion without reproducible evidence.
 
 **Licence:** TBD. No licence is asserted until selected by the repository owner.

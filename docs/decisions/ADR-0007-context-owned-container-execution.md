@@ -1,0 +1,64 @@
+# ADR-0007: Context-Owned Container Execution
+
+- **Status:** Accepted architectural decision
+- **Date:** 2026-12-03
+- **Supersedes:** The host-process-only execution boundary established in the prior Context architecture consolidation, including the corresponding sections of ADR-0006 only where they imply that Context execution is host-process grouping.
+- **Related:** [Context Execution Model](../architecture/CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](../architecture/DEV_CONTAINER_ARCHITECTURE.md), [Context Integration Model](../architecture/CONTEXT_INTEGRATION_MODEL.md).
+
+## Context
+
+The prior consolidation incorrectly narrowed Contexts to a host supervisor/process population and cgroup, explicitly excluding per-Context namespaces and treating Dev Containers as a non-binding reference. That contradicted the product intention: ORRERY is to provide the execution environment *inside* a container, with Contexts as first-class owners of those environments.
+
+This ADR corrects the foundational model and prevents implementation simplification from silently removing the product's isolation boundary.
+
+## Decision
+
+1. A Context is a persistent owner of a containerised execution environment, its lifecycle, isolation policy and explicitly persistent data.
+2. Applications launched into a Context execute inside that Context's container.
+3. Different Contexts have distinct container execution domains by default.
+4. Environment is a declarative, versioned configuration profile used to construct/configure the Context container. It is broader than environment variables and is informed by Dev Container architecture.
+5. The container runtime is accessed through an ORRERY-owned adapter. Docker/OCI are not mandatory domain dependencies; runtime selection is an implementation decision.
+6. Required filesystem and namespace isolation, resource governance and security controls must be established before launch.
+7. Missing required isolation fails closed. There is no direct-host-process fallback.
+8. Host desktop integration is explicit and mediated. Unrestricted host filesystem, session sockets, D-Bus and devices are not exposed by default.
+9. Context identity and explicitly persistent data survive container recreation according to declared policy. Container/process state is separately managed.
+10. Workspace remains independent spatial presentation. Workspace switching/movement does not alter Context/container execution.
+11. ApplicationInstance creation requires evidence of process membership inside the target Context container.
+
+## Dev Container design influence
+
+Dev Container concepts are foundational input for declarative base image/build, workspace folder, mounts, user, environment, features, lifecycle hooks, reproducibility, ports and rebuild semantics. Full specification compatibility is not currently promised. See the dedicated architecture document.
+
+## Consequences
+
+### Positive
+
+- Context now represents the intended user-facing execution environment rather than a process-group label.
+- Separate projects can have reproducible, isolated toolchains and filesystem views.
+- Environment changes and rebuilds have explicit, testable lifecycle semantics.
+- Host integration becomes a deliberate security/design boundary.
+
+### Costs and risks
+
+- Container runtime, rootfs/image construction and rootless operation require technical validation.
+- Desktop integration is materially more complex than sharing host session sockets.
+- GPU, audio, clipboard, file selection, D-Bus and Wayland require explicit mediation and compatibility testing.
+- Container isolation is not VM isolation and cannot protect against kernel compromise.
+- Persistent data and disposable container state need explicit lifecycle/deletion semantics.
+
+## Rejected alternatives
+
+- **Host process groups/cgroups as the Context boundary:** rejected; they provide supervision/resource accounting, not the intended isolated execution environment.
+- **Optional future namespace isolation:** rejected; isolation is foundational, not an optional hardening feature.
+- **Silent host execution when runtime is unavailable:** rejected; it would violate Context semantics and misrepresent execution.
+- **Mandatory Docker/OCI domain dependency:** rejected; runtime choice remains behind an adapter.
+- **Full Dev Container compatibility as an immediate promise:** rejected pending an explicit supported-subset and conformance programme.
+
+## Required validation
+
+- Runtime capability and rootless execution spike.
+- Namespace/filesystem isolation tests between two Contexts.
+- Process attribution and deterministic container lifecycle tests.
+- Host integration threat model and tests for Wayland, portals, D-Bus, PipeWire, clipboard, GPU/devices and filesystem.
+- Rebuild/persistence tests proving designated data survives container recreation.
+- Negative tests proving unsupported isolation never falls back to host execution.
