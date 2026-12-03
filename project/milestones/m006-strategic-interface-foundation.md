@@ -20,6 +20,13 @@ S006-01 host spike; S006-02 strategic overview; S006-03 contextual interaction a
 
 ## Acceptance criteria
 
+- [ ] Strategic UI and runtime use the normative Context/Environment/Workspace distinctions: relevance, functional composition and spatial arrangement respectively
+- [ ] Context, Environment and Workspace can vary independently; no forced lifecycle or parent-child coupling is introduced
+- [ ] Applications are represented as autonomous functionality providers with explicit invocation/capability contracts
+- [ ] Overview is an active navigation/manipulation mode with identity-preserving selection at reduced detail
+- [ ] Spatial continuity is demonstrated: unrelated changes do not gratuitously displace focused content; navigation is distinct from persistent movement
+- [ ] Animation never delays semantic state changes, command acknowledgement or superseding user intent
+- [ ] Design decisions are checked against docs/architecture/DESIGN_PRINCIPLES.md; no new ontology or subsystem is introduced without a stated requirement
 - [ ] UI consumes snapshots/events
 - [ ] not domain owner
 - [ ] host ADR
