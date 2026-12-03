@@ -11,7 +11,7 @@
 ## Ontology principles
 
 1. **Context is container ownership:** a persistent execution-environment identity and lifecycle owner.
-2. **Environment is declarative configuration:** a reusable specification used to construct/configure a Context container; not merely a dotenv file.
+2. **Context configuration is Dev Container-based:** standard `devcontainer.json` defines the base; additive ORRERY extensions define Context-specific semantics. No parallel schema redefines standard fields.
 3. **Workspace is presentation:** spatial presentation/navigation, not an execution boundary.
 4. **ApplicationInstance is verified membership:** belongs to exactly one Context for its lifetime.
 5. **No implicit migration:** active Context changes affect future launches only.
