@@ -4,7 +4,7 @@
 
 1. ORRERY is a Linux desktop integrating development-environment management and spatial window management.
 2. Contexts are first-class owners of containerised execution environments.
-3. Dev Container architecture is foundational design input for declarative development environments and lifecycle.
+3. The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context; ORRERY Contexts are additive supersets.
 4. Prefer Linux-native, rootless container mechanisms and established desktop protocols where they satisfy the contract.
 5. A usable end-to-end desktop journey precedes speculative abstractions.
 
@@ -33,8 +33,9 @@
 
 ## Configuration principles
 
-- Environment profiles are declarative, reusable and versioned, informed by Dev Container concepts.
-- Configuration includes the inputs needed to construct the execution environment, not only process variables.
+- `devcontainer.json` is the authoritative base configuration; standard fields retain their Dev Container semantics.
+- ORRERY Context extensions are additive, namespaced and versioned; no parallel schema duplicates standard fields.
+- Use upstream Dev Container CLI/ecosystem behaviour for standard configuration, Features, builds and lifecycle wherever possible.
 - Resolved Context specifications are immutable per create/rebuild operation.
 - Persistent data is distinguished from disposable container state.
 - Secrets are separate from ordinary configuration and redacted.
