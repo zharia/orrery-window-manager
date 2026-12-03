@@ -20,7 +20,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Shared entities retain stable identity.
 - [ ] Every confirmed ApplicationInstance has exactly one Context association.
 - [ ] Active Context changes do not migrate running instances.
-- [ ] Workspace changes do not alter execution policy or process lifecycle.
+- [ ] Workspace changes do not alter execution policy or process/container lifecycle.
 - [ ] Every managed top-level window has one Workspace assignment.
 - [ ] Embedding similarity is not treated as a factual edge.
 
@@ -40,56 +40,68 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Incompatible overlaps are never silently merged.
 - [ ] Analytical sections/scopes are not conflated with execution Contexts.
 
-## S008-03 — Context Supervisor and Launch Attribution
+## S008-03 — Context Container Runtime and Launch Attribution
 
-**Goal:** Implement one supervised process population per Context and truthful launch attribution.
+**Goal:** Implement a Context-owned isolated container execution environment and truthful application attribution.
 
 ### Work
-- [ ] Versioned Context execution-policy schema limited to supported supervisor/resource settings.
-- [ ] One Context Supervisor per active Context, managed by a systemd user service/scope.
-- [ ] Context-owned cgroup v2 and process-descendant tracking.
-- [ ] Launch application processes as supervisor descendants with the resolved Environment snapshot.
-- [ ] Process-tree shutdown and supervisor recovery.
+- [ ] Define container-runtime adapter contract and host capability model.
+- [ ] Technical spike for rootless runtime, rootfs/image construction and namespace support.
+- [ ] Define Context create/start/stop/rebuild/recreate/delete lifecycle.
+- [ ] Define persistent versus disposable filesystem/storage classes.
+- [ ] Establish required user/mount/PID/IPC/UTS and network isolation policy.
+- [ ] Establish capability reduction, seccomp, available LSM policy and cgroups v2 resource controls.
+- [ ] Context supervisor/init and deterministic process-tree shutdown.
+- [ ] Launch application processes inside the selected Context container.
 - [ ] LaunchAttempt state machine: requested, handed_off, confirmed, delegated_unattributed, failed, timed_out, unknown.
-- [ ] Create ApplicationInstance only after process membership is confirmed.
-- [ ] Surface/process association only where native evidence is reliable.
-- [ ] Explicit unsupported-host failure if process ownership/shutdown guarantees cannot be met.
+- [ ] Create ApplicationInstance only after process membership inside the target container is confirmed.
+- [ ] Fail closed when required isolation/runtime support is unavailable; no host-process fallback.
 - [ ] Keep app-specific invocation semantics outside generic ORRERY contract.
 
 ### Acceptance
-- [ ] Applications launched into one Context share its supervisor/process population.
-- [ ] Different Contexts have distinct supervisors and cgroups.
-- [ ] Active Context changes do not migrate running processes.
+- [ ] Applications launched into one Context execute inside its container.
+- [ ] Different Contexts have distinct container identities and execution domains.
+- [ ] Filesystem and process isolation between two Contexts is demonstrated.
+- [ ] Required isolation failure prevents launch; negative test proves no host fallback.
+- [ ] Context shutdown/rebuild/recovery is deterministic.
+- [ ] Designated persistent data survives container recreation.
+- [ ] Active Context changes do not migrate running applications.
 - [ ] Only confirmed process membership creates a Context-bound ApplicationInstance.
 - [ ] Delegated/unattributed activation never receives false Context attribution.
-- [ ] Supervisor shutdown terminates the Context process population deterministically.
-- [ ] No per-Context namespace or sandbox claim is made.
 - [ ] No universal application compatibility framework is introduced.
 
-## S008-04 — Environment Configuration and Desktop Integration
+## S008-04 — Dev Container-Informed Environment and Desktop Integration
 
-**Goal:** Implement reusable Environment configuration and minimum ordinary Linux desktop integrations required for a usable Context.
+**Goal:** Implement declarative Environment configuration and the mediated host integration needed for usable containerised desktop applications.
 
 ### Work
-- [ ] Versioned Environment profile schema.
-- [ ] Environment-variable resolution and immutable launch snapshots.
-- [ ] One Environment reference per Context; no composition or inheritance.
-- [ ] Optional shared configuration directories, read-only by default.
-- [ ] Secrets separate and redacted.
+- [ ] Versioned Environment schema informed by Dev Container concepts.
+- [ ] Base image/rootfs and reproducible build inputs.
+- [ ] Workspace folder, mounts, container user and user mapping.
+- [ ] Environment variables and separately managed secrets.
+- [ ] Feature/provisioning model and supply-chain policy.
+- [ ] Lifecycle operations with bounded timeouts, idempotence and failure semantics.
+- [ ] Explicit port-forwarding and network policy.
 - [ ] Validate configuration and retain last-known-good state on invalid updates.
-- [ ] Integrate minimum Wayland/session/portal/PipeWire/D-Bus behaviour for first end-to-end journey.
-- [ ] Document intentionally shared host identity, namespaces, filesystem and desktop interfaces.
-- [ ] Document Context as operational/lifecycle boundary, not security sandbox.
+- [ ] Wayland compositor endpoint/proxy or equivalent Context-aware mediation.
+- [ ] XDG Desktop Portal file/document integration.
+- [ ] PipeWire playback/capture, clipboard, D-Bus and notification policy.
+- [ ] Explicit GPU/device access and security implications.
+- [ ] Host filesystem access only through explicit mounts/portals.
+- [ ] Reject or report unsupported configuration fields; never silently ignore them.
 
 ### Acceptance
+- [ ] Environment is declarative and broader than dotenv.
 - [ ] Environment may be reused across Contexts.
-- [ ] Environment changes do not mutate running process environments.
-- [ ] Configuration directory writes require explicit declaration.
+- [ ] Environment resolves to immutable create/rebuild specifications.
+- [ ] Rebuild preserves explicitly persistent workspace/home/configuration data.
 - [ ] Secrets are not stored/displayed as ordinary plaintext configuration.
+- [ ] Required host integrations fail closed; optional ones follow explicit degraded policy.
+- [ ] No unrestricted host home, session D-Bus or Wayland socket is exposed by default.
 - [ ] Desktop integration uses existing Linux mechanisms where practical.
-- [ ] No application capability registry, grant model or Host Capability Broker.
-- [ ] UI/documentation makes the security boundary explicit.
+- [ ] No application capability registry or generic Host Capability Broker is introduced.
+- [ ] UI/documentation makes effective isolation and host access legible.
 
 ## Milestone integration review
 
-Record delivered/not delivered, exact tests/commands, evidence/PR, defects/follow-up and ontology/ADR/docs updated. M008 is not complete until the first two-Context end-to-end journey passes.
+Record delivered/not delivered, exact tests/commands, evidence/PR, defects/follow-up and ontology/ADR/docs updated. M008 is not complete until the first two-Context container journey and fail-closed tests pass.
