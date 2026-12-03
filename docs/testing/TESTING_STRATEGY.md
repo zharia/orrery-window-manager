@@ -84,6 +84,29 @@ Use deterministic fixtures and declared hardware. Exercise multiple Contexts, ov
 
 Formatting, lint/static analysis, typecheck, unit tests, contract tests, relevant integration tests, dependency/licence review, secret scanning, reproducible build and documentation consistency checks. Add a repository check that rejects known contradictory phrases or ensures all normative Context docs preserve container ownership and fail-closed requirements.
 
+## Presentation geometry and renderer tests
+
+- Given identical immutable scene inputs and policy versions, scene building and resolved geometry are deterministic.
+- Layout, clipping, culling, paint order, pointer hit-testing and accessibility bounds agree on the same resolved geometry.
+- Hit tests respect clipping, visibility, paint order and interaction policy; stale scene-generation picks are rejected.
+- Coordinate conversion tests cover logical/physical output scale, viewport transforms, camera projection and origin rebasing.
+- A renderer-independent fake/headless adapter supports deterministic scene inspection and interaction tests without requiring a GPU or live compositor.
+- Snapshot/golden tests cover representative scene structures and visual outputs. Prefer structural assertions and bounded image-diff tolerances over brittle exact GPU pixel equality across drivers.
+- Node detach/reparent does not invoke final destruction; destroy is idempotent; recursive destruction follows explicit ownership; shared resources survive until final release.
+- GPU resource retirement waits for completion of submitted work; partial preparation, cancellation, device loss and renderer teardown do not leak or prematurely free resources.
+- Demand-driven scheduling coalesces invalidations, becomes idle after work completes, and continues only while an owned animation/live-update reason remains active.
+
+## Command routing and interaction tests
+
+- The same stable command ID is reachable from keyboard, pointer/gesture, palette and accessible command surfaces where applicable.
+- Focus-scoped/global layer activation and priority/tie-breaking are deterministic and tested, including focus ancestry and mode changes.
+- Conflicting bindings, disabled commands, fallthrough/consumption and configurable bindings have explicit outcomes.
+- Multi-stroke sequences expose pending state and continuations, obey bounds/timeouts, and clear on focus/target/mode changes or layer disposal.
+- Target destruction disposes scoped registrations without removing unrelated layers.
+- Strategic UI focus, native keyboard focus, selected target, active Workspace and default launch Context remain distinct.
+- Preview does not mutate; commit revalidates target/context; cancellation and superseding invocation clean up capture/focus state; success waits for authoritative acknowledgement.
+- A deterministic fake input host exercises routing and interaction state machines without a running Wayland compositor. Host integration tests then verify the adapters against real compositor focus/input behaviour.
+
 ## Defect severity
 
 Critical: privilege/isolation failure, host fallback, corruption, identity collision, ordinary compositor crash.  
