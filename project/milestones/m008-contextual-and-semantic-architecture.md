@@ -21,7 +21,7 @@
 
 - Virtual-machine equivalence or protection against kernel compromise.
 - Mandatory Docker/OCI dependency.
-- Full Dev Container specification compatibility unless separately approved.
+- A competing ORRERY-native schema for standard Dev Container fields.
 - General Resource ontology/provider/reconciliation.
 - Application capability declarations, registry, grants or negotiation.
 - Generic Host Capability Broker.
