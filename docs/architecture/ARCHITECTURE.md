@@ -23,11 +23,19 @@ Compositor receives resolved commands (focus surface, move window, set output) a
 
 ## Node.js runtime owns information semantics
 
-Owns stable ORRERY entity identity/lifecycle, typed relationships and provenance, Context/Environment/Workspace domain semantics, analytical view and transformation registries, geometry/layout policy, navigation intent, native-handle reconciliation, sessions/bookmarks, persistence coordination, configuration validation and protocol orchestration. Information-space families are typed analytical models over entities and relationships, not competing primary containers.
+Owns stable ORRERY entity identity/lifecycle, typed relationships and provenance, Context/Environment/Workspace domain semantics, ApplicationInstance-to-Context affinity, Context execution policy, analytical view and transformation registries, geometry/layout policy, navigation intent, native-handle reconciliation, sessions/bookmarks, persistence coordination, configuration validation and protocol orchestration. Information-space families are typed analytical models over entities and relationships, not competing primary containers.
 
 Node MUST NOT own Wayland protocol implementation, DRM/KMS, libinput, surface buffer lifecycle, frame scheduling or input dispatch. It is authoritative domain-state owner while running; database is durable storage. On restart it reconstructs consistent state and reconciles compositor facts.
 
 Expensive graph, projection, layout and scene preparation work uses bounded asynchronous workers with immutable/versioned inputs, cancellation where meaningful and stale-result rejection. Presentation preparation is logically separate from domain truth and may be packaged as internal modules initially.
+
+## Context execution boundary
+
+The Context Execution Manager is a logical module within the Node runtime. It compiles canonical Context policy into Linux execution mechanisms, prepares launch domains, supervises launch hand-off and records process/surface associations. It does not define a new ontology object or require a separate daemon.
+
+An ApplicationInstance is bound to exactly one Context at launch and remains bound until termination. The active Context is the default target for new launches; it is not inferred from keyboard focus. Workspace membership is presentation-only: a Workspace may show instances from several Contexts, and a Context may be represented across several Workspaces. Neither operation migrates processes or changes their execution policy.
+
+Linux mechanism responsibilities remain distinct: mount namespaces and controlled mounts construct filesystem views; Landlock adds restrictions; user/PID/network namespaces isolate selected kernel namespaces; capabilities and seccomp reduce authority; cgroups v2 govern resources; systemd user scopes/services may assist lifecycle management. chroot alone is insufficient and cgroups are not access control. Prefer rootless operation, explicit host capability probing and narrow privileged helpers. GUI session sockets, D-Bus, portals, PipeWire, GPU devices and delegated activation require explicit mediation. The normative contract is [Context and Execution Model](CONTEXT_EXECUTION_MODEL.md).
 
 ## Presentation Engine boundary
 
@@ -49,7 +57,7 @@ The UI consumes prepared scene snapshots and runtime events, then sends typed co
 
 ## Contextual interaction boundary
 
-The Contextual Interaction Engine is a logical subsystem of the Strategic Interface. It normalises pointer, keyboard, touch, gamepad and compositor input; manages armed/preview/commit/cancel/pending/result lifecycle; resolves context and capabilities; and presents typed commands through transient surfaces such as marking menus or keyboard palettes. Command IDs and canonical target identity are independent of menu position, gesture direction and renderer objects. The UI previews and submits commands; Node validates semantic intent and owns domain mutation; the compositor reports native capabilities and executes authorised native operations. Preview never mutates. Context and target are revalidated at commit, and success requires acknowledgement. See the CIE architecture and ADR-0006.
+The Contextual Interaction Engine is a logical subsystem of the Strategic Interface. It normalises pointer, keyboard, touch, gamepad and compositor input; manages armed/preview/commit/cancel/pending/result lifecycle; resolves the selected target, active Context, Environment, Workspace and capabilities; and presents typed commands through transient surfaces such as marking menus or keyboard palettes. The active Context is the default destination for new application launches, not an alias for the focused window's Context. Explicit launch commands may target another Context and are validated against its policy. Existing ApplicationInstances never switch Contexts. Command IDs and canonical target identity are independent of menu position, gesture direction and renderer objects. The UI previews and submits commands; Node validates semantic intent and owns domain mutation; the compositor reports native capabilities and executes authorised native operations. Preview never mutates. Context, target and capability are revalidated at commit, and success requires acknowledgement. See the CIE architecture and ADR-0006.
 
 The radial/marking menu is optional and temporary. It is not the ontology, information-space hierarchy or persistent spatial layout. Stable directional placement is preferred for common actions to preserve motor memory; contextual availability/emphasis is favoured over arbitrary sector rearrangement. Essential commands retain keyboard and accessibility paths.
 
