@@ -2,43 +2,75 @@
 
 ## Principles
 
-Test domain invariants, actual process ownership, failure semantics and complete user journeys. Do not confuse process grouping with security isolation.
+Test domain invariants, actual kernel/runtime enforcement, failure semantics and complete user journeys. A successful container API call or a configuration flag is not proof that isolation is enforced. Process grouping is not a substitute for container isolation.
 
 ## Ontology and lifecycle
 
-- Every confirmed ApplicationInstance has exactly one immutable Context association.
-- Applications launched into one Context descend from its Context Supervisor and share its process population/cgroup.
-- Different Contexts have distinct supervisors and cgroups.
+- Every Context owns a containerised execution environment.
+- Applications launched into one Context execute inside its container.
+- Different Contexts have distinct container execution domains by default.
 - Active Context changes the default target for future launches only.
-- Workspace switching/placement never migrates processes or changes Context policy.
+- Workspace switching/placement never migrates processes or changes Context/container lifecycle.
 - Every managed top-level window has exactly one Workspace assignment.
 - Explicit window movement changes Workspace assignment without changing Context membership.
-- Environment profile changes create new revisions/snapshots and do not mutate running processes.
-- Context definitions persist independently of supervisor/process lifetime.
+- Environment profile changes create new immutable specifications for create/rebuild.
+- Container recreation preserves Context identity and explicitly persistent data.
+- Disposable container state and persistent Context data have distinct lifecycle semantics.
 
-## Context supervision
+## Container isolation and enforcement
 
-Test supervisor startup/restart/shutdown, descendant tracking, process-tree termination, child spawning, daemonisation behaviour, cgroup membership, optional resource limits, systemd user-service availability and explicit unsupported-host failure. Verify a child launched from a Context inherits the expected Environment snapshot.
+On each supported host/runtime combination, test actual—not merely configured—properties:
 
-The initial architecture shares host UID and all host namespaces. Tests must verify this declared behaviour and ensure documentation/UI does not describe Contexts as sandboxes. Do not write tests purporting to prove security isolation from cgroups.
+- User namespace and UID/GID mapping.
+- Mount namespace and root filesystem visibility.
+- PID namespace and process visibility.
+- IPC and UTS namespace separation.
+- Network namespace/policy and port-forwarding behaviour.
+- cgroup membership and CPU/memory/PID limits.
+- Reduced Linux capabilities.
+- seccomp policy and available LSM enforcement.
+- Explicit mounts, read-only/writable behaviour and persistent volume lifecycle.
+- Container shutdown, restart, rebuild and process attribution.
 
-## Environment configuration
+Run at least two simultaneous Contexts and attempt cross-Context access to files, processes, IPC and network resources according to the declared threat model. Verify that host paths, session sockets and devices are absent unless explicitly granted.
 
-Test schema validation, version migration, one-profile-per-Context, deterministic resolution, snapshot provenance, invalid configuration rejection, last-known-good activation and secret redaction. Shared configuration directories are read-only by default; writable semantics require explicit tests.
+A supervisor, systemd scope or cgroup alone does not prove isolation. Do not write tests that label cgroup separation as a security boundary.
+
+## Fail-closed behaviour
+
+- Missing container runtime prevents Context launch.
+- Missing required namespaces/filesystem isolation/security controls prevents launch.
+- Invalid or unsupported required Environment fields are rejected/reported.
+- Container preparation failure never launches the application directly on the host.
+- Portal/proxy/device failure never silently widens host access.
+- Required integration failure fails the operation; optional integration follows an explicit degraded policy.
+- Tests inspect actual process namespaces/root filesystem after launch and confirm no host fallback.
+
+## Dev Container-informed configuration
+
+Test Environment schema validation, version migration, deterministic resolution, build inputs, workspace folder, mounts, user mapping, environment variables, secret references, features/provisioning, lifecycle hooks, ports and unsupported-field handling. Verify provenance and reproducibility inputs.
+
+Test lifecycle operation timeout, cancellation, idempotence/retry and required/optional failure policy. Feature sources and versions require supply-chain validation. Secrets must not appear in logs, diagnostics or ordinary configuration snapshots.
+
+## Persistent data and rebuild
+
+Test that explicitly persistent workspace/home/configuration data survives container rebuild/recreate. Test that disposable container-layer data is reset as declared. Context deletion must enforce the selected data-retention/destruction policy. Backup/restore and interrupted rebuild recovery require deterministic outcomes.
 
 ## Launch attribution
 
-Test every LaunchAttempt outcome: requested, handed_off, confirmed, delegated_unattributed, failed, timed_out and unknown. Only verified process membership under the selected Context Supervisor/cgroup creates an ApplicationInstance. Test single-instance forwarding and D-Bus activation as unattributed when process membership cannot be proven. Surface-to-instance association requires reliable native client/process evidence; otherwise it remains unknown.
+Test every LaunchAttempt outcome: requested, handed_off, confirmed, delegated_unattributed, failed, timed_out and unknown. Only verified process membership inside the selected Context container creates an ApplicationInstance. Test single-instance forwarding and D-Bus activation as unattributed when process membership cannot be proven. Surface-to-instance association requires reliable native client/process evidence; otherwise it remains unknown.
+
+## Host integration
+
+Test Wayland connection mediation, XWayland where supported, clipboard, portals/document access, D-Bus, PipeWire playback/capture, notifications, URI handling, GPU/device access and network/port forwarding. Verify granted authority, direct versus mediated access, cross-Context transfer semantics and safe degraded behaviour.
 
 ## Workspace and presentation
 
-Test single Workspace assignment per native top-level window, explicit move semantics, hide/show on Workspace switching, multi-window ApplicationInstances, mixed-Context Workspaces and absence of duplicate surfaces. Verify Workspace operations do not mutate Context membership or process lifecycle.
+Test single Workspace assignment per native top-level window, explicit move semantics, hide/show on Workspace switching, multi-window ApplicationInstances, mixed-Context Workspaces and absence of duplicate surfaces. Verify Workspace operations do not mutate Context membership or process/container lifecycle.
 
-## Integration and recovery
+## Recovery
 
-Test Wayland, XWayland where supported, clipboard, portals, D-Bus, PipeWire, notifications, URI handling and GPU integration as ordinary desktop integration. Verify degraded behaviour without introducing a capability registry.
-
-Test runtime restart, supervisor loss, database outage, UI reconnect, IPC disconnect, snapshot-plus-event reconciliation and compositor fallback.
+Test runtime restart, container runtime outage, Context supervisor/container loss, database outage, UI reconnect, IPC disconnect, snapshot-plus-event reconciliation and compositor fallback. Durable Context definitions and persistent data must be reconciled separately from transient container/PID/surface handles.
 
 ## Messaging
 
@@ -50,11 +82,11 @@ Use deterministic fixtures and declared hardware. Exercise multiple Contexts, ov
 
 ## CI
 
-Formatting, lint/static analysis, typecheck, unit tests, contract tests, relevant integration tests, dependency/licence review, secret scanning, reproducible build and documentation checks.
+Formatting, lint/static analysis, typecheck, unit tests, contract tests, relevant integration tests, dependency/licence review, secret scanning, reproducible build and documentation consistency checks. Add a repository check that rejects known contradictory phrases or ensures all normative Context docs preserve container ownership and fail-closed requirements.
 
 ## Defect severity
 
-Critical: corruption, identity collision, privilege failure, ordinary compositor crash.  
-High: lost changes, unrecoverable session, broken core navigation or Context supervision.  
+Critical: privilege/isolation failure, host fallback, corruption, identity collision, ordinary compositor crash.  
+High: lost changes, unrecoverable session, broken core navigation or Context/container lifecycle.  
 Medium: incorrect secondary view or recoverable integration issue.  
 Low: cosmetic/non-blocking.
