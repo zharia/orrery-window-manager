@@ -42,8 +42,9 @@
 - [ ] Missing required runtime/isolation capabilities fail closed; no host-process fallback.
 - [ ] Context container lifecycle is deterministic and reconciled.
 - [ ] Container recreation preserves Context identity and explicitly persistent data.
-- [ ] Environment schema captures the approved Dev Container-inspired declarative subset.
-- [ ] Unsupported Environment fields are rejected or reported, never silently ignored.
+- [ ] Standard Dev Container configuration is resolved using the upstream CLI/ecosystem wherever possible.
+- [ ] ORRERY extension schema is additive, namespaced and versioned; standard fields are not shadowed.
+- [ ] Unsupported or policy-denied required settings are reported and rejected; staged support is documented in a conformance matrix.
 - [ ] Every confirmed ApplicationInstance has exactly one immutable Context association.
 - [ ] ApplicationInstance creation requires verified process membership inside the target container.
 - [ ] Workspace switching does not alter Context membership or process/container lifecycle.
