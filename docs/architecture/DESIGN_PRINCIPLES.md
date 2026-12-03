@@ -199,3 +199,12 @@ These are design influences, not dependencies or compatibility commitments.
 - [Presentation Engine](PRESENTATION_ENGINE.md)
 - [Testing and Verification Strategy](../testing/TESTING_STRATEGY.md)
 - [Project Layout](../development/PROJECT_LAYOUT.md)
+## Context integration and host capabilities
+
+Context isolation must coexist with useful desktop integration. Adopt the Dev Container lessons of declarative configuration, reproducible setup, explicit resource mappings, bounded lifecycle hooks, reusable Features and port forwarding, but do not require an OCI container runtime or copy a tool-specific implementation wholesale.
+
+A Context receives only explicitly granted host capabilities. A logical Host Capability Broker coordinates requests, policy, grants, revocation and audit; it does not replace native enforcement. The Wayland compositor owns surfaces, focus, input and clipboard; XDG Desktop Portal mediates supported desktop operations; PipeWire/session policy mediates media; the kernel enforces isolation and device restrictions; network adapters enforce forwarding.
+
+Do not expose unrestricted host home directories, Wayland/D-Bus/PipeWire session sockets, credentials or /dev by default. Distinguish ordinary display from screencast and input injection; intra-Context clipboard from host and cross-Context transfer; file chooser grants from arbitrary host filesystem access; outbound networking from host port exposure; playback from capture; and device visibility from device authority. Cross-Context transfer is explicit and does not merge Contexts.
+
+Configuration revisions are validated and immutable for already-running ApplicationInstances. Updates affect future launches or an explicit rebuild. Unsupported required capabilities fail closed; optional capabilities may degrade only under declared fallback policy. Requested, approved, effective and enforced are distinct states. See [Context Integration and Host Capability Model](CONTEXT_INTEGRATION_MODEL.md) for normative contracts and verification.
