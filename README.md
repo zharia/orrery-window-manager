@@ -1,7 +1,7 @@
 # ORRERY
 
 <p align="center">
-  <img src="docs/assets/branding/orrery-logo-cinematic.svg" alt="ORRERY — orbital logo" width="760" />
+  <img src="docs/assets/branding/Futuristic%20Orrery%20Orbital%20Logo.png" alt="ORRERY — original cinematic orbital logo" width="760" />
 </p>
 
 <p align="center"><strong>A spatial Linux desktop and containerised development-environment manager</strong></p>
