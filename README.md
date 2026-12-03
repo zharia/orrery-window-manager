@@ -34,7 +34,7 @@ Every managed native top-level window belongs to exactly one Workspace at a time
 
 An ApplicationInstance is created only when process membership inside the selected Context container is confirmed. A delegated single-instance or D-Bus activation whose process cannot be attributed remains an unattributed LaunchAttempt.
 
-Environment configuration is resolved into an immutable, versioned Context specification for each container creation/rebuild. Persistent Context data is distinguished from disposable container state. Secrets are handled separately from ordinary configuration.
+The standard Dev Container configuration plus ORRERY extensions resolves into an immutable, versioned execution plan for each container creation/rebuild. Persistent Context data is distinguished from disposable container state. Secrets are handled separately from ordinary configuration.
 
 ### Technical overview
 
