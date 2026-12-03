@@ -35,6 +35,8 @@ An **Environment** is a functional composition for an activity: the applications
 
 The fundamental relationships are many-to-many between Workspace and Context at the presentation level, one-to-many from Context to ApplicationInstance, and many-to-many between Environment and the resources/application instances it functionally composes. These are typed associations, not a forced parent-child object tree.
 
+A Workspace-to-Context association means that the Workspace can present or access that Context's resources and application instances. It does not mean that the Context is copied into the Workspace or that every instance must be visible there. A Context may be associated with several Workspaces, each presenting the whole Context or a selected subset. Whether one native surface is simultaneously represented in more than one Workspace is a separate presentation policy; it MUST NOT create a second ApplicationInstance or process.
+
 ## 3. Application-instance Context affinity
 
 **Context Affinity:** An ApplicationInstance and its descendant processes are permanently associated with the Context under which they were launched. The association cannot be changed during that process instance's lifetime.
