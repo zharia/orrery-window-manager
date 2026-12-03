@@ -69,3 +69,36 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 ## Milestone integration review
 
 Record delivered/not delivered, tests and exact commands, evidence/PR, defects/follow-up, ontology/ADR/docs updated.
+## S008-04 Context Integration and Host Capabilities
+
+**Goal:** Define and implement the host-integration contract that makes isolated Contexts usable as first-class desktop execution environments without exposing unrestricted host-session authority.
+
+### Work
+- [ ] Define declarative capability configuration and schema/versioning, separating requested policy from effective grants and enforcement status
+- [ ] Define Host Capability Broker responsibility and narrow interfaces to native enforcement authorities
+- [ ] Define per-Context Wayland connection/client attribution and compositor-enforced protocol policy
+- [ ] Define clipboard policy for intra-Context, host and cross-Context transfers, preserving Wayland ownership/MIME/lazy-transfer semantics
+- [ ] Integrate scoped file/document access through XDG Desktop Portal where supported
+- [ ] Define separate PipeWire playback, capture and camera/video grants
+- [ ] Define screencast, remote desktop and virtual-input privilege boundaries
+- [ ] Define notification and URI routing without cross-Context delegated activation
+- [ ] Define outbound network, forwarded-port scope, bind address, lifetime and collision behaviour
+- [ ] Define SSH/GPG/credential-agent forwarding without exposing credential files or unrestricted session D-Bus
+- [ ] Define GPU/render and device grants, compatibility probing and host-specific limitations
+- [ ] Define bounded lifecycle hooks, reusable Features, provisioning stages and configuration-revision semantics
+- [ ] Define revocation, broker restart, unavailable backend, required/optional capability and degraded-mode behaviour
+- [ ] Implement policy-unit and native-boundary integration tests for supported host capabilities
+
+### Acceptance
+- [ ] No unrestricted host home, session D-Bus, Wayland/PipeWire sockets, credentials or device tree exposed by default
+- [ ] Ordinary display access does not imply screencast, remote desktop or input injection
+- [ ] Clipboard intra-Context, host and cross-Context policies are distinct and tested
+- [ ] File chooser/document grants are scoped; failure never falls back to unrestricted host paths
+- [ ] Audio playback, capture and camera/video are distinct capabilities
+- [ ] Port forwarding defaults to loopback; LAN/public exposure requires explicit policy
+- [ ] Capability requested, approved, effective and enforced states are independently observable
+- [ ] Unsupported required capabilities fail closed; optional capabilities follow explicit fallback policy
+- [ ] Cross-Context transfer is explicit and does not merge execution domains
+- [ ] Context configuration changes do not mutate running ApplicationInstances
+- [ ] Broker/backend failure and revocation do not silently widen access
+- [ ] Native-boundary evidence exists for every capability claimed as enforced
