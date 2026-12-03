@@ -9,7 +9,8 @@
 
 - Workspace: spatial presentation; each native top-level window has one Workspace assignment.
 - Context: persistent owner of a containerised execution environment, its lifecycle, isolation policy and explicitly persistent data.
-- Environment: declarative, versioned configuration used to construct/configure a Context container; informed by Dev Container concepts and broader than dotenv.
+- Context base configuration: standard `devcontainer.json`, authoritative under the Dev Container specification.
+- ORRERY Context: additive superset with namespaced extensions for persistent identity/lifecycle, data policy, isolation and desktop integration.
 - LaunchAttempt: record of invocation request and evidence-backed outcome.
 - ApplicationInstance: confirmed invocation with immutable Context association, created only after process membership inside the Context container is verified.
 
@@ -18,7 +19,7 @@
 - Every Context executes applications inside a container by default.
 - Different Contexts have distinct container execution domains.
 - Required isolation fails closed; no direct-host-process fallback.
-- Dev Container architecture is foundational design input, not a passing reference.
+- Upstream Dev Container CLI/ecosystem integration and conformance work are architectural requirements; implementation support is tracked by an explicit matrix.
 - Docker/OCI are not mandatory domain dependencies; runtime selection is an implementation decision behind an adapter.
 - Host integration is explicit and mediated.
 - General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.

@@ -4,14 +4,14 @@
 
 1. ORRERY is a Linux desktop integrating development-environment management and spatial window management.
 2. Contexts are first-class owners of containerised execution environments.
-3. Dev Container architecture is foundational design input for declarative development environments and lifecycle.
+3. The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context; ORRERY Contexts are additive supersets.
 4. Prefer Linux-native, rootless container mechanisms and established desktop protocols where they satisfy the contract.
 5. A usable end-to-end desktop journey precedes speculative abstractions.
 
 ## Ontology principles
 
 1. **Context is container ownership:** a persistent execution-environment identity and lifecycle owner.
-2. **Environment is declarative configuration:** a reusable specification used to construct/configure a Context container; not merely a dotenv file.
+2. **Context configuration is Dev Container-based:** standard `devcontainer.json` defines the base; additive ORRERY extensions define Context-specific semantics. No parallel schema redefines standard fields.
 3. **Workspace is presentation:** spatial presentation/navigation, not an execution boundary.
 4. **ApplicationInstance is verified membership:** belongs to exactly one Context for its lifetime.
 5. **No implicit migration:** active Context changes affect future launches only.
@@ -33,8 +33,9 @@
 
 ## Configuration principles
 
-- Environment profiles are declarative, reusable and versioned, informed by Dev Container concepts.
-- Configuration includes the inputs needed to construct the execution environment, not only process variables.
+- `devcontainer.json` is the authoritative base configuration; standard fields retain their Dev Container semantics.
+- ORRERY Context extensions are additive, namespaced and versioned; no parallel schema duplicates standard fields.
+- Use upstream Dev Container CLI/ecosystem behaviour for standard configuration, Features, builds and lifecycle wherever possible.
 - Resolved Context specifications are immutable per create/rebuild operation.
 - Persistent data is distinguished from disposable container state.
 - Secrets are separate from ordinary configuration and redacted.

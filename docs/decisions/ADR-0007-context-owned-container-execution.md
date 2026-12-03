@@ -16,7 +16,7 @@ This ADR corrects the foundational model and prevents implementation simplificat
 1. A Context is a persistent owner of a containerised execution environment, its lifecycle, isolation policy and explicitly persistent data.
 2. Applications launched into a Context execute inside that Context's container.
 3. Different Contexts have distinct container execution domains by default.
-4. Environment is a declarative, versioned configuration profile used to construct/configure the Context container. It is broader than environment variables and is informed by Dev Container architecture.
+4. The Context's base configuration is the standard Dev Container specification and `devcontainer.json`; ORRERY adds Context-specific extensions. This configuration decision is superseded and refined by ADR-0009.
 5. The container runtime is accessed through an ORRERY-owned adapter. Docker/OCI are not mandatory domain dependencies; runtime selection is an implementation decision.
 6. Required filesystem and namespace isolation, resource governance and security controls must be established before launch.
 7. Missing required isolation fails closed. There is no direct-host-process fallback.
@@ -25,9 +25,9 @@ This ADR corrects the foundational model and prevents implementation simplificat
 10. Workspace remains independent spatial presentation. Workspace switching/movement does not alter Context/container execution.
 11. ApplicationInstance creation requires evidence of process membership inside the target Context container.
 
-## Dev Container design influence
+## Dev Container design influence (superseded by ADR-0009)
 
-Dev Container concepts are foundational input for declarative base image/build, workspace folder, mounts, user, environment, features, lifecycle hooks, reproducibility, ports and rebuild semantics. Full specification compatibility is not currently promised. See the dedicated architecture document.
+This ADR originally described Dev Container concepts as foundational input and deferred full specification compatibility. That configuration decision is superseded by [ADR-0009](ADR-0009-devcontainer-as-context-base-spec.md): `devcontainer.json` is the definitive base specification for a Context, and an ORRERY Context is a superset. This ADR remains authoritative for Context-owned container execution and isolation.
 
 ## Consequences
 
@@ -52,7 +52,7 @@ Dev Container concepts are foundational input for declarative base image/build, 
 - **Optional future namespace isolation:** rejected; isolation is foundational, not an optional hardening feature.
 - **Silent host execution when runtime is unavailable:** rejected; it would violate Context semantics and misrepresent execution.
 - **Mandatory Docker/OCI domain dependency:** rejected; runtime choice remains behind an adapter.
-- **Full Dev Container compatibility as an immediate promise:** rejected pending an explicit supported-subset and conformance programme.
+- **Full Dev Container compatibility as an immediate promise:** this was the position at the time of ADR-0007; it is superseded by ADR-0009, which establishes the Dev Container specification as the definitive base contract and requires staged conformance.
 
 ## Required validation
 

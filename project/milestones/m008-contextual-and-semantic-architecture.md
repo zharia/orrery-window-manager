@@ -1,7 +1,7 @@
 # M008 — Contextual and Semantic Architecture
 
 - Status: Planned
-- Objective: Deliver semantic graph foundations and the normative Context/Environment/Workspace model, including Context-owned container execution.
+- Objective: Deliver semantic graph foundations and the normative Context/Dev Container/Workspace model, including Context-owned container execution.
 - Dependencies: M003, M005.
 
 ## Scope
@@ -10,7 +10,7 @@
 - Analytical section/restriction/compatibility operations where formally defined.
 - Persistent Context definitions and Context-owned container execution environments.
 - Container runtime adapter and Context lifecycle orchestration.
-- Declarative Environment profiles informed by Dev Container architecture.
+- Standard `devcontainer.json` as the definitive Context base configuration, with additive ORRERY extensions.
 - Explicit Context filesystem, mounts, persistent data and resource policy.
 - Required namespace/filesystem isolation and fail-closed host capability validation.
 - LaunchAttempt outcomes and confirmed ApplicationInstance-to-Context affinity.
@@ -21,7 +21,7 @@
 
 - Virtual-machine equivalence or protection against kernel compromise.
 - Mandatory Docker/OCI dependency.
-- Full Dev Container specification compatibility unless separately approved.
+- A competing ORRERY-native schema for standard Dev Container fields.
 - General Resource ontology/provider/reconciliation.
 - Application capability declarations, registry, grants or negotiation.
 - Generic Host Capability Broker.
@@ -42,13 +42,16 @@
 - [ ] Missing required runtime/isolation capabilities fail closed; no host-process fallback.
 - [ ] Context container lifecycle is deterministic and reconciled.
 - [ ] Container recreation preserves Context identity and explicitly persistent data.
-- [ ] Environment schema captures the approved Dev Container-inspired declarative subset.
-- [ ] Unsupported Environment fields are rejected or reported, never silently ignored.
+- [ ] Standard Dev Container configuration is resolved using the upstream CLI/ecosystem wherever possible.
+- [ ] ORRERY extension schema is additive, namespaced and versioned; standard fields are not shadowed.
+- [ ] Unsupported or policy-denied required settings are reported and rejected; staged support is documented in a conformance matrix.
 - [ ] Every confirmed ApplicationInstance has exactly one immutable Context association.
 - [ ] ApplicationInstance creation requires verified process membership inside the target container.
 - [ ] Workspace switching does not alter Context membership or process/container lifecycle.
 - [ ] Every managed top-level window has exactly one Workspace assignment.
 - [ ] Host integrations are explicit, mediated and tested on supported hosts.
+- [ ] `devcontainer.json` is the Context's definitive base specification; ORRERY-specific fields are additive and namespaced.
+- [ ] No parallel native schema redefines standard Dev Container concepts; upstream CLI/ecosystem behaviour is preferred.
 - [ ] Secrets are not exposed in ordinary configuration, logs or diagnostics.
 - [ ] Mathematical claims match implemented definitions.
 - [ ] Dropped Resource/capability/broker concepts do not re-enter under new terminology.

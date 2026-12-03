@@ -6,7 +6,7 @@ The normative domain model is defined in [Context Execution Model](CONTEXT_EXECU
 
 - **Workspace:** spatial presentation/navigation; each top-level window belongs to one Workspace at a time.
 - **Context:** persistent owner of a containerised execution environment, its lifecycle and persistent data.
-- **Environment:** declarative, versioned configuration used to construct and configure a Context container.
+- **Dev Container configuration:** standard `devcontainer.json` defining the base environment; an ORRERY Context is its superset.
 - **LaunchAttempt:** request and observable invocation outcome.
 - **ApplicationInstance:** confirmed application process membership bound to exactly one Context for its lifetime.
 
@@ -30,7 +30,7 @@ The compositor receives resolved native commands and reports native facts. It do
 
 ## Node runtime
 
-Owns canonical domain identity and lifecycle, Context definitions, Environment profiles and resolution, container-runtime adapter orchestration, LaunchAttempt records, confirmed ApplicationInstance associations, active Context selection, Workspace presentation policy, persistence coordination, native-handle reconciliation and protocol orchestration.
+Owns canonical domain identity and lifecycle, Context definitions and ORRERY extensions, Dev Container configuration resolution, container-runtime adapter orchestration, LaunchAttempt records, confirmed ApplicationInstance associations, active Context selection, Workspace presentation policy, persistence coordination, native-handle reconciliation and protocol orchestration.
 
 The Context Execution Manager coordinates container creation/start/stop/rebuild, process tracking, resource policy and host integration. It is a logical runtime subsystem, not a separate ontology object or necessarily a separate daemon.
 
@@ -42,7 +42,7 @@ Separate Contexts have distinct container execution domains by default. Required
 
 ## Dev Container architecture
 
-Dev Container concepts are foundational design input for declarative environment construction, workspace configuration, mounts, users, features, lifecycle hooks, reproducibility and port forwarding. The mapping and compatibility boundary are specified in [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md). Do not reduce Environment to an environment-variable file or describe Dev Containers as a merely incidental reference.
+The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context. ORRERY Contexts are supersets: standard fields retain native semantics and ORRERY adds namespaced, versioned extensions for Context identity/lifecycle, persistence, isolation and desktop integration. Use the upstream CLI/ecosystem rather than creating a parallel Environment schema. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) and [ADR-0009](../decisions/ADR-0009-devcontainer-as-context-base-spec.md).
 
 ## Host integration
 

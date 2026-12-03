@@ -1,7 +1,7 @@
 # M012 — Production Hardening
 
 - Status: Planned
-- Objective: Reliable daily use, secure Context execution and reproducible distribution.
+- Objective: Reliable daily use, secure Context execution, reproducible distribution and verified Dev Container compatibility.
 - Dependencies: M001-M011.
 
 ## Scope

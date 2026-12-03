@@ -4,7 +4,7 @@
 
 ## Governing model
 
-A Context is a persistent owner of a containerised execution environment. Dev Container architecture is a foundational design reference. A Context is not a host process group with optional future isolation.
+A Context is a persistent owner of a containerised execution environment. The Dev Container specification and `devcontainer.json` define its definitive base configuration; an ORRERY Context is a superset, not a competing environment model.
 
 - **Context:** persistent identity, container lifecycle, isolated execution domain and persistent data owner.
 - **Environment:** declarative, versioned specification used to build/configure the Context container.
@@ -30,7 +30,7 @@ Applications launched into a Context execute inside its container. Their process
 
 ## Dev Container architecture
 
-Dev Container concepts inform declarative setup, base image/rootfs, workspace folder, mounts, container user, environment variables, features, lifecycle hooks, reproducibility, port forwarding and rebuild semantics. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md). Full specification compatibility is not assumed; unsupported fields must be rejected or reported, never silently ignored.
+The Dev Container specification and `devcontainer.json` are authoritative for standard configuration and retain native semantics. ORRERY adds namespaced, versioned Context extensions for persistent identity/lifecycle, data policy, isolation and desktop integration. Use the upstream CLI/ecosystem wherever possible; do not maintain a parallel schema. Staged implementation must publish a conformance matrix, and unsupported or policy-denied required settings must be reported and rejected.
 
 ## Native desktop integration
 
