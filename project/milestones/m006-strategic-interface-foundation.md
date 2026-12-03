@@ -59,7 +59,7 @@ S006-01 host spike; S006-02 strategic overview; S006-03 contextual interaction a
 - [ ] at least one keyboard-accessible command surface and one optional radial/marking-menu experiment share stable command IDs
 - [ ] preview/cancel produce no domain mutation; commit revalidates context and target
 - [ ] execution feedback waits for runtime/compositor acknowledgement
-- [ ] focus capture/restoration, superseding invocation and capability-loss behaviour are tested
+- [ ] focus capture/restoration, superseding invocation and native-operation support/policy changes are tested
 - [ ] launcher invocation contract is independent of gesture and presentation surface
 - [ ] keyboard/search launcher is the accessible baseline; radial/marking surface is an optional adapter
 - [ ] gesture recogniser, profile mapper and executor are separate testable modules
