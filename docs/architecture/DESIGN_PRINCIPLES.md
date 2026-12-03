@@ -1,39 +1,48 @@
 # Design Principles
 
 ## Product principles
-1. ORRERY is a Linux desktop with two integrated but independent concerns: development-environment management and spatial window management.
-2. A usable end-to-end desktop journey precedes speculative abstractions.
-3. Dev Containers are a reference, not a compatibility mandate.
-4. Prefer Linux-native mechanisms and established desktop protocols.
+
+1. ORRERY is a Linux desktop integrating development-environment management and spatial window management.
+2. Contexts are first-class owners of containerised execution environments.
+3. Dev Container architecture is foundational design input for declarative development environments and lifecycle.
+4. Prefer Linux-native, rootless container mechanisms and established desktop protocols where they satisfy the contract.
+5. A usable end-to-end desktop journey precedes speculative abstractions.
 
 ## Ontology principles
-1. **Context is execution:** a persistent shared execution domain.
-2. **Environment is configuration:** a reusable configuration profile, not an execution domain or composition of applications/resources/services.
+
+1. **Context is container ownership:** a persistent execution-environment identity and lifecycle owner.
+2. **Environment is declarative configuration:** a reusable specification used to construct/configure a Context container; not merely a dotenv file.
 3. **Workspace is presentation:** spatial presentation/navigation, not an execution boundary.
-4. **ApplicationInstance is invocation:** belongs to exactly one Context for its lifetime.
+4. **ApplicationInstance is verified membership:** belongs to exactly one Context for its lifetime.
 5. **No implicit migration:** active Context changes affect future launches only.
 6. **No hidden authority:** each domain state has one canonical owner.
 7. **No speculative ontology:** no general Resources or application capabilities without an approved concrete requirement.
 8. **Representation is not ontology:** renderer nodes, window positions and visual grouping do not define semantic identity.
 
-## Execution principles
-- Applications launched into one Context share that Context's execution domain.
-- Different Contexts have separate execution domains.
-- Context policy is compiled into Linux mechanisms by a runtime-owned module.
-- Required security properties fail closed when they cannot be established.
-- Do not claim isolation without native-boundary evidence.
+## Execution and isolation principles
+
+- Every Context executes applications inside its own container execution domain by default.
+- Separate Contexts are isolated from one another using supported Linux container mechanisms.
+- A supervisor, systemd scope or cgroup is not by itself a container or security boundary.
+- Required isolation fails closed; never silently launch a Context application on the host.
+- Prefer rootless operation, least privilege and explicit host-service/device exposure.
+- Do not claim stronger isolation than the runtime and native-boundary tests demonstrate.
+- Host desktop integration must be mediated and explicit; convenience is not justification for unrestricted socket or filesystem sharing.
 - Launcher is Context-aware but does not own universal application launch semantics.
 - Running applications are not silently migrated or reconfigured.
 
 ## Configuration principles
-- Environment profiles are reusable and versioned.
-- Configuration resolves to explicit snapshots.
-- Running processes retain launch-time configuration.
-- Shared configuration directories are read-only by default.
+
+- Environment profiles are declarative, reusable and versioned, informed by Dev Container concepts.
+- Configuration includes the inputs needed to construct the execution environment, not only process variables.
+- Resolved Context specifications are immutable per create/rebuild operation.
+- Persistent data is distinguished from disposable container state.
 - Secrets are separate from ordinary configuration and redacted.
-- Inheritance and lifecycle hooks are deferred until justified.
+- Lifecycle operations are explicit, bounded and reproducible.
+- Unsupported configuration is rejected or reported, never silently ignored.
 
 ## Presentation principles
+
 - Workspace owns window placement and spatial navigation.
 - Presentation state is independent of Context execution policy.
 - Canonical domain model, renderer-neutral scene graph and backend render graph remain distinct.
@@ -41,11 +50,12 @@
 - Animation never delays semantic state changes and is interruptible.
 
 ## Engineering principles
+
 - Rust/Smithay owns native Wayland/compositor responsibilities.
-- TypeScript/Node owns canonical domain state and orchestration.
+- TypeScript/Node owns canonical domain state and container orchestration.
 - React owns UI composition and transient interaction.
 - Compositor remains useful in basic mode if runtime services fail.
 - IPC is versioned, bounded and asynchronous where possible.
 - Messaging is transport, not authority.
-- Tests verify invariants and failure boundaries, not merely happy-path rendering.
+- Tests verify isolation boundaries, host-integration policy and failure behaviour, not merely happy-path rendering.
 - Every abstraction must justify its complexity against a real user journey.
