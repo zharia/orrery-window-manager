@@ -48,9 +48,7 @@ Test Hyrx schemas, correlation, acknowledgement, idempotency where required, bou
 
 ## Workloads and performance
 
-Use deterministic fixtures and declared hardware. Exercise multiple Contexts, overlapping Workspaces, many windows, large semantic graphs, multiple outputs, high-frequency focus/geometry and slow storage/IPC. Report p50/p95/p99, hardware, driver, dataset, warm/cold state and method.
-
-Targets are hypotheses until validated on a declared reference system.
+Use deterministic fixtures and declared hardware. Exercise multiple Contexts, overlapping Workspaces, many windows, large semantic graphs, multiple outputs, high-frequency focus/geometry and slow storage/IPC. Report p50/p95/p99, hardware, driver, dataset, warm/cold state and method. Targets are hypotheses until validated on a declared reference system.
 
 ## CI
 
