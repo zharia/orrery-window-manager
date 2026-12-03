@@ -75,15 +75,15 @@ Do not require camera rotation, depth hunting or occlusion navigation to invoke 
 
 A launcher entry may express more than starting an executable. It resolves to a typed request against the canonical model; it does not own the lifecycle of the referenced application, Context, Environment or Workspace.
 
-- Invoke or focus an application instance within a specified Context.
-- Open a new instance/window in the active Context or an explicitly named Context.
+- Request application invocation in a specified Context; focusing an existing instance is a separate presentation action.
+- Request a new application invocation in the active Context or an explicitly named Context; create an ApplicationInstance only after process membership is confirmed.
 - Open a specific document, project, URL or application target.
 - Invoke an application-defined action.
 - Select a Context; apply its Environment profile; navigate to a Workspace.
 - Request an application placement/arrangement.
 - Invoke a system command, such as locking the session, if authorised.
 
-Represent composite outcomes as typed invocation intent, not as a string macro. For example, “open terminal in Hyrx Development beside current editor” should declare application, target Context and Workspace placement intent. The execution layer creates a new ApplicationInstance in the named Context; it does not move the existing editor into that Context. Existing instances retain immutable Context affinity. The execution layer may satisfy the request in stages, report partial completion, or reject unsupported requests; it must not falsely claim atomicity.
+Represent composite outcomes as typed invocation intent, not as a string macro. For example, “open terminal in Hyrx Development beside current editor” should declare application, target Context and Workspace placement intent. The execution layer records a LaunchAttempt for the terminal request. It creates a new ApplicationInstance only after confirming that the launched process belongs to the named Context Supervisor; delegated or unattributed activation remains a LaunchAttempt. It does not move the existing editor into that Context. Existing instances retain immutable Context affinity. The requested window is assigned to exactly one Workspace; an existing window is never cloned or silently reassigned. The execution layer may satisfy the request in stages, report partial completion, or reject unsupported requests; it must not falsely claim atomicity.
 
 Application discovery/metadata and command definitions should be provider-adapted. Do not make desktop-file paths or executable strings the canonical identity of an application entity.
 
