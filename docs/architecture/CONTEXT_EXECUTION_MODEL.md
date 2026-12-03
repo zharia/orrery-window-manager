@@ -13,7 +13,7 @@ A Context is not merely a process group, systemd scope, cgroup, environment-vari
 
 A Context owns:
 - A container execution instance and its lifecycle.
-- A persistent, declaratively described Environment configuration.
+- Its standard Dev Container base configuration plus additive ORRERY Context extensions.
 - Its isolated filesystem view and persistent Context data.
 - Its process population, application instances and Context-local services.
 - Its resource policy and security configuration.
