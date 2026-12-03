@@ -143,4 +143,4 @@ Associate a Wayland surface with an ApplicationInstance only when native client/
 
 ## 10. Explicit non-goals
 
-A full virtual machine or hostile-kernel-compromise guarantee; mandatory Docker/OCI dependency; full Dev Container specification compatibility unless separately approved; per-application containers within one Context; automatic process migration between Contexts; universal application launch compatibility; simultaneous multi-Workspace window cloning; unrestricted host-session sharing.
+A full virtual machine or hostile-kernel-compromise guarantee; mandatory Docker/OCI domain dependency; per-application containers within one Context; automatic process migration between Contexts; universal application launch compatibility; simultaneous multi-Workspace window cloning; unrestricted host-session sharing.
