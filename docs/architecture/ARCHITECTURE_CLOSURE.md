@@ -54,7 +54,7 @@ A container is not a VM and does not guarantee protection against kernel comprom
 
 Separate a **LaunchAttempt** from a confirmed **ApplicationInstance**.
 
-A LaunchAttempt records request identity, selected application, target Context, Environment revision, timestamps and outcome. Outcomes:
+A LaunchAttempt records request identity, selected application, target Context, Context configuration revision, timestamps and outcome. Outcomes:
 
 - `requested`: request accepted for processing.
 - `handed_off`: invocation handed to selected application/desktop integration, process membership not confirmed.
