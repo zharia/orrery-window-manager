@@ -24,7 +24,7 @@ S006-01 host spike; S006-02 strategic overview; S006-03 contextual interaction a
 - [ ] A Workspace can present application instances from multiple Contexts; a Context can be represented across multiple Workspaces
 - [ ] ApplicationInstance has exactly one Context affinity; selecting another active Context changes the default target for new launches and does not migrate existing instances
 - [ ] Context, Environment and Workspace can vary independently; no forced lifecycle or parent-child coupling is introduced
-- [ ] Applications are represented as autonomous functionality providers with explicit invocation/capability contracts
+- [ ] Applications remain autonomous; ORRERY invokes selected applications in an explicitly selected Context and does not require universal application capability declarations or a generic application launch-contract framework
 - [ ] Overview is an active navigation/manipulation mode with identity-preserving selection at reduced detail
 - [ ] Spatial continuity is demonstrated: unrelated changes do not gratuitously displace focused content; navigation is distinct from persistent movement
 - [ ] Animation never delays semantic state changes, command acknowledgement or superseding user intent
@@ -41,6 +41,15 @@ S006-01 host spike; S006-02 strategic overview; S006-03 contextual interaction a
 - [ ] visibility states distinguish filtered, offscreen, occluded, paged-out and absent
 - [ ] paging/resource budgets and safe GPU resource retirement are prototyped
 - [ ] at least two independent views can resolve selection to the same canonical identity
+- [ ] resolved presentation geometry is authoritative and shared by layout, clipping, visibility/culling, paint order, hit-testing and accessibility bounds
+- [ ] stale hit/pick results from superseded scene generations are rejected
+- [ ] detach/reparent and final destruction have distinct, idempotent lifecycle semantics with explicit shared-resource ownership
+- [ ] Strategic Interface rendering is demand-driven, coalesces invalidations and returns to idle when no visual work remains
+- [ ] continuous rendering has explicit owned reasons and termination conditions; native compositor scheduling remains independent
+- [ ] one focus-aware command router in the CIE supports scoped/priority layers, deterministic precedence, bounded sequences and active-command queries
+- [ ] keyboard, gesture, palette and accessible surfaces resolve to stable command IDs rather than duplicating command semantics
+- [ ] focus-path/target/mode changes invalidate pending sequences and stale command targets are revalidated at commit
+- [ ] renderer-independent headless tests cover scene snapshots, geometry/hit-testing, lifecycle, scheduling and command routing
 - [ ] Three.js prototype demonstrates selection mapping to canonical identity without using Object3D identity as domain identity
 - [ ] direct Three.js and React Three Fiber integration comparison recorded
 - [ ] WebGPU/WebGL capability matrix and fallback behaviour verified on target Linux host
