@@ -1,5 +1,7 @@
 # ORRERY
 
+<p align="center"><a href="https://zharia.github.io/orrery-window-manager/">Project website ↗</a></p>
+
 <p align="center">
   <img src="docs/assets/branding/Futuristic%20Orrery%20Orbital%20Logo.png" alt="ORRERY — original cinematic orbital logo" width="760" />
 </p>
