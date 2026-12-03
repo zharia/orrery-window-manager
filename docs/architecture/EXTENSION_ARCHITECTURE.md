@@ -1,20 +1,20 @@
 # Extension and Provider Architecture
 
-**Status:** Boundary principles only; public plugin runtime deferred
+**Status:** Boundary principles only; public plugin runtime deferred.
 
 ## Purpose
 
-Extensions provide specialist capabilities without turning ORRERY core into an application monolith. Define extension boundaries early; do not build a public ecosystem until ontology, IPC, provider and transformation contracts stabilise.
+ORRERY may eventually support specialist providers and extensions without turning the core desktop into an application monolith. Define boundaries early; do not build a public ecosystem until ontology, IPC, provider and transformation contracts stabilise.
 
 ## Candidate extension categories
 
-Information-space providers/data-source connectors; ontology vocabularies/domain schemas; transformation providers; visualisation/representation modules; navigation strategies; application integrations/contextual tools; automation/workflow adapters. These are capability families, not a promise that every category will have a stable public API.
+Information-space providers/data-source connectors; ontology vocabularies/domain schemas; transformation providers; visualisation/representation modules; navigation strategies; application integrations/contextual tools; automation/workflow adapters. These are candidate integration families, not a promise that every category will have a stable public API.
 
-## Trust and capability model
+## Trust and API permissions
 
-Do not assume third-party code is trusted. Each extension declares a manifest containing stable identity, version, API compatibility range, entry point, requested capabilities, resource requirements and configuration schema.
+Third-party code is not trusted merely because it is installed. Any future extension manifest must identify stable identity, version, API compatibility range, entry point, requested API operations, resource requirements and configuration schema.
 
-Capabilities are granted explicitly and scoped to minimum required operations. Examples include read selected entities, publish provider observations, propose ontology terms, execute a named transformation, render a view, or issue a constrained navigation command.
+Access must be explicit, scoped to the minimum required operations and enforced at the actual runtime boundary. This future extension permission model is separate from application metadata and does not reintroduce the dropped application-capability ontology or a general Host Capability Broker.
 
 Extensions MUST NOT open the authoritative database directly; mutate canonical ontology/identity records outside approved runtime commands; bypass validation, provenance or authorization; execute inside compositor frame/input paths; block UI/runtime with unbounded work; or access arbitrary filesystem/network/process resources merely because installed.
 
@@ -28,12 +28,12 @@ Extension failure must not compromise compositor operation or corrupt canonical 
 
 ## Contract design
 
-Use versioned typed contracts, explicit schemas, bounded messages, correlation IDs, timeouts, stable error codes and compatibility tests. No extension receives vendor database SDK types or internal runtime object references. API compatibility and capability negotiation are mandatory.
+Use versioned typed contracts, explicit schemas, bounded messages, correlation IDs, timeouts, stable error codes and compatibility tests. No extension receives vendor database SDK types or internal runtime object references.
 
 ## Admission and release
 
-Validate manifest, trust policy, requested capabilities, compatibility, provenance behaviour, resource limits and upgrade/rollback path before enabling an extension. Installation does not imply automatic grant of every requested capability.
+Validate manifest, trust policy, requested API operations, compatibility, provenance behaviour, resource limits and upgrade/rollback path before enabling an extension. Installation does not imply automatic approval of every requested operation.
 
 ## Deferred decisions
 
-Do not select Luau, WASM, native subprocesses or another plugin runtime by analogy alone. Prototype only after core contracts stabilise. Record runtime, sandbox, permission broker, packaging and ecosystem decisions in an ADR supported by a threat model and measured operational costs.
+Do not select Luau, WASM, native subprocesses or another plugin runtime by analogy alone. Prototype only after core contracts stabilise. Record runtime, sandbox, permission enforcement, packaging and ecosystem decisions in an ADR supported by a threat model and measured operational costs.
