@@ -96,3 +96,10 @@ Node exits: compositor continues basic desktop. Database unavailable: runtime si
 ## Threading and UI host
 
 Node workers are for expensive independent graph/layout/compatibility/projection/scene preparation work, not one worker per package. Use immutable/versioned inputs and reject stale results. Do not assume Linux WebView exposes WebGPU; M006 compares host strategies for drivers, focus, accessibility, GPU lifecycle, memory, packaging and tests.
+## Context host integration
+
+The normative [Context Integration and Host Capability Model](CONTEXT_INTEGRATION_MODEL.md) defines how isolated Contexts integrate with host desktop facilities. ORRERY adopts Dev Container lessons—declarative environment configuration, reproducible setup, explicit resource mappings, bounded lifecycle hooks, reusable Features and port forwarding—without requiring an OCI runtime or adopting a tool-specific implementation wholesale.
+
+A logical Host Capability Broker coordinates policy and grants. Native enforcement remains with the appropriate authority: the compositor for Wayland and clipboard; XDG Desktop Portal for supported desktop operations; PipeWire and its session manager for media; the kernel for namespaces, filesystem restrictions and devices; and network adapters for port forwarding. These are responsibilities and adapters, not necessarily separate ORRERY daemons.
+
+Host access is explicit and least-privilege. Do not expose unrestricted host home directories, session D-Bus, Wayland/PipeWire sockets, credentials or device trees by default. A Workspace presenting windows from multiple Contexts does not merge their capabilities. Cross-Context data transfer is explicit and policy-governed.
