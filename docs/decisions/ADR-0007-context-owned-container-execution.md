@@ -25,9 +25,9 @@ This ADR corrects the foundational model and prevents implementation simplificat
 10. Workspace remains independent spatial presentation. Workspace switching/movement does not alter Context/container execution.
 11. ApplicationInstance creation requires evidence of process membership inside the target Context container.
 
-## Dev Container design influence
+## Dev Container design influence (superseded by ADR-0009)
 
-Dev Container concepts are foundational input for declarative base image/build, workspace folder, mounts, user, environment, features, lifecycle hooks, reproducibility, ports and rebuild semantics. Full specification compatibility is not currently promised. See the dedicated architecture document.
+This ADR originally described Dev Container concepts as foundational input and deferred full specification compatibility. That configuration decision is superseded by [ADR-0009](ADR-0009-devcontainer-as-context-base-spec.md): `devcontainer.json` is the definitive base specification for a Context, and an ORRERY Context is a superset. This ADR remains authoritative for Context-owned container execution and isolation.
 
 ## Consequences
 
@@ -52,7 +52,7 @@ Dev Container concepts are foundational input for declarative base image/build, 
 - **Optional future namespace isolation:** rejected; isolation is foundational, not an optional hardening feature.
 - **Silent host execution when runtime is unavailable:** rejected; it would violate Context semantics and misrepresent execution.
 - **Mandatory Docker/OCI domain dependency:** rejected; runtime choice remains behind an adapter.
-- **Full Dev Container compatibility as an immediate promise:** rejected pending an explicit supported-subset and conformance programme.
+- **Full Dev Container compatibility as an immediate promise:** this was the position at the time of ADR-0007; it is superseded by ADR-0009, which establishes the Dev Container specification as the definitive base contract and requires staged conformance.
 
 ## Required validation
 
