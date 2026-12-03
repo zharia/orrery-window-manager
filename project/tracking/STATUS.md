@@ -19,7 +19,7 @@
 - Every Context executes applications inside a container by default.
 - Different Contexts have distinct container execution domains.
 - Required isolation fails closed; no direct-host-process fallback.
-- Dev Container architecture is foundational design input, not a passing reference.
+- Upstream Dev Container CLI/ecosystem integration and conformance work are architectural requirements; implementation support is tracked by an explicit matrix.
 - Docker/OCI are not mandatory domain dependencies; runtime selection is an implementation decision behind an adapter.
 - Host integration is explicit and mediated.
 - General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.
