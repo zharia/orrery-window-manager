@@ -4,7 +4,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 
 ## S008-01 — Semantic Graph and Core Ontology
 
-**Goal:** Implement typed semantic relationships and settled Workspace/Context/Environment/LaunchAttempt/ApplicationInstance distinctions.
+**Goal:** Implement typed semantic relationships and settled Workspace/Context/Dev Container configuration/LaunchAttempt/ApplicationInstance distinctions.
 
 ### Work
 - [ ] Graph/traversal and typed relationship contracts.
