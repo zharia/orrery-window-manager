@@ -2,11 +2,7 @@
 
 ## Product definition
 
-ORRERY is a Linux desktop environment combining:
-1. Development-environment management through persistent Contexts and reusable Environment configuration.
-2. Spatial window management through independent Workspaces and presentation/navigation.
-
-A broader spatial information environment remains a strategic ambition, but must not force speculative ontology into the first usable desktop.
+ORRERY is a Linux desktop environment combining development-environment management through persistent Contexts and reusable Environment configuration with spatial window management through independent Workspaces. A broader spatial information environment remains a strategic ambition, but must not force speculative ontology into the first usable desktop.
 
 ## In scope
 
@@ -38,12 +34,7 @@ A broader spatial information environment remains a strategic ambition, but must
 
 ## Architectural boundaries
 
-- Context owns execution-domain policy, not window position.
-- Workspace owns spatial presentation, not process isolation.
-- Environment owns reusable configuration, not execution policy or secrets.
-- ApplicationInstance records invocation identity and Context association.
-- Application and selected Context integration define app-specific invocation semantics.
-- Native compositor/session integration is an implementation responsibility, not an application capability ontology.
+Context owns execution-domain policy, not window position. Workspace owns spatial presentation, not process isolation. Environment owns reusable configuration, not execution policy or secrets. ApplicationInstance records invocation identity and Context association. Application and selected Context integration define app-specific invocation semantics. Native compositor/session integration is an implementation responsibility, not an application capability ontology.
 
 ## Scope admission
 
