@@ -6,7 +6,9 @@
 
 ORRERY is a native Linux desktop information environment. Its core responsibility is to maintain, represent, navigate and transform a coherent model of the user's digital information environment while providing a dependable Wayland desktop substrate.
 
-ORRERY owns stable identity and lifecycle for managed entities; canonical ontology and typed relationships; information-space definitions, contexts and representation correspondence; explicit transformations and navigation semantics; strategic presentation and interaction; native window/surface integration and basic desktop fallback; session and preference coordination; and contracts through which external applications and providers can participate.
+ORRERY owns stable identity and lifecycle for managed entities and ApplicationInstances; canonical ontology and typed relationships; persistent Context definitions and execution/resource-access policy; Environment functional composition; Workspace spatial presentation and representation correspondence; explicit transformations and navigation semantics; strategic presentation and interaction; native window/surface integration and basic desktop fallback; Context-aware application launch and lifecycle coordination; session and preference coordination; and contracts through which external applications and providers can participate.
+
+ApplicationInstances are bound to exactly one Context for their lifetime. Linux-native enforcement of Context policy is an ORRERY responsibility, implemented through established kernel and system facilities behind a runtime-owned Context Execution Manager. Workspaces remain presentation surfaces and may combine application instances from multiple Contexts.
 
 ORRERY need not own the underlying business logic, content storage, source-of-truth records or execution of every connected application.
 
@@ -15,7 +17,7 @@ ORRERY need not own the underlying business logic, content storage, source-of-tr
 | Area | Core responsibility | Not a core responsibility |
 |---|---|---|
 | Compositor | Wayland protocol, surfaces, input, outputs, presentation, fallback | Ontology, semantic search, persistence, strategic navigation |
-| Information Environment Runtime | Identity, ontology, spaces, contexts, transformations, navigation policy, persistence coordination | DRM/KMS, Wayland protocol, UI rendering |
+| Information Environment Runtime | Identity, ontology, Context/Environment/Workspace semantics, Context policy and application-instance affinity, transformations, navigation policy, persistence coordination and Context Execution Manager | DRM/KMS, Wayland protocol, UI rendering |
 | Strategic Interface | Presentation, interaction, accessibility, visualisation | Canonical identity, domain truth, direct DB access |
 | Shared packages | Stable contracts, reusable domain/math/rendering primitives | App composition or hidden global state |
 | Providers/extensions | Adapters, specialist operations and visualisations under declared capabilities | Unreviewed mutation of canonical state |
