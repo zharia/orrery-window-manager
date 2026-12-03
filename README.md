@@ -79,3 +79,4 @@ cargo test --workspace
 Every change traces to a requirement, ontology term, ADR, milestone or defect. Ontology changes require review and compatibility analysis. Tests and tracking updates accompany implementation. Do not claim completion without reproducible evidence.
 
 **Licence:** TBD. No licence is asserted until selected by the repository owner.
+- [Context Integration and Host Capability Model](docs/architecture/CONTEXT_INTEGRATION_MODEL.md) — Dev Container lessons, declarative Context configuration, Wayland/clipboard/portal/PipeWire integration, host capability mediation and security verification
