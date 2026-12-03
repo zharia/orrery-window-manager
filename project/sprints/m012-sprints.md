@@ -57,3 +57,24 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 ## Milestone integration review
 
 Record delivered/not delivered, tests and exact commands, evidence/PR, defects/follow-up, ontology/ADR/docs updated.
+## Context capability production verification
+
+The production-security gate MUST verify the normative [Context Integration and Host Capability Model](../../docs/architecture/CONTEXT_INTEGRATION_MODEL.md) against the supported host matrix.
+
+### Work
+- [ ] Test kernel namespaces, Landlock ABI, cgroups v2, seccomp/capability policy and systemd integration on supported distributions
+- [ ] Verify Wayland client attribution and enforcement for privileged protocol extensions
+- [ ] Verify portal backend operations and scoped document grants; test absence/failure without unsafe fallback
+- [ ] Verify PipeWire playback/capture/camera permissions
+- [ ] Exercise clipboard cross-Context transfer, MIME negotiation, lazy transfer and owner lifecycle
+- [ ] Verify port forwarding loopback defaults, collision handling, LAN/public denial and cleanup
+- [ ] Review credential-agent, session D-Bus, GPU/render and device exposure
+- [ ] Inject broker/portal/PipeWire/network adapter failures and test restart/revocation behaviour
+- [ ] Review lifecycle hook privilege, timeout, secret handling and Feature supply-chain assumptions
+
+### Acceptance
+- [ ] Native enforcement evidence recorded per capability and supported host configuration
+- [ ] No silent privilege widening on component failure or restart
+- [ ] Unsupported capability is reported accurately and required capability fails closed
+- [ ] No unrestricted host-session socket, home-directory, credential or device exposure by default
+- [ ] Host compatibility matrix and security limitations documented
