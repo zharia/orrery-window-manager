@@ -1,10 +1,8 @@
 # Configuration Architecture
 
-## 1. Purpose
+## Purpose
 
 Separate system/user settings from reusable Environment profiles applied to Contexts. Configuration is not a general Resource ontology.
-
-## 2. Configuration classes
 
 | Class | Owner | Lifetime | Examples |
 |---|---|---|---|
@@ -16,7 +14,7 @@ Separate system/user settings from reusable Environment profiles applied to Cont
 | Session state | Runtime/presentation | As specified | Active Context, Workspace, placements |
 | Ephemeral UI state | UI | Transient | Open menu, hover, preview |
 
-## 3. Environment profiles
+## Environment profiles
 
 An Environment is a reusable, versioned configuration profile. It may contain environment-variable assignments, optional shared configuration directory declarations and references to separately managed secrets.
 
@@ -28,7 +26,7 @@ Shared configuration directories are read-only by default. Writable use requires
 
 Secrets are not ordinary plaintext Environment values. A future secret-provider integration must define resolution, access, lifetime, redaction and failure behaviour.
 
-## 4. Validation and activation
+## Validation and activation
 
 - Validate schema and supported version before activation.
 - Resolve Environment references before launch.
@@ -38,12 +36,12 @@ Secrets are not ordinary plaintext Environment values. A future secret-provider 
 - Redact secret values from logs, diagnostics and UI.
 - Record configuration revision/provenance without exposing secret material.
 
-## 5. Change semantics
+## Change semantics
 
 Changing an Environment creates a new revision. New launches use the newly resolved snapshot. Existing processes are not silently rewritten. Applying changes to an existing application requires explicit restart/recreation or an application-specific reconfiguration mechanism.
 
 Changing Context execution policy may require Context recreation. Policy changes must not silently alter the security properties of existing processes.
 
-## 6. Non-goals
+## Non-goals
 
 General Resource/provider/reconciliation model; application capability configuration or grants; generic Host Capability Broker; Environment inheritance in initial implementation; lifecycle hooks/provisioning in initial implementation; plaintext secret storage.
