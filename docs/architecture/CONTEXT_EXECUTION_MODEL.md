@@ -159,3 +159,14 @@ Tests MUST verify at least:
 - compositor/runtime restart and reconciliation preserve durable Context identity and report uncertain process state.
 
 Test policy compilation separately from kernel enforcement. Unit tests of policy objects are insufficient evidence of isolation.
+## 11. Host integration and capability forwarding
+
+Host integration is governed by the normative [Context Integration and Host Capability Model](CONTEXT_INTEGRATION_MODEL.md). Context isolation must coexist with useful desktop integration, but applications MUST receive only explicitly granted host capabilities.
+
+The logical Host Capability Broker coordinates policy, grants, revocation and audit; it does not replace native enforcement. The compositor owns Wayland surfaces, focus, input and clipboard. XDG Desktop Portal mediates supported desktop operations. PipeWire/session policy mediates media. The kernel enforces isolation and device restrictions. Network adapters enforce port forwarding.
+
+Display access is distinct from screencast, remote desktop and input injection. Clipboard policy distinguishes intra-Context, host and cross-Context transfers. File chooser grants are distinct from arbitrary host filesystem access. Audio playback is distinct from capture. Outbound networking is distinct from host port exposure. Credential-agent forwarding is distinct from exposing credential files or the host session bus.
+
+Do not expose unrestricted host home directories, Wayland/D-Bus/PipeWire session sockets, credentials or device trees by default. Requested, approved, effective and enforced capability states MUST remain distinct. Unsupported required capabilities fail closed; optional capabilities may degrade only under declared fallback policy.
+
+Context configuration revisions are immutable for already-running ApplicationInstances. Configuration changes affect future launches or an explicit rebuild; they do not silently mutate the execution environment of existing processes.
