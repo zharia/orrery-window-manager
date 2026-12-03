@@ -1,105 +1,103 @@
 # Architecture and Separation of Duties
 
-## Governing design principles
+## Governing model
 
-[Design Principles](DESIGN_PRINCIPLES.md) and [Context and Execution Model](CONTEXT_EXECUTION_MODEL.md) are normative for ontology and cross-system consistency. Context is a persistent logical execution/resource grouping; Environment is functional composition; Workspace is spatial arrangement and interaction. A Workspace may present application instances from multiple Contexts, and a Context may be represented across multiple Workspaces. Entity and typed-relationship primitives support them. Information-space families are analytical views, not additional primary desktop containers. Applications remain autonomous functionality providers.
+The normative ontology is defined in [Context Execution Model](CONTEXT_EXECUTION_MODEL.md):
+
+- **Workspace:** spatial presentation and navigation.
+- **Context:** persistent shared Linux execution domain.
+- **Environment:** reusable configuration profile applied to a Context.
+- **ApplicationInstance:** one invocation, bound to exactly one Context for its lifetime.
+
+Applications launched into one Context share its execution domain. Active Context selection changes the default destination for future launches, not the affinity of running applications. Workspace membership and window placement are independent of execution policy.
 
 ## Execution domains
 
 1. Rust/Smithay native Wayland compositor.
-2. TypeScript/Node.js Information Environment Runtime.
-3. React/TypeScript Strategic Interface with an explicit Presentation Engine boundary; Three.js is the preferred candidate for spatial rendering, subject to M006 validation; WebGPU is preferred where supported.
-4. Embedded database owned exclusively by Node.
+2. TypeScript/Node.js runtime and canonical domain model.
+3. React/TypeScript strategic interface and presentation orchestration.
+4. Embedded persistence candidate owned exclusively by Node.
 
-Normative companion documents: Project Scope, Frame Lifecycle, Configuration Architecture, Extension Architecture, Presentation Engine, Scene Graph Model, LOD and Visibility, Scene Paging and Resources.
+## Rust compositor
 
-## Rust compositor owns native execution
+Owns Wayland protocol server/state, XWayland, DRM/KMS, outputs, input devices, event dispatch, surfaces, buffers/DMA-BUF, native window geometry, keyboard/pointer focus, frame scheduling and basic fallback window policy.
 
-Owns Wayland protocol server/state, XWayland, DRM/KMS, outputs, input devices, event dispatch, surfaces, buffers/DMA-BUF, native window geometry, keyboard/pointer focus, frame scheduling and presentation, basic fallback window policy.
+Rust MUST NOT own canonical Context, Environment, Workspace or ApplicationInstance semantics; semantic graph; navigation policy; session database; or high-level presentation intelligence.
 
-Rust MUST NOT own canonical application/project/document ontology, semantic graph, embeddings, information-space registry, contextual/sheaf model, transformation registry, session database or high-level strategic navigation/layout intelligence.
+The compositor receives resolved native commands and reports native facts. It does not interpret semantic intent. No synchronous IPC/database dependency is permitted in frame or input paths.
 
-Compositor receives resolved commands (focus surface, move window, set output) and reports native facts/capabilities. It does not interpret semantic intent. No synchronous IPC, database or Node dependency in frame/input paths. Rendering consumes prepared native state and performs no domain discovery.
+## Node runtime
 
-## Node.js runtime owns information semantics
+Owns canonical domain identity and lifecycle, Context definitions and execution policy, Environment profiles and resolved snapshots, ApplicationInstance-to-Context association, active Context selection, Workspace presentation policy, navigation intent, persistence coordination, native-handle reconciliation and protocol orchestration.
 
-Owns stable ORRERY entity identity/lifecycle, typed relationships and provenance, Context/Environment/Workspace domain semantics, ApplicationInstance-to-Context affinity, Context execution policy, analytical view and transformation registries, geometry/layout policy, navigation intent, native-handle reconciliation, sessions/bookmarks, persistence coordination, configuration validation and protocol orchestration. Information-space families are typed analytical models over entities and relationships, not competing primary containers.
+The Context Execution Manager is a logical runtime module. It translates Context policy into Linux execution mechanisms and coordinates launch preparation. It does not create a new ontology object or require a separate daemon.
 
-Node MUST NOT own Wayland protocol implementation, DRM/KMS, libinput, surface buffer lifecycle, frame scheduling or input dispatch. It is authoritative domain-state owner while running; database is durable storage. On restart it reconstructs consistent state and reconciles compositor facts.
+Node MUST NOT own Wayland protocol implementation, DRM/KMS, libinput, surface buffer lifecycle, frame scheduling or input dispatch.
 
-Expensive graph, projection, layout and scene preparation work uses bounded asynchronous workers with immutable/versioned inputs, cancellation where meaningful and stale-result rejection. Presentation preparation is logically separate from domain truth and may be packaged as internal modules initially.
+## Context execution
 
-## Context execution boundary
+The selected topology is shared execution per Context. The exact namespace topology and host interface policy require explicit specification and host testing. Potential mechanisms include mount/user/PID/network namespaces, Landlock, seccomp, Linux capabilities, cgroups v2 and systemd user scopes. These mechanisms provide different properties; do not conflate resource accounting with access control.
 
-The Context Execution Manager is a logical module within the Node runtime. It compiles canonical Context policy into Linux execution mechanisms, prepares launch domains, supervises launch hand-off and records process/surface associations. It does not define a new ontology object or require a separate daemon.
+The Context Execution Manager owns Context lifecycle orchestration and truthful launch outcomes. It does not implement universal application launch compatibility. Application-specific invocation semantics remain outside ORRERY's generic contract.
 
-An ApplicationInstance is bound to exactly one Context at launch and remains bound until termination. The active Context is the default target for new launches; it is not inferred from keyboard focus. Workspace membership is presentation-only: a Workspace may show instances from several Contexts, and a Context may be represented across several Workspaces. Neither operation migrates processes or changes their execution policy.
+## Environment configuration
 
-Linux mechanism responsibilities remain distinct: mount namespaces and controlled mounts construct filesystem views; Landlock adds restrictions; user/PID/network namespaces isolate selected kernel namespaces; capabilities and seccomp reduce authority; cgroups v2 govern resources; systemd user scopes/services may assist lifecycle management. chroot alone is insufficient and cgroups are not access control. Prefer rootless operation, explicit host capability probing and narrow privileged helpers. GUI session sockets, D-Bus, portals, PipeWire, GPU devices and delegated activation require explicit mediation. The normative contract is [Context and Execution Model](CONTEXT_EXECUTION_MODEL.md).
+Environment profiles are versioned configuration inputs. The runtime resolves them to immutable snapshots for launches. Running processes are not silently rewritten when profile definitions change. Shared configuration directories are read-only by default. Secrets are separate from ordinary Environment values. Initial implementation uses one Environment reference per Context; composition and inheritance are deferred unless a concrete use case justifies them.
 
-## Presentation Engine boundary
+## Workspace and presentation
 
-The Presentation Engine derives renderer-neutral scene snapshots from canonical runtime projections. It owns logical scene construction, LOD, visibility/culling policy, presentation layout coordination, paging demand, resource-demand metadata, transitions and derived presentation caches. It does not own entity identity, semantic truth, durable session state or renderer-specific GPU objects.
+Workspace owns spatial presentation, layout and navigation. The Presentation Engine derives renderer-neutral scene snapshots from canonical runtime projections. It owns scene construction, LOD, visibility/culling policy, layout coordination, paging demand and derived caches.
 
-Keep three models distinct: canonical information model (runtime-owned); presentation scene graph (derived, immutable, revisioned); render graph (renderer/backend-owned GPU passes and resources).
+Keep three models distinct:
+1. Canonical domain model (runtime-owned).
+2. Renderer-neutral presentation scene graph (derived, immutable and revisioned).
+3. Backend render graph (renderer-owned GPU passes/resources).
 
-Scene hierarchy, adjacency, visibility and omission MUST NOT be interpreted as semantic relationships or domain absence. Every scene node maps explicitly to canonical entity/representation references; aggregates declare membership. Multiple views may have independent scene snapshots while sharing canonical identity.
+Scene hierarchy, adjacency and visibility are not semantic relationships or evidence of domain absence. Every scene node maps explicitly to canonical entity/representation references.
 
-## React, Three.js and renderer ownership
+A native surface has one current compositor placement. Any future multi-Workspace representation must be explicit and must not duplicate process identity or imply multiple simultaneous native positions without a defined mechanism.
 
-React owns application composition, controls, panels, accessibility, transient interaction state and orchestration. Three.js is the preferred candidate for the M006 spatial renderer prototype, not a committed production dependency. It owns backend scene objects, camera, geometry, materials, renderer loop and GPU resources within its adapter.
+## React and renderer
 
-React Three Fiber may be evaluated as an integration option, but renderer-neutral contracts MUST NOT depend on it. Direct Three.js and R3F are adapter implementation choices, not different domain architectures.
+React owns application composition, controls, accessibility, transient interaction and orchestration. Three.js remains a candidate for the spatial-renderer prototype, not a production commitment. It owns backend scene objects, camera, geometry, materials, render loop and GPU resources inside its adapter.
 
-The renderer compiles prepared scene descriptions into backend resources. It resolves picking through explicit, revisioned presentation-to-canonical correspondence. Three.js Object3D identity, hierarchy and userData MUST NOT become canonical identity or semantic truth. WebGPU/WebGL capabilities and differences are adapter concerns. React/SVG/canvas remain valid for 2D views; dimensionality follows the information task.
+Renderer objects never become canonical identity. WebGPU/WebGL differences are adapter concerns. SVG/canvas/2D views remain valid where appropriate.
 
-The UI consumes prepared scene snapshots and runtime events, then sends typed commands. It MUST NOT build canonical truth, mutate the database, or run unbounded domain traversal, blocking IPC/storage, layout solves or resource preparation during render/frame callbacks.
+## Contextual interaction and launcher
 
-## Contextual interaction boundary
+All input modalities resolve to stable typed command identities. The active Context is the default target for new launches, not an alias for the focused window's Context. An explicit launch may target another Context. The launcher resolves application and Context, invokes the application according to its applicable contract, and reports the outcome honestly.
 
-The Contextual Interaction Engine is a logical subsystem of the Strategic Interface. It normalises pointer, keyboard, touch, gamepad and compositor input; manages armed/preview/commit/cancel/pending/result lifecycle; resolves the selected target, active Context, Environment, Workspace and capabilities; and presents typed commands through transient surfaces such as marking menus or keyboard palettes. The active Context is the default destination for new application launches, not an alias for the focused window's Context. Explicit launch commands may target another Context and are validated against its policy. Existing ApplicationInstances never switch Contexts. Command IDs and canonical target identity are independent of menu position, gesture direction and renderer objects. The UI previews and submits commands; Node validates semantic intent and owns domain mutation; the compositor reports native capabilities and executes authorised native operations. Preview never mutates. Context, target and capability are revalidated at commit, and success requires acknowledgement. See the CIE architecture and ADR-0006.
+Do not model or manage application capabilities. The launcher and runtime validate commands against their actual policy and native execution boundaries. Preview never mutates; commit revalidates target and policy; authoritative acknowledgement determines success.
 
-The radial/marking menu is optional and temporary. It is not the ontology, information-space hierarchy or persistent spatial layout. Stable directional placement is preferred for common actions to preserve motor memory; contextual availability/emphasis is favoured over arbitrary sector rearrangement. Essential commands retain keyboard and accessibility paths.
+## Database, messaging and IPC
 
-## Database boundary
+Only Node opens the database. Domain packages use repository ports rather than vendor SDK types. Database choice remains subject to packaging, recovery, query and performance gates.
 
-Initial candidate: embedded SurrealDB/SurrealKV. Only Node opens it. Domain packages use repository ports, not vendor SDK types. Validate packaging, recovery, graph/vector semantics, memory and query/write performance. Database is not live geometry, scene cache or compositor state store. Transient scene pages/GPU resources are rebuildable.
+Hyrx is the preferred typed messaging substrate for runtime logical subsystems. It is transport, not canonical authority. Use HyrxMQ only for justified brokered/external integration.
 
-## Messaging and IPC
-
-Hyrx is the preferred typed messaging substrate between runtime logical subsystems. Use its in-process broker for local composition where practical; use HyrxMQ for brokered or external integration only when the requirement justifies that boundary. Messaging transports commands, events and acknowledgements; it is not canonical state or authority. Node validates semantic mutations and owns domain state.
-
-Compositor ↔ Node remains a bounded, versioned native protocol over a Unix-domain socket, isolated behind an adapter. A Hyrx bridge may connect it to runtime messaging, but the compositor must not depend on the broker and must remain operational when Node/Hyrx is unavailable. The protocol uses typed commands/events/acks/errors/snapshots, correlation IDs, monotonic sequence, bounded queues, backpressure, reconnect, capability negotiation, reconciliation and idempotency where appropriate.
-
-UI ↔ Node uses a separately versioned client protocol. It carries typed view requests, prepared scene snapshots/deltas, selection mappings, commands and acknowledgements. Never expose database queries or internal object graphs as UI protocol. Snapshot revisions and request generations support stale-result rejection. Prefer snapshot-plus-event recovery to polling; do not imply global ordering or cross-system atomicity unless guaranteed.
-
-## Outputs and coordinate frames
-
-Information-space/world coordinates are independent of output physical pixels. Distinguish world, region, output-logical, output-physical, viewport and surface frames. Conversions are explicit and tested. Output hotplug, scale, rotation, resolution and refresh changes must not mutate canonical entity identity or semantic relationships. Large-world CPU calculations may use double precision; GPU coordinates may be camera-relative/local precision after explicit rebasing. Outputs schedule/present independently where backend capabilities allow.
+Compositor ↔ Node uses a bounded, versioned Unix-domain-socket protocol behind an adapter. The compositor must not depend on the broker and remains operational if runtime/messaging is unavailable. UI ↔ Node uses a separately versioned client protocol with typed requests, snapshots/deltas, commands and acknowledgements.
 
 ## Configuration and extensions
 
-Configuration is divided into system settings, user preferences, environment configuration, session state and ephemeral UI state. Schemas are versioned; candidate snapshots are validated before atomic activation; invalid reload retains the last known-good snapshot.
+System configuration, user preferences, Environment profiles, Context policy, session state and ephemeral UI state are separate classes. Schemas are versioned and validated before activation.
 
-Extension/provider boundaries are designed but the public plugin runtime is deferred. Third-party code is not implicitly trusted. Extensions receive versioned contracts and explicitly granted capabilities; they never open the database or bypass ontology/provenance governance.
-
-## Spatial and interaction invariants
-
-Spatial layout is a presentation/workspace concern, not ontology. Preserve focused content against unrelated window changes where practical; new resources must not gratuitously rearrange established placements. Navigation changes viewpoint; movement changes persistent placement. Overview is an active navigation/manipulation mode. Animations never delay semantic state changes and are interruptible by newer intent. Scrollable tiling is an available layout technique, not a universal workspace rule.
-
-All input modalities resolve to stable typed command identities through the Contextual Interaction Engine. Preview does not mutate; commit revalidates context, target and capability; success requires authoritative acknowledgement. Marking menus are transient and optional.
+Public plugin runtime is deferred. Third-party code is not implicitly trusted. Future extension permissions are separate from application metadata and do not justify a general Host Capability Broker.
 
 ## Failure behaviour
 
-Node exits: compositor continues basic desktop. Database unavailable: runtime signals degraded persistence and retries safely. UI exits: compositor/runtime continue; UI reconnects and requests snapshot. IPC disconnect: reconnect/reconcile. WebGPU unavailable: fallback renderer or reduced mode. Scene preparation failure retains last valid snapshot where safe and surfaces degraded/loading state; paging/resource allocation failure falls back to lower LOD/reduced concurrency. Extension failure cannot compromise compositor operation or canonical state.
+- Runtime exits: compositor continues basic desktop operation.
+- Database unavailable: runtime signals degraded persistence and retries safely.
+- UI exits: compositor/runtime continue; UI reconnects and requests a snapshot.
+- IPC disconnect: reconnect and reconcile.
+- Required Context isolation unavailable: fail closed.
+- Optional desktop integration unavailable: explicit degraded outcome, never silent privilege broadening.
+- Renderer unavailable: fallback renderer or reduced mode.
+- Scene preparation failure: retain last valid snapshot where safe.
 
-## Threading and UI host
+## Coordinate and spatial invariants
 
-Node workers are for expensive independent graph/layout/compatibility/projection/scene preparation work, not one worker per package. Use immutable/versioned inputs and reject stale results. Do not assume Linux WebView exposes WebGPU; M006 compares host strategies for drivers, focus, accessibility, GPU lifecycle, memory, packaging and tests.
-## Context host integration
+World, region, output-logical, output-physical, viewport and surface frames are distinct. Conversions are explicit and tested. Output changes do not mutate canonical identity. Navigation changes viewpoint; explicit movement changes persistent Workspace placement.
 
-The normative [Context Integration and Host Capability Model](CONTEXT_INTEGRATION_MODEL.md) defines how isolated Contexts integrate with host desktop facilities. ORRERY adopts Dev Container lessons—declarative environment configuration, reproducible setup, explicit resource mappings, bounded lifecycle hooks, reusable Features and port forwarding—without requiring an OCI runtime or adopting a tool-specific implementation wholesale.
+## Related documents
 
-A logical Host Capability Broker coordinates policy and grants. Native enforcement remains with the appropriate authority: the compositor for Wayland and clipboard; XDG Desktop Portal for supported desktop operations; PipeWire and its session manager for media; the kernel for namespaces, filesystem restrictions and devices; and network adapters for port forwarding. These are responsibilities and adapters, not necessarily separate ORRERY daemons.
-
-Host access is explicit and least-privilege. Do not expose unrestricted host home directories, session D-Bus, Wayland/PipeWire sockets, credentials or device trees by default. A Workspace presenting windows from multiple Contexts does not merge their capabilities. Cross-Context data transfer is explicit and policy-governed.
+[Project Scope](PROJECT_SCOPE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [Context Integration Model](CONTEXT_INTEGRATION_MODEL.md), [Architecture Closure](ARCHITECTURE_CLOSURE.md), [System Specification](SYSTEM_SPECIFICATION.md), [Testing Strategy](../testing/TESTING_STRATEGY.md).
