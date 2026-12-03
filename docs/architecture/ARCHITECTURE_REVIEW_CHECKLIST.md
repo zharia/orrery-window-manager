@@ -26,7 +26,7 @@ Use this checklist whenever a change touches Context, Environment, application l
 4. What happens if the runtime, portal, proxy, device or policy backend is unavailable?
 5. Can any failure silently run an application on the host or widen permissions?
 6. Which data is disposable and which data must survive rebuild/recreation?
-7. Does it preserve Dev Container-informed declarative configuration and lifecycle semantics?
+7. Does it preserve `devcontainer.json` as the definitive base specification, standard field semantics, and additive namespaced ORRERY extensions?
 8. What tests prove the actual native boundary rather than only testing configuration intent?
 
 ## Mandatory change control
