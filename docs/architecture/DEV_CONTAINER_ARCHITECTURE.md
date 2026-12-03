@@ -1,102 +1,104 @@
 # Dev Container Architecture
 
-**Status:** Foundational architectural reference  
-**Scope:** Declarative development environments, Context construction and lifecycle, compatibility boundaries.
+**Status:** Normative architectural baseline  
+**Scope:** Dev Container configuration, ORRERY Context extensions, lifecycle and runtime compatibility.
 
-## 1. Decision
+## 1. Governing decision
 
-Dev Container architecture is a foundational design reference for ORRERY. It informs the user-facing and declarative model for creating reproducible development environments. It is not merely an optional inspiration for environment variables.
+The Dev Container specification and its `devcontainer.json` are the **definitive base specification for an ORRERY Context**. An ORRERY Context is a superset of a Dev Container—not an independent environment model that merely borrows concepts from it.
 
-A Context owns a containerised execution environment. An Environment is the declarative specification used to construct and configure that environment. This separation is deliberate: Context identity and lifecycle remain stable while the container can be rebuilt or replaced from a versioned specification.
+The canonical relationship is:
 
-ORRERY does not currently promise full Dev Container specification compatibility. Docker and OCI are not mandatory domain dependencies. Runtime and specification adapters remain implementation choices.
+`ORRERY Context = Dev Container specification + ORRERY Context extensions`
 
-## 2. Concepts to adopt
+The Dev Container specification defines the base development environment and retains its native semantics. ORRERY adds persistent Context identity, desired/actual lifecycle state, Context ownership of the execution domain and persistent data, desktop presentation relationships, and ORRERY-specific host integration policy.
 
-The Environment model MUST account for the following Dev Container concepts, whether directly compatible or mapped into an ORRERY-native schema:
+ORRERY MUST NOT create a parallel native schema for concepts already defined by the Dev Container specification. It MUST preserve standard fields and their meanings, and MUST NOT translate them into a competing ORRERY ontology.
 
-| Dev Container concept | ORRERY responsibility |
-|---|---|
-| Image / Dockerfile / build configuration | Select or construct the Context root filesystem and toolchain |
-| `workspaceFolder` / workspace mount | Define the project directory visible inside the Context and its persistence |
-| `mounts` | Explicit host/volume-to-container mappings, access mode and lifecycle |
-| `remoteUser` / container user | Define user identity and rootless/user-namespace mapping |
-| `containerEnv` / `remoteEnv` | Define container-level and application/session environment |
-| Features | Reusable, versioned provisioning units with supply-chain controls |
-| Lifecycle scripts | Explicit create/start/update/post-start operations with timeout and failure semantics |
-| `forwardPorts` / `portsAttributes` | Explicit port exposure, forwarding, binding and lifetime policy |
-| `runArgs` / security options | Map supported runtime policy through a validated adapter; reject unsafe/unknown settings |
-| Rebuild/reopen | Recreate container execution state while preserving explicitly persistent Context data |
-| Dev Container metadata | Preserve provenance, source revision and reproducibility inputs |
+## 2. Configuration structure and extensions
 
-The schema must distinguish build-time inputs, container-creation policy, runtime environment and host-integration requests. These are not interchangeable.
+A Context definition consists of:
+1. A standard `devcontainer.json` that conforms to the Dev Container specification.
+2. ORRERY-specific extension metadata, kept in a documented namespace and versioned independently.
 
-## 3. Context and Environment lifecycle
+Where appropriate, ORRERY-specific declarative fields SHOULD use the Dev Container `customizations` extension mechanism (for example, `customizations.orrery`) rather than arbitrary unnamespaced top-level fields. Persistent identity and runtime observations may also be stored in ORRERY's Context registry; they are not to be confused with the base Dev Container configuration.
 
-1. User creates or selects a persistent Context.
-2. Context references a versioned Environment.
-3. ORRERY validates schema, sources, feature versions, mounts, secrets and host/runtime capabilities.
-4. ORRERY resolves an immutable build/create specification.
-5. Container image/rootfs is prepared reproducibly.
-6. Container is created with required isolation and explicit host integrations.
-7. Workspace/project data is mounted according to declared persistence and access policy.
-8. Context-local services and lifecycle operations execute under bounded policy.
-9. Applications are launched inside the running Context container.
-10. Rebuild/recreate produces a new container instance while retaining Context identity and designated persistent data.
+The extension schema MUST NOT redefine or shadow standard Dev Container fields. Standard Dev Container tools should continue to interpret the base configuration; tools that do not understand ORRERY extensions may ignore those extensions without changing the meaning of the base configuration.
 
-Invalid or unsupported required configuration fails before launch. Unsupported fields must never be silently ignored.
+## 3. Dev Container semantics
 
-## 4. Persistence model
+ORRERY adopts the specification's native semantics for, including where applicable:
+- `image`, `build`, Dockerfile/build configuration and image metadata;
+- workspace folder and workspace mount;
+- mounts, container user and user environment;
+- `containerEnv`, `remoteEnv`, secrets and related environment configuration;
+- Dev Container Features and their metadata;
+- lifecycle commands and lifecycle phases;
+- ports, forwarding and port attributes;
+- tool/editor customizations and metadata;
+- rebuild, creation and lifecycle behaviour.
 
-Distinguish:
-- Immutable or content-addressed image/build layers.
-- Disposable container writable layer.
-- Persistent project/workspace data.
-- Optional persistent Context home/configuration/state.
-- Secrets and credentials, managed separately.
+The upstream Dev Container CLI and ecosystem SHOULD be used wherever they provide the specified behaviour. ORRERY should not reimplement parsing, Feature resolution, image construction or lifecycle semantics unnecessarily.
 
-Rebuild MUST NOT silently destroy data declared persistent. Context deletion must make the data-retention/destruction choice explicit. Host paths are never mounted implicitly; writable mounts require explicit user-authorised configuration.
+## 4. ORRERY Context extensions
 
-## 5. Lifecycle and features
+ORRERY extensions may define:
+- persistent Context identity and user-facing name;
+- desired lifecycle state and restart policy;
+- Context-specific persistence policy beyond the base workspace semantics;
+- Workspace/window relationships (presentation state remains separate);
+- policy for mediating Wayland, portals, clipboard, PipeWire, D-Bus, GPU/devices and other host integrations;
+- ORRERY security constraints and runtime enforcement requirements.
 
-Lifecycle operations and reusable provisioning/features belong in the architectural model. Initial implementation may stage their delivery, but should preserve the schema and lifecycle boundaries needed to add them without redesigning Context.
+These extensions supplement the base specification. They MUST NOT silently change the meaning of a standard Dev Container field.
 
-Each operation needs:
-- A defined lifecycle phase.
-- Explicit execution identity and working directory.
-- Bounded timeout and cancellation.
-- Idempotence/retry semantics or an explicit non-idempotent declaration.
-- Output capture with secret redaction.
-- Failure policy: required/fatal or optional/degraded.
-- Provenance and version pinning.
+## 5. Runtime and policy boundary
 
-Feature installation is a supply-chain boundary. Pin versions/digests where possible, validate sources and avoid executing arbitrary remote scripts with ambient host authority.
+The Dev Container specification is the configuration contract; it does not itself guarantee that every requested operation is safe or supported on a particular host. ORRERY resolves the base configuration and extensions, evaluates them against its security policy and host/runtime support, then executes the approved result.
 
-## 6. Runtime architecture
+Unsupported or policy-denied required configuration MUST produce a clear error. ORRERY MUST NOT silently discard required settings, broaden host access, or fall back to direct host execution.
 
-The container runtime is behind an ORRERY-owned adapter. The adapter exposes capabilities, create/start/stop/rebuild/delete, process attribution, filesystem/mount policy, resource controls and host integration. A specific runtime (including an OCI-compatible runtime) may be selected after a technical spike. The domain model must not be coupled to Docker CLI, a particular daemon or a specific container manager.
+Container runtime selection remains behind an ORRERY-owned adapter. The runtime must faithfully implement the required Dev Container behaviour and ORRERY isolation contract. Docker Engine is the initial compatibility-oriented candidate; alternative runtimes require conformance testing.
 
-A supervisor/systemd scope/cgroup can assist lifecycle and resource governance but cannot replace the container boundary. Required isolation failure is fail-closed; there is no host-process fallback.
+## 6. Identity, lifecycle and persistence
 
-## 7. Desktop integration
+Context identity is stable across container rebuild/recreate. Container IDs, process IDs, namespace handles and runtime state are transient observations.
 
-Dev Container concepts do not by themselves solve desktop integration. ORRERY must explicitly design mediation for Wayland, file/document portals, PipeWire, clipboard, D-Bus, notifications, GPU/devices, network and port forwarding. Do not expose the host home, unrestricted session sockets or device tree by default.
+Separate:
+- image/build layers;
+- disposable container writable layer;
+- persistent workspace/project data;
+- optional persistent Context home/configuration/state;
+- secrets and credentials;
+- ORRERY Context definition and lifecycle state.
 
-## 8. Compatibility policy
+Rebuild/recreate MUST preserve data declared persistent. Context deletion requires an explicit data-retention/destruction policy. Process state does not imply persistence across reboot.
 
-- Full Dev Container specification compliance is not currently promised.
-- Prefer established field semantics and interoperable concepts over gratuitous reinvention.
-- Define an explicit supported subset and version.
-- Reject or report unsupported fields; never silently drop them.
-- Keep parsing/schema compatibility separate from runtime capability support.
-- A future compatibility claim requires conformance tests and a documented supported-feature matrix.
+## 7. Isolation and host integration
+
+A Context owns a containerised execution domain. Required filesystem, namespace, resource and security controls must be enforced before launch. Container isolation is not VM equivalence or protection against kernel compromise.
+
+Dev Container configuration may request mounts, devices, ports or other authority. ORRERY policy MUST validate such requests. Host paths, session sockets, D-Bus, devices and privileged execution are not granted merely because they appear in a base configuration; they require explicit policy approval and enforcement.
+
+## 8. Compatibility and conformance
+
+The project goal is to leverage the Dev Container specification and ecosystem as extensively as practicable, not to replace them with an ORRERY-specific approximation.
+
+Implementation may be staged, but:
+- the standard `devcontainer.json` remains the source of base configuration semantics;
+- the supported specification version and feature matrix must be explicit;
+- upstream CLI behaviour is preferred over custom interpretation;
+- deviations and unsupported features are surfaced, not silently ignored;
+- conformance tests cover standard fields, Features, lifecycle, mounts, users, ports and rebuild behaviour;
+- ORRERY extensions are tested independently from base specification conformance.
 
 ## 9. Non-negotiable invariants
 
-1. Context owns a containerised execution environment.
-2. Environment is declarative configuration for that environment, not merely dotenv.
-3. Different Contexts have distinct execution domains by default.
-4. Container recreation preserves Context identity and declared persistent data.
-5. Required isolation and configuration fail closed.
-6. No silent host execution or implicit host resource exposure.
-7. Dev Container concepts remain visible in specifications, milestones and implementation planning.
+1. `devcontainer.json` is the definitive base specification for a Context.
+2. An ORRERY Context is a superset of a Dev Container.
+3. Standard Dev Container fields retain standard semantics.
+4. ORRERY does not maintain a parallel schema for base Dev Container concepts.
+5. ORRERY extensions are namespaced, versioned and additive.
+6. Context identity and ORRERY lifecycle state remain distinct from transient container state.
+7. Required isolation and policy enforcement fail closed.
+8. No direct-host execution fallback is permitted.
