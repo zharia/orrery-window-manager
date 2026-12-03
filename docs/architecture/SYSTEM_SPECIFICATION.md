@@ -31,11 +31,7 @@ Deliver a Linux desktop combining Context-based development-environment manageme
 
 ## 4. Subsystem ownership
 
-- Rust/Smithay: Wayland, surfaces, focus, outputs, input, DRM/KMS, frame scheduling.
-- Node/TypeScript: canonical domain, Context execution orchestration, Environment resolution, Workspace policy, persistence and protocol coordination.
-- React/TypeScript: UI composition, interaction, accessibility and presentation orchestration.
-- Renderer adapter: backend scene and GPU resources.
-- Database: accessed exclusively by Node.
+Rust/Smithay owns Wayland, surfaces, focus, outputs, input, DRM/KMS and frame scheduling. Node/TypeScript owns canonical domain, Context execution orchestration, Environment resolution, Workspace policy, persistence and protocol coordination. React/TypeScript owns UI composition, interaction, accessibility and presentation orchestration. Renderer adapter owns backend scene and GPU resources. Database is accessed exclusively by Node.
 
 ## 5. Context execution contract
 
