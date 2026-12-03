@@ -6,7 +6,7 @@
 
 ## 1. Purpose
 
-ORRERY's launcher is a gesture-driven command and application-invocation environment. It supports invoking autonomous application providers, launching instances into a selected Context, selecting the active Context for subsequent launches, composing Environments, navigating Workspaces, and requesting authorised arrangement or system operations.
+ORRERY's launcher is a gesture-driven command and application-invocation environment. It supports invoking autonomous application providers, launching instances into a selected Context, selecting the active Context for subsequent launches, applying an Environment profile, navigating Workspaces, and requesting authorised arrangement or system operations.
 
 It is not a conventional icon grid and not merely a radial menu attached to the desktop. The launcher provides a compact, learnable motor interface to the computational environment.
 
@@ -22,7 +22,7 @@ Keep these responsibilities separate:
 2. **Gesture recogniser** converts raw input sequences into a structured gesture description. It does not decide which application or command the gesture means.
 3. **Gesture mapper** resolves a recognised gesture against the active profile, context and versioned mapping table.
 4. **Launcher resolver** turns a semantic launcher command into a typed invocation with target, arguments and placement/context intent.
-5. **Command validator/executor** validates permissions, target state, context and capability, then delegates to the authoritative runtime or compositor owner.
+5. **Command validator/executor** validates the request against runtime policy, target state and Context, then delegates to the authoritative runtime or compositor owner.
 6. **Presentation surfaces** render visible radial menus, keyboard palettes, search, contextual lists and other modality-specific affordances.
 
 The recogniser, mapper and executor must be independently testable. No renderer object, icon position, menu sector or raw device event is a semantic command identity.
@@ -50,7 +50,7 @@ Requirements:
 
 - Stable command IDs are independent of gesture, sector, label, icon and application executable.
 - Common directional sectors should remain stable across contexts wherever practical.
-- The active Context may change launch defaults, availability, emphasis, preview or secondary choices; it does not change existing application-instance Context affinity and should not silently reorder learned directions.
+- The active Context may change launch defaults, available targets, emphasis, preview or secondary choices; it does not change existing application-instance Context affinity and should not silently reorder learned directions.
 - Profiles may deliberately define different mappings for distinct contexts or user workflows.
 - Profiles are versioned, inspectable, exportable and recoverable.
 - Detect prefix ambiguity, duplicate marks and unreachable commands; never resolve collisions by undocumented precedence.
@@ -64,7 +64,7 @@ A mapping change is a user-visible configuration change. Provide migration or co
 Use a hybrid spatial model:
 
 - **Gesture surface:** transient screen-space overlay, usually anchored at gesture origin.
-- **Invocation scope:** aware of selected entity, focused native surface, applicable Context, active Environment, current Workspace, analytical view, output and available capabilities.
+- **Invocation scope:** aware of selected entity, focused native surface, applicable Context, active Environment, current Workspace, analytical view and output.
 - **Persistent spatial representations:** applications, projects and workspaces may have representations elsewhere in ORRERY, but these are not required for quick invocation.
 
 Support cursor-anchored and context-anchored surfaces where they improve the task. Environment-anchored launcher stations may be explored later.
@@ -79,11 +79,11 @@ A launcher entry may express more than starting an executable. It resolves to a 
 - Open a new instance/window in the active Context or an explicitly named Context.
 - Open a specific document, project, URL or application target.
 - Invoke an application-defined action.
-- Select a Context; enter or compose an Environment; navigate to a Workspace.
+- Select a Context; apply its Environment profile; navigate to a Workspace.
 - Request an application placement/arrangement.
 - Invoke a system command, such as locking the session, if authorised.
 
-Represent composite outcomes as typed invocation intent, not as a string macro. For example, “open terminal in Hyrx Development beside current editor” should declare application, target Context and Workspace placement intent. The execution layer creates a new ApplicationInstance in the named Context; it does not move the existing editor into that Context. Existing instances retain immutable Context affinity. The execution layer may satisfy the request in stages, report partial completion, or reject unsupported capabilities; it must not falsely claim atomicity.
+Represent composite outcomes as typed invocation intent, not as a string macro. For example, “open terminal in Hyrx Development beside current editor” should declare application, target Context and Workspace placement intent. The execution layer creates a new ApplicationInstance in the named Context; it does not move the existing editor into that Context. Existing instances retain immutable Context affinity. The execution layer may satisfy the request in stages, report partial completion, or reject unsupported requests; it must not falsely claim atomicity.
 
 Application discovery/metadata and command definitions should be provider-adapted. Do not make desktop-file paths or executable strings the canonical identity of an application entity.
 
@@ -108,10 +108,10 @@ Use the CIE lifecycle: Activate → Armed → Browse/Mark → Preview → Commit
 
 - Preview never executes.
 - Releasing before the configured commit boundary cancels.
-- Context, target and capability are revalidated at commit.
+- Context, target and applicable runtime policy are revalidated at commit.
 - Ambiguous or low-confidence recognition does not invoke a command; present candidates or request explicit selection.
 - Acknowledgement comes from the authoritative executor; visual feedback must distinguish pending, success, partial success and failure.
-- Focus/input capture is released on cancellation, failure, focus loss, teardown and capability revocation.
+- Focus/input capture is released on cancellation, failure, focus loss, teardown and policy invalidation.
 - Invocation is correlated and follows declared idempotency/retry policy.
 - Risky or irreversible commands require suitable confirmation or a reversible/undo strategy.
 - No default arbitrary shell execution. Automation/shell actions require separate capability, policy, audit and clear presentation.
@@ -125,7 +125,7 @@ Test recogniser and mapper separately from UI rendering and execution.
 - Prefix/collision detection and profile migration tests.
 - Visible-mode and learned-mode mapping equivalence.
 - No execution during preview, cancellation or ambiguous recognition.
-- Context/target/capability invalidation before commit.
+- Context/target/policy invalidation before commit.
 - Keyboard and accessibility equivalence for every essential launcher operation.
 - Focus restoration, multi-output, superseding invocation and teardown.
 - Stale asynchronous search/metadata results cannot replace newer results.
