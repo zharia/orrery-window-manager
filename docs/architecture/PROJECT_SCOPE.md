@@ -6,45 +6,35 @@ ORRERY is a Linux desktop environment combining:
 1. Development-environment management through persistent Contexts and reusable Environment configuration.
 2. Spatial window management through independent Workspaces and presentation/navigation.
 
-The product may later grow into a broader spatial information environment. That ambition must not force speculative ontology or infrastructure into the first usable desktop.
+A broader spatial information environment remains a strategic ambition, but must not force speculative ontology into the first usable desktop.
 
 ## In scope
 
-### Desktop and execution
-- Native Wayland compositor built on Rust/Smithay.
+- Native Wayland compositor using Rust/Smithay.
 - Runtime-owned canonical domain state.
 - Persistent Context definitions and shared Context execution domains.
-- Application launch targeted at the active or explicitly selected Context.
+- Context-aware application launch targeting.
 - Context lifecycle orchestration and honest launch/process attribution.
-- Reusable Environment profiles with environment variables and optional configuration directories.
+- Reusable Environment profiles with variables and optional configuration directories.
 - Versioned configuration snapshots.
-- Basic Linux desktop integration required for usability.
-
-### Spatial presentation
-- Independent Workspaces.
-- Window placement and layout state owned by the presentation/workspace layer.
-- Navigation, overview and gesture-driven interaction.
+- Basic Linux desktop integration.
+- Independent Workspaces, window placement, layout, navigation and interaction.
 - Renderer-neutral presentation model.
-- Explicit distinction between canonical domain state and renderer state.
+- Versioned protocols, persistence/recovery, reproducible development and tests.
 
-### Runtime and governance
-- Versioned compositor/runtime and UI/runtime protocols.
-- Persistence and recovery boundaries.
-- Reproducible development, testing and project tracking.
+## Explicitly out of scope
 
-## Explicitly out of scope for the current architecture
-
-- General Resource ontology, provider model, reconciliation and cross-provider sharing.
+- General Resource ontology/provider/reconciliation.
 - Application capability declarations, discovery, registry, grants or negotiation.
 - Generic Host Capability Broker.
 - Universal application compatibility/launch-contract framework.
-- Per-application execution domains within a Context.
+- Per-application execution domains inside a Context.
 - Automatic process migration between Contexts.
 - Docker/OCI dependency or Dev Container compatibility promise.
-- General plugin/extension marketplace.
-- Lifecycle hooks and reusable Context provisioning features until a concrete use case is approved.
+- General plugin marketplace.
+- Lifecycle hooks and reusable provisioning features until a concrete use case is approved.
 - Advanced networking, port-forwarding and credential-forwarding abstractions as baseline features.
-- Speculative mathematical structures without a validated information task.
+- Mathematical structures without a validated information task.
 
 ## Architectural boundaries
 
@@ -52,17 +42,9 @@ The product may later grow into a broader spatial information environment. That 
 - Workspace owns spatial presentation, not process isolation.
 - Environment owns reusable configuration, not execution policy or secrets.
 - ApplicationInstance records invocation identity and Context association.
-- The application and selected Context integration define app-specific invocation semantics.
-- Native compositor/session integration remains an implementation responsibility, not an application capability ontology.
+- Application and selected Context integration define app-specific invocation semantics.
+- Native compositor/session integration is an implementation responsibility, not an application capability ontology.
 
 ## Scope admission
 
-A proposed feature must identify:
-1. User journey and problem.
-2. Canonical owner and state lifecycle.
-3. Why existing Linux/Wayland mechanisms are insufficient.
-4. Failure and security implications.
-5. Testable acceptance criteria.
-6. Dependencies and cost to the first usable desktop.
-
-If the feature does not improve a defined user journey or protect a necessary invariant, defer it.
+A proposed feature must identify the user journey, canonical owner, state lifecycle, reason existing Linux/Wayland mechanisms are insufficient, failure/security implications, testable acceptance criteria and cost to the first usable desktop. If it does not improve a defined journey or protect an invariant, defer it.
