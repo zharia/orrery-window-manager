@@ -51,6 +51,7 @@ Environment configuration is resolved into an immutable, versioned Context speci
 - [Configuration Architecture](docs/architecture/CONFIGURATION_ARCHITECTURE.md)
 - [Project Scope](docs/architecture/PROJECT_SCOPE.md)
 - [Architecture Closure and Decision Register](docs/architecture/ARCHITECTURE_CLOSURE.md)
+- [Architecture Review Checklist](docs/architecture/ARCHITECTURE_REVIEW_CHECKLIST.md)
 - [System Specification](docs/architecture/SYSTEM_SPECIFICATION.md)
 - [Testing Strategy](docs/testing/TESTING_STRATEGY.md)
 - [Gesture-Driven Application Launcher](docs/architecture/GESTURE_DRIVEN_LAUNCHER.md)
@@ -91,6 +92,6 @@ cargo test --workspace
 
 ### Governance
 
-Every change traces to a requirement, ontology term, ADR, milestone or defect. Changes to Context ownership, container isolation, persistent data or host integration require an ADR and affected-document review. Do not weaken the Context container boundary for implementation convenience. Tests and tracking updates accompany implementation. Do not claim completion without reproducible evidence.
+Every change traces to a requirement, ontology term, ADR, milestone or defect. Changes to Context ownership, container isolation, persistent data or host integration require an ADR and affected-document review. Do not weaken the Context container boundary for implementation convenience. Apply the [Architecture Review Checklist](docs/architecture/ARCHITECTURE_REVIEW_CHECKLIST.md) to all changes touching Context execution or host integration. Tests and tracking updates accompany implementation. Do not claim completion without reproducible evidence.
 
 **Licence:** TBD. No licence is asserted until selected by the repository owner.
