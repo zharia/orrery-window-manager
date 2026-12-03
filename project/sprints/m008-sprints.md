@@ -71,37 +71,29 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Delegated/unattributed activation never receives false Context attribution.
 - [ ] No universal application compatibility framework is introduced.
 
-## S008-04 — Dev Container-Informed Environment and Desktop Integration
+## S008-04 — Dev Container Configuration and Desktop Integration
 
-**Goal:** Implement declarative Environment configuration and the mediated host integration needed for usable containerised desktop applications.
+**Goal:** Integrate the standard Dev Container configuration and upstream ecosystem with ORRERY's mediated desktop and Context policies.
 
 ### Work
-- [ ] Versioned Environment schema informed by Dev Container concepts.
-- [ ] Base image/rootfs and reproducible build inputs.
-- [ ] Workspace folder, mounts, container user and user mapping.
-- [ ] Environment variables and separately managed secrets.
-- [ ] Feature/provisioning model and supply-chain policy.
-- [ ] Lifecycle operations with bounded timeouts, idempotence and failure semantics.
-- [ ] Explicit port-forwarding and network policy.
-- [ ] Validate configuration and retain last-known-good state on invalid updates.
-- [ ] Wayland compositor endpoint/proxy or equivalent Context-aware mediation.
-- [ ] XDG Desktop Portal file/document integration.
-- [ ] PipeWire playback/capture, clipboard, D-Bus and notification policy.
-- [ ] Explicit GPU/device access and security implications.
-- [ ] Host filesystem access only through explicit mounts/portals.
-- [ ] Reject or report unsupported configuration fields; never silently ignore them.
+- [ ] Resolve standard `devcontainer.json` semantics through the upstream CLI/ecosystem wherever possible.
+- [ ] Support image/build, workspace, mounts, user, environment, Features, lifecycle and port semantics according to the documented implementation matrix.
+- [ ] Manage secrets separately from ordinary configuration and redact them from logs/diagnostics.
+- [ ] Implement additive, namespaced and versioned ORRERY Context extensions without shadowing standard fields.
+- [ ] Resolve the combined configuration to an immutable create/rebuild execution plan.
+- [ ] Validate requested mounts, devices, privileged operations, ports and host integrations against ORRERY policy.
+- [ ] Reject unsupported or policy-denied required settings; never silently alter standard semantics or weaken isolation.
+- [ ] Implement Wayland, portals, PipeWire, clipboard, D-Bus, notification, GPU/device and filesystem mediation as explicit integrations.
 
 ### Acceptance
-- [ ] Environment is declarative and broader than dotenv.
-- [ ] Environment may be reused across Contexts.
-- [ ] Environment resolves to immutable create/rebuild specifications.
+- [ ] Standard Dev Container fields retain their specification-defined semantics.
+- [ ] Base configuration is not duplicated in an ORRERY-native Environment schema.
+- [ ] ORRERY extensions are versioned and namespaced.
+- [ ] Supported features and known deviations are documented in a conformance matrix.
 - [ ] Rebuild preserves explicitly persistent workspace/home/configuration data.
-- [ ] Secrets are not stored/displayed as ordinary plaintext configuration.
 - [ ] Required host integrations fail closed; optional ones follow explicit degraded policy.
 - [ ] No unrestricted host home, session D-Bus or Wayland socket is exposed by default.
-- [ ] Desktop integration uses existing Linux mechanisms where practical.
-- [ ] No application capability registry or generic Host Capability Broker is introduced.
-- [ ] UI/documentation makes effective isolation and host access legible.
+- [ ] No application capability or universal launch-contract framework is introduced.
 
 ## Milestone integration review
 
