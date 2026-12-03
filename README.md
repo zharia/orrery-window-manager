@@ -7,17 +7,19 @@ ORRERY is not a window manager with a science-fiction skin. It is an information
 
 ### Technical overview
 - Rust + Smithay: native Wayland protocol, surfaces, input, focus, outputs, frame scheduling and fallback.
-- TypeScript + Node.js LTS: ontology, entity identity, information spaces, relationships, contexts, transformations, navigation policy, sessions and persistence orchestration.
+- TypeScript + Node.js LTS: canonical entity/relationship model; Context, Environment and Workspace semantics; transformations, navigation policy, sessions and persistence orchestration.
 - React + TypeScript: strategic UI composition, interaction and accessibility; never authoritative domain-state owner.
 - Three.js: preferred candidate for the first spatial-renderer prototype, subject to M006 Linux host/workload validation; not a canonical information model or production commitment yet.
 - WebGPU/WebGL: renderer backend paths subject to actual host/driver validation and explicit fallback/reduced mode.
 - Embedded SurrealDB/SurrealKV: initial persistence candidate, accessed only by Node and subject to a technical gate.
-- Versioned Unix-domain-socket IPC between compositor and runtime.
+- Hyrx: preferred typed messaging substrate for runtime composition; HyrxMQ for brokered/external integration where justified.
+- Versioned Unix-domain-socket protocol between compositor and runtime, isolated behind an adapter.
 - Nix, Cargo and pnpm for reproducible development.
 
-The canonical information model, renderer-neutral presentation scene graph and backend render graph are distinct. Spatial, semantic, hierarchical, temporal, causal, dependency, operational, quantitative, provenance and epistemic spaces retain their own semantics. The Transformation Engine defines explicit projections, embeddings, restrictions, aggregations, interpolations and compositions. A graph embedding is not truth; a projection records what it preserves and loses. Two-dimensional and three-dimensional views are chosen according to the information task.
+The primary domain concepts are Context (relevance), Environment (functional composition) and Workspace (spatial arrangement and interaction). Entities and typed relationships provide the identity substrate; applications remain autonomous functionality providers. Spatial, semantic, temporal and other information models are analytical views over that substrate, not competing desktop containers. The canonical information model, renderer-neutral presentation scene graph and backend render graph remain distinct. Transformations declare correspondence, preserved properties and information loss. A graph embedding is not truth; dimensionality follows the information task.
 
 ### Architecture and governance
+- [Design Principles](docs/architecture/DESIGN_PRINCIPLES.md) — coherent ontology, subsystem ownership and lessons adopted from Plan 9, Niri and Kando
 - System specification
 - Architecture and separation of duties
 - Presentation Engine
