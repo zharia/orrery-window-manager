@@ -12,9 +12,10 @@
 | R-008 | Mathematical claims exceed implementation | Medium | Formal definitions and review |
 | R-009 | Persistence loses acknowledged changes | Critical | WAL semantics and crash tests |
 | R-010 | Scope expands into a general knowledge platform | High | Non-goals and milestone gates |
-| R-011 | Context namespace topology is underspecified or falsely claimed secure | Critical | Explicit topology, fail-closed policy and native-boundary tests |
-| R-012 | App launch hand-off misattributes single-instance/activated processes | High | Truthful confirmed/unknown outcomes; app-specific contracts remain out of scope |
+| R-011 | Contexts are mistaken for security sandboxes | Critical | Explicit operational-boundary language; prohibit sandbox claims; separate threat model/ADR before any security-isolation work |
+| R-012 | App launch hand-off misattributes single-instance/activated processes | High | LaunchAttempt state machine; only verified process membership creates ApplicationInstance |
 | R-013 | Environment edits unexpectedly mutate running process configuration | High | Immutable resolved snapshots and lifecycle tests |
-| R-014 | Workspace semantics imply duplicate/ambiguous native window placement | Medium | One native surface/placement invariant; validate multi-Workspace UX |
+| R-014 | Workspace semantics imply duplicate/ambiguous native window placement | Medium | Exactly one Workspace per top-level window; explicit move; no cloning |
+| R-015 | Context supervisor/cgroup support differs across hosts | High | Compatibility checks; deterministic shutdown tests; explicit unsupported-host failure |
 
 Add owner, likelihood, review date, mitigation status and trigger during active risk management.
