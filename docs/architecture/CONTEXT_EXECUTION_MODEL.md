@@ -110,7 +110,7 @@ Each integration must state what authority it grants, whether it is mediated or 
 
 Distinguish:
 - Create/edit persistent Context definition.
-- Select or edit its Environment profile.
+- Select or edit the Context's `devcontainer.json` and ORRERY extension configuration.
 - Resolve and validate the declarative configuration.
 - Prepare/build or retrieve the container image/rootfs.
 - Create/start the isolated container and Context-local services.
