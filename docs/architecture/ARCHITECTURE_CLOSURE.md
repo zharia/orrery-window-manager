@@ -32,9 +32,10 @@ A container is not a VM and does not guarantee protection against kernel comprom
 ## Accepted configuration defaults
 
 - Context definitions persist across reboot; running containers/processes follow explicit session/restart policy.
-- One Environment profile reference per Context initially.
-- Environment configuration is declarative and broader than dotenv.
-- Environment resolution produces an immutable versioned specification for each create/rebuild.
+- `devcontainer.json` is the definitive base specification for each Context; ORRERY Contexts are supersets.
+- Standard Dev Container fields retain their native semantics; no parallel base Environment schema.
+- ORRERY extensions are additive, namespaced and versioned.
+- Dev Container configuration plus ORRERY policy resolves to an immutable execution plan for each create/rebuild.
 - Persistent workspace/home/configuration data is explicitly distinguished from disposable container state.
 - Host paths and devices are never exposed implicitly.
 - Secrets are separate from ordinary Environment configuration and must be redacted.
