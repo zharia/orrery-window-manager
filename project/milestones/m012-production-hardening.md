@@ -6,7 +6,7 @@
 
 ## Scope
 
-Performance; resilience; security; packaging; configuration; diagnostics; documentation; release process; scene paging, LOD, presentation resource budgets and multi-view stress validation; Linux Context isolation and ordinary desktop integration.
+Performance; resilience; security review; packaging; configuration; diagnostics; documentation; release process; scene paging, LOD, presentation resource budgets and multi-view stress validation; Context process supervision and ordinary desktop integration.
 
 ## Acceptance criteria
 - [ ] Workloads documented and reproducible.
@@ -19,19 +19,19 @@ Performance; resilience; security; packaging; configuration; diagnostics; docume
 - [ ] In-flight GPU resources are not retired prematurely.
 - [ ] Multi-view/output changes preserve canonical identity and spatial continuity.
 
-## Context security and integration hardening
+## Context supervision and security-boundary hardening
 
 Validate the [Context Integration Model](../../docs/architecture/CONTEXT_INTEGRATION_MODEL.md) against declared supported host configurations.
 
-- [ ] Kernel and namespace topology compatibility matrix.
-- [ ] Landlock ABI, seccomp and cgroups behaviour tested where used.
+- [ ] systemd user service/scope and cgroups v2 compatibility documented.
+- [ ] Supervisor restart, process descendant tracking and deterministic shutdown tested.
+- [ ] Optional CPU/memory/PID resource limits tested separately from access control.
+- [ ] Host UID, namespaces, filesystem and desktop-session sharing documented accurately.
+- [ ] Explicitly verify that Contexts are not advertised as security sandboxes.
 - [ ] Wayland and XDG Desktop Portal integration tested on supported hosts.
 - [ ] PipeWire and session-manager integration tested.
 - [ ] Clipboard, file selection, D-Bus activation and URI behaviour documented and tested.
-- [ ] Filesystem and host-session exposure reviewed.
-- [ ] Context separation verified at native enforcement boundaries.
-- [ ] Required isolation fails closed; optional integration degrades without broadening access.
-- [ ] No unsupported isolation property is advertised as enforced.
-- [ ] Security limitations and supported-host matrix documented.
+- [ ] Supervisor failure and unsupported-host behaviour tested.
+- [ ] Any future security-isolation proposal receives a separate threat model, ADR and native-boundary tests.
 
-No generic Host Capability Broker or application capability registry is a production-hardening deliverable.
+No per-Context namespace sandbox, generic Host Capability Broker or application capability registry is a production-hardening deliverable.
