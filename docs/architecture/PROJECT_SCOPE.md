@@ -2,7 +2,7 @@
 
 ## Product definition
 
-ORRERY is a Linux desktop environment combining development-environment management through persistent Contexts and declarative, containerised Environments with spatial window management through independent Workspaces. Dev Container architecture is a foundational design reference for Context setup and lifecycle. ORRERY is not merely a host process-grouping tool.
+ORRERY is a Linux desktop environment combining persistent Contexts and spatial Workspaces. The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context; an ORRERY Context is a superset, with additive ORRERY-specific extensions. ORRERY is not merely a host process-grouping tool and does not maintain a parallel schema for standard Dev Container concepts.
 
 ## In scope
 
@@ -11,7 +11,9 @@ ORRERY is a Linux desktop environment combining development-environment manageme
 - Persistent Context definitions that own containerised execution environments.
 - Distinct container execution domains for separate Contexts by default.
 - Container lifecycle: prepare, create, start, stop, rebuild/recreate, reconcile and delete.
-- Declarative Environment profiles informed by Dev Container concepts.
+- Standard `devcontainer.json` configuration as the definitive Context base specification.
+- Additive, namespaced ORRERY Context extensions for persistent identity, lifecycle/data policy, isolation and desktop integration.
+- Upstream Dev Container CLI/ecosystem integration and explicit compatibility/conformance tracking.
 - Explicit persistent Context data, workspace mounts and filesystem policy.
 - Container isolation, resource governance and fail-closed host capability validation.
 - Context-aware application launch and evidence-backed LaunchAttempt outcomes.
@@ -25,7 +27,8 @@ ORRERY is a Linux desktop environment combining development-environment manageme
 
 - Virtual-machine equivalence or protection against kernel compromise.
 - Mandatory Docker or OCI dependency.
-- Full Dev Container specification compatibility unless separately approved.
+- Replacing, shadowing or translating standard Dev Container fields into a competing ORRERY-native schema.
+- Silent omission or semantic alteration of unsupported Dev Container settings.
 - General Resource ontology/provider/reconciliation.
 - Application capability declarations, registry or universal application compatibility.
 - Per-application containers within a Context.
