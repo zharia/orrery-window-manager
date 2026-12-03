@@ -64,8 +64,8 @@ Environment configuration is resolved into an immutable, versioned Context speci
 
 ### Branding assets
 
-- [Cinematic logo (README version)](docs/assets/branding/orrery-logo-cinematic.svg)
-- [Refined logo](docs/assets/branding/orrery-logo-refined.svg)
+- [Original cinematic logo — README artwork](docs/assets/branding/Futuristic%20Orrery%20Orbital%20Logo.png)
+- [Cosmic orbital emblem — project website logo](docs/assets/branding/ORRERY_%20Cosmic%20Orbital%20Emblem.png)
 
 ### Monorepo
 
