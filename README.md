@@ -1,6 +1,10 @@
 # ORRERY
 
-## A spatial Linux desktop and containerised development-environment manager
+<p align="center">
+  <img src="docs/assets/branding/orrery-logo-cinematic.svg" alt="ORRERY — orbital logo" width="760" />
+</p>
+
+<p align="center"><strong>A spatial Linux desktop and containerised development-environment manager</strong></p>
 
 ORRERY combines two concerns without conflating them:
 
@@ -55,6 +59,11 @@ Environment configuration is resolved into an immutable, versioned Context speci
 - [System Specification](docs/architecture/SYSTEM_SPECIFICATION.md)
 - [Testing Strategy](docs/testing/TESTING_STRATEGY.md)
 - [Gesture-Driven Application Launcher](docs/architecture/GESTURE_DRIVEN_LAUNCHER.md)
+
+### Branding assets
+
+- [Cinematic logo (README version)](docs/assets/branding/orrery-logo-cinematic.svg)
+- [Refined logo](docs/assets/branding/orrery-logo-refined.svg)
 
 ### Monorepo
 
