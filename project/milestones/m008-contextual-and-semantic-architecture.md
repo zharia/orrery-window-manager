@@ -7,13 +7,16 @@
 ## Scope
 - Typed semantic relationships, provenance and confidence.
 - Analytical section/restriction/compatibility operations where formally defined.
-- Persistent Context definitions and shared Context execution-domain contract.
-- ApplicationInstance-to-Context immutable affinity.
+- Persistent Context definitions and shared Context execution/lifecycle contract.
+- Context Supervisor and process-population orchestration.
+- LaunchAttempt outcomes and confirmed ApplicationInstance-to-Context affinity.
 - Environment profiles and resolved configuration snapshots.
-- Workspace/Context independence and presentation relationships.
-- Linux-native execution and desktop-integration architecture.
+- Workspace/Context independence and one-Workspace-per-window presentation.
+- Linux-native process supervision and ordinary desktop integration.
 
 ## Explicit exclusions
+- Contexts as security sandboxes or hostile-code isolation.
+- Per-Context Linux namespaces in the initial implementation.
 - General Resource ontology/provider/reconciliation.
 - Application capability declarations, registry, grants or negotiation.
 - Host Capability Broker.
@@ -26,12 +29,16 @@
 - [ ] Shared identity and typed relationships are stable.
 - [ ] Explicit/inferred edges remain distinct.
 - [ ] Restriction and compatibility operations are deterministic and accurately defined.
-- [ ] Every ApplicationInstance has exactly one immutable Context association.
-- [ ] Applications launched into one Context share its execution domain.
-- [ ] Workspace switching does not alter Context membership or execution policy.
+- [ ] Every confirmed ApplicationInstance has exactly one immutable Context association.
+- [ ] Applications launched into one Context descend from its supervisor and share its process population.
+- [ ] Different Contexts have distinct supervisors and cgroups.
+- [ ] cgroups are not represented as security isolation.
+- [ ] Workspace switching does not alter Context membership or process lifecycle.
+- [ ] Every managed top-level window has exactly one Workspace assignment.
 - [ ] Environment configuration resolves to versioned snapshots.
 - [ ] Running processes are not silently reconfigured by Environment edits.
-- [ ] Linux execution topology and host integration assumptions are documented and tested.
+- [ ] Delegated/unattributed launch requests do not create false ApplicationInstances.
+- [ ] Host execution and desktop-integration assumptions are documented and tested.
 - [ ] Mathematical claims match implemented definitions.
 - [ ] Dropped Resource/capability/broker concepts do not re-enter under new terminology.
 
