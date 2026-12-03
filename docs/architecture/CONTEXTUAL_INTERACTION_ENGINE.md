@@ -16,8 +16,8 @@ The CIE belongs to the Strategic Interface interaction boundary. It resolves use
 - **Input adapters:** pointer, keyboard, touch, gamepad and compositor-originated events. Adapters normalise device events into interaction intents; they do not decide semantic meaning.
 - **Interaction state machine:** owns arming, preview, commit, cancellation and completion lifecycle.
 - **Gesture recogniser:** interprets directional strokes, thresholds, pauses, chords and drag sequences using explicit configurable rules.
-- **Context resolver:** gathers selected entity/representation, active Context, the target ApplicationInstance's immutable Context affinity where relevant, active Environment, Workspace, analytical view and available capabilities from runtime/UI state. The active Context is the default destination for new launches; it is not inferred from the focused surface. These concepts remain distinct.
-- **Command registry:** exposes typed commands with schemas, applicability predicates, capability requirements, risk classification and execution policy.
+- **Context resolver:** gathers selected entity/representation, active Context, the target ApplicationInstance's immutable Context affinity where relevant, active Environment, Workspace, analytical view and supported native operations and runtime policy from runtime/UI state. The active Context is the default destination for new launches; it is not inferred from the focused surface. These concepts remain distinct.
+- **Command registry:** exposes typed commands with schemas, applicability predicates, required host-operation support and runtime-policy conditions, risk classification and execution policy.
 - **Command surfaces:** radial/marking menu, contextual palette, keyboard-accessible list and other transient presentations of the same command identities.
 - **Feedback coordinator:** communicates preview, selection, pending execution, acknowledgement, failure, cancellation and unavailable actions.
 
@@ -80,13 +80,13 @@ Examples include focus-window, move-entity, select-active-context, launch-applic
 
 The runtime validates semantic commands and owns domain mutation. The compositor exposes native capabilities and performs authorised native operations such as focus or output placement. The UI never executes arbitrary shell strings as a default command mechanism. Any future shell/automation facility must be separately permissioned, validated, auditable and clearly distinguished from ordinary commands.
 
-## 5. Context and capability resolution
+## 5. Context and host-operation resolution
 
-Command availability is a function of the current target, active Context, target instance's Context affinity, Environment, Workspace, analytical view, runtime state and granted capabilities. Context determines the execution/resource domain of each ApplicationInstance; Environment describes functional composition; Workspace describes spatial presentation. A Workspace may contain instances from several Contexts. The menu may filter or disable commands, but it must explain unavailability when useful and must not treat absence from the current surface as absence from the domain.
+Command availability is a function of the current target, active Context, target instance's Context affinity, Environment, Workspace, analytical view, runtime state and the host operations actually supported and authorised in the current session. Context determines the execution/resource domain of each ApplicationInstance; Environment describes functional composition; Workspace describes spatial presentation. A Workspace may contain instances from several Contexts. The menu may filter or disable commands, but it must explain unavailability when useful and must not treat absence from the current surface as absence from the domain.
 
 Selecting a Context changes the default destination for subsequent application launches. It does not change the Context of existing instances. An explicit launch request may name a different Context; the runtime validates the request and launches a new instance in that Context. Commands targeting an existing application instance must respect that instance's immutable Context affinity.
 
-Capabilities are explicit and queryable. Examples include focus/move native window, query active window, invoke global shortcut, inspect application metadata and perform input injection. The compositor reports actual support; the runtime and UI do not assume universal Wayland authority or infer permissions from desktop environment names.
+Native-operation support and applicable runtime policy are explicit and queryable. Examples include focus/move native window, query active window, invoke global shortcut and perform input injection. The compositor reports actual support; the runtime and UI do not assume universal Wayland authority or infer permissions from desktop environment names. This is not an application capability declaration system, a general capability ontology or a Host Capability Broker.
 
 Context resolution must preserve canonical identity. Selecting a renderer object resolves through a revisioned presentation-to-canonical mapping; Three.js Object3D identity, scene hierarchy and menu item identity are never authoritative.
 
@@ -128,7 +128,7 @@ Transitions are interruptible and respect reduced-motion settings. The surface m
 - Cancellation before commit produces no domain mutation.
 - Stale async context/menu results cannot replace a newer invocation.
 - Surface teardown releases input/focus capture and restores state safely.
-- Capability loss during interaction invalidates affected commands.
+- Loss of required native-operation support or a relevant policy grant during interaction invalidates affected commands.
 - Commands retain identity across menu, keyboard, gesture and future surfaces.
 - Menu geometry never becomes persistent entity geometry or semantic topology.
 
@@ -140,7 +140,7 @@ Do not adopt: menu-tree-as-ontology; radial menu as primary persistent desktop; 
 
 ## 11. Implementation sequencing
 
-M006 should prototype the interaction contract alongside the strategic UI, without making a production radial menu a prerequisite. Begin with deterministic state machine, keyboard-accessible command palette and one radial/marking-menu experiment. Validate focus restoration, stale context, preview/commit/cancel and capability fallback before adding broad command coverage.
+M006 should prototype the interaction contract alongside the strategic UI, without making a production radial menu a prerequisite. Begin with deterministic state machine, keyboard-accessible command palette and one radial/marking-menu experiment. Validate focus restoration, stale context, preview/commit/cancel and native-operation support fallback before adding broad command coverage.
 
 ## Related documents
 
