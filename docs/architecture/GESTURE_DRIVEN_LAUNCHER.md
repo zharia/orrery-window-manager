@@ -6,7 +6,7 @@
 
 ## 1. Purpose
 
-ORRERY's launcher is a gesture-driven command and application-invocation environment. It supports launching applications, invoking application actions, opening documents or projects, entering contexts/workspaces, and requesting authorised arrangement or system operations.
+ORRERY's launcher is a gesture-driven command and application-invocation environment. It supports invoking autonomous application providers, opening resources, selecting Contexts, entering Environments, navigating Workspaces, and requesting authorised arrangement or system operations.
 
 It is not a conventional icon grid and not merely a radial menu attached to the desktop. The launcher provides a compact, learnable motor interface to the computational environment.
 
@@ -44,7 +44,7 @@ Gesture-only invocation is optional. Users must be able to disable it, slow it d
 
 Prefer a small compositional grammar over one arbitrary gesture per installed application. A gesture represents a path through a command hierarchy or a named semantic action.
 
-Illustrative top-level branches might include Applications, Work/Contexts, Places and Actions. These names and directions are examples, not fixed bindings.
+Illustrative command groups might include Invoke, Contexts, Environments, Workspaces and Actions. These are launcher groupings, not a new ontology or mandatory hierarchy; applications remain autonomous functionality providers.
 
 Requirements:
 
@@ -64,7 +64,7 @@ A mapping change is a user-visible configuration change. Provide migration or co
 Use a hybrid spatial model:
 
 - **Gesture surface:** transient screen-space overlay, usually anchored at gesture origin.
-- **Launcher context:** aware of selected entity, focused window, active workspace/information space, output and available capabilities.
+- **Invocation scope:** aware of selected entity, focused native surface, applicable Context, active Environment, current Workspace, analytical view, output and available capabilities.
 - **Persistent spatial representations:** applications, projects and workspaces may have representations elsewhere in ORRERY, but these are not required for quick invocation.
 
 Support cursor-anchored and context-anchored surfaces where they improve the task. Environment-anchored launcher stations may be explored later.
@@ -73,13 +73,13 @@ Do not require camera rotation, depth hunting or occlusion navigation to invoke 
 
 ## 6. Semantic invocation
 
-A launcher entry may express more than starting an executable:
+A launcher entry may express more than starting an executable. It resolves to a typed request against the canonical model; it does not own the lifecycle of the referenced application, Context, Environment or Workspace.
 
 - Invoke or focus an application.
 - Open a new instance/window.
 - Open a specific document, project, URL or application target.
 - Invoke an application-defined action.
-- Enter or switch to a workspace, context or information space.
+- Select a Context; enter or compose an Environment; navigate to a Workspace.
 - Request an application placement/arrangement.
 - Invoke a system command, such as locking the session, if authorised.
 
@@ -143,4 +143,4 @@ Test recogniser and mapper separately from UI rendering and execution.
 7. Add additional adapters incrementally; preserve semantic contract.
 8. Evaluate composite application/context/placement requests against actual compositor capabilities.
 
-The launcher is a Strategic Interface feature using the CIE. It does not own canonical application identity, workspace ontology, persistent spatial layout or native execution authority.
+The launcher is a Strategic Interface feature using the CIE. It does not own canonical application identity, Context/Environment/Workspace ontology, persistent spatial layout or native execution authority.
