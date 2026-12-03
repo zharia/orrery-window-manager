@@ -10,7 +10,7 @@
 - Analytical section/restriction/compatibility operations where formally defined.
 - Persistent Context definitions and Context-owned container execution environments.
 - Container runtime adapter and Context lifecycle orchestration.
-- Declarative Environment profiles informed by Dev Container architecture.
+- Standard `devcontainer.json` as the definitive Context base configuration, with additive ORRERY extensions.
 - Explicit Context filesystem, mounts, persistent data and resource policy.
 - Required namespace/filesystem isolation and fail-closed host capability validation.
 - LaunchAttempt outcomes and confirmed ApplicationInstance-to-Context affinity.
