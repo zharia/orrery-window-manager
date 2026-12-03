@@ -69,7 +69,7 @@ A confirmed ApplicationInstance represents an invocation whose process membershi
 6. Recreating a container does not silently change Context identity or destroy explicitly persistent Context data.
 7. Each managed top-level window has exactly one Workspace assignment.
 8. Workspace movement/switching never changes Context membership or container lifecycle.
-9. Environment configuration is resolved to an explicit immutable revision for each container creation/rebuild.
+9. Standard Dev Container configuration plus ORRERY extensions is resolved to an explicit immutable revision for each container creation/rebuild.
 10. A launch request alone does not prove process creation or Context membership.
 11. Required isolation cannot silently degrade to host execution.
 12. The compositor remains capable of basic desktop operation without the Node runtime.
