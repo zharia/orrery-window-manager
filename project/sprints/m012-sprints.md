@@ -4,7 +4,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 
 ## S012-01 Performance, Resilience and Security
 
-**Goal:** Validate realistic load, failure behaviour and the actual Context isolation boundary.
+**Goal:** Validate realistic load, failure behaviour and the declared Context process-supervision boundary.
 
 ### Work
 - [ ] Profile frame/input, transformations/graph and rendering.
@@ -15,8 +15,9 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Benchmark dense scenes and multi-view workloads.
 - [ ] Inject CPU/GPU allocation failures and device/resource loss where host permits.
 - [ ] Verify deferred GPU retirement and safe lower-LOD fallback.
-- [ ] Test Context namespace topology, filesystem boundaries and process-tree supervision.
-- [ ] Test required-isolation fail-closed behaviour on unsupported hosts.
+- [ ] Test Context Supervisor lifecycle, descendant tracking, cgroup membership and shutdown.
+- [ ] Test optional resource limits separately from access-control mechanisms.
+- [ ] Verify documented host namespace/session sharing and absence of unsupported sandbox claims.
 - [ ] Validate Wayland, portal, D-Bus, PipeWire and clipboard integration on supported hosts.
 
 ### Acceptance
@@ -28,8 +29,8 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Stale-result rejection and revision lag measured.
 - [ ] Scene paging remains within declared memory budgets.
 - [ ] Allocation pressure degrades gracefully without compositor failure.
-- [ ] Context separation is supported by native-boundary evidence.
-- [ ] No silent privilege broadening on component failure.
+- [ ] Context process ownership and shutdown are verified.
+- [ ] cgroups are not misrepresented as security isolation.
 - [ ] Host compatibility matrix and limitations documented.
 
 ## S012-02 Packaging and Release Readiness
