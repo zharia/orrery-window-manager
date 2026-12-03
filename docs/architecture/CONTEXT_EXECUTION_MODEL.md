@@ -1,7 +1,7 @@
 # Context Execution Model
 
 **Status:** Normative architectural baseline  
-**Scope:** Context identity, container ownership, shared application execution, isolation, Environment application, launch attribution and Workspace independence.
+**Scope:** Context identity, container ownership, shared application execution, Dev Container configuration, isolation, launch attribution and Workspace independence.
 
 Normative terms MUST, MUST NOT, SHOULD and MAY are requirements.
 
