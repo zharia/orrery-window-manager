@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050d1d">
+<meta name="description" content="ORRERY is a new kind of Linux desktop: spatial workspaces, persistent development contexts and containerised execution environments.">
+<title>ORRERY — A desktop with its own orbit</title>
+<style>
+:root{color-scheme:dark;--ink:#edf5ff;--muted:#a6b7d0;--blue:#64a6f7;--cyan:#5be3ed;--amber:#ffb547;--line:rgba(151,190,235,.18);--panel:rgba(12,28,53,.72)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#050d1d;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.6;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(ellipse at 50% 4%,#12335c 0,transparent 43%),radial-gradient(ellipse at 8% 44%,rgba(15,84,132,.18),transparent 35%),linear-gradient(180deg,#071329 0%,#050d1d 48%,#030914 100%)}
+body:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.22;background-image:radial-gradient(#b9d9ff 1px,transparent 1px),radial-gradient(#8bc8ff .8px,transparent .8px);background-size:113px 113px,173px 173px;background-position:13px 29px,71px 83px}
+a{color:inherit;text-decoration:none}.wrap{width:min(1120px,calc(100% - 48px));margin:auto}
+nav{height:82px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}.brand{font-size:1.1rem;letter-spacing:.32em;font-weight:650}.brand span{color:var(--blue)}.navlinks{display:flex;gap:28px;color:var(--muted);font-size:.9rem}.navlinks a:hover,.textlink:hover{color:#fff}
+.hero{min-height:720px;display:grid;grid-template-columns:1.04fr .96fr;align-items:center;gap:34px;padding:78px 0 96px}.eyebrow{display:inline-flex;align-items:center;gap:10px;color:#a9cfff;text-transform:uppercase;letter-spacing:.19em;font-size:.72rem;font-weight:700}.eyebrow:before{content:"";width:24px;height:1px;background:var(--cyan)}h1{font-size:clamp(3.2rem,7vw,6.5rem);line-height:.98;letter-spacing:-.065em;font-weight:580;margin:24px 0 26px;max-width:700px}h1 em{font-style:normal;color:#8bc4ff}.lead{font-size:1.18rem;line-height:1.75;color:#bdcce0;max-width:590px}.actions{display:flex;gap:14px;flex-wrap:wrap;margin-top:34px}.button{display:inline-flex;align-items:center;justify-content:center;padding:13px 20px;border-radius:4px;font-size:.9rem;font-weight:650;border:1px solid rgba(155,198,250,.38);transition:.2s}.button.primary{background:#dceeff;color:#07172d;border-color:#dceeff}.button:hover{transform:translateY(-2px);border-color:var(--cyan)}.button.secondary{background:rgba(255,255,255,.035)}
+.art{position:relative;display:grid;place-items:center;min-height:470px}.art:before{content:"";position:absolute;width:min(92%,510px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(35,125,201,.22),rgba(9,33,64,.08) 55%,transparent 70%);filter:blur(15px)}.art img{position:relative;width:100%;max-width:580px;height:auto;mix-blend-mode:screen;filter:drop-shadow(0 20px 55px rgba(23,113,205,.16))}
+.rule{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:25px 0}.rule .wrap{display:flex;justify-content:space-between;gap:25px;flex-wrap:wrap;color:#a8bdd7;font-size:.85rem;letter-spacing:.06em}.rule strong{color:#e8f3ff;font-weight:600}
+section{padding:112px 0}.section-kicker{color:var(--cyan);text-transform:uppercase;letter-spacing:.2em;font-size:.72rem;font-weight:700}.section-head{max-width:730px;margin-bottom:48px}.section-head h2{font-size:clamp(2.3rem,5vw,4.1rem);line-height:1.05;letter-spacing:-.05em;font-weight:560;margin:16px 0}.section-head p{color:var(--muted);font-size:1.06rem}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.feature{background:linear-gradient(145deg,rgba(18,42,73,.8),rgba(7,19,37,.72));border:1px solid var(--line);padding:29px;min-height:260px;position:relative;overflow:hidden}.feature:after{content:"";position:absolute;width:170px;height:170px;border:1px solid rgba(100,166,247,.12);border-radius:50%;right:-85px;bottom:-95px;box-shadow:0 0 0 18px rgba(100,166,247,.025),0 0 0 38px rgba(100,166,247,.02)}.number{font-size:.72rem;color:var(--blue);letter-spacing:.18em}.feature h3{font-size:1.42rem;font-weight:570;margin:30px 0 10px}.feature p{color:var(--muted);font-size:.95rem;margin:0;max-width:290px}
+.principle{display:grid;grid-template-columns:.85fr 1.15fr;gap:80px;align-items:start;border-top:1px solid var(--line);padding-top:74px}.principle h2{font-size:clamp(2.2rem,4.5vw,3.7rem);line-height:1.08;letter-spacing:-.05em;font-weight:550;margin:12px 0}.principle-copy p{color:var(--muted);font-size:1.02rem;margin:0 0 18px}.principle-copy strong{color:#e9f4ff;font-weight:600}
+.status{padding:0 0 110px}.status-panel{border:1px solid rgba(100,166,247,.25);background:linear-gradient(110deg,rgba(15,43,75,.86),rgba(7,19,37,.84));padding:42px 48px;display:flex;align-items:center;justify-content:space-between;gap:35px}.status-panel h2{font-size:1.7rem;font-weight:560;margin:0 0 8px}.status-panel p{color:var(--muted);margin:0;max-width:650px}.pill{white-space:nowrap;border:1px solid rgba(255,181,71,.45);color:#ffd28b;padding:8px 12px;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase}
+footer{border-top:1px solid var(--line);padding:30px 0 40px;color:#8195b1;font-size:.83rem}.foot{display:flex;justify-content:space-between;gap:20px;align-items:center}.foot a{color:#c3d9f4}
+@media(max-width:800px){.hero{grid-template-columns:1fr;padding:68px 0 70px;gap:8px}.hero-copy{position:relative;z-index:1}.art{min-height:300px;margin-top:-20px}.art img{max-width:450px}.grid{grid-template-columns:1fr}.feature{min-height:210px}.principle{grid-template-columns:1fr;gap:25px}.status-panel{align-items:flex-start;flex-direction:column}.navlinks{gap:14px}.navlinks a:nth-child(2){display:none}}
+@media(max-width:480px){.wrap{width:min(100% - 32px,1120px)}nav{height:68px}.navlinks{font-size:.8rem}.hero{min-height:0}h1{font-size:3.35rem}.lead{font-size:1.05rem}.art{min-height:245px}section{padding:78px 0}.status-panel{padding:28px}.foot{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap">
+<nav aria-label="Main navigation">
+<a class="brand" href="#top" aria-label="ORRERY home">ORR<span>E</span>RY</a>
+<div class="navlinks"><a href="#vision">The vision</a><a href="#architecture">Architecture</a><a href="https://github.com/zharia/orrery-window-manager">GitHub ↗</a></div>
+</nav>
+</header>
+<main id="top">
+<div class="wrap hero">
+<div class="hero-copy">
+<div class="eyebrow">A new perspective on the Linux desktop</div>
+<h1>Your work.<br><em>In its own orbit.</em></h1>
+<p class="lead">ORRERY is an ambitious rethinking of the Linux desktop — bringing spatial workspaces and persistent, containerised development environments into one coherent system.</p>
+<div class="actions"><a class="button primary" href="https://github.com/zharia/orrery-window-manager">Explore the project ↗</a><a class="button secondary" href="#vision">Discover the vision</a></div>
+</div>
+<div class="art"><img src="assets/branding/Futuristic%20Orrery%20Orbital%20Logo.png" alt="ORRERY's luminous orbital emblem" /></div>
+</div>
+<div class="rule"><div class="wrap"><span><strong>SPATIAL</strong> by design</span><span><strong>ISOLATED</strong> by architecture</span><span><strong>COMPOSABLE</strong> by intent</span></div></div>
+<section id="vision" class="wrap">
+<div class="section-head"><div class="section-kicker">A desktop, reconsidered</div><h2>More than windows.<br>A system for how you think.</h2><p>Modern work is not a pile of application windows. It is a constellation of projects, tools and environments. ORRERY is being designed to give that constellation structure.</p></div>
+<div class="grid">
+<article class="feature"><div class="number">01 / SPACE</div><h3>Workspaces with perspective</h3><p>Independent spatial environments for arranging, navigating and returning to the windows that matter.</p></article>
+<article class="feature"><div class="number">02 / CONTEXT</div><h3>Projects with boundaries</h3><p>Persistent Contexts own containerised execution environments. Applications in a Context share its working domain; separate Contexts are isolated by default.</p></article>
+<article class="feature"><div class="number">03 / ENVIRONMENT</div><h3>Configuration, made reusable</h3><p>Declarative Environment profiles describe how a Context is constructed, configured and recreated — without confusing configuration with execution.</p></article>
+</div>
+</section>
+<section id="architecture" class="wrap">
+<div class="principle">
+<div><div class="section-kicker">The central distinction</div><h2>Space is not execution.</h2></div>
+<div class="principle-copy">
+<p><strong>Workspaces are spatial.</strong> They determine where windows appear and how a person navigates their work.</p>
+<p><strong>Contexts are operational.</strong> Each Context owns a containerised execution environment, with its own process population, filesystem view and lifecycle.</p>
+<p>The two dimensions remain independent. A Context can be represented across multiple Workspaces without turning a Workspace into a security boundary — or a Context into a visual grouping.</p>
+</div>
+</div>
+</section>
+<div class="wrap status">
+<div class="status-panel"><div><h2>Being designed in the open.</h2><p>ORRERY is currently in its architecture and specification phase. The repository documents the system model, design decisions, milestones and implementation plan. The compositor, runtime and container integration are not yet presented as completed software.</p></div><div class="pill">Early-stage project</div></div>
+</div>
+</main>
+<footer><div class="wrap foot"><span>© ORRERY · An open-source desktop project in development</span><a href="https://github.com/zharia/orrery-window-manager">Source, specifications & progress on GitHub ↗</a></div></footer>
+</body>
+</html>
