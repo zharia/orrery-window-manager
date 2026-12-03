@@ -17,7 +17,7 @@ A **Context is a persistent owner of a containerised execution environment**. Ap
 
 **Isolation is foundational, not optional future work.** Required container isolation must fail closed. ORRERY MUST NOT silently launch a Context application directly on the host when container runtime capabilities are unavailable. A container is an OS isolation boundary, not a virtual machine or a guarantee against kernel compromise; claims must match tested enforcement.
 
-Dev Container architecture is a foundational design reference for declarative environment configuration, workspace folders, mounts, users, features, lifecycle, reproducibility and port forwarding. ORRERY does not yet promise full Dev Container specification compatibility and does not mandate Docker/OCI as domain dependencies.
+The Dev Container specification and `devcontainer.json` are the definitive base specification for every Context. An ORRERY Context is a superset of a Dev Container: standard fields retain their native semantics, while ORRERY adds persistent Context identity, lifecycle and data policy, isolation enforcement, and mediated desktop integration. ORRERY does not maintain a parallel native schema for standard Dev Container concepts; it intends to leverage the upstream CLI and ecosystem as extensively as practicable. Implementation support is staged and documented, and unsupported required settings fail explicitly.
 
 ### Core ontology
 
@@ -25,7 +25,8 @@ Dev Container architecture is a foundational design reference for declarative en
 |---|---|---|
 | Workspace | Spatial presentation and navigation domain | Window placement, layout and presentation state |
 | Context | Persistent owner of a containerised execution environment | Container lifecycle, isolation policy, process population and persistent data |
-| Environment | Declarative, reusable configuration profile | Base image/rootfs, workspace, mounts, user, variables, features, lifecycle and policy |
+| Dev Container configuration | Standard base specification for Context | Standard `devcontainer.json` semantics |
+| ORRERY Context extensions | Additive Context-specific configuration | Persistent identity, lifecycle/data policy, isolation and host integration |
 | LaunchAttempt | Record of an invocation request | Selected target, Environment revision and observable outcome |
 | ApplicationInstance | Confirmed application invocation | Identity and immutable Context association |
 
@@ -39,7 +40,7 @@ Environment configuration is resolved into an immutable, versioned Context speci
 
 - Rust + Smithay: native Wayland protocol, surfaces, input, focus, outputs, frame scheduling and fallback.
 - TypeScript + Node.js LTS: canonical domain model, Context/Environment semantics, container lifecycle orchestration, Workspace policy and persistence.
-- Container runtime behind an ORRERY-owned adapter; runtime selection is an implementation decision.
+- Docker Engine is the initial compatibility-oriented container runtime candidate, accessed behind an ORRERY-owned adapter; the canonical Context configuration remains Dev Container-based.
 - React + TypeScript: strategic UI composition, interaction and accessibility.
 - Three.js: candidate for the first spatial-renderer prototype, subject to host/workload validation.
 - Embedded SurrealDB/SurrealKV: persistence candidate, accessed only by Node and subject to a technical gate.
@@ -53,6 +54,7 @@ Environment configuration is resolved into an immutable, versioned Context speci
 - [Architecture and Separation of Duties](docs/architecture/ARCHITECTURE.md)
 - [Context Execution Model](docs/architecture/CONTEXT_EXECUTION_MODEL.md)
 - [Dev Container Architecture](docs/architecture/DEV_CONTAINER_ARCHITECTURE.md)
+- [ADR-0009: Dev Container as Context Base Specification](docs/decisions/ADR-0009-devcontainer-as-context-base-spec.md)
 - [Context Integration Model](docs/architecture/CONTEXT_INTEGRATION_MODEL.md)
 - [Configuration Architecture](docs/architecture/CONFIGURATION_ARCHITECTURE.md)
 - [Project Scope](docs/architecture/PROJECT_SCOPE.md)
@@ -88,7 +90,7 @@ project/milestones/ project/sprints/ project/templates/ project/tracking/
 
 ### Current status
 
-This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration or UI is implemented. Begin with M001 and M002. Container runtime selection, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates; these gates do not reopen the requirement that Contexts are containerised.
+This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration or UI is implemented. Begin with M001 and M002. Runtime adapter conformance, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates. These gates do not reopen the requirement that `devcontainer.json` is the Context's definitive base specification or that Contexts are containerised.
 
 ### Development
 
