@@ -58,11 +58,11 @@ Initial models: Euclidean geometry for local application layout; hyperbolic geom
 
 Distinguish metric from heuristic navigation cost. Do not add semantic graph weights to metric tensors without a valid construction. Spatial indexing is independent of geometry. An H3-inspired planar hierarchy may be evaluated; geographic H3 is not presumed suitable.
 
-## 7. Contextual topology
+## 7. Analytical sections and compatibility
 
-The contextual model may draw on sheaf theory: base topological space, open regions, local sections, restriction maps, overlaps, compatibility and gluing. Label simplified models honestly; do not claim a formal sheaf unless definitions and laws are satisfied.
+Information analysis may draw on sheaf theory: a base topological space, open regions, local sections, restriction maps, overlaps, compatibility and gluing. These are mathematical structures for modelling local information and consistency; they are not ORRERY Context objects. Use explicit terms such as Section, ViewScope or ApplicabilityScope to avoid overloading Context. Do not claim a formal sheaf unless definitions and laws are satisfied.
 
-A fibre-inspired representation model may associate multiple contextual representations with one base entity. Preserve identity and declare lifecycle, validity, capabilities and resource ownership. Do not claim a formal fibre bundle without its required structure.
+A fibre-inspired representation model may associate multiple analytical representations with one base entity. Preserve identity and declare lifecycle, validity, capabilities and resource ownership. Do not claim a formal fibre bundle without its required structure.
 
 ## 8. Navigation and focus
 
