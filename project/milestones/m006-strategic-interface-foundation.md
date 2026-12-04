@@ -8,6 +8,10 @@
 
 React UI; runtime client; host/WebGPU spike; entity selection; spatial overview; renderer-neutral scene snapshots; LOD/visibility; scene revisioning and stale-result rejection; resource/paging prototype; reconnection; Three.js spatial-renderer evaluation; contextual command interaction prototype; gesture-driven semantic launcher prototype.
 
+## Integration and reuse gate
+
+Before building conventional desktop facilities, evaluate existing Wayland applications/services and standard protocols/APIs. In particular, assess adoption or integration of existing launchers, panels, notifications and status utilities. The custom Strategic Interface scope is ORRERY-specific spatial/contextual presentation and interaction, not a replacement desktop shell. Record findings using [Integration and Reuse Review](../../docs/architecture/INTEGRATION_REUSE_REVIEW.md).
+
 ## Renderer evaluation
 
 Three.js is the preferred candidate for the first spatial-rendering prototype, not a pre-approved production dependency. Compare direct Three.js integration with React Three Fiber behind the same renderer-neutral presentation contract. Validate WebGPU and WebGL paths on the actual Linux host/driver/browser or embedded host combination. Include fallback/reduced mode and retain 2D views as first-class.
@@ -25,6 +29,7 @@ S006-01 host spike; S006-02 strategic overview; S006-03 contextual interaction a
 - [ ] ApplicationInstance has exactly one Context affinity; selecting another active Context changes the default target for new launches and does not migrate existing instances
 - [ ] Environment profiles may be reused by multiple Contexts; changing a profile reference does not change Context identity, and Workspace presentation remains independent of Context execution/lifecycle
 - [ ] Applications remain autonomous; ORRERY invokes selected applications in an explicitly selected Context and does not require universal application capability declarations or a generic application launch-contract framework
+- [ ] Existing desktop applications/services/protocols considered for any launcher, panel, notification or status functionality; reuse assessment recorded and no conventional utility is recreated without a demonstrated gap
 - [ ] Overview is an active navigation/manipulation mode with identity-preserving selection at reduced detail
 - [ ] Spatial continuity is demonstrated: unrelated changes do not gratuitously displace focused content; navigation is distinct from persistent movement
 - [ ] Animation never delays semantic state changes, command acknowledgement or superseding user intent
