@@ -4,6 +4,8 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 
 ## S001-01 Repository and Toolchain Baseline
 
+**Status:** In progress (started 2026-12-04; implementation PR under review).
+
 **Goal:** Make the scaffold reproducible.
 
 ### Work
