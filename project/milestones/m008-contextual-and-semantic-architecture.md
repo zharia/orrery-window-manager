@@ -20,7 +20,7 @@
 ## Explicit exclusions
 
 - Virtual-machine equivalence or protection against kernel compromise.
-- Mandatory Docker Engine or OCI runtime dependency.
+- Mandating Docker Engine or OCI runtime as a domain dependency; Docker Engine is the initial runtime candidate behind the ORRERY adapter.
 - A competing ORRERY-native schema for standard Dev Container fields.
 - General Resource ontology/provider/reconciliation.
 - Application capability declarations, registry, grants or negotiation.
