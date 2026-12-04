@@ -38,7 +38,7 @@ A container is not a VM and does not guarantee protection against kernel comprom
 - Dev Container configuration plus ORRERY policy resolves to an immutable execution plan for each create/rebuild.
 - Persistent workspace/home/configuration data is explicitly distinguished from disposable container state.
 - Host paths and devices are never exposed implicitly.
-- Secrets are separate from ordinary Environment configuration and must be redacted.
+- Secrets are separate from ordinary Dev Container/Context configuration values and must be redacted.
 - Lifecycle operations and provisioning are part of the architectural model; implementation sequencing may be staged, but they are not categorically excluded.
 
 ## Workspace cardinality
