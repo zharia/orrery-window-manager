@@ -37,6 +37,12 @@ For each proposed desktop facility, apply this order:
 
 This is a decision order, not an absolute rule that forbids custom software. A concrete security, reliability, accessibility, compatibility or product requirement may justify a different choice, but the reason must be recorded.
 
+## Differentiated ORRERY interfaces
+
+The reuse-first rule does not prohibit interfaces that express genuinely ORRERY-specific behaviour. The spatial Workspace overview and the semantic, Context-aware, multimodal gesture launcher are examples of differentiated product functionality rather than attempts to reproduce a conventional desktop shell. Even these interfaces MUST reuse existing application discovery/invocation providers, Wayland protocols, input/accessibility facilities, UI libraries and other suitable infrastructure wherever possible. Their custom scope is the ORRERY-specific semantic and interaction model, not a licence to rebuild generic application catalogues, notification systems, panels or settings utilities.
+
+Before implementing such an interface, evaluate whether an existing application can be adopted or extended through supported interfaces. Record why integration alone cannot satisfy the differentiating requirement.
+
 ## Consequences
 
 - ORRERY's engineering effort is concentrated on its differentiating orchestration, Context, Workspace and spatial integration model.
