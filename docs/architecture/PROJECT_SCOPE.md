@@ -40,7 +40,7 @@ ORRERY is a Linux desktop environment combining persistent Contexts and spatial 
 
 ## Architectural boundaries
 
-Context owns container identity, execution lifecycle, persistent data policy and isolation configuration. The container runtime implements the execution boundary but does not own ORRERY domain identity. Environment owns declarative build/runtime configuration, not container identity. Workspace owns spatial presentation, not execution or container lifecycle. LaunchAttempt records invocation and evidence-backed outcome. ApplicationInstance records only confirmed process membership with immutable Context association.
+Context owns container identity, execution lifecycle, persistent data policy and isolation configuration. The container runtime implements the execution boundary but does not own ORRERY domain identity. An Environment profile is a reusable reference to standard Dev Container configuration; it does not own Context identity, container lifecycle or persistent data. Workspace owns spatial presentation, not execution or container lifecycle. LaunchAttempt records invocation and evidence-backed outcome. ApplicationInstance records only confirmed process membership with immutable Context association.
 
 ## Scope admission
 
