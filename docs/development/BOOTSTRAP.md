@@ -3,7 +3,7 @@
 ## Toolchain
 - Node.js 22.16.0 (see `.node-version`)
 - pnpm 9.15.9 (root `package.json`)
-- Rust 1.85.0 (see `rust/rust-toolchain.toml`)
+- Rust 1.86.0 (see `rust/rust-toolchain.toml`)
 - Linux development host for compositor work; nested backend is planned in S001-02
 
 ## Initial checkout
