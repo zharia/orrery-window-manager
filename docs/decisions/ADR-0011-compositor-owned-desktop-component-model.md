@@ -44,3 +44,4 @@ Treating React as the owner of a graphical desktop component framework would cre
 - [System Specification](../architecture/SYSTEM_SPECIFICATION.md)
 - [Project Scope](../architecture/PROJECT_SCOPE.md)
 - [ADR-0008: Presentation, Input Routing and Rendering Lifecycle](ADR-0008-presentation-input-and-rendering-clarifications.md)
+- [ADR-0012: Integration-First Desktop Ecosystem](ADR-0012-integration-first-desktop-ecosystem.md)
