@@ -8,7 +8,8 @@ Define the configuration used to construct and operate persistent Context-owned 
 |---|---|---|---|
 | System configuration | Deployment | Installation/update | Runtime selection, paths, host integration backends |
 | User preferences | User/session profile | Persistent | UI preferences, key bindings |
-| Dev Container configuration | Context definition | Persistent/versioned | Standard `devcontainer.json` fields and native Dev Container semantics |
+| Environment profile | User/project configuration | Persistent/versioned | Named reference to a standard Dev Container configuration source; reusable across Contexts |
+| Dev Container configuration | Profile/source | Persistent/versioned | Standard `devcontainer.json` fields and native Dev Container semantics |
 | ORRERY Context extensions | Context domain | Persistent/versioned | Context identity, lifecycle/persistence policy, isolation and host-integration extensions |
 | Resolved Context execution plan | Runtime preparation | Immutable per build/start revision | Upstream-resolved Dev Container configuration plus validated ORRERY policy, secrets references and runtime facts |
 | Context persistent data | Context storage | Persistent by explicit policy | Workspace data, selected home/config/state volumes |
@@ -18,9 +19,9 @@ Define the configuration used to construct and operate persistent Context-owned 
 
 ## Dev Container base configuration and ORRERY extensions
 
-The standard `devcontainer.json` is authoritative for all base development-environment configuration. Standard fields retain their Dev Container specification semantics, including image/build, workspace, mounts, user, environment, Features, lifecycle commands, ports and customizations.
+An Environment profile is a reusable reference to a standard Dev Container configuration source, normally a directory containing `devcontainer.json` and its referenced files. It is not an ORRERY-defined schema. The standard `devcontainer.json` is authoritative for base development-environment configuration; image/build, workspace, mounts, user, environment, Features, lifecycle commands, ports and customizations retain their Dev Container specification semantics.
 
-ORRERY MUST NOT duplicate those concepts in a parallel Environment profile schema. It uses the upstream Dev Container CLI/ecosystem wherever possible. The resolved execution plan combines the standard configuration with ORRERY-specific, namespaced and versioned extensions for persistent Context identity, desired lifecycle, data policy, isolation constraints and host integration.
+ORRERY MUST NOT duplicate those concepts in a parallel Environment profile schema. It uses the upstream Dev Container CLI/ecosystem wherever possible. A Context references one profile/source revision and combines it with Context-specific, namespaced and versioned metadata/policy for identity, desired lifecycle, data policy, isolation constraints and host integration. Profiles may be shared; Context identity, runtime and persistent-data policy are not shared by virtue of that reference.
 
 ORRERY extensions SHOULD use the `customizations.orrery` namespace where appropriate. Context identity and runtime observations may be stored in the ORRERY registry rather than embedded in the base configuration. Extensions must not shadow standard fields.
 
@@ -47,8 +48,8 @@ Secrets are not ordinary plaintext configuration values. A provider integration 
 
 ## Change semantics
 
-Editing a Context's Dev Container configuration or ORRERY-specific policy creates a new configuration revision. New container creation/rebuild uses the new resolved execution plan. Existing running containers are not silently mutated. Applying changes requires an explicit restart, rebuild or supported live reconfiguration operation with clear impact and rollback semantics.
+Editing an Environment profile/source or Context-specific ORRERY policy creates a new configuration revision. New container creation/rebuild uses the new resolved execution plan. Existing running containers are not silently mutated. Applying changes requires an explicit restart, rebuild or supported live reconfiguration operation with clear impact and rollback semantics.
 
 ## Non-goals
 
-A general Resource/provider/reconciliation ontology; application capability grants; implicit host-home mounts; implicit host session socket sharing; Dev Container configuration inheritance/composition beyond the upstream specification's own mechanisms; plaintext secret storage; automatic destructive rebuilds.
+A general Resource/provider/reconciliation ontology; application capability grants; implicit host-home mounts; implicit host session socket sharing; ORRERY-specific profile inheritance/composition or precedence beyond the upstream specification's own mechanisms; plaintext secret storage; automatic destructive rebuilds.
