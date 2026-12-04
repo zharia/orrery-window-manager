@@ -72,6 +72,7 @@ ORRERY is an integration and orchestration project, not an attempt to recreate a
 - [Testing Strategy](docs/testing/TESTING_STRATEGY.md)
 - [Gesture-Driven Application Launcher](docs/architecture/GESTURE_DRIVEN_LAUNCHER.md)
 - [Desktop Component Model](docs/architecture/DESKTOP_COMPONENT_MODEL.md)
+- [Integration and Reuse Review](docs/architecture/INTEGRATION_REUSE_REVIEW.md)
 - [ADR-0011: Compositor-Owned Desktop Component Model](docs/decisions/ADR-0011-compositor-owned-desktop-component-model.md)
 - [ADR-0012: Integration-First Desktop Ecosystem](docs/decisions/ADR-0012-integration-first-desktop-ecosystem.md)
 - [Terminal Hosting Architecture](docs/architecture/TERMINAL_HOSTING_ARCHITECTURE.md)
