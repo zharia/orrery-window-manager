@@ -13,7 +13,7 @@ A Context is not merely a process group, systemd scope, cgroup, environment-vari
 
 A Context owns:
 - A container execution instance and its lifecycle.
-- Its standard Dev Container base configuration plus additive ORRERY Context extensions.
+- A reference to a standard Dev Container configuration source (Environment profile), plus additive ORRERY Context metadata/policy.
 - Its isolated filesystem view and persistent Context data.
 - Its process population, application instances and Context-local services.
 - Its resource policy and security configuration.
@@ -25,7 +25,7 @@ A Context is persistent as a definition and storage domain; its running containe
 
 ## 2. Relationship to Dev Containers
 
-The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context. An ORRERY Context is a superset of a Dev Container: standard fields retain their native semantics, while ORRERY adds persistent identity, lifecycle state, data policy, isolation enforcement and desktop integration.
+The Dev Container specification and `devcontainer.json` are the definitive base configuration for a Context. An Environment profile is a reusable reference to that standard configuration source, not a parallel schema; multiple Contexts may reference the same source. An ORRERY Context is a superset of the configured Dev Container, adding persistent identity, lifecycle state, data policy, isolation enforcement and desktop integration.
 
 ORRERY MUST NOT translate standard Dev Container fields into a competing native Environment schema. It SHOULD use the upstream Dev Container CLI and ecosystem for standard configuration, image/build, Features and lifecycle behaviour. Implementation may be staged against an explicit compatibility matrix, but the base specification itself is not optional or merely inspirational.
 
@@ -143,4 +143,4 @@ Associate a Wayland surface with an ApplicationInstance only when native client/
 
 ## 10. Explicit non-goals
 
-A full virtual machine or hostile-kernel-compromise guarantee; mandatory Docker/OCI domain dependency; per-application containers within one Context; automatic process migration between Contexts; universal application launch compatibility; simultaneous multi-Workspace window cloning; unrestricted host-session sharing.
+A full virtual machine or hostile-kernel-compromise guarantee; mandatory Docker Engine/OCI runtime as a domain dependency; per-application containers within one Context; automatic process migration between Contexts; universal application launch compatibility; simultaneous multi-Workspace window cloning; unrestricted host-session sharing.
