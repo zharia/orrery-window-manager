@@ -2,15 +2,15 @@
 
 ## Product principles
 
-1. **Integrate before implementing.** ORRERY assembles and orchestrates existing Linux/Wayland applications, services, protocols, libraries and frameworks wherever they satisfy the requirement. Recreating conventional desktop functionality is a last resort, not a product objective.
-2. Prefer existing applications and services first, established protocols/APIs second, existing libraries/frameworks third, and new ORRERY-specific implementations only for demonstrated gaps.
-3. Preserve the autonomy and portability of existing applications; do not require ORRERY-specific rewrites or APIs for ordinary desktop use.
-4. Do not create a bespoke abstraction, registry, protocol or framework when an established mechanism already expresses the required behaviour.
 1. ORRERY is a Linux desktop integrating development-environment management and spatial window management.
 2. Contexts are first-class owners of containerised execution environments.
 3. The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context; ORRERY Contexts are additive supersets.
 4. Prefer Linux-native, rootless container mechanisms and established desktop protocols where they satisfy the contract.
-5. A usable end-to-end desktop journey precedes speculative abstractions.
+5. **Integrate before implementing.** ORRERY assembles and orchestrates existing Linux/Wayland applications, services, protocols, libraries and frameworks wherever they satisfy the requirement. Recreating conventional desktop functionality is a last resort, not a product objective.
+6. Prefer existing applications and services first, established protocols/APIs second, existing libraries/frameworks third, and new ORRERY-specific implementations only for demonstrated gaps.
+7. Preserve the autonomy and portability of existing applications; do not require ORRERY-specific rewrites or APIs for ordinary desktop use.
+8. Do not create a bespoke abstraction, registry, protocol or framework when an established mechanism already expresses the required behaviour.
+9. A usable end-to-end desktop journey precedes speculative abstractions.
 
 ## Ontology principles
 
