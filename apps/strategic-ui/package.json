@@ -1,0 +1,1 @@
+{"name":"@orrery/strategic-ui","version":"0.1.0","private":true,"type":"module","scripts":{"build":"echo 'UI bootstrap is pending M006'","typecheck":"echo 'UI bootstrap is pending M006'","test":"node --test","clean":"rm -rf dist"}}

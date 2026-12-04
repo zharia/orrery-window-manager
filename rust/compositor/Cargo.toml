@@ -1,0 +1,7 @@
+[package]
+name = "orrery-compositor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+smithay = { version = "0.4", default-features = false, features = ["wayland_frontend"] }

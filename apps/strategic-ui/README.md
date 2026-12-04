@@ -7,3 +7,5 @@ Three.js is the preferred candidate for the first spatial-rendering prototype, p
 M006 must compare direct Three.js integration with React Three Fiber, validate WebGPU/WebGL on the actual Linux host, test fallback/reduced mode, and benchmark realistic scene density, LOD, culling, paging, memory, frame times and selection latency.
 
 Not every view is 3D. React/SVG/canvas or other specialised renderers may be more suitable for timelines, tables, dense comparisons and accessible data views. The renderer-neutral Presentation Engine contract must not depend on Three.js or React Three Fiber.
+
+**Bootstrap status:** The executable UI shell is intentionally deferred to M006. This directory currently contains only its workspace placeholder.
