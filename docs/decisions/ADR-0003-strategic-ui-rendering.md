@@ -11,7 +11,7 @@ The rendering architecture MUST consume renderer-neutral, immutable, revisioned 
 
 Three.js is the preferred candidate for the first M006 spatial-rendering prototype. It may render 3D scenes and 2D/orthographic presentations. It MUST remain behind a renderer adapter and MUST NOT become the canonical scene or information model.
 
-React owns application chrome, controls, accessibility, panels and orchestration. Three.js owns its canvas/render loop, camera, backend scene objects, geometry, materials and GPU resources. The Presentation Engine owns renderer-neutral scene snapshots and correspondence to canonical entities.
+React owns the ORRERY Strategic Interface's application chrome, controls, accessibility, in-application panels and orchestration. This does not prescribe React for independent Wayland desktop panels or other adopted desktop clients. Three.js owns its canvas/render loop, camera, backend scene objects, geometry, materials and GPU resources. The Presentation Engine owns renderer-neutral scene snapshots and correspondence to canonical entities.
 
 Two integration approaches remain open:
 - Direct Three.js: React controls canvas lifecycle while an imperative renderer subsystem owns the Three.js scene and render loop.
