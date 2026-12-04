@@ -7,12 +7,12 @@
 A Context is a persistent owner of a containerised execution environment. The Dev Container specification and `devcontainer.json` define its definitive base configuration; an ORRERY Context is a superset, not a competing environment model.
 
 - **Context:** persistent identity, container lifecycle, isolated execution domain and persistent data owner.
-- **Environment:** declarative, versioned specification used to build/configure the Context container.
+- **Dev Container configuration:** standard, versioned `devcontainer.json` base configuration; reusable across Contexts where appropriate, without sharing Context identity or lifecycle.
 - **Workspace:** independent spatial presentation/navigation domain.
 - **LaunchAttempt:** invocation request and evidence-backed outcome.
 - **ApplicationInstance:** confirmed application process membership in exactly one Context.
 
-The container runtime is behind an ORRERY-owned adapter. Docker/OCI are not mandatory domain dependencies. The adapter must expose capabilities and limitations explicitly.
+The container runtime is behind an ORRERY-owned adapter. Docker Engine is the initial compatibility-oriented candidate, not a domain dependency; OCI compatibility is not assumed merely by adopting a Dev Container specification. The adapter must expose capabilities and limitations explicitly.
 
 ## Container boundary
 
@@ -51,4 +51,4 @@ Container preparation or enforcement failure prevents launch. Missing required h
 
 ## Deferred implementation choices
 
-Specific runtime selection, OCI image compatibility, rootfs construction, per-distro support matrix, exact portal/proxy implementation, GPU mediation strategy, feature supply-chain policy and full Dev Container compatibility require technical spikes and ADRs. These choices do not reopen the foundational requirement that Context execution is containerised.
+Runtime adapter conformance, OCI image compatibility, rootfs construction, per-distro support matrix, exact portal/proxy implementation, GPU mediation strategy, Feature supply-chain policy and the staged Dev Container conformance matrix require technical spikes and ADRs. Docker Engine remains the initial runtime candidate; any alternative must pass the same conformance and isolation requirements. These choices do not reopen the foundational Context model.
