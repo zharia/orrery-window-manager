@@ -17,7 +17,7 @@ A **Context is a persistent owner of a containerised execution environment**. Ap
 
 **Isolation is foundational, not optional future work.** Required container isolation must fail closed. ORRERY MUST NOT silently launch a Context application directly on the host when container runtime capabilities are unavailable. A container is an OS isolation boundary, not a virtual machine or a guarantee against kernel compromise; claims must match tested enforcement.
 
-The Dev Container specification and `devcontainer.json` are the definitive base specification for every Context. An ORRERY Context is a superset of a Dev Container: standard fields retain their native semantics, while ORRERY adds persistent Context identity, lifecycle and data policy, isolation enforcement, and mediated desktop integration. ORRERY does not maintain a parallel native schema for standard Dev Container concepts; it intends to leverage the upstream CLI and ecosystem as extensively as practicable. Implementation support is staged and documented, and unsupported required settings fail explicitly.
+The Dev Container specification and devcontainer.json are the definitive base specification for every Context. An ORRERY Context is a superset of a Dev Container: standard fields retain their native semantics, while ORRERY adds persistent Context identity, lifecycle and data policy, isolation enforcement, and mediated desktop integration. ORRERY does not maintain a parallel native schema for standard Dev Container concepts; it intends to leverage the upstream CLI and ecosystem as extensively as practicable. Implementation support is staged and documented, and unsupported required settings fail explicitly.
 
 ### Core ontology
 
@@ -26,7 +26,7 @@ The Dev Container specification and `devcontainer.json` are the definitive base 
 | Workspace | Spatial presentation and navigation domain | Window placement, layout and presentation state |
 | Context | Persistent owner of a containerised execution environment | Container lifecycle, isolation policy, process population and persistent data |
 | Environment profile | Reusable reference to standard Dev Container configuration | Configuration source/revision; may be shared without sharing Context identity or lifecycle |
-| Dev Container configuration | Standard base specification for Context | Standard `devcontainer.json` semantics |
+| Dev Container configuration | Standard base specification for Context | Standard devcontainer.json semantics |
 | ORRERY Context extensions | Additive Context-specific configuration | Persistent identity, lifecycle/data policy, isolation and host integration |
 | LaunchAttempt | Record of an invocation request | Selected target, Context configuration revision and observable outcome |
 | ApplicationInstance | Confirmed application invocation | Identity and immutable Context association |
@@ -47,7 +47,7 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - Embedded SurrealDB/SurrealKV: persistence candidate, accessed only by Node and subject to a technical gate.
 - Hyrx: typed messaging substrate for runtime composition; HyrxMQ only where brokered/external integration is justified.
 - Versioned Unix-domain-socket protocol between compositor and runtime.
-- Nix, Cargo and pnpm for reproducible development.
+- Nix, Cargo and pnpm for development and dependency management.
 
 ### Architecture and governance
 
@@ -91,17 +91,20 @@ project/milestones/ project/sprints/ project/templates/ project/tracking/
 
 ### Current status
 
-This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration or UI is implemented. Begin with M001 and M002. Runtime adapter conformance, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates. These gates do not reopen the requirement that `devcontainer.json` is the Context's definitive base specification or that Contexts are containerised.
+This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration or UI is implemented. Begin with M001 and M002. Runtime adapter conformance, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
 
 ### Development
 
+The root flake.nix defines the Linux development shell. See [Development Bootstrap](docs/development/BOOTSTRAP.md) for toolchain verification, lockfile generation and the full test commands.
+
 ```sh
 nix develop
+corepack prepare pnpm@9.15.9 --activate
 pnpm install
-pnpm lint
+pnpm build
 pnpm typecheck
 pnpm test
-cargo test --workspace
+cargo test --manifest-path rust/Cargo.toml --workspace
 ```
 
 ### Governance
