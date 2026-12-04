@@ -64,7 +64,7 @@
 - Compatibility claims require protocol/API and behaviour validation; toolkit identity alone does not establish compatibility.
 - Rust/Smithay owns native Wayland/compositor responsibilities.
 - TypeScript/Node owns canonical domain state and container orchestration.
-- React owns UI composition and transient interaction.
+- React provides UI composition and transient interaction for ORRERY-authored interfaces where appropriate; it is not mandatory for adopted desktop clients.
 - Compositor remains useful in basic mode if runtime services fail.
 - IPC is versioned, bounded and asynchronous where possible.
 - Messaging is transport, not authority.
