@@ -4,15 +4,16 @@
 
 ## Purpose
 
-ORRERY's launcher, panels, dock, dashboards, status indicators and similar desktop facilities are compositor-managed desktop components. They are not a second window-manager plugin system implemented by React, nor are they merely ordinary application windows with informal conventions.
+ORRERY's desktop may include launchers, panels, docks, dashboards, status indicators and similar facilities. The default strategy is to adopt existing applications/services and integrate them through established Wayland protocols and APIs. ORRERY does not intend to recreate these facilities or require them to be rewritten as ORRERY components. The compositor applies desktop-specific policy where required; an ordinary compatible Wayland client remains an ordinary client.
 
-The native compositor is implemented with Rust and Smithay. **The ORRERY compositor owns the desktop component model and its integration with the Wayland desktop.** Smithay supplies the compositor foundation and protocol machinery; ORRERY defines the component semantics and policies on top of it.
+The native compositor is implemented with Rust and Smithay. **Smithay supplies the compositor foundation; ORRERY implements only the additional spatial-desktop policy and integration it needs.** Prefer established Wayland protocols (including applicable shell and layer-surface protocols) over bespoke component protocols. Smithay's support for any particular protocol must be checked against the selected version and implementation; the framework does not automatically provide every protocol or desktop policy.
 
 ## Ownership
 
 | Responsibility | Owner |
 |---|---|
-| Desktop component identity and compositor-side lifecycle | ORRERY compositor (Rust/Smithay) |
+| Native client/surface tracking and compositor lifecycle | ORRERY compositor (Rust/Smithay) |
+| Additional desktop-role policy where required | ORRERY compositor (Rust/Smithay), using standard protocols where possible |
 | Native Wayland surfaces, layer surfaces and protocol state | ORRERY compositor (Rust/Smithay) |
 | Component placement, geometry, visibility, stacking and presentation policy | ORRERY compositor (Rust/Smithay) |
 | Native focus and input routing/arbitration | ORRERY compositor (Rust/Smithay) |
@@ -25,19 +26,20 @@ The compositor is authoritative for native desktop presentation. The semantic ru
 
 ## Component presentation contract
 
-A desktop component is a compositor-recognised presentation participant with a stable compositor-side identity and an explicit presentation role. Examples include a launcher, dock, dash panel, dashboard, status area or status indicator.
+A desktop-integrated surface is normally an existing Wayland client using a standard protocol understood by the compositor. The compositor may apply additional presentation policy when the protocol or a concrete integration requirement calls for it. Do not create a separate ORRERY component identity/registry for every application or widget unless a demonstrated lifecycle or policy requirement makes it necessary.
 
 The compositor is responsible for:
-- recognising and tracking the component's native surface attachment;
-- associating the surface with its component identity and declared presentation role;
-- applying compositor-defined placement, geometry, visibility, stacking and output/workspace policy;
-- arbitrating focus and input according to component role and current desktop state;
+- tracking native client surfaces and protocol-defined roles;
+- applying native placement, geometry, visibility, stacking and output/Workspace policy;
+- arbitrating focus and input according to protocol semantics and ORRERY desktop policy;
 - handling surface removal, disconnection and compositor-side lifecycle transitions;
 - maintaining coherent geometry and interaction regions with the same revisioned presentation model used for rendering and hit-testing.
 
+Additional ORRERY-specific component identity or policy is introduced only when standard client roles and protocols cannot express a required behaviour.
+
 The component implementation is responsible for drawing its content and implementing its component-specific interaction. It requests or reports state through the defined contracts; it does not independently dictate native placement, bypass focus policy or mutate compositor state.
 
-A component may be rendered by a React/TypeScript client and presented through native Wayland surfaces/protocols. The exact surface and protocol arrangement is an implementation detail to be validated. Do not assume that a React component tree is itself a Wayland surface or that Smithay automatically supplies ORRERY's component registry and semantics.
+An adopted component may use GTK, Qt, wlroots-oriented client libraries, a toolkit-specific renderer, React or another implementation technology. It participates through the Wayland protocols and APIs it actually supports; ORRERY does not impose React. The exact surface arrangement is validated per integration target. A React component tree is not itself a Wayland surface, and Smithay does not automatically supply ORRERY-specific policy.
 
 ## Relationship to applications and Workspaces
 
@@ -49,7 +51,7 @@ Components do not own Contexts, container lifecycle or application process attri
 
 ## Relationship to React and OpenTUI
 
-React + TypeScript is the graphical implementation framework for component content, composition, accessibility and transient interaction. It does not own:
+React + TypeScript is one available implementation framework for ORRERY-authored graphical content, composition, accessibility and transient interaction. It is not the universal desktop component framework and is not required for adopted clients. It does not own:
 - desktop component identity or registration semantics;
 - native surface lifecycle;
 - placement, geometry, visibility or stacking;
@@ -71,9 +73,20 @@ Hyrx is available for typed coordination between runtime subsystems and componen
 - The compositor must handle stale surfaces, invalid requests and disconnects without trusting component-provided geometry or lifecycle claims.
 - Component rendering failure may remove or degrade that component; it must not require restarting the compositor or semantic runtime.
 
+## Integration-first rules
+
+1. Adopt an existing application or service when it meets the user and integration requirements.
+2. Prefer an established Wayland protocol or Linux desktop API over a new ORRERY protocol.
+3. Integrate an existing library/framework when embedding is materially better than running an independent client.
+4. Compose compatible components through standard protocols and narrow adapters.
+5. Build an ORRERY-specific replacement only when a documented requirement cannot be met adequately by the existing ecosystem.
+
+Every proposed replacement must document the candidates considered, the specific incompatibility or unmet requirement, the cost of integration versus implementation, and the maintenance burden introduced. Protocol support and client compatibility must be tested; neither is inferred from toolkit or compositor lineage.
+
 ## Non-goals
 
 - A competing React-owned desktop component registry or lifecycle manager.
+- A bespoke replacement for an existing launcher, panel, notification daemon, status utility, settings application or other conventional desktop facility without a demonstrated gap.
 - Treating React DOM nodes as native compositor objects.
 - Granting arbitrary compositor internals to component clients.
 - Routing all component communication through Hyrx.
@@ -92,3 +105,4 @@ This document records architectural ownership and contracts. It does not claim t
 - [ADR-0008: Presentation, Input Routing and Rendering Lifecycle](../decisions/ADR-0008-presentation-input-and-rendering-clarifications.md)
 - [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md)
 - [ADR-0011: Compositor-Owned Desktop Component Model](../decisions/ADR-0011-compositor-owned-desktop-component-model.md)
+- [ADR-0012: Integration-First Desktop Ecosystem](../decisions/ADR-0012-integration-first-desktop-ecosystem.md)
