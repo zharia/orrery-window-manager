@@ -10,7 +10,7 @@ permalink: /architecture.html
 <div class="diagram"><div class="diagram-flow">
 <div class="diagram-node"><strong>Rust · Smithay</strong><span>Wayland protocol, surfaces, focus, outputs, input, DRM/KMS, frame scheduling and desktop component presentation.</span></div>
 <div class="diagram-node"><strong>TypeScript · Node</strong><span>Canonical domain state, Context lifecycle, launch attribution, persistence and orchestration.</span></div>
-<div class="diagram-node"><strong>React · Graphical components</strong><span>Component content, visual composition, accessibility and transient interaction; no native desktop lifecycle or placement authority.</span></div>
+<div class="diagram-node"><strong>Existing clients · Optional React</strong><span>Adopted applications retain their own toolkits; React is reserved for ORRERY-specific graphical interfaces where needed.</span></div>
 </div><p class="diagram-caption">The three principal ORRERY software responsibilities. They coordinate through bounded, versioned protocols.</p></div>
 <h2>Native compositor: the display authority</h2>
 <p>The Rust/Smithay layer owns the native Wayland responsibilities: client surfaces, focus, outputs, input, DRM/KMS integration and frame scheduling. It must remain responsive and preserve basic compositor operation even if the container runtime or higher-level orchestration service fails.</p>
