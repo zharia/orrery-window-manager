@@ -1,0 +1,18 @@
+title: ORRERY
+tagline: An open-source Linux desktop project in development
+description: A spatial Linux desktop and containerised development-environment manager.
+url: https://zharia.github.io
+baseurl: /orrery-window-manager
+lang: en
+markdown: kramdown
+permalink: pretty
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - README.md
+  - vendor
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
