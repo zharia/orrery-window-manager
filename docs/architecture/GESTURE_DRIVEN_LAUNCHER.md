@@ -6,7 +6,7 @@
 
 ## 1. Purpose
 
-ORRERY's launcher is a gesture-driven command and application-invocation environment. It supports invoking autonomous application providers, launching instances into a selected Context, selecting the active Context for subsequent launches, selecting/applying an Environment profile to a Context, navigating Workspaces, and requesting authorised arrangement or system operations.
+ORRERY's launcher is a differentiated, gesture-driven semantic command and application-invocation interface. It supports invoking autonomous application providers, launching instances into a selected Context, selecting the active Context for subsequent launches, selecting/applying an Environment profile to a Context, navigating Workspaces, and requesting authorised arrangement or system operations. It is not a justification to recreate generic application discovery or launch infrastructure: reuse existing providers and launch interfaces, and assess whether an existing launcher/gesture-menu application can be adopted or extended before implementing a bespoke surface.
 
 It is not a conventional icon grid and not merely a radial menu attached to the desktop. The launcher provides a compact, learnable motor interface to the computational environment.
 
