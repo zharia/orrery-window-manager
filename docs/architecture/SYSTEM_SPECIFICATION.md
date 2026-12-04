@@ -68,7 +68,7 @@ Compositor/runtime protocol is versioned, bounded and asynchronous outside laten
 
 ## 11. Acceptance journey
 
-Create a Context from standard `devcontainer.json` plus ORRERY Context metadata/policy, resolve the execution plan, build/start its isolated container, launch an application inside it, confirm process membership, assign its window to one Workspace, switch Workspaces without affecting execution, then launch into a second Context and verify distinct container identities, process/filesystem isolation, explicit host integration and fail-closed behaviour.
+Select or create a reusable Environment profile/source containing standard `devcontainer.json`; create a Context that references it and adds ORRERY Context metadata/policy; resolve the execution plan; build/start its isolated container; launch an application inside it; confirm process membership; assign its window to one Workspace; switch Workspaces without affecting execution; then launch into a second Context and verify distinct container identities, process/filesystem isolation, explicit host integration and fail-closed behaviour.
 
 ## 12. Non-goals
 
