@@ -6,7 +6,8 @@ The normative domain model is defined in [Context Execution Model](CONTEXT_EXECU
 
 - **Workspace:** spatial presentation/navigation; each top-level window belongs to one Workspace at a time.
 - **Context:** persistent owner of a containerised execution environment, its lifecycle and persistent data.
-- **Dev Container configuration:** standard `devcontainer.json` defining the base environment; an ORRERY Context is its superset.
+- **Environment profile:** reusable reference to a standard Dev Container configuration source; may be shared across Contexts.
+- **Context configuration:** selected profile/source plus additive ORRERY metadata/policy; an ORRERY Context is its superset.
 - **LaunchAttempt:** request and observable invocation outcome.
 - **ApplicationInstance:** confirmed application process membership bound to exactly one Context for its lifetime.
 
