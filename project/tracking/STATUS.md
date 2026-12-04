@@ -20,7 +20,7 @@
 - Different Contexts have distinct container execution domains.
 - Required isolation fails closed; no direct-host-process fallback.
 - Upstream Dev Container CLI/ecosystem integration and conformance work are architectural requirements; implementation support is tracked by an explicit matrix.
-- Docker/OCI are not mandatory domain dependencies; runtime selection is an implementation decision behind an adapter.
+- Docker Engine is the initial compatibility-oriented runtime candidate; Docker/OCI are not mandatory domain dependencies, and runtime selection remains behind an adapter.
 - Host integration is explicit and mediated.
 - General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.
 
