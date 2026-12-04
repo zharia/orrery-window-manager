@@ -4,4 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 [dependencies]
-smithay = { version = "0.4", default-features = false, features = ["wayland_frontend"] }
+smithay = { version = "0.4", default-features = false, features = [
+  "wayland_frontend",
+  "backend_drm",
+  "backend_gbm",
+  "backend_udev",
+  "backend_session_libseat",
+  "backend_libinput",
+  "renderer_gl",
+] }
