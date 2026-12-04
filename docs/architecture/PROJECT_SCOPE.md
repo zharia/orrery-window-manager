@@ -11,8 +11,9 @@ ORRERY is a Linux desktop environment combining persistent Contexts and spatial 
 - Persistent Context definitions that own containerised execution environments.
 - Distinct container execution domains for separate Contexts by default.
 - Container lifecycle: prepare, create, start, stop, rebuild/recreate, reconcile and delete.
-- Standard `devcontainer.json` configuration as the definitive Context base specification.
-- Additive, namespaced ORRERY Context extensions for persistent identity, lifecycle/data policy, isolation and desktop integration.
+- Reusable Environment profiles that reference standard Dev Container configuration sources; profiles may be shared across Contexts.
+- Standard `devcontainer.json` configuration as the definitive base for each Context.
+- Additive, namespaced ORRERY Context metadata/policy for persistent identity, lifecycle/data policy, isolation and desktop integration.
 - Upstream Dev Container CLI/ecosystem integration and explicit compatibility/conformance tracking.
 - Explicit persistent Context data, workspace mounts and filesystem policy.
 - Container isolation, resource governance and fail-closed host capability validation.
