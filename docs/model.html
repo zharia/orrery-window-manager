@@ -1,9 +1,10 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#050914"><meta name="description" content="Understand how ORRERY separates spatial Workspaces, persistent execution Contexts and reusable Dev Container Environment profiles."><title>The ORRERY model · ORRERY</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/site.css"></head>
-<body><header class="wrap"><nav aria-label="Main navigation">
-<a class="wordmark" href="index.html" aria-label="ORRERY home">ORR<span>E</span>RY</a>
-<div class="navlinks"><a href="index.html">Overview</a><a href="model.html">The model</a><a href="contexts.html">Contexts</a><a href="architecture.html">Architecture</a><a href="interaction.html">Interaction</a><a href="https://github.com/zharia/orrery-window-manager">Repository ↗</a></div>
-</nav></header><main><section class="page-hero"><div class="wrap"><div class="eyebrow">The conceptual model</div><h1>Three domains. No category errors.</h1><p class="intro">ORRERY is built around a deliberate separation: the place where a person arranges and navigates work, the environment in which applications execute, and the standard configuration source used to construct that environment. These are related concepts, but they are not interchangeable.</p></div></section><div class="wrap page-body"><div class="prose">
+---
+title: "The ORRERY model"
+description: "Understand how ORRERY separates spatial Workspaces, persistent execution Contexts and reusable Dev Container Environment profiles."
+
+---
+<main>
+<section class="page-hero"><div class="wrap"><div class="eyebrow">The conceptual model</div><h1>Three domains. No category errors.</h1><p class="intro">ORRERY is built around a deliberate separation: the place where a person arranges and navigates work, the environment in which applications execute, and the standard configuration source used to construct that environment. These are related concepts, but they are not interchangeable.</p></div></section><div class="wrap page-body"><div class="prose">
 <p class="lead">A desktop becomes easier to reason about when its concepts correspond to real responsibilities. ORRERY gives presentation, execution and configuration distinct identities, then connects them through explicit relationships.</p>
 <div class="diagram"><div class="diagram-flow">
 <div class="diagram-node"><strong>Workspace</strong><span>Spatial presentation, window placement, visibility and navigation.</span></div>
@@ -32,4 +33,5 @@
 </div>
 <h2>Why the distinctions matter</h2>
 <p>Without these boundaries, a desktop risks turning a visual grouping into a security boundary, treating a configuration template as a live environment, or assuming that a launch request means an application is already running in the intended container. ORRERY makes those transitions explicit so that the model can be tested and its failures described honestly.</p>
-<div class="page-links"><a href="contexts.html">Next: Contexts and Dev Containers →</a><a href="architecture.html">Architecture →</a><a href="index.html">Project overview ↑</a></div></div></div></main><footer><div class="wrap foot"><span>ORRERY · An open-source Linux desktop project in development</span><a href="https://github.com/zharia/orrery-window-manager">Source, specifications &amp; progress on GitHub ↗</a></div></footer></body></html>
+<div class="page-links"><a href="contexts.html">Next: Contexts and Dev Containers →</a><a href="architecture.html">Architecture →</a><a href="index.html">Project overview ↑</a></div></div></div>
+</main>
