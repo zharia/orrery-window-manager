@@ -64,7 +64,7 @@ Container runtime selection remains behind an ORRERY-owned adapter. The runtime 
 
 ## 6. Identity, lifecycle and persistence
 
-Context identity is stable across container rebuild/recreate. Environment profile identity/source revision may be shared by multiple Contexts; Context IDs, container IDs, process IDs, namespace handles and runtime state remain distinct/transient as appropriate.
+Context identity is stable across container rebuild/recreate. Environment profile identity/source may be shared by multiple Contexts, but each Context records the source revision/snapshot it has adopted. Publishing a new profile revision does not silently change existing Contexts; adoption is explicit and produces a new resolved execution-plan revision. Context IDs, container IDs, process IDs, namespace handles and runtime state remain distinct/transient as appropriate.
 
 Separate:
 - image/build layers;
