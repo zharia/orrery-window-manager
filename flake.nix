@@ -1,0 +1,52 @@
+{
+  description = "ORRERY reproducible Linux development environment";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+
+  outputs = { self, nixpkgs }:
+    let
+      systems = [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = nixpkgs.lib.genAttrs systems;
+    in {
+      devShells = forAllSystems (system:
+        let
+          pkgs = import nixpkgs { inherit system; };
+          runtimeLibraries = with pkgs; [
+            libxkbcommon
+            libinput
+            libudev-zero
+            libdrm
+            mesa
+            wayland
+            wayland-protocols
+            seatd
+          ];
+        in {
+          default = pkgs.mkShell {
+            packages = with pkgs; [
+              nodejs_22
+              rustup
+              pkg-config
+              clang
+              cmake
+              gnumake
+              git
+              just
+              nix
+            ];
+
+            buildInputs = runtimeLibraries;
+
+            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibraries;
+            PKG_CONFIG_PATH = pkgs.lib.makeSearchPathOutput "dev" "lib/pkgconfig" runtimeLibraries;
+
+            shellHook = ''
+              echo "ORRERY development shell"
+              echo "Node: $(node --version) (project baseline: 22.16.0)"
+              echo "Rust: toolchain selected by rust/rust-toolchain.toml"
+              echo "pnpm: run 'corepack prepare pnpm@9.15.9 --activate' once if Corepack has not prepared it"
+            '';
+          };
+        });
+    };
+}
