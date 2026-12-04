@@ -25,6 +25,7 @@ The Dev Container specification and `devcontainer.json` are the definitive base 
 |---|---|---|
 | Workspace | Spatial presentation and navigation domain | Window placement, layout and presentation state |
 | Context | Persistent owner of a containerised execution environment | Container lifecycle, isolation policy, process population and persistent data |
+| Environment profile | Reusable reference to standard Dev Container configuration | Configuration source/revision; may be shared without sharing Context identity or lifecycle |
 | Dev Container configuration | Standard base specification for Context | Standard `devcontainer.json` semantics |
 | ORRERY Context extensions | Additive Context-specific configuration | Persistent identity, lifecycle/data policy, isolation and host integration |
 | LaunchAttempt | Record of an invocation request | Selected target, Context configuration revision and observable outcome |
