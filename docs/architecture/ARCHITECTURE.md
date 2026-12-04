@@ -43,7 +43,7 @@ Separate Contexts have distinct container execution domains by default. Required
 
 ## Dev Container architecture
 
-The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context. ORRERY Contexts are supersets: standard fields retain native semantics and ORRERY adds namespaced, versioned extensions for Context identity/lifecycle, persistence, isolation and desktop integration. Use the upstream CLI/ecosystem rather than creating a parallel Environment schema. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) and [ADR-0009](../decisions/ADR-0009-devcontainer-as-context-base-spec.md).
+The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context. ORRERY Contexts are supersets: standard fields retain native semantics and ORRERY adds namespaced, versioned extensions for Context identity/lifecycle, persistence, isolation and desktop integration. Use the upstream CLI/ecosystem rather than creating a parallel Environment profile schema. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) and [ADR-0009](../decisions/ADR-0009-devcontainer-as-context-base-spec.md).
 
 ## Host integration
 
