@@ -69,6 +69,23 @@ eglinfo -B
 
 The `modeset` parameter must report enabled for the intended DRM/KMS path. Confirm that the selected DRM card corresponds to the GTX 1650, that libseat can grant the compositor access, and that GBM allocation plus EGL/GLES initialisation succeed on that same device. Record the NVIDIA driver version, kernel version, GBM/EGL vendor strings and actual presentation result in the hardware test report. The reported active module name does not establish whether NVIDIA's open or proprietary kernel-module flavour is installed.
 
+#### Initial diagnostic results (2026-12-04)
+
+The user supplied the following results from the target machine:
+
+| Diagnostic | Observed result |
+|---|---|
+| `nvidia-smi` | GeForce GTX 1650; NVIDIA driver/KMD 615.71.09; GPU active and driving a display |
+| `modinfo nvidia` | Version 615.71.09; `license: Dual MIT/GPL` (open kernel-module flavour) |
+| `/sys/module/nvidia_drm/parameters/modeset` | `Y` |
+| `/dev/dri/by-path` | PCI `0000:26:00.0` maps to `/dev/dri/card1` and `/dev/dri/renderD128` |
+| `eglinfo -B`, GBM platform | EGL 1.5, vendor NVIDIA; GTX 1650; GLES 3.2 |
+| `eglinfo -B`, Wayland platform | EGL 1.5, vendor NVIDIA; GTX 1650; GLES 3.2 |
+
+**Assessment:** NVIDIA GBM/EGL and GLES initialisation are demonstrated on the target GPU. DRM KMS is enabled and the GPU's DRM nodes are present. This is sufficient to proceed with the single-GPU Smithay backend implementation and hardware spike. It does **not** yet demonstrate that ORRERY can open the DRM node through libseat, allocate a GBM scanout buffer, create a KMS framebuffer, modeset a connector, submit a page flip or recover from VT/session transitions.
+
+`eglinfo` also enumerated Mesa EGL devices. One Mesa device probe failed with `driver (null)` / `failed to create dri2 screen`, while the NVIDIA GBM and Wayland platform probes succeeded. Treat this as a failed auxiliary Mesa device enumeration, not as a failure of the NVIDIA GBM platform. Do not silently select the Mesa llvmpipe device as ORRERY's rendering device.
+
 ## Explicit exclusions from the initial backend
 
 - Winit and X11 nested backends are not the primary development or production architecture.
