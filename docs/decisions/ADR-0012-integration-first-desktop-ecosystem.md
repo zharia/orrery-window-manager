@@ -55,6 +55,9 @@ Before implementing such an interface, evaluate whether an existing application 
 
 ## Scope and review rule
 
+Use the normative [Integration and Reuse Review](../architecture/INTEGRATION_REUSE_REVIEW.md) for feature proposals and sprint admission. The review records existing candidates, protocol/client compatibility, integration path and reuse-gap justification.
+
+
 A proposal to build a conventional desktop facility MUST document:
 
 - the user journey and required behaviour;
@@ -72,5 +75,6 @@ A feature that merely reproduces an existing facility without a demonstrated int
 - [Project Scope](../architecture/PROJECT_SCOPE.md)
 - [Architecture and Separation of Duties](../architecture/ARCHITECTURE.md)
 - [Desktop Component Model](../architecture/DESKTOP_COMPONENT_MODEL.md)
+- [Integration and Reuse Review](../architecture/INTEGRATION_REUSE_REVIEW.md)
 - [ADR-0011: Compositor-Owned Desktop Component Model](ADR-0011-compositor-owned-desktop-component-model.md)
 - [Smithay](https://github.com/Smithay/smithay)
