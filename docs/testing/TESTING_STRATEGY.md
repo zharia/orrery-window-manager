@@ -13,7 +13,7 @@ Test domain invariants, actual kernel/runtime enforcement, failure semantics and
 - Workspace switching/placement never migrates processes or changes Context/container lifecycle.
 - Every managed top-level window has exactly one Workspace assignment.
 - Explicit window movement changes Workspace assignment without changing Context membership.
-- Environment profile changes create new immutable specifications for create/rebuild.
+- Environment profile/source or Context-policy changes create a new immutable execution plan for create/rebuild.
 - Container recreation preserves Context identity and explicitly persistent data.
 - Disposable container state and persistent Context data have distinct lifecycle semantics.
 
@@ -40,7 +40,7 @@ A supervisor, systemd scope or cgroup alone does not prove isolation. Do not wri
 
 - Missing container runtime prevents Context launch.
 - Missing required namespaces/filesystem isolation/security controls prevents launch.
-- Invalid or unsupported required Environment fields are rejected/reported.
+- Invalid or unsupported required Dev Container settings or ORRERY Context policy are rejected/reported.
 - Container preparation failure never launches the application directly on the host.
 - Portal/proxy/device failure never silently widens host access.
 - Required integration failure fails the operation; optional integration follows an explicit degraded policy.
