@@ -23,7 +23,7 @@ A Context definition consists of:
 1. A standard Dev Container configuration source, normally a directory containing a conforming `devcontainer.json` and its referenced build/configuration files.
 2. ORRERY-specific extension metadata, kept in a documented namespace and versioned independently.
 
-Where appropriate, ORRERY-specific declarative fields SHOULD use the Dev Container `customizations` extension mechanism (for example, `customizations.orrery`) rather than arbitrary unnamespaced top-level fields. Persistent identity and runtime observations may also be stored in ORRERY's Context registry; they are not to be confused with the base Dev Container configuration.
+Where appropriate, source-scoped ORRERY declarative extensions MAY use the Dev Container `customizations` mechanism (for example, `customizations.orrery`) rather than arbitrary unnamespaced top-level fields. Because an Environment profile may be shared, `customizations.orrery` MUST NOT be used to store per-Context identity, lifecycle, persistent-data, isolation or host-integration policy. Those belong to the ORRERY Context registry and are joined with the selected profile/source at resolution time.
 
 The extension schema MUST NOT redefine or shadow standard Dev Container fields. Standard Dev Container tools should continue to interpret the base configuration; tools that do not understand ORRERY extensions may ignore those extensions without changing the meaning of the base configuration.
 
