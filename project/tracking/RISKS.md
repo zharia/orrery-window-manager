@@ -17,7 +17,7 @@
 | R-013 | Desktop integration exposes excessive host authority | Critical | Narrow mediation, no unrestricted host sockets/home mounts by default, threat model and native-boundary tests |
 | R-014 | Container rebuild destroys user data | High | Explicit persistent/disposable storage classes and rebuild/recovery tests |
 | R-015 | App launch hand-off misattributes single-instance/activated processes | High | LaunchAttempt state machine; only verified process membership creates ApplicationInstance |
-| R-016 | Environment edits unexpectedly mutate running containers/processes | High | Immutable resolved specs; explicit rebuild/restart and lifecycle tests |
+| R-016 | Environment profile/source edits unexpectedly mutate running containers/processes | High | Immutable resolved specs; explicit rebuild/restart and lifecycle tests |
 | R-017 | Workspace semantics imply duplicate/ambiguous native window placement | Medium | Exactly one Workspace per top-level window; explicit move; no cloning |
 | R-018 | GPU/device exposure weakens isolation or breaks compatibility | High | Explicit policy, host capability validation and documented residual risk |
 
