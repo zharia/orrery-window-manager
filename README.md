@@ -39,7 +39,7 @@ The standard Dev Container configuration plus ORRERY extensions resolves into an
 ### Technical overview
 
 - Rust + Smithay: native Wayland protocol, surfaces, input, focus, outputs, frame scheduling and fallback.
-- TypeScript + Node.js LTS: canonical domain model, Context/Environment semantics, container lifecycle orchestration, Workspace policy and persistence.
+- TypeScript + Node.js LTS: canonical domain model, Context and Dev Container configuration semantics, container lifecycle orchestration, Workspace policy and persistence.
 - Docker Engine is the initial compatibility-oriented container runtime candidate, accessed behind an ORRERY-owned adapter; the canonical Context configuration remains Dev Container-based.
 - React + TypeScript: strategic UI composition, interaction and accessibility.
 - Three.js: candidate for the first spatial-renderer prototype, subject to host/workload validation.
