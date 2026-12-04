@@ -21,7 +21,7 @@ The existing ORRERY architecture already separates canonical information state, 
 7. **One focus-aware CIE router.** The existing CIE owns disposable global and target-scoped binding layers, deterministic priority/registration precedence, bounded multi-stroke sequences, focus-path invalidation and queryable active commands/continuations. It does not introduce a second command registry.
 8. **Commands remain input-independent.** Keyboard shortcuts, gestures, marking menus, palettes and accessibility actions resolve to stable typed command IDs. Raw input remains available to controls that own it. Focus, native keyboard focus, selected target, Workspace and default launch Context remain distinct.
 9. **Headless verification precedes host-specific verification.** Pure geometry, scene snapshot, lifecycle, scheduling and command-routing behaviour is tested through renderer/input fakes before GPU/Wayland adapter integration. Golden visual tests use structural checks and tolerances rather than assuming identical pixels across drivers.
-10. **No Yoga or terminal-layout import. Ordinary panels and controls may use an appropriate UI layout engine, but spatial Workspace geometry remains governed by ORRERY's own presentation policies.
+10. **No Yoga or terminal-layout import.** Ordinary panels and controls may use an appropriate UI layout engine, but spatial Workspace geometry remains governed by ORRERY's own presentation policies.
 
 ## Consequences
 
