@@ -43,7 +43,7 @@ A persistent execution-environment identity and lifecycle owner. A Context has o
 
 A Context selects an Environment profile/source, normally a directory containing standard `devcontainer.json` and its referenced files. The profile/source may be reused by multiple Contexts. Its standard fields and semantics are defined by the Dev Container specification; Context-specific ORRERY metadata/policy supplements it without redefining standard fields.
 
-A Context may reference a particular configuration revision or source location. The resolved execution plan is immutable for a particular create/rebuild operation and combines the standard Dev Container configuration with validated ORRERY policy and runtime facts.
+A Context records its selected Environment profile/source and the revision or resolved source snapshot it has adopted. The resolved execution plan is immutable for a particular create/rebuild operation and combines the standard Dev Container configuration with validated Context-specific ORRERY policy and runtime facts. Publishing a new profile revision does not silently update existing Contexts; adoption is explicit.
 
 Initially support one selected Environment profile/source per Context. Do not create a parallel ORRERY schema for standard image/build, workspace, mounts, users, variables, Features or lifecycle concepts.
 
