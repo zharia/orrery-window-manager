@@ -22,6 +22,10 @@ ORRERY is a Linux desktop environment combining persistent Contexts and spatial 
 - Explicitly mediated desktop/host integration.
 - Independent Workspaces; one Workspace assignment per native top-level window.
 - Renderer-neutral presentation model.
+- Terminal applications built with OpenTUI or other PTY-compatible frameworks.
+- Adoption of an existing terminal emulator behind a replaceable integration boundary; no in-house terminal emulator.
+- Native compositor-managed terminal surfaces for Workspace panels, configuration interfaces and other desktop components.
+- External terminal-emulator compatibility for the same terminal applications.
 - Versioned protocols, persistence/recovery, reproducible development and tests.
 
 ## Explicitly out of scope
@@ -40,7 +44,7 @@ ORRERY is a Linux desktop environment combining persistent Contexts and spatial 
 
 ## Architectural boundaries
 
-Context owns container identity, execution lifecycle, persistent data policy and isolation configuration. The container runtime implements the execution boundary but does not own ORRERY domain identity. An Environment profile is a reusable reference to standard Dev Container configuration; it does not own Context identity, container lifecycle or persistent data. Workspace owns spatial presentation, not execution or container lifecycle. LaunchAttempt records invocation and evidence-backed outcome. ApplicationInstance records only confirmed process membership with immutable Context association.
+Context owns container identity, execution lifecycle, persistent data policy and isolation configuration. The container runtime implements the execution boundary but does not own ORRERY domain identity. An Environment profile is a reusable reference to standard Dev Container configuration; it does not own Context identity, container lifecycle or persistent data. Workspace owns spatial presentation, not execution or container lifecycle. LaunchAttempt records invocation and evidence-backed outcome. ApplicationInstance records only confirmed process membership with immutable Context association. Terminal emulation belongs to an adopted upstream emulator; ORRERY owns only the PTY/session integration and native desktop presentation boundary. Terminal applications remain independent of their host.
 
 ## Scope admission
 
