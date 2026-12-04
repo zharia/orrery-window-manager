@@ -15,6 +15,10 @@
 - Application-specific launch contracts are not generalised by ORRERY.
 - General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.
 
+## Desktop component ownership decision
+
+The Rust/Smithay ORRERY compositor owns the desktop component model and native presentation policy: component roles/identity, surface attachment, placement, geometry, visibility, stacking, output/Workspace scope, focus and input arbitration. Smithay is the compositor foundation; ORRERY supplies its own component semantics. React/TypeScript renders component content and handles component-specific interaction/accessibility but does not own desktop component lifecycle or placement. The semantic runtime remains authoritative for domain state and operations. Hyrx is used when asynchronous coordination or process boundaries justify it, not as a mandatory transport for all UI interactions. Component failure must remain isolated from compositor integrity and unrelated desktop operation. See [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md) and [ADR-0011](../decisions/ADR-0011-compositor-owned-desktop-component-model.md).
+
 ## Terminal application and hosting decision
 
 ORRERY does not build a terminal emulator. It adopts an existing emulator behind a replaceable terminal-host integration boundary and provides native compositor-managed terminal surfaces for embedded desktop use. OpenTUI is the preferred framework for ORRERY-authored terminal applications; it is not the graphical Strategic Interface renderer. The same terminal applications remain usable in external terminals such as Ghostty and Kitty. Ghostty/libghostty is an embedded-backend candidate only, pending a feasibility spike; Kitty is an external-host compatibility target. Context owns process execution/lifecycle, the emulator owns terminal emulation/rendering, and the compositor/Workspace system owns native surface presentation. See [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md) and [ADR-0010](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md).
