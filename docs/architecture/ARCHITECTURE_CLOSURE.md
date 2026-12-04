@@ -83,7 +83,7 @@ Only `confirmed` creates a Context-bound ApplicationInstance. Delegated, timed-o
 
 ## Deferred implementation choices, not deferred requirements
 
-Runtime selection, OCI compatibility, rootfs construction, distribution support matrix, exact desktop portal/proxy architecture, GPU mediation and the staged Dev Container conformance matrix require technical spikes/ADRs. These are implementation decisions. They do not reopen the normative base specification or make containerisation/isolation optional.
+Docker Engine is the initial runtime candidate. Runtime adapter conformance, OCI compatibility, rootfs construction, distribution support matrix, exact desktop portal/proxy architecture, GPU mediation and the staged Dev Container conformance matrix require technical spikes/ADRs. These are implementation decisions. They do not reopen the normative base specification or make containerisation/isolation optional.
 
 ## Change control and anti-regression rule
 
