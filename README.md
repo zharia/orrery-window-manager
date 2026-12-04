@@ -42,7 +42,8 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - Rust + Smithay: native Wayland protocol, surfaces, input, focus, outputs, frame scheduling and fallback.
 - TypeScript + Node.js LTS: canonical domain model, Context and Dev Container configuration semantics, container lifecycle orchestration, Workspace policy and persistence.
 - Docker Engine is the initial compatibility-oriented container runtime candidate, accessed behind an ORRERY-owned adapter; the canonical Context configuration remains Dev Container-based.
-- React + TypeScript: graphical Strategic Interface composition, interaction and accessibility.
+- Rust + Smithay: owns the desktop component model and native presentation policy for launchers, panels/dock, dashboards and status components.
+- React + TypeScript: renders and composes graphical component content, interaction and accessibility; it does not own desktop component lifecycle or placement.
 - OpenTUI: preferred framework for independent terminal applications, not the graphical desktop renderer.
 - Existing terminal emulator behind an ORRERY-owned host adapter; Ghostty/libghostty is the embedded-backend candidate, while Ghostty, Kitty and compatible terminals can host applications externally. ORRERY does not implement terminal emulation.
 - Three.js: candidate for the first spatial-renderer prototype, subject to host/workload validation.
@@ -66,6 +67,8 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - [System Specification](docs/architecture/SYSTEM_SPECIFICATION.md)
 - [Testing Strategy](docs/testing/TESTING_STRATEGY.md)
 - [Gesture-Driven Application Launcher](docs/architecture/GESTURE_DRIVEN_LAUNCHER.md)
+- [Desktop Component Model](docs/architecture/DESKTOP_COMPONENT_MODEL.md)
+- [ADR-0011: Compositor-Owned Desktop Component Model](docs/decisions/ADR-0011-compositor-owned-desktop-component-model.md)
 - [Terminal Hosting Architecture](docs/architecture/TERMINAL_HOSTING_ARCHITECTURE.md)
 - [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](docs/decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md)
 
