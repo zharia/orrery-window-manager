@@ -13,7 +13,7 @@ Use the [Wayland Protocol Reference](../../docs/architecture/WAYLAND_PROTOCOL_RE
 ## Sprint breakdown
 
 - **S001-01 — Toolchain:** Rust workspace, pinned toolchain and CI.
-- **S001-02 — DRM/KMS backend:** session/libseat acquisition, udev discovery, DRM device and connector lifecycle, GBM/EGL/GLES renderer bootstrap, calloop integration.
+- **S001-02 — DRM/KMS backend:** session/libseat acquisition, udev discovery, DRM device and connector lifecycle, GBM/EGL/GLES renderer bootstrap, calloop integration. An opt-in libseat + udev + DRM + GBM preflight command is now implemented in `rust/compositor/src/hardware_probe.rs`; it deliberately does not modeset. Compile validation and execution on the target TTY remain pending.
 - **S001-03 — Native Wayland clients:** compositor state, SHM, XDG Shell, seat, output, focus and popup lifecycle.
 - **S001-04 — Desktop shell and input:** layer shell, libinput event routing, clipboard, output lifecycle and policy.
 - **S001-05 — GPU buffers and presentation:** linux-dmabuf negotiation, frame scheduling and presentation feedback.
