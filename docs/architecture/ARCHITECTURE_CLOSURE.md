@@ -34,6 +34,7 @@ A container is not a VM and does not guarantee protection against kernel comprom
 - Context definitions persist across reboot; running containers/processes follow explicit session/restart policy.
 - `devcontainer.json` is the definitive base specification for each Context; ORRERY Contexts are supersets.
 - An Environment profile is a reusable reference to a standard Dev Container configuration source; it does not own Context identity, runtime or persistent-data policy.
+- Each Context selects one profile/source revision; the same profile may be referenced by multiple Contexts without sharing their runtime or persistent data.
 - Standard Dev Container fields retain their native semantics; no parallel base Environment schema.
 - ORRERY extensions are additive, namespaced and versioned.
 - Dev Container configuration plus ORRERY policy resolves to an immutable execution plan for each create/rebuild.
