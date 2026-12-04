@@ -1,3 +1,3 @@
 # Contracts
 
-Versioned domain and cross-process contracts. Define command/event/snapshot envelopes, identifiers, errors, protocol versions and shared schemas. Contract changes require compatibility tests on both Rust and TypeScript sides. Do not place database-specific query types here.
+The seed defines only a versioned outer envelope. It does not yet encode the complete ontology or database-specific types. Add payload schemas, stable error codes, compatibility fixtures and Rust/TypeScript contract tests in S002-01/S002-02.
