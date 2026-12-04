@@ -105,5 +105,5 @@ This document records architectural ownership and integration contracts. It does
 - [Presentation Engine](PRESENTATION_ENGINE.md)
 - [ADR-0008: Presentation, Input Routing and Rendering Lifecycle](../decisions/ADR-0008-presentation-input-and-rendering-clarifications.md)
 - [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md)
-- [ADR-0011: Compositor-Owned Desktop Component Model](../decisions/ADR-0011-compositor-owned-desktop-component-model.md)
+- [ADR-0011: Compositor-Owned Native Presentation and Desktop Integration](../decisions/ADR-0011-compositor-owned-desktop-component-model.md)
 - [ADR-0012: Integration-First Desktop Ecosystem](../decisions/ADR-0012-integration-first-desktop-ecosystem.md)
