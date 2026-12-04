@@ -17,7 +17,8 @@ Active Context changes future launch defaults only. Workspace placement is indep
 
 1. Rust/Smithay native Wayland compositor.
 2. TypeScript/Node.js runtime and canonical domain model.
-3. React/TypeScript strategic interface and presentation orchestration.
+3. Rust/Smithay compositor-owned desktop component model and native presentation.
+4. React/TypeScript graphical component rendering and interaction.
 4. Container runtime behind an ORRERY-owned adapter.
 5. Embedded persistence candidate owned exclusively by Node.
 6. Adopted terminal-emulator backend behind an ORRERY-owned terminal integration boundary.
@@ -58,9 +59,11 @@ An ApplicationInstance may own multiple windows, each independently assigned to 
 
 The Presentation Engine derives renderer-neutral scene snapshots from canonical runtime projections. Keep canonical domain model, renderer-neutral revisioned scene graph and backend render graph distinct.
 
-## Strategic Interface and terminal applications
+## Desktop components, Strategic Interface and terminal applications
 
-React/TypeScript owns the graphical Strategic Interface: application composition, controls, accessibility, transient interaction and orchestration. Three.js remains a candidate for the spatial-renderer prototype, not a production commitment. Renderer objects never become canonical identity.
+The ORRERY compositor, implemented with Rust/Smithay, owns the desktop component model and native presentation policy: component identity/roles, surface attachment, placement, geometry, visibility, stacking, output/Workspace scope, focus and input arbitration. Smithay is the compositor foundation; ORRERY defines these component semantics and policies on top of it. React/TypeScript renders and composes graphical component content, accessibility and transient interaction. React does not own component lifecycle, native surface management or desktop placement policy. See [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md) and [ADR-0011](../decisions/ADR-0011-compositor-owned-desktop-component-model.md).
+
+The semantic runtime remains authoritative for canonical domain state and domain operations. Components use explicit, versioned runtime contracts. Hyrx supports coordination where asynchronous events, decoupling or process boundaries justify it; it is not mandatory for local UI state or latency-sensitive compositor operations. Three.js remains a candidate for the spatial-renderer prototype, not a production commitment. Renderer objects never become canonical identity.
 
 OpenTUI is the preferred framework for ORRERY-authored terminal applications, not for the compositor or Strategic Interface renderer. ORRERY does not build a terminal emulator. It adopts an existing emulator behind a replaceable terminal-host integration boundary and presents embedded terminal sessions as native compositor-managed surfaces. The same applications remain usable in external terminals. See [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md) and [ADR-0010](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md).
 
@@ -90,4 +93,4 @@ Compositor ↔ Node uses a bounded, versioned Unix-domain-socket protocol behind
 
 ## Related documents
 
-[Context Execution Model](CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md), [Project Scope](PROJECT_SCOPE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [Context Integration Model](CONTEXT_INTEGRATION_MODEL.md), [Architecture Closure](ARCHITECTURE_CLOSURE.md), [System Specification](SYSTEM_SPECIFICATION.md), [ADR-0008: Presentation, Input Routing and Rendering Lifecycle](../decisions/ADR-0008-presentation-input-and-rendering-clarifications.md), [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md), [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md), [Presentation and Interaction Review Checklist](PRESENTATION_INTERACTION_REVIEW_CHECKLIST.md), [Testing Strategy](../testing/TESTING_STRATEGY.md).
+[Context Execution Model](CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md), [Project Scope](PROJECT_SCOPE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [Context Integration Model](CONTEXT_INTEGRATION_MODEL.md), [Architecture Closure](ARCHITECTURE_CLOSURE.md), [System Specification](SYSTEM_SPECIFICATION.md), [ADR-0008: Presentation, Input Routing and Rendering Lifecycle](../decisions/ADR-0008-presentation-input-and-rendering-clarifications.md), [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md), [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md), [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [ADR-0011: Compositor-Owned Desktop Component Model](../decisions/ADR-0011-compositor-owned-desktop-component-model.md), [Presentation and Interaction Review Checklist](PRESENTATION_INTERACTION_REVIEW_CHECKLIST.md), [Testing Strategy](../testing/TESTING_STRATEGY.md).
