@@ -147,7 +147,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 
 ## Consistency gate
 
-Before accepting a sprint, verify that implemented behaviour matches [ORRERY Design Principles](../../docs/architecture/DESIGN_PRINCIPLES.md). In particular, Context, Environment and Workspace must remain distinct; applications are autonomous; ORRERY does not impose universal application capability declarations or app-specific launch contracts; visual/gesture structures are not ontology; and messaging/presentation mechanisms do not become sources of canonical truth.
+Before accepting a sprint, verify that implemented behaviour matches [ORRERY Design Principles](../../docs/architecture/DESIGN_PRINCIPLES.md). In particular, Context, Environment-profile reference and Workspace must remain distinct; applications are autonomous; ORRERY does not impose universal application capability declarations or app-specific launch contracts; visual/gesture structures are not ontology; and messaging/presentation mechanisms do not become sources of canonical truth.
 
 ## Milestone integration review
 
