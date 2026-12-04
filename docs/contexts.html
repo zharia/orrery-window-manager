@@ -1,9 +1,10 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#050914"><meta name="description" content="How ORRERY uses the Dev Container specification as the definitive base configuration for persistent, isolated execution Contexts."><title>Contexts and Dev Containers · ORRERY</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/site.css"></head>
-<body><header class="wrap"><nav aria-label="Main navigation">
-<a class="wordmark" href="index.html" aria-label="ORRERY home">ORR<span>E</span>RY</a>
-<div class="navlinks"><a href="index.html">Overview</a><a href="model.html">The model</a><a href="contexts.html">Contexts</a><a href="architecture.html">Architecture</a><a href="interaction.html">Interaction</a><a href="https://github.com/zharia/orrery-window-manager">Repository ↗</a></div>
-</nav></header><main><section class="page-hero"><div class="wrap"><div class="eyebrow">The execution model</div><h1>A Context is more than a container.</h1><p class="intro">ORRERY treats the Dev Container specification as the base contract for an execution environment. It then adds the persistent identity, lifecycle, data policy and desktop integration responsibilities required by a desktop operating system.</p></div></section><div class="wrap page-body"><div class="prose">
+---
+title: "Contexts and Dev Containers"
+description: "How ORRERY uses the Dev Container specification as the definitive base configuration for persistent, isolated execution Contexts."
+
+---
+<main>
+<section class="page-hero"><div class="wrap"><div class="eyebrow">The execution model</div><h1>A Context is more than a container.</h1><p class="intro">ORRERY treats the Dev Container specification as the base contract for an execution environment. It then adds the persistent identity, lifecycle, data policy and desktop integration responsibilities required by a desktop operating system.</p></div></section><div class="wrap page-body"><div class="prose">
 <p class="lead">The design choice is intentionally conservative: reuse an established configuration ecosystem rather than inventing an ORRERY-specific substitute for it. The novelty lies in treating the configured environment as a persistent desktop-level execution domain.</p>
 <h2>Dev Container is the base specification</h2>
 <p>The standard <code>devcontainer.json</code> and its associated configuration files define the base development environment. Standard fields retain their native meanings. This includes image and build configuration, Features, mounts, users, environment variables, lifecycle commands, ports and related metadata.</p>
@@ -33,4 +34,5 @@
 <p>The concrete container runtime sits behind an ORRERY-owned adapter. Docker Engine is the initial compatibility-oriented candidate, not a mandatory dependency of the domain model. Any alternative must demonstrate the required Dev Container behaviour and satisfy ORRERY's isolation and lifecycle conformance tests.</p>
 <h2>Launch confirmation</h2>
 <p>ORRERY distinguishes an invocation request from a confirmed running application. A LaunchAttempt records the request and its observable outcome. An ApplicationInstance is created only after the system confirms that the process belongs to the selected Context's container. Delegated or unattributed activation must not be misrepresented as confirmed Context execution.</p>
-<div class="page-links"><a href="model.html">← The conceptual model</a><a href="architecture.html">Next: System architecture →</a><a href="interaction.html">Spatial interaction →</a></div></div></div></main><footer><div class="wrap foot"><span>ORRERY · An open-source Linux desktop project in development</span><a href="https://github.com/zharia/orrery-window-manager">Source, specifications &amp; progress on GitHub ↗</a></div></footer></body></html>
+<div class="page-links"><a href="model.html">← The conceptual model</a><a href="architecture.html">Next: System architecture →</a><a href="interaction.html">Spatial interaction →</a></div></div></div>
+</main>
