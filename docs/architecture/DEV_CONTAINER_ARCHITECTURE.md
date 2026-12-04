@@ -9,16 +9,18 @@ The Dev Container specification and its `devcontainer.json` are the **definitive
 
 The canonical relationship is:
 
-`ORRERY Context = Dev Container specification + ORRERY Context extensions`
+`ORRERY Context = Dev Container configuration + ORRERY Context metadata/policy + Context-owned runtime and persistent-data state`
 
-The Dev Container specification defines the base development environment and retains its native semantics. ORRERY adds persistent Context identity, desired/actual lifecycle state, Context ownership of the execution domain and persistent data, desktop presentation relationships, and ORRERY-specific host integration policy.
+A reusable **Environment profile** is a named reference to a standard Dev Container configuration source (normally a directory containing `devcontainer.json`, with its associated files). It is not a second configuration schema. Multiple Contexts MAY reference the same profile/source, while retaining separate Context identities, container instances, lifecycle and persistent-data policies. A Context may pin a source revision for reproducible creation/rebuild.
+
+The Dev Container specification defines the base development environment and retains its native semantics. ORRERY adds persistent Context identity, desired/actual lifecycle state, Context ownership of the execution domain and persistent data, Workspace/window relationships, and ORRERY-specific host integration policy. The Environment profile is only a reusable reference to the standard configuration source; it does not own Context lifecycle or data.
 
 ORRERY MUST NOT create a parallel native schema for concepts already defined by the Dev Container specification. It MUST preserve standard fields and their meanings, and MUST NOT translate them into a competing ORRERY ontology.
 
 ## 2. Configuration structure and extensions
 
 A Context definition consists of:
-1. A standard `devcontainer.json` that conforms to the Dev Container specification.
+1. A standard Dev Container configuration source, normally a directory containing a conforming `devcontainer.json` and its referenced build/configuration files.
 2. ORRERY-specific extension metadata, kept in a documented namespace and versioned independently.
 
 Where appropriate, ORRERY-specific declarative fields SHOULD use the Dev Container `customizations` extension mechanism (for example, `customizations.orrery`) rather than arbitrary unnamespaced top-level fields. Persistent identity and runtime observations may also be stored in ORRERY's Context registry; they are not to be confused with the base Dev Container configuration.
@@ -62,7 +64,7 @@ Container runtime selection remains behind an ORRERY-owned adapter. The runtime 
 
 ## 6. Identity, lifecycle and persistence
 
-Context identity is stable across container rebuild/recreate. Container IDs, process IDs, namespace handles and runtime state are transient observations.
+Context identity is stable across container rebuild/recreate. Environment profile identity/source revision may be shared by multiple Contexts; Context IDs, container IDs, process IDs, namespace handles and runtime state remain distinct/transient as appropriate.
 
 Separate:
 - image/build layers;
@@ -94,7 +96,7 @@ Implementation may be staged, but:
 
 ## 9. Non-negotiable invariants
 
-1. `devcontainer.json` is the definitive base specification for a Context.
+1. The Dev Container specification and `devcontainer.json` are the definitive base configuration for a Context, reached through its selected Environment profile/source.
 2. An ORRERY Context is a superset of a Dev Container.
 3. Standard Dev Container fields retain standard semantics.
 4. ORRERY does not maintain a parallel schema for base Dev Container concepts.
