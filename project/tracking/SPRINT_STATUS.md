@@ -1,6 +1,6 @@
 # Sprint Status
 
-Initial sprint definitions remain Planned until their acceptance evidence is reviewed. S001-01 has been started; the current toolchain/CI proposal is in PR review, and the generated integrity-verified lockfile remains outstanding.
+S001-01 remains In progress. The repository now defines a Linux Nix development shell and documents its use. The Nix flake lock, generated integrity-verified pnpm lockfile, clean-checkout validation and recorded acceptance evidence remain outstanding; do not mark the sprint Done until these are committed and reviewed.
 
 | Milestone | Sprint count | Status |
 |---|---:|---|
