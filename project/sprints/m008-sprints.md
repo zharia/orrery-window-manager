@@ -10,7 +10,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Graph/traversal and typed relationship contracts.
 - [ ] Provenance/confidence model.
 - [ ] Context schema, stable identity and persistent definition.
-- [ ] Context configuration is based on standard `devcontainer.json` plus namespaced ORRERY extensions; no parallel schema for standard fields.
+- [ ] Context configuration is based on standard `devcontainer.json` plus additive, namespaced ORRERY Context metadata/policy; no parallel schema for standard fields.
 - [ ] LaunchAttempt record and outcome contract.
 - [ ] Confirmed ApplicationInstance-to-Context association and immutable affinity.
 - [ ] Active Context as default launch target, independent of focus and Workspace.
@@ -87,7 +87,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 
 ### Acceptance
 - [ ] Standard Dev Container fields retain their specification-defined semantics.
-- [ ] Base configuration is not duplicated in an ORRERY-native Environment schema.
+- [ ] Base configuration is not duplicated in an ORRERY-native schema.
 - [ ] ORRERY extensions are versioned and namespaced.
 - [ ] Supported features and known deviations are documented in a conformance matrix.
 - [ ] Rebuild preserves explicitly persistent workspace/home/configuration data.
