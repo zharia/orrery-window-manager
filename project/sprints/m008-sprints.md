@@ -10,8 +10,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Graph/traversal and typed relationship contracts.
 - [ ] Provenance/confidence model.
 - [ ] Context schema, stable identity and persistent definition.
-- [ ] Environment profile/source reference is reusable and points to standard Dev Container configuration; no ORRERY-defined base configuration schema.
-- [ ] Context selects a reusable Environment profile/source containing standard `devcontainer.json` configuration; the profile may be shared, but Context identity/lifecycle/data policy remain distinct.
+- [ ] Context selects one reusable Environment profile/source containing standard `devcontainer.json` configuration; profiles may be shared, but Context identity/lifecycle/data policy remain distinct. No ORRERY-defined base configuration schema.
 - [ ] LaunchAttempt record and outcome contract.
 - [ ] Confirmed ApplicationInstance-to-Context association and immutable affinity.
 - [ ] Active Context as default launch target, independent of focus and Workspace.
