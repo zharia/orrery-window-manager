@@ -7,7 +7,8 @@
 A Context is a persistent owner of a containerised execution environment. The Dev Container specification and `devcontainer.json` define its definitive base configuration; an ORRERY Context is a superset, not a competing environment model.
 
 - **Context:** persistent identity, container lifecycle, isolated execution domain and persistent data owner.
-- **Dev Container configuration:** standard, versioned `devcontainer.json` base configuration; reusable across Contexts where appropriate, without sharing Context identity or lifecycle.
+- **Environment profile:** reusable reference to a standard Dev Container configuration source; no parallel ORRERY schema and no shared Context identity/lifecycle.
+- **Context configuration:** selected Environment profile/source plus Context-specific ORRERY metadata and policy.
 - **Workspace:** independent spatial presentation/navigation domain.
 - **LaunchAttempt:** invocation request and evidence-backed outcome.
 - **ApplicationInstance:** confirmed application process membership in exactly one Context.
