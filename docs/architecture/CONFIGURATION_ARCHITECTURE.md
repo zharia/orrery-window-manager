@@ -23,7 +23,7 @@ An Environment profile is a reusable reference to a standard Dev Container confi
 
 ORRERY MUST NOT duplicate those concepts in a parallel Environment profile schema. It uses the upstream Dev Container CLI/ecosystem wherever possible. A Context records the Environment profile/source and the revision or resolved source snapshot it has adopted, then combines it with Context-specific, namespaced and versioned metadata/policy for identity, desired lifecycle, data policy, isolation constraints and host integration. Profiles may be shared; Context identity, runtime and persistent-data policy are not shared by virtue of that reference. Publishing a profile revision does not automatically update referencing Contexts; a Context explicitly adopts the revision and rebuilds/restarts according to the change policy.
 
-ORRERY extensions SHOULD use the `customizations.orrery` namespace where appropriate. Context identity and runtime observations may be stored in the ORRERY registry rather than embedded in the base configuration. Extensions must not shadow standard fields.
+Source-scoped ORRERY extensions MAY use `customizations.orrery` where appropriate. Per-Context identity, lifecycle, persistent-data, isolation and host-integration policy MUST reside in the ORRERY Context registry, not in a potentially shared Environment profile. Extensions must not shadow standard fields.
 
 The implementation may stage feature support, but must document the supported Dev Container version and feature matrix. Unsupported or policy-denied required configuration is reported and rejected; it is never silently ignored or translated into different semantics.
 
