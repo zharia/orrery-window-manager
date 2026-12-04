@@ -88,7 +88,7 @@ The supported container implementation MUST provide, subject to host capability 
 - A defined process-init/supervisor and deterministic Context shutdown.
 - Explicit device and host-service exposure rather than unrestricted host inheritance.
 
-The exact runtime, image format, rootfs construction and privileged-helper strategy remain implementation decisions. Prefer rootless operation and least privilege. A container is a meaningful OS isolation boundary, not a virtual machine and not a guarantee against kernel vulnerabilities or every side channel. Threat modelling and native enforcement tests are mandatory before making security claims.
+Docker Engine is the initial compatibility-oriented runtime candidate behind the adapter. The exact runtime choice, image format, rootfs construction and privileged-helper strategy remain subject to conformance and technical validation. Prefer rootless operation and least privilege. A container is a meaningful OS isolation boundary, not a virtual machine and not a guarantee against kernel vulnerabilities or every side channel. Threat modelling and native enforcement tests are mandatory before making security claims.
 
 **No host-process fallback:** if the required container runtime or minimum isolation properties are unavailable, Context creation/start or application launch MUST fail with an explicit unsupported-host or policy-enforcement error. It MUST NOT silently launch applications directly on the host.
 
