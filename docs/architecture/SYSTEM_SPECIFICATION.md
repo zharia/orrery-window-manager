@@ -72,4 +72,4 @@ Select or create a reusable Environment profile/source containing standard `devc
 
 ## 12. Non-goals
 
-Virtual-machine equivalence; protection against kernel compromise; mandatory Docker Engine or OCI runtime domain dependency; general Resource ontology; application capabilities; Host Capability Broker; universal app-launch compatibility; per-app containers; automatic process migration; multi-Workspace window cloning.
+Virtual-machine equivalence; protection against kernel compromise; no mandatory Docker Engine/OCI runtime domain dependency (Docker Engine remains the initial candidate); general Resource ontology; application capabilities; Host Capability Broker; universal app-launch compatibility; per-app containers; automatic process migration; multi-Workspace window cloning.
