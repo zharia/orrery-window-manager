@@ -89,7 +89,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Define input-intent contract and adapters for pointer/keyboard; document touch/gamepad extension points
 - [ ] Implement deterministic Idle → Armed → Preview → Commit/Pending → Result/Cancel lifecycle in a testable module
 - [ ] Define stable command IDs, schemas, target references, applicability, compositor/runtime permission requirements, risk, idempotency and acknowledgement fields
-- [ ] Resolve selected entity/Context/Environment/Workspace/view and actual host-operation support snapshot for a command invocation
+- [ ] Resolve selected entity/Context/Environment-profile/Workspace/view and actual host-operation support snapshot for a command invocation
 - [ ] Prototype keyboard-accessible command palette
 - [ ] Prototype optional radial/marking menu with stable common sectors and visible labels
 - [ ] Specify overlay activation, focus capture/restoration, dismissal and multi-output handling
