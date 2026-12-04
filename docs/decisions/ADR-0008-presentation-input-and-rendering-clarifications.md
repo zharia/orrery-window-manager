@@ -8,7 +8,7 @@
 
 OpenTUI is a terminal UI framework with a native rendering core and TypeScript-facing APIs. Its terminal-specific renderer, buffers, Yoga layout and output model are not appropriate dependencies for ORRERY's native Wayland compositor and spatial presentation engine. Its useful lessons are architectural: persistent scene objects with explicit ownership, one geometry model for presentation and interaction, demand-driven frame scheduling, host-agnostic focus-aware key routing, deterministic cleanup and testable rendering seams.
 
-The existing ORRERY architecture already separates canonical information state, renderer-neutral presentation snapshots and backend render resources; it also defines the CIE, typed commands, preview/commit, revision checks and frame invalidation. The review found that some cross-cutting invariants were implicit, and that the CIE lacked a precise focus-aware routing contract.
+The existing ORRERY architecture already separates canonical information state, renderer-neutral presentation snapshots and backend render resources; it also defines the CIE, typed commands, preview/commit, revision checks and frame invalidation. The review found that some cross-cutting invariants were implicit, and that the CIE lacked a precise focus-aware routing contract. Desktop component ownership is clarified separately by [ADR-0011](ADR-0011-compositor-owned-desktop-component-model.md): the compositor owns native component presentation, while React renders component content.
 
 ## Decisions
 
