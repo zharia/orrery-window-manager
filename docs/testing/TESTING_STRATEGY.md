@@ -48,7 +48,7 @@ A supervisor, systemd scope or cgroup alone does not prove isolation. Do not wri
 
 ## Dev Container configuration and conformance
 
-Test Environment profile reference validation, source/revision pinning and reuse across multiple Contexts while verifying Context identity, lifecycle and persistent-data policy remain separate.
+Test Environment profile reference validation, source/revision pinning and reuse across multiple Contexts while verifying Context identity, lifecycle and persistent-data policy remain separate. Publishing a new profile revision must not mutate existing Context selections; explicit adoption creates a new immutable execution-plan revision.
 
 Test standard `devcontainer.json` parsing and semantics using the upstream Dev Container CLI/ecosystem wherever possible. Cover schema/version handling, image/build, workspace folder, mounts, user mapping, container/remote environment, Features, lifecycle hooks, ports, metadata and rebuild behaviour. Test ORRERY extensions separately for namespace/version validation and ensure they do not shadow standard fields.
 
