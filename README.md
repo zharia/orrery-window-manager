@@ -77,6 +77,9 @@ ORRERY is an integration and orchestration project, not an attempt to recreate a
 - [ADR-0011: Compositor-Owned Native Presentation and Desktop Integration](docs/decisions/ADR-0011-compositor-owned-desktop-component-model.md)
 - [ADR-0012: Integration-First Desktop Ecosystem](docs/decisions/ADR-0012-integration-first-desktop-ecosystem.md)
 - [Terminal Hosting Architecture](docs/architecture/TERMINAL_HOSTING_ARCHITECTURE.md)
+- [Messaging Architecture](docs/architecture/MESSAGING_ARCHITECTURE.md)
+- [ADR-0014: Hyrx Standard Application Messaging](docs/decisions/ADR-0014-hyrx-standard-application-messaging.md)
+- [ADR-0015: Hierarchical Context Messaging](docs/decisions/ADR-0015-hierarchical-context-messaging.md)
 - [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](docs/decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md)
 
 ### Branding assets
