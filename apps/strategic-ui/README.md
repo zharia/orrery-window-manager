@@ -14,7 +14,7 @@ The Strategic Interface is not intended to recreate conventional desktop utiliti
 
 ## Relationship to terminal applications
 
-The Strategic Interface is the graphical React/TypeScript client hosted within the compositor-owned desktop component model. It renders component content but does not own native component registration, lifecycle or placement. It does not render terminal cells or embed OpenTUI as a React component. ORRERY terminal applications are separate PTY-based processes, preferably authored with OpenTUI, and may be hosted by an external emulator or by the native ORRERY terminal-surface integration. The Strategic Interface may compose surrounding graphical controls and panel chrome around a terminal surface, but terminal emulation remains the responsibility of an adopted upstream emulator.
+The Strategic Interface is one optional React/TypeScript Wayland client for ORRERY-specific graphical functionality. It participates in the compositor's native presentation policy but does not own native surface lifecycle or placement. Adopted third-party desktop clients remain independent applications using their own toolkits. It does not render terminal cells or embed OpenTUI as a React component. ORRERY terminal applications are separate PTY-based processes, preferably authored with OpenTUI, and may be hosted by an external emulator or by the native ORRERY terminal-surface integration. The Strategic Interface may compose surrounding graphical controls and panel chrome around a terminal surface, but terminal emulation remains the responsibility of an adopted upstream emulator.
 
 See [Terminal Hosting Architecture](../../docs/architecture/TERMINAL_HOSTING_ARCHITECTURE.md).
 
