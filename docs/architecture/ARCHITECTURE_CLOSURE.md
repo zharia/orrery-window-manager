@@ -91,7 +91,7 @@ A change to a settled invariant requires an ADR, affected-document update, migra
 No proposal, agent instruction, sprint simplification or implementation shortcut may:
 - Replace Context containers with host process groups/cgroups alone.
 - Remove namespace/filesystem isolation without an approved ADR and explicit product decision.
-- Convert Environment into only a dotenv variable bag.
+- Do not reduce standard Dev Container configuration to a dotenv variable bag or replace its semantics with an ORRERY schema.
 - Expose host filesystem/session sockets/devices by default.
 - Silently run Context applications on the host when container preparation fails.
 
