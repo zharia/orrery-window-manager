@@ -2,7 +2,7 @@
 
 **Status:** Source-level dependency audit complete; compositor implementation and runtime protocol validation remain pending.  
 **Audited dependency:** `smithay = 0.4.4` (resolved by `rust/Cargo.lock`).  
-**Declared feature set:** `default-features = false, features = ["wayland_frontend"]` in `rust/compositor/Cargo.toml`.  
+**Selected feature set:** `wayland_frontend`, `backend_drm`, `backend_gbm`, `backend_udev`, `backend_session_libseat`, `backend_libinput`, `renderer_gl` in `rust/compositor/Cargo.toml` (default features remain disabled).  
 **Source authority:** Smithay tag [v0.4.4](https://github.com/Smithay/smithay/tree/v0.4.4), especially its [Cargo feature declarations](https://github.com/Smithay/smithay/blob/v0.4.4/Cargo.toml), [Wayland modules](https://github.com/Smithay/smithay/tree/v0.4.4/src/wayland), and [backend modules](https://github.com/Smithay/smithay/tree/v0.4.4/src/backend).
 
 This audit answers two separate questions:
@@ -15,12 +15,12 @@ A positive answer to the first is not evidence of the second. The Rust composito
 ## 1. Executive findings
 
 - The exact resolved version is **Smithay 0.4.4**, not an unspecified 0.4 release.
-- The current feature selection enables **only `wayland_frontend`**. This compiles the Wayland server/protocol integration layer; it does not enable a physical display backend, session management, libinput, DRM/KMS, GBM, EGL, a renderer, or XWayland.
+- The initial feature selection is now explicitly **DRM/KMS + GBM + EGL/GLES + udev + libseat + libinput + Wayland frontend**. Winit, X11, Vulkan, Pixman, XWayland and multi-GPU rendering remain excluded.
 - Smithay 0.4.4 has first-party helpers for the principal M001 protocols: compositor surfaces, SHM, XDG Shell, WLR Layer Shell, seats, data-device/clipboard, outputs including XDG Output, linux-dmabuf, presentation-time, viewporter, fractional scaling, XDG decoration, XDG activation and primary selection.
 - Smithay's API is deliberately compositional. ORRERY must own a compositor state type, store each helper state, implement required handler traits, invoke the matching `delegate_*` macros, and supply policy callbacks. Helpers are not a turnkey desktop shell.
 - Smithay's DRM/GBM/libinput/udev/session/EGL/renderer modules exist in this release but are **not enabled by the current manifest**.
 - No Smithay helper was identified in the 0.4.4 source tree for the WLR output-management protocol. It is not needed for compositor-driven output configuration; defer it until a concrete settings client requires it.
-- The source-level audit does not establish that ORRERY has a working compositor. That requires implementation, build validation under the chosen features, and real-client tests.
+- The source-level audit does not establish that ORRERY has a working compositor. The DRM/KMS feature selection is now committed, but the lockfile still needs regeneration with the expanded optional dependency graph, followed by a build and real-hardware validation.
 
 ## 2. Dependency and feature resolution
 
@@ -47,18 +47,18 @@ The Smithay version requirement `0.4` is a compatible-version range, not a pin. 
 
 `wayland_frontend` enables Smithay's Wayland server and protocol crates, including core/staging/unstable protocol definitions and the WLR and misc protocol families. It exposes the `smithay::wayland` helpers.
 
-The current manifest deliberately disables Smithay's default feature set. Consequently, none of these features is currently enabled:
+The manifest deliberately disables Smithay's default feature set. The selected native DRM/KMS feature set is enabled explicitly. The following features remain excluded:
 
 | Feature | What it unlocks | Current state |
 |---|---|---|
-| `backend_drm` | DRM/KMS device and output integration | Not enabled |
-| `backend_gbm` | GBM buffer allocation/import path | Not enabled |
-| `backend_egl` | EGL context support | Not enabled |
-| `backend_libinput` | libinput event backend | Not enabled |
-| `backend_udev` | udev device discovery | Not enabled |
-| `backend_session` | Session/seat resource management abstraction | Not enabled |
-| `backend_session_libseat` | libseat session integration | Not enabled |
-| `renderer_gl` | GLES2 renderer and EGL dependencies | Not enabled |
+| `backend_drm` | DRM/KMS device and output integration | **Selected** |
+| `backend_gbm` | GBM buffer allocation/import path | **Selected** |
+| `backend_egl` | EGL context support | **Enabled transitively by `renderer_gl`** |
+| `backend_libinput` | libinput event backend | **Selected** |
+| `backend_udev` | udev device discovery | **Selected** |
+| `backend_session` | Session/seat resource management abstraction | **Enabled transitively by `backend_session_libseat`** |
+| `backend_session_libseat` | libseat session integration | **Selected** |
+| `renderer_gl` | GLES2 renderer and EGL dependencies | **Selected** |
 | `renderer_glow` | Glow renderer integration | Not enabled |
 | `renderer_pixman` | Pixman software renderer | Not enabled |
 | `renderer_multi` | Multi-GPU renderer support | Not enabled |
@@ -73,7 +73,7 @@ The generic `backend::input`, `backend::allocator` and `backend::renderer` abstr
 
 Do not enable Smithay's entire default feature set merely to make the crate compile. It would introduce multiple backends and renderers that ORRERY has not selected.
 
-For the first native hardware target, choose a deliberate production set after the backend spike. A plausible DRM-seat target will need a reviewed combination of:
+The initial native hardware target is now selected by [ADR-0013](../decisions/ADR-0013-native-drm-kms-compositor-backend.md). The chosen feature set is:
 
 - `backend_drm`
 - `backend_gbm`
@@ -82,7 +82,7 @@ For the first native hardware target, choose a deliberate production set after t
 - `backend_udev`
 - `backend_session` and `backend_session_libseat`
 
-This is a candidate feature set, not an instruction to add it blindly. Confirm the actual session strategy, GPU/driver support, allocator/import path and renderer first. A software-renderer fallback may use `renderer_pixman`; it does not replace output/session/input integration. A nested `backend_winit` or `backend_x11` path is useful for development but is not the production DRM backend.
+This is the selected initial feature set. It is not yet hardware-validated. Confirm session acquisition, GPU/driver support, allocator/import path and renderer on the target machine. Pixman, Winit, X11, Vulkan, XWayland and multi-GPU support remain deferred. SHM client-buffer support is not equivalent to a Pixman software compositor.
 
 ## 3. Protocol and helper coverage matrix
 
@@ -163,9 +163,9 @@ The exact required traits differ by module. The API is not simply a list of glob
 
 ### 4.1 Hardware compositor minimum
 
-The current feature set is insufficient for a direct-to-hardware compositor. A Wayland frontend can accept clients and manage protocol objects, but without a selected output backend and renderer it cannot produce a desktop on a physical display.
+The selected feature set provides the dependency-level building blocks for a direct-to-hardware compositor. It does not yet configure a backend or render a frame: ORRERY still needs session acquisition, DRM device/output setup, GBM/EGL renderer creation, libinput dispatch and Wayland state wiring.
 
-The first implementation spike must select and demonstrate, as one coherent path:
+The first implementation spike must implement and demonstrate, as one coherent path:
 
 - Session acquisition and release.
 - DRM device discovery and KMS output configuration.
