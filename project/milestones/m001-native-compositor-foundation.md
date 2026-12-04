@@ -24,7 +24,8 @@ Use the [Wayland Protocol Reference](../../docs/architecture/WAYLAND_PROTOCOL_RE
 - [x] Select and enable the explicit DRM/KMS + GBM + EGL/GLES + udev + libseat + libinput feature set (ADR-0013).
 - [ ] Regenerate and commit `rust/Cargo.lock` with the selected optional dependency graph; verify `cargo check --locked`.
 - [ ] Reproducible build with exact Smithay version and enabled backend/features recorded.
-- [ ] libseat session acquisition, DRM device discovery and one physical output validated on target hardware (first target: NVIDIA GTX 1650/TU116 with active `nvidia` driver).
+- [x] Initial graphics-stack preflight on target hardware: NVIDIA GTX 1650/TU116, driver 615.71.09, open kernel-module flavour, DRM KMS enabled, NVIDIA GBM EGL 1.5 and GLES 3.2 confirmed.
+- [ ] libseat session acquisition, DRM device discovery and one physical output validated on target hardware (first target: NVIDIA GTX 1650/TU116; DRM card1 / renderD128).
 - [ ] GBM buffer allocation, EGL/GLES renderer initialisation and first DRM/KMS presentation validated.
 - [ ] Core Wayland globals, SHM buffer path, XDG Shell toplevels and popups validated.
 - [ ] Keyboard/pointer focus and basic clipboard behaviour validated.
