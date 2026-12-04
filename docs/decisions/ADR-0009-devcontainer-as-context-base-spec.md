@@ -21,6 +21,7 @@ The earlier architecture treated Dev Container concepts as foundational input bu
 8. Runtime and host policy may reject unsupported or unsafe requests, but MUST report them clearly and MUST NOT silently alter standard field semantics or weaken isolation.
 9. Implementation may be staged against a documented compatibility matrix; staged delivery does not change the normative base specification.
 10. Docker Engine is the initial compatibility-oriented runtime candidate, behind an ORRERY-owned adapter. Runtime choice does not alter the canonical Context model.
+11. A reusable Environment profile is a named reference to a standard Dev Container configuration source (normally a directory containing `devcontainer.json` and its referenced files). It is not a parallel schema. Multiple Contexts may reference the same profile/source while retaining distinct Context identity, container lifecycle and persistent-data policy.
 
 ## Consequences
 
