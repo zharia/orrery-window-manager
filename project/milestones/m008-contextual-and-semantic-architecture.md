@@ -43,6 +43,7 @@
 - [ ] Missing required runtime/isolation capabilities fail closed; no host-process fallback.
 - [ ] Context container lifecycle is deterministic and reconciled.
 - [ ] Container recreation preserves Context identity and explicitly persistent data.
+- [ ] Environment profiles reference standard Dev Container configuration sources and may be reused across Contexts without sharing Context identity/lifecycle.
 - [ ] Standard Dev Container configuration is resolved using the upstream CLI/ecosystem wherever possible.
 - [ ] ORRERY Context metadata/policy is additive, namespaced and versioned; standard fields are not shadowed.
 - [ ] Unsupported or policy-denied required settings are reported and rejected; staged support is documented in a conformance matrix.
