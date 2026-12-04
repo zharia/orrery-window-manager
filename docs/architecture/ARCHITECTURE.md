@@ -33,7 +33,7 @@ The compositor receives resolved native commands and reports native facts. It do
 
 ### Wayland protocol baseline
 
-The protocol inventory and recommended M001 implementation order are maintained in the [Wayland Protocol Reference](WAYLAND_PROTOCOL_REFERENCE.md). The baseline covers core surfaces/buffers, XDG Shell, WLR Layer Shell, seats/input, outputs, linux-dmabuf and presentation feedback, with optional extensions staged by actual client requirements. The repository currently declares Smithay 0.4; validate exact support against the resolved crate version and enabled backend features rather than relying on current `latest` documentation. Protocol support is not equivalent to implemented ORRERY compositor policy.
+The protocol inventory and recommended M001 implementation order are maintained in the [Wayland Protocol Reference](WAYLAND_PROTOCOL_REFERENCE.md); exact Smithay 0.4.4 helper coverage and enabled-feature gaps are recorded in the [Smithay API and Feature Audit](SMITHAY_0_4_API_FEATURE_AUDIT.md). The baseline covers core surfaces/buffers, XDG Shell, WLR Layer Shell, seats/input, outputs, linux-dmabuf and presentation feedback, with optional extensions staged by actual client requirements. The repository currently declares Smithay 0.4; validate exact support against the resolved crate version and enabled backend features rather than relying on current `latest` documentation. Protocol support is not equivalent to implemented ORRERY compositor policy.
 
 ## Node runtime
 
