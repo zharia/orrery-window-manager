@@ -8,4 +8,10 @@ M006 must compare direct Three.js integration with React Three Fiber, validate W
 
 Not every view is 3D. React/SVG/canvas or other specialised renderers may be more suitable for timelines, tables, dense comparisons and accessible data views. The renderer-neutral Presentation Engine contract must not depend on Three.js or React Three Fiber.
 
+## Relationship to terminal applications
+
+The Strategic Interface is the graphical React/TypeScript client. It does not render terminal cells or embed OpenTUI as a React component. ORRERY terminal applications are separate PTY-based processes, preferably authored with OpenTUI, and may be hosted by an external emulator or by the native ORRERY terminal-surface integration. The Strategic Interface may compose surrounding graphical controls and panel chrome around a terminal surface, but terminal emulation remains the responsibility of an adopted upstream emulator.
+
+See [Terminal Hosting Architecture](../../docs/architecture/TERMINAL_HOSTING_ARCHITECTURE.md).
+
 **Bootstrap status:** The executable UI shell is intentionally deferred to M006. This directory currently contains only its workspace placeholder.
