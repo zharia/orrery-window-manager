@@ -18,7 +18,7 @@ A positive answer to the first is not evidence of the second. The Rust composito
 - The initial feature selection is now explicitly **DRM/KMS + GBM + EGL/GLES + udev + libseat + libinput + Wayland frontend**. Winit, X11, Vulkan, Pixman, XWayland and multi-GPU rendering remain excluded.
 - Smithay 0.4.4 has first-party helpers for the principal M001 protocols: compositor surfaces, SHM, XDG Shell, WLR Layer Shell, seats, data-device/clipboard, outputs including XDG Output, linux-dmabuf, presentation-time, viewporter, fractional scaling, XDG decoration, XDG activation and primary selection.
 - Smithay's API is deliberately compositional. ORRERY must own a compositor state type, store each helper state, implement required handler traits, invoke the matching `delegate_*` macros, and supply policy callbacks. Helpers are not a turnkey desktop shell.
-- Smithay's DRM/GBM/libinput/udev/session/EGL/renderer modules exist in this release but are **not enabled by the current manifest**.
+- Smithay's DRM/GBM/libinput/udev/session/EGL/GLES modules are now selected explicitly in the compositor manifest; runtime initialisation remains unimplemented.
 - No Smithay helper was identified in the 0.4.4 source tree for the WLR output-management protocol. It is not needed for compositor-driven output configuration; defer it until a concrete settings client requires it.
 - The source-level audit does not establish that ORRERY has a working compositor. The DRM/KMS feature selection is now committed, but the lockfile still needs regeneration with the expanded optional dependency graph, followed by a build and real-hardware validation.
 
@@ -30,7 +30,7 @@ The repository contains:
 
 ```toml
 # rust/compositor/Cargo.toml
-smithay = { version = "0.4", default-features = false, features = ["wayland_frontend"] }
+smithay = { version = "0.4", default-features = false, features = ["wayland_frontend", "backend_drm", "backend_gbm", "backend_udev", "backend_session_libseat", "backend_libinput", "renderer_gl"] }
 ```
 
 The Rust lockfile resolves this to:
@@ -47,7 +47,7 @@ The Smithay version requirement `0.4` is a compatible-version range, not a pin. 
 
 `wayland_frontend` enables Smithay's Wayland server and protocol crates, including core/staging/unstable protocol definitions and the WLR and misc protocol families. It exposes the `smithay::wayland` helpers.
 
-The manifest deliberately disables Smithay's default feature set. The selected native DRM/KMS feature set is enabled explicitly. The following features remain excluded:
+The manifest deliberately disables Smithay's default feature set. The selected native DRM/KMS feature set is enabled explicitly. The following table distinguishes selected features from excluded features:
 
 | Feature | What it unlocks | Current state |
 |---|---|---|
@@ -67,7 +67,7 @@ The manifest deliberately disables Smithay's default feature set. The selected n
 | `backend_x11` | Nested X11 development backend | Not enabled |
 | `xwayland` | XWayland integration helpers | Not enabled |
 
-The generic `backend::input`, `backend::allocator` and `backend::renderer` abstractions are present, but concrete backend modules and implementations are feature-gated. A generic trait being compiled is not equivalent to a usable hardware path.
+The generic `backend::input`, `backend::allocator` and `backend::renderer` abstractions are present. Selected concrete modules are now compiled, but a generic trait or enabled feature is not equivalent to a configured and operational hardware path.
 
 ### 2.3 Feature strategy
 
@@ -77,10 +77,10 @@ The initial native hardware target is now selected by [ADR-0013](../decisions/AD
 
 - `backend_drm`
 - `backend_gbm`
-- `backend_egl` and `renderer_gl` **if** EGL/GLES is the selected rendering path
+- `renderer_gl` (enables `backend_egl`)
 - `backend_libinput`
 - `backend_udev`
-- `backend_session` and `backend_session_libseat`
+- `backend_session_libseat` (enables `backend_session`)
 
 This is the selected initial feature set. It is not yet hardware-validated. Confirm session acquisition, GPU/driver support, allocator/import path and renderer on the target machine. Pixman, Winit, X11, Vulkan, XWayland and multi-GPU support remain deferred. SHM client-buffer support is not equivalent to a Pixman software compositor.
 
