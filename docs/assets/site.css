@@ -209,3 +209,9 @@
 .page-links a { color:#a9d2ff; font-size:.9rem; }
 .page-links a:hover { color:white; }
 @media(max-width:700px) { .page-grid,.diagram-flow { grid-template-columns:1fr; } .page-hero { padding:76px 0 52px; } .page-body { padding:52px 0 78px; } .page-hero h1 { font-size:clamp(2.8rem,13vw,4.5rem); } .diagram { padding:18px; } }
+
+@media(max-width:520px) {
+  nav { height:auto; min-height:70px; padding:12px 0; gap:12px; }
+  .navlinks { max-width:76%; flex-wrap:wrap; justify-content:flex-end; gap:6px 11px; }
+  .navlinks a { white-space:nowrap; }
+}
