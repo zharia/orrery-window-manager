@@ -9,7 +9,7 @@
 | M005 | Transformation Engine | Typed composable transformations | Planned |
 | M006 | Strategic Interface | Navigable strategic portal with revisioned scene snapshots, LOD, visibility and evaluated spatial-renderer prototype | Planned |
 | M007 | Geometric Engine | Euclidean/hyperbolic/conformal foundations where justified | Planned |
-| M008 | Contextual and Semantic Architecture | Semantic graph, Context-owned container execution, Dev Container-informed Environment configuration and Workspace independence | Planned |
+| M008 | Contextual and Semantic Architecture | Semantic graph, Context-owned container execution, standard Dev Container configuration with additive ORRERY Context policy, and Workspace independence | Planned |
 | M009 | Multidimensional Representation | Perspective transitions/interpolation | Planned |
 | M010 | Temporal Information | Historical/current/projected views | Planned |
 | M011 | Persistence and Recovery | Durable state and deterministic recovery, including Context data/container reconciliation | Planned |
