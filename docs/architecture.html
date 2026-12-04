@@ -1,9 +1,10 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#050914"><meta name="description" content="The architectural responsibilities and boundaries between ORRERY's native Wayland compositor, domain runtime, strategic interface and container runtime."><title>System architecture · ORRERY</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/site.css"></head>
-<body><header class="wrap"><nav aria-label="Main navigation">
-<a class="wordmark" href="index.html" aria-label="ORRERY home">ORR<span>E</span>RY</a>
-<div class="navlinks"><a href="index.html">Overview</a><a href="model.html">The model</a><a href="contexts.html">Contexts</a><a href="architecture.html">Architecture</a><a href="interaction.html">Interaction</a><a href="https://github.com/zharia/orrery-window-manager">Repository ↗</a></div>
-</nav></header><main><section class="page-hero"><div class="wrap"><div class="eyebrow">The system architecture</div><h1>A desktop assembled from distinct authorities.</h1><p class="intro">ORRERY is not a web application placed on top of a conventional window manager. It is a native Wayland system whose compositor, domain runtime, presentation interface and container runtime have separate responsibilities and explicit coordination contracts.</p></div></section><div class="wrap page-body"><div class="prose">
+---
+title: "System architecture"
+description: "The architectural responsibilities and boundaries between ORRERY's native Wayland compositor, domain runtime, strategic interface and container runtime."
+
+---
+<main>
+<section class="page-hero"><div class="wrap"><div class="eyebrow">The system architecture</div><h1>A desktop assembled from distinct authorities.</h1><p class="intro">ORRERY is not a web application placed on top of a conventional window manager. It is a native Wayland system whose compositor, domain runtime, presentation interface and container runtime have separate responsibilities and explicit coordination contracts.</p></div></section><div class="wrap page-body"><div class="prose">
 <p class="lead">The architecture separates latency-sensitive native display responsibilities from durable domain semantics and container orchestration. Each layer owns a bounded part of the system; none should become an accidental authority over the others.</p>
 <div class="diagram"><div class="diagram-flow">
 <div class="diagram-node"><strong>Rust · Smithay</strong><span>Wayland protocol, surfaces, focus, outputs, input, DRM/KMS and frame scheduling.</span></div>
@@ -34,4 +35,5 @@
 <p>Layout, clipping, visibility, paint order, hit-testing and accessibility bounds should consume one authoritative, revisioned geometry result. The renderer may transform that result into backend coordinates, but must not independently invent a competing semantic layout or hit-test shape.</p>
 <h2>Implementation status and design intent</h2>
 <p>These are architectural responsibilities and contracts, not a claim that every subsystem is already implemented. The repository's system specification, architecture documents and decision records are the normative sources for implementation. The public site explains the intent; it does not supersede those documents.</p>
-<div class="page-links"><a href="contexts.html">← Contexts and Dev Containers</a><a href="interaction.html">Next: Spatial interaction →</a><a href="model.html">The conceptual model</a></div></div></div></main><footer><div class="wrap foot"><span>ORRERY · An open-source Linux desktop project in development</span><a href="https://github.com/zharia/orrery-window-manager">Source, specifications &amp; progress on GitHub ↗</a></div></footer></body></html>
+<div class="page-links"><a href="contexts.html">← Contexts and Dev Containers</a><a href="interaction.html">Next: Spatial interaction →</a><a href="model.html">The conceptual model</a></div></div></div>
+</main>
