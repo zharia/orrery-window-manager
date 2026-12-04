@@ -2,6 +2,7 @@
 title: "Contexts and Dev Containers"
 description: "How ORRERY uses the Dev Container specification as the definitive base configuration for persistent, isolated execution Contexts."
 
+permalink: /contexts.html
 ---
 <main>
 <section class="page-hero"><div class="wrap"><div class="eyebrow">The execution model</div><h1>A Context is more than a container.</h1><p class="intro">ORRERY treats the Dev Container specification as the base contract for an execution environment. It then adds the persistent identity, lifecycle, data policy and desktop integration responsibilities required by a desktop operating system.</p></div></section><div class="wrap page-body"><div class="prose">
@@ -36,4 +37,3 @@ description: "How ORRERY uses the Dev Container specification as the definitive 
 <p>ORRERY distinguishes an invocation request from a confirmed running application. A LaunchAttempt records the request and its observable outcome. An ApplicationInstance is created only after the system confirms that the process belongs to the selected Context's container. Delegated or unattributed activation must not be misrepresented as confirmed Context execution.</p>
 <div class="page-links"><a href="model.html">← The conceptual model</a><a href="architecture.html">Next: System architecture →</a><a href="interaction.html">Spatial interaction →</a></div></div></div>
 </main>
-permalink: /contexts.html
