@@ -1,0 +1,16 @@
+node_modules/
+.pnpm-store/
+dist/
+coverage/
+*.tsbuildinfo
+target/
+.env
+.env.*
+!.env.example
+*.log
+*.sqlite
+*.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
