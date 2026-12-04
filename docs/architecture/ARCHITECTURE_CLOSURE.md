@@ -71,7 +71,7 @@ Only `confirmed` creates a Context-bound ApplicationInstance. Delegated, timed-o
 ## First end-to-end journey
 
 1. Create/select a persistent Context.
-2. Associate its `devcontainer.json` and ORRERY extension metadata; resolve and validate the combined execution plan.
+2. Associate its selected Environment profile/source and ORRERY metadata/policy; resolve and validate the combined execution plan.
 3. Prepare and start the Context container with required isolation.
 4. Activate Context as default launch target.
 5. Launch an application inside the container.
