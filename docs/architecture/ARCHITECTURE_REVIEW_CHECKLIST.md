@@ -12,7 +12,8 @@ Use this checklist whenever a change touches Context configuration, application 
 - [ ] Different Contexts have distinct container execution domains by default.
 - [ ] A supervisor, systemd unit/scope or cgroup alone is not a container boundary.
 - [ ] Required isolation failure is fail-closed; there is no direct-host-process fallback.
-- [ ] Standard `devcontainer.json` is the definitive base configuration; no parallel ORRERY schema duplicates standard Dev Container fields.
+- [ ] The selected Environment profile is only a reusable reference to standard Dev Container configuration, not a parallel schema.
+- [ ] Standard `devcontainer.json` fields retain their native semantics.
 - [ ] ORRERY Context metadata/policy is additive, namespaced and versioned; it does not redefine standard fields.
 - [ ] Container recreation preserves Context identity and explicitly persistent data.
 - [ ] Host filesystem, session sockets, D-Bus and devices are not exposed unrestricted by default.
