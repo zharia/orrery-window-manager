@@ -62,14 +62,20 @@ Every managed native top-level window has one Workspace assignment. Moving it ex
 
 Every invocation request creates a LaunchAttempt with outcomes: requested, handed_off, confirmed, delegated_unattributed, failed, timed_out or unknown. Only confirmed creates an ApplicationInstance. Confirmation requires process membership inside the selected Context container. App-specific single-instance and D-Bus activation semantics are not generalised.
 
-## 10. Protocol and recovery
+## 10. Terminal application and hosting contract
+
+ORRERY MUST adopt an existing terminal emulator and MUST NOT implement its own terminal protocol parser, terminal screen-state engine, glyph renderer or terminal graphics implementation. OpenTUI is the preferred framework for ORRERY-authored terminal applications; it is not the compositor or Strategic Interface renderer. Terminal applications use ordinary PTY and terminal I/O and remain usable in external terminal emulators.
+
+ORRERY SHOULD provide a native terminal surface for embedding terminal sessions in Workspaces, desktop panels and configuration interfaces. The terminal emulator owns terminal emulation and rendering; the compositor/presentation system owns native surface placement and focus; Context owns process execution and lifecycle; the application owns its functionality. Terminal integration is replaceable and must not leak emulator-specific types into domain contracts. Ghostty/libghostty is an embedded-backend candidate pending feasibility validation; Kitty is an external-host compatibility target. Initial sessions have one interactive presentation attachment and one effective PTY geometry. See [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md) and [ADR-0010](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md).
+
+## 11. Protocol and recovery
 
 Compositor/runtime protocol is versioned, bounded and asynchronous outside latency-critical compositor paths. Runtime state is authoritative; compositor native facts are reconciled after restart. Container handles and process IDs are transient and must be reconciled against durable Context definitions. UI reconnect obtains a revisioned snapshot.
 
-## 11. Acceptance journey
+## 12. Acceptance journey
 
 Select or create a reusable Environment profile/source containing standard `devcontainer.json`; create a Context that references it and adds ORRERY Context metadata/policy; resolve the execution plan; build/start its isolated container; launch an application inside it; confirm process membership; assign its window to one Workspace; switch Workspaces without affecting execution; then launch into a second Context and verify distinct container identities, process/filesystem isolation, explicit host integration and fail-closed behaviour.
 
-## 12. Non-goals
+## 13. Non-goals
 
 Virtual-machine equivalence; protection against kernel compromise; no mandatory Docker Engine/OCI runtime domain dependency (Docker Engine remains the initial candidate); general Resource ontology; application capabilities; Host Capability Broker; universal app-launch compatibility; per-app containers; automatic process migration; multi-Workspace window cloning.
