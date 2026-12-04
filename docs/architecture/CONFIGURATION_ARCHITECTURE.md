@@ -32,7 +32,7 @@ Distinguish disposable container filesystem state from explicitly persistent Con
 
 ## Secrets
 
-Secrets are not ordinary plaintext Environment values. A provider integration must define resolution, injection, lifetime, redaction, rotation and failure behaviour. Prefer file descriptors or narrowly scoped secret files over broad environment exposure where practical. Never persist resolved secret values in ordinary configuration snapshots or logs.
+Secrets are not ordinary plaintext configuration values. A provider integration must define resolution, injection, lifetime, redaction, rotation and failure behaviour. Prefer file descriptors or narrowly scoped secret files over broad environment exposure where practical. Never persist resolved secret values in ordinary configuration snapshots or logs.
 
 ## Validation and activation
 
@@ -47,8 +47,8 @@ Secrets are not ordinary plaintext Environment values. A provider integration mu
 
 ## Change semantics
 
-Editing an Environment creates a new revision. New container creation/rebuild uses the new resolved specification. Existing running containers are not silently mutated. Applying changes requires an explicit restart, rebuild or supported live reconfiguration operation with clear impact and rollback semantics.
+Editing a Context's Dev Container configuration or ORRERY-specific policy creates a new configuration revision. New container creation/rebuild uses the new resolved execution plan. Existing running containers are not silently mutated. Applying changes requires an explicit restart, rebuild or supported live reconfiguration operation with clear impact and rollback semantics.
 
 ## Non-goals
 
-A general Resource/provider/reconciliation ontology; application capability grants; implicit host-home mounts; implicit host session socket sharing; Environment inheritance/composition in the initial schema; plaintext secret storage; automatic destructive rebuilds.
+A general Resource/provider/reconciliation ontology; application capability grants; implicit host-home mounts; implicit host session socket sharing; Dev Container configuration inheritance/composition beyond the upstream specification's own mechanisms; plaintext secret storage; automatic destructive rebuilds.
