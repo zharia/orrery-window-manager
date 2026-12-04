@@ -73,7 +73,7 @@ The generic `backend::input`, `backend::allocator` and `backend::renderer` abstr
 
 Do not enable Smithay's entire default feature set merely to make the crate compile. It would introduce multiple backends and renderers that ORRERY has not selected.
 
-The initial native hardware target is now selected by [ADR-0013](../decisions/ADR-0013-native-drm-kms-compositor-backend.md). The chosen feature set is:
+The initial native hardware target is now selected by [ADR-0013](../decisions/ADR-0013-native-drm-kms-compositor-backend.md). The first validation machine is an MSI-subsystem NVIDIA GeForce GTX 1650 (TU116/Turing), using the `nvidia` kernel driver. NVIDIA documents a GBM backend for Wayland compositors when DRM KMS and compatible GBM/EGL components are available; this is a testable target, not a guarantee of compatibility for the machine's as-yet-unrecorded driver version. The chosen feature set is:
 
 - `backend_drm`
 - `backend_gbm`
