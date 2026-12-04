@@ -3,7 +3,7 @@
 **Audience:** maintainers, development agents, reviewers and contributors  
 **Status:** Normative governance checklist
 
-Use this checklist whenever a change touches Context, Environment, application launch, process supervision, host integration, container lifecycle, filesystem access or security policy.
+Use this checklist whenever a change touches Context configuration, application launch, process supervision, host integration, container lifecycle, filesystem access or security policy.
 
 ## Non-negotiable product invariants
 
@@ -12,7 +12,9 @@ Use this checklist whenever a change touches Context, Environment, application l
 - [ ] Different Contexts have distinct container execution domains by default.
 - [ ] A supervisor, systemd unit/scope or cgroup alone is not a container boundary.
 - [ ] Required isolation failure is fail-closed; there is no direct-host-process fallback.
-- [ ] Environment is declarative configuration for constructing/configuring a Context, not merely a dotenv file.
+- [ ] The selected Environment profile is only a reusable reference to standard Dev Container configuration, not a parallel schema.
+- [ ] Standard `devcontainer.json` fields retain their native semantics.
+- [ ] ORRERY Context metadata/policy is additive, namespaced and versioned; it does not redefine standard fields.
 - [ ] Container recreation preserves Context identity and explicitly persistent data.
 - [ ] Host filesystem, session sockets, D-Bus and devices are not exposed unrestricted by default.
 - [ ] ApplicationInstance requires evidence of process membership inside the selected Context container.

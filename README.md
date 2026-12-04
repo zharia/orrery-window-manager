@@ -25,6 +25,7 @@ The Dev Container specification and `devcontainer.json` are the definitive base 
 |---|---|---|
 | Workspace | Spatial presentation and navigation domain | Window placement, layout and presentation state |
 | Context | Persistent owner of a containerised execution environment | Container lifecycle, isolation policy, process population and persistent data |
+| Environment profile | Reusable reference to standard Dev Container configuration | Configuration source/revision; may be shared without sharing Context identity or lifecycle |
 | Dev Container configuration | Standard base specification for Context | Standard `devcontainer.json` semantics |
 | ORRERY Context extensions | Additive Context-specific configuration | Persistent identity, lifecycle/data policy, isolation and host integration |
 | LaunchAttempt | Record of an invocation request | Selected target, Context configuration revision and observable outcome |
@@ -34,12 +35,12 @@ Every managed native top-level window belongs to exactly one Workspace at a time
 
 An ApplicationInstance is created only when process membership inside the selected Context container is confirmed. A delegated single-instance or D-Bus activation whose process cannot be attributed remains an unattributed LaunchAttempt.
 
-The standard Dev Container configuration plus ORRERY extensions resolves into an immutable, versioned execution plan for each container creation/rebuild. Persistent Context data is distinguished from disposable container state. Secrets are handled separately from ordinary configuration.
+An Environment profile is a reusable reference to standard Dev Container configuration and may be shared. Each Context records the source revision/snapshot it has adopted; profile updates require explicit adoption and do not silently mutate running or configured Contexts. The selected source plus per-Context ORRERY policy resolves into an immutable execution plan for each container creation/rebuild. Persistent Context data is distinguished from disposable container state. Secrets are handled separately from ordinary configuration.
 
 ### Technical overview
 
 - Rust + Smithay: native Wayland protocol, surfaces, input, focus, outputs, frame scheduling and fallback.
-- TypeScript + Node.js LTS: canonical domain model, Context/Environment semantics, container lifecycle orchestration, Workspace policy and persistence.
+- TypeScript + Node.js LTS: canonical domain model, Context and Dev Container configuration semantics, container lifecycle orchestration, Workspace policy and persistence.
 - Docker Engine is the initial compatibility-oriented container runtime candidate, accessed behind an ORRERY-owned adapter; the canonical Context configuration remains Dev Container-based.
 - React + TypeScript: strategic UI composition, interaction and accessibility.
 - Three.js: candidate for the first spatial-renderer prototype, subject to host/workload validation.

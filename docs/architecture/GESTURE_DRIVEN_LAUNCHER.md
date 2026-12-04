@@ -6,7 +6,7 @@
 
 ## 1. Purpose
 
-ORRERY's launcher is a gesture-driven command and application-invocation environment. It supports invoking autonomous application providers, launching instances into a selected Context, selecting the active Context for subsequent launches, applying an Environment profile, navigating Workspaces, and requesting authorised arrangement or system operations.
+ORRERY's launcher is a gesture-driven command and application-invocation environment. It supports invoking autonomous application providers, launching instances into a selected Context, selecting the active Context for subsequent launches, selecting/applying an Environment profile to a Context, navigating Workspaces, and requesting authorised arrangement or system operations.
 
 It is not a conventional icon grid and not merely a radial menu attached to the desktop. The launcher provides a compact, learnable motor interface to the computational environment.
 
@@ -64,7 +64,7 @@ A mapping change is a user-visible configuration change. Provide migration or co
 Use a hybrid spatial model:
 
 - **Gesture surface:** transient screen-space overlay, usually anchored at gesture origin.
-- **Invocation scope:** aware of selected entity, focused native surface, applicable Context, active Environment, current Workspace, analytical view and output.
+- **Invocation scope:** aware of selected entity, focused native surface, applicable Context, active Environment profile, current Workspace, analytical view and output.
 - **Persistent spatial representations:** applications, projects and workspaces may have representations elsewhere in ORRERY, but these are not required for quick invocation.
 
 Support cursor-anchored and context-anchored surfaces where they improve the task. Environment-anchored launcher stations may be explored later.

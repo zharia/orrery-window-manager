@@ -10,7 +10,9 @@ Deliver a Linux desktop combining Context-based containerised development-enviro
 
 **Context:** persistent identity and lifecycle owner of a containerised execution environment. Applications launched into the Context execute inside its container. Separate Contexts have distinct container execution domains by default. Context definitions and explicitly persistent data survive container recreation; process state follows explicit lifecycle policy.
 
-**Dev Container configuration:** standard `devcontainer.json` and the Dev Container specification define the definitive base configuration for a Context. An ORRERY Context is a superset, adding namespaced, versioned extensions for persistent identity, lifecycle/data policy, isolation enforcement and mediated desktop integration. Standard fields retain their native semantics; ORRERY does not duplicate them in a parallel Environment schema.
+**Environment profile:** reusable reference to a standard Dev Container configuration source, normally a directory containing `devcontainer.json` and referenced files. It is not a separate ORRERY schema and may be shared by Contexts. Each Context records the source revision/snapshot it has adopted; profile updates do not silently update existing Contexts.
+
+**Context configuration:** selected Environment profile/source plus additive, namespaced ORRERY metadata/policy for persistent identity, lifecycle/data policy, isolation enforcement and mediated desktop integration. Standard Dev Container fields retain native semantics.
 
 **Workspace:** spatial presentation/navigation domain. Each native top-level window has exactly one Workspace assignment. Workspace operations do not affect container or process lifecycle.
 
@@ -20,7 +22,7 @@ Deliver a Linux desktop combining Context-based containerised development-enviro
 
 ## 3. Core requirements
 
-- Runtime is canonical owner of Context, Environment, LaunchAttempt and ApplicationInstance domain state.
+- Runtime is canonical owner of Context, LaunchAttempt and ApplicationInstance domain state; standard Dev Container configuration remains the authoritative base input, not a separate ORRERY ontology entity.
 - Every Context owns a containerised execution environment.
 - Separate Contexts have distinct container execution domains by default.
 - Required isolation failure prevents launch; no host-process fallback.
@@ -36,7 +38,7 @@ Deliver a Linux desktop combining Context-based containerised development-enviro
 
 ## 4. Subsystem ownership
 
-Rust/Smithay owns Wayland, surfaces, focus, outputs, input, DRM/KMS and frame scheduling. Node/TypeScript owns canonical domain, Context and Environment semantics, container-runtime adapter orchestration, launch records, Workspace policy, persistence and protocol coordination. React/TypeScript owns UI composition, interaction, accessibility and presentation orchestration. Container runtime implements OS execution/isolation behind an adapter. Database is accessed exclusively by Node.
+Rust/Smithay owns Wayland, surfaces, focus, outputs, input, DRM/KMS and frame scheduling. Node/TypeScript owns canonical domain, Context, Environment-profile reference and Dev Container configuration semantics, container-runtime adapter orchestration, launch records, Workspace policy, persistence and protocol coordination. React/TypeScript owns UI composition, interaction, accessibility and presentation orchestration. Container runtime implements OS execution/isolation behind an adapter. Database is accessed exclusively by Node.
 
 ## 5. Context execution contract
 
@@ -66,8 +68,8 @@ Compositor/runtime protocol is versioned, bounded and asynchronous outside laten
 
 ## 11. Acceptance journey
 
-Create a Context, resolve its Environment, build/start its isolated container, launch an application inside it, confirm process membership, assign its window to one Workspace, switch Workspaces without affecting execution, then launch into a second Context and verify distinct container identities, process/filesystem isolation, explicit host integration and fail-closed behaviour.
+Select or create a reusable Environment profile/source containing standard `devcontainer.json`; create a Context that references it and adds ORRERY Context metadata/policy; resolve the execution plan; build/start its isolated container; launch an application inside it; confirm process membership; assign its window to one Workspace; switch Workspaces without affecting execution; then launch into a second Context and verify distinct container identities, process/filesystem isolation, explicit host integration and fail-closed behaviour.
 
 ## 12. Non-goals
 
-Virtual-machine equivalence; protection against kernel compromise; mandatory Docker/OCI domain dependency; general Resource ontology; application capabilities; Host Capability Broker; universal app-launch compatibility; per-app containers; automatic process migration; multi-Workspace window cloning.
+Virtual-machine equivalence; protection against kernel compromise; no mandatory Docker Engine/OCI runtime domain dependency (Docker Engine remains the initial candidate); general Resource ontology; application capabilities; Host Capability Broker; universal app-launch compatibility; per-app containers; automatic process migration; multi-Workspace window cloning.

@@ -20,10 +20,10 @@ S006-01 host spike; S006-02 strategic overview; S006-03 contextual interaction a
 
 ## Acceptance criteria
 
-- [ ] Strategic UI and runtime use the normative Context/Environment/Workspace distinctions: persistent logical execution/resource grouping, functional composition and spatial arrangement respectively
+- [ ] Strategic UI and runtime use the normative Context/Environment-profile/Workspace distinctions: isolated execution/lifecycle domain, reusable Dev Container configuration source, and spatial presentation respectively
 - [ ] A Workspace can present application instances from multiple Contexts; a Context can be represented across multiple Workspaces
 - [ ] ApplicationInstance has exactly one Context affinity; selecting another active Context changes the default target for new launches and does not migrate existing instances
-- [ ] Context, Environment and Workspace can vary independently; no forced lifecycle or parent-child coupling is introduced
+- [ ] Environment profiles may be reused by multiple Contexts; changing a profile reference does not change Context identity, and Workspace presentation remains independent of Context execution/lifecycle
 - [ ] Applications remain autonomous; ORRERY invokes selected applications in an explicitly selected Context and does not require universal application capability declarations or a generic application launch-contract framework
 - [ ] Overview is an active navigation/manipulation mode with identity-preserving selection at reduced detail
 - [ ] Spatial continuity is demonstrated: unrelated changes do not gratuitously displace focused content; navigation is distinct from persistent movement

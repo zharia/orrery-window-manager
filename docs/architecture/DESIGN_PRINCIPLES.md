@@ -33,6 +33,7 @@
 
 ## Configuration principles
 
+- Environment profiles are reusable references to standard Dev Container configuration sources; they are not an alternate schema.
 - `devcontainer.json` is the authoritative base configuration; standard fields retain their Dev Container semantics.
 - ORRERY Context extensions are additive, namespaced and versioned; no parallel schema duplicates standard fields.
 - Use upstream Dev Container CLI/ecosystem behaviour for standard configuration, Features, builds and lifecycle wherever possible.

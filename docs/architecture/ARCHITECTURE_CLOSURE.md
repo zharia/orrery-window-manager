@@ -33,12 +33,15 @@ A container is not a VM and does not guarantee protection against kernel comprom
 
 - Context definitions persist across reboot; running containers/processes follow explicit session/restart policy.
 - `devcontainer.json` is the definitive base specification for each Context; ORRERY Contexts are supersets.
+- An Environment profile is a reusable reference to a standard Dev Container configuration source; it does not own Context identity, runtime or persistent-data policy.
+- Each Context records the profile/source revision or snapshot it has adopted; profile updates require explicit adoption and do not silently change existing Contexts.
+- Each Context selects one profile/source revision; the same profile may be referenced by multiple Contexts without sharing their runtime or persistent data.
 - Standard Dev Container fields retain their native semantics; no parallel base Environment schema.
 - ORRERY extensions are additive, namespaced and versioned.
 - Dev Container configuration plus ORRERY policy resolves to an immutable execution plan for each create/rebuild.
 - Persistent workspace/home/configuration data is explicitly distinguished from disposable container state.
 - Host paths and devices are never exposed implicitly.
-- Secrets are separate from ordinary Environment configuration and must be redacted.
+- Secrets are separate from ordinary Dev Container/Context configuration values and must be redacted.
 - Lifecycle operations and provisioning are part of the architectural model; implementation sequencing may be staged, but they are not categorically excluded.
 
 ## Workspace cardinality
@@ -69,7 +72,7 @@ Only `confirmed` creates a Context-bound ApplicationInstance. Delegated, timed-o
 ## First end-to-end journey
 
 1. Create/select a persistent Context.
-2. Associate its `devcontainer.json` and ORRERY extension metadata; resolve and validate the combined execution plan.
+2. Associate its selected Environment profile/source and ORRERY metadata/policy; resolve and validate the combined execution plan.
 3. Prepare and start the Context container with required isolation.
 4. Activate Context as default launch target.
 5. Launch an application inside the container.
@@ -82,7 +85,7 @@ Only `confirmed` creates a Context-bound ApplicationInstance. Delegated, timed-o
 
 ## Deferred implementation choices, not deferred requirements
 
-Runtime selection, OCI compatibility, rootfs construction, distribution support matrix, exact desktop portal/proxy architecture, GPU mediation and the staged Dev Container conformance matrix require technical spikes/ADRs. These are implementation decisions. They do not reopen the normative base specification or make containerisation/isolation optional.
+Docker Engine is the initial runtime candidate. Runtime adapter conformance, OCI compatibility, rootfs construction, distribution support matrix, exact desktop portal/proxy architecture, GPU mediation and the staged Dev Container conformance matrix require technical spikes/ADRs. These are implementation decisions. They do not reopen the normative base specification or make containerisation/isolation optional.
 
 ## Change control and anti-regression rule
 
@@ -91,7 +94,7 @@ A change to a settled invariant requires an ADR, affected-document update, migra
 No proposal, agent instruction, sprint simplification or implementation shortcut may:
 - Replace Context containers with host process groups/cgroups alone.
 - Remove namespace/filesystem isolation without an approved ADR and explicit product decision.
-- Convert Environment into only a dotenv variable bag.
+- Do not reduce standard Dev Container configuration to a dotenv variable bag or replace its semantics with an ORRERY schema.
 - Expose host filesystem/session sockets/devices by default.
 - Silently run Context applications on the host when container preparation fails.
 

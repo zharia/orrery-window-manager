@@ -9,8 +9,10 @@
 
 - Workspace: spatial presentation; each native top-level window has one Workspace assignment.
 - Context: persistent owner of a containerised execution environment, its lifecycle, isolation policy and explicitly persistent data.
-- Context base configuration: standard `devcontainer.json`, authoritative under the Dev Container specification.
-- ORRERY Context: additive superset with namespaced extensions for persistent identity/lifecycle, data policy, isolation and desktop integration.
+- Environment profile: reusable reference to a standard Dev Container configuration source; may be shared across Contexts without sharing Context identity or lifecycle.
+- Contexts record the adopted profile/source revision or snapshot; profile updates require explicit adoption.
+- Context base configuration: the selected profile/source's standard `devcontainer.json`, authoritative under the Dev Container specification.
+- ORRERY Context: additive superset with namespaced metadata/policy for persistent identity/lifecycle, data policy, isolation and desktop integration.
 - LaunchAttempt: record of invocation request and evidence-backed outcome.
 - ApplicationInstance: confirmed invocation with immutable Context association, created only after process membership inside the Context container is verified.
 
@@ -20,7 +22,7 @@
 - Different Contexts have distinct container execution domains.
 - Required isolation fails closed; no direct-host-process fallback.
 - Upstream Dev Container CLI/ecosystem integration and conformance work are architectural requirements; implementation support is tracked by an explicit matrix.
-- Docker/OCI are not mandatory domain dependencies; runtime selection is an implementation decision behind an adapter.
+- Docker Engine is the initial compatibility-oriented runtime candidate; Docker/OCI are not mandatory domain dependencies, and runtime selection remains behind an adapter.
 - Host integration is explicit and mediated.
 - General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.
 

@@ -51,7 +51,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Spatial overview
 - [ ] Selection
 - [ ] LOD/viewport
-- [ ] Context, Environment and Workspace represented as distinct state dimensions
+- [ ] Context, Environment-profile reference and Workspace represented as distinct state dimensions
 - [ ] Workspace presents application instances from at least two Contexts without merging their identity or execution membership
 - [ ] A Context's application instances can be represented in more than one Workspace without duplication
 - [ ] Context detail distinguishes active launch target from the Context affinity of existing instances
@@ -89,7 +89,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Define input-intent contract and adapters for pointer/keyboard; document touch/gamepad extension points
 - [ ] Implement deterministic Idle → Armed → Preview → Commit/Pending → Result/Cancel lifecycle in a testable module
 - [ ] Define stable command IDs, schemas, target references, applicability, compositor/runtime permission requirements, risk, idempotency and acknowledgement fields
-- [ ] Resolve selected entity/Context/Environment/Workspace/view and actual host-operation support snapshot for a command invocation
+- [ ] Resolve selected entity/Context/Environment-profile/Workspace/view and actual host-operation support snapshot for a command invocation
 - [ ] Prototype keyboard-accessible command palette
 - [ ] Prototype optional radial/marking menu with stable common sectors and visible labels
 - [ ] Specify overlay activation, focus capture/restoration, dismissal and multi-output handling
@@ -147,7 +147,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 
 ## Consistency gate
 
-Before accepting a sprint, verify that implemented behaviour matches [ORRERY Design Principles](../../docs/architecture/DESIGN_PRINCIPLES.md). In particular, Context, Environment and Workspace must remain distinct; applications are autonomous; ORRERY does not impose universal application capability declarations or app-specific launch contracts; visual/gesture structures are not ontology; and messaging/presentation mechanisms do not become sources of canonical truth.
+Before accepting a sprint, verify that implemented behaviour matches [ORRERY Design Principles](../../docs/architecture/DESIGN_PRINCIPLES.md). In particular, Context, Environment-profile reference and Workspace must remain distinct; applications are autonomous; ORRERY does not impose universal application capability declarations or app-specific launch contracts; visual/gesture structures are not ontology; and messaging/presentation mechanisms do not become sources of canonical truth.
 
 ## Milestone integration review
 

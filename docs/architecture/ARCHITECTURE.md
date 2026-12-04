@@ -6,7 +6,8 @@ The normative domain model is defined in [Context Execution Model](CONTEXT_EXECU
 
 - **Workspace:** spatial presentation/navigation; each top-level window belongs to one Workspace at a time.
 - **Context:** persistent owner of a containerised execution environment, its lifecycle and persistent data.
-- **Dev Container configuration:** standard `devcontainer.json` defining the base environment; an ORRERY Context is its superset.
+- **Environment profile:** reusable reference to a standard Dev Container configuration source; may be shared across Contexts.
+- **Context configuration:** selected profile/source plus additive ORRERY metadata/policy; an ORRERY Context is its superset.
 - **LaunchAttempt:** request and observable invocation outcome.
 - **ApplicationInstance:** confirmed application process membership bound to exactly one Context for its lifetime.
 
@@ -24,7 +25,7 @@ Active Context changes future launch defaults only. Workspace placement is indep
 
 Owns Wayland protocol server/state, XWayland, DRM/KMS, outputs, input devices, event dispatch, surfaces, buffers/DMA-BUF, native window geometry, keyboard/pointer focus, frame scheduling and basic fallback window policy.
 
-Rust MUST NOT own canonical Context, Environment, Workspace, LaunchAttempt or ApplicationInstance semantics; container lifecycle policy; semantic graph; navigation policy; session database; or high-level presentation intelligence.
+Rust MUST NOT own canonical Context, Environment-profile reference, Workspace, LaunchAttempt or ApplicationInstance semantics; container lifecycle policy; semantic graph; navigation policy; session database; or high-level presentation intelligence.
 
 The compositor receives resolved native commands and reports native facts. It does not interpret semantic intent. No synchronous IPC/database dependency is permitted in frame or input paths.
 
@@ -38,11 +39,11 @@ The Context Execution Manager coordinates container creation/start/stop/rebuild,
 
 Every Context MUST own a containerised execution environment. A supervisor, systemd user service/scope or cgroup alone is not a container boundary. The container runtime must provide a distinct filesystem view and the required Linux namespace/security/resource controls defined in [Context Execution Model](CONTEXT_EXECUTION_MODEL.md).
 
-Separate Contexts have distinct container execution domains by default. Required isolation failure prevents launch; there is no host-process fallback. Prefer rootless operation and least privilege. Docker/OCI are not mandatory domain dependencies; runtime selection remains behind an adapter.
+Separate Contexts have distinct container execution domains by default. Required isolation failure prevents launch; there is no host-process fallback. Prefer rootless operation and least privilege. Docker Engine is the initial compatibility-oriented runtime candidate; Docker/OCI are not mandatory domain dependencies and runtime selection remains behind an adapter.
 
 ## Dev Container architecture
 
-The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context. ORRERY Contexts are supersets: standard fields retain native semantics and ORRERY adds namespaced, versioned extensions for Context identity/lifecycle, persistence, isolation and desktop integration. Use the upstream CLI/ecosystem rather than creating a parallel Environment schema. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) and [ADR-0009](../decisions/ADR-0009-devcontainer-as-context-base-spec.md).
+The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context. ORRERY Contexts are supersets: standard fields retain native semantics and ORRERY adds namespaced, versioned extensions for Context identity/lifecycle, persistence, isolation and desktop integration. Use the upstream CLI/ecosystem rather than creating a parallel Environment profile schema. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) and [ADR-0009](../decisions/ADR-0009-devcontainer-as-context-base-spec.md).
 
 ## Host integration
 

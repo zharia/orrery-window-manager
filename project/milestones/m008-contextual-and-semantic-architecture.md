@@ -10,7 +10,8 @@
 - Analytical section/restriction/compatibility operations where formally defined.
 - Persistent Context definitions and Context-owned container execution environments.
 - Container runtime adapter and Context lifecycle orchestration.
-- Standard `devcontainer.json` as the definitive Context base configuration, with additive ORRERY extensions.
+- Reusable Environment profiles referencing standard Dev Container configuration sources; no parallel ORRERY schema.
+- Standard `devcontainer.json` as the definitive base configuration for each Context, with additive ORRERY metadata/policy.
 - Explicit Context filesystem, mounts, persistent data and resource policy.
 - Required namespace/filesystem isolation and fail-closed host capability validation.
 - LaunchAttempt outcomes and confirmed ApplicationInstance-to-Context affinity.
@@ -20,7 +21,7 @@
 ## Explicit exclusions
 
 - Virtual-machine equivalence or protection against kernel compromise.
-- Mandatory Docker/OCI dependency.
+- Mandating Docker Engine or OCI runtime as a domain dependency; Docker Engine is the initial runtime candidate behind the ORRERY adapter.
 - A competing ORRERY-native schema for standard Dev Container fields.
 - General Resource ontology/provider/reconciliation.
 - Application capability declarations, registry, grants or negotiation.
@@ -42,16 +43,16 @@
 - [ ] Missing required runtime/isolation capabilities fail closed; no host-process fallback.
 - [ ] Context container lifecycle is deterministic and reconciled.
 - [ ] Container recreation preserves Context identity and explicitly persistent data.
+- [ ] Environment profiles reference standard Dev Container configuration sources and may be reused across Contexts without sharing Context identity/lifecycle.
+- [ ] Each Context pins/adopts a profile/source revision or resolved snapshot; profile updates do not silently change existing Contexts.
 - [ ] Standard Dev Container configuration is resolved using the upstream CLI/ecosystem wherever possible.
-- [ ] ORRERY extension schema is additive, namespaced and versioned; standard fields are not shadowed.
+- [ ] ORRERY Context metadata/policy is additive, namespaced and versioned; standard fields are not shadowed.
 - [ ] Unsupported or policy-denied required settings are reported and rejected; staged support is documented in a conformance matrix.
 - [ ] Every confirmed ApplicationInstance has exactly one immutable Context association.
 - [ ] ApplicationInstance creation requires verified process membership inside the target container.
 - [ ] Workspace switching does not alter Context membership or process/container lifecycle.
 - [ ] Every managed top-level window has exactly one Workspace assignment.
 - [ ] Host integrations are explicit, mediated and tested on supported hosts.
-- [ ] `devcontainer.json` is the Context's definitive base specification; ORRERY-specific fields are additive and namespaced.
-- [ ] No parallel native schema redefines standard Dev Container concepts; upstream CLI/ecosystem behaviour is preferred.
 - [ ] Secrets are not exposed in ordinary configuration, logs or diagnostics.
 - [ ] Mathematical claims match implemented definitions.
 - [ ] Dropped Resource/capability/broker concepts do not re-enter under new terminology.
