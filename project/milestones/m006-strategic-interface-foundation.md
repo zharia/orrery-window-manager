@@ -20,7 +20,7 @@ S006-01 host spike; S006-02 strategic overview; S006-03 contextual interaction a
 
 ## Acceptance criteria
 
-- [ ] Strategic UI and runtime use the normative Context/Environment/Workspace distinctions: persistent logical execution/resource grouping, functional composition and spatial arrangement respectively
+- [ ] Strategic UI and runtime use the normative Context/Environment-profile/Workspace distinctions: isolated execution/lifecycle domain, reusable Dev Container configuration source, and spatial presentation respectively
 - [ ] A Workspace can present application instances from multiple Contexts; a Context can be represented across multiple Workspaces
 - [ ] ApplicationInstance has exactly one Context affinity; selecting another active Context changes the default target for new launches and does not migrate existing instances
 - [ ] Context, Environment and Workspace can vary independently; no forced lifecycle or parent-child coupling is introduced
