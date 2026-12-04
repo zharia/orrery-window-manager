@@ -7,7 +7,9 @@ ORRERY is a Linux desktop environment combining persistent Contexts and spatial 
 ## In scope
 
 - Native Wayland compositor using Rust/Smithay, including the ORRERY-owned desktop component model and native presentation policy.
-- Graphical desktop components (launcher, panels/dock, dashboards, status components) rendered with React/TypeScript and managed/presented by the compositor.
+- Integration and composition of existing Linux/Wayland desktop applications, services, protocols, libraries and frameworks.
+- Native Wayland compositor using Rust/Smithay, including the spatial presentation policy and protocol support required by selected integration targets.
+- ORRERY-specific graphical interfaces rendered with React/TypeScript where existing applications/frameworks do not adequately meet a requirement; React is not mandatory for adopted components.
 - Runtime-owned canonical domain state.
 - Persistent Context definitions that own containerised execution environments.
 - Distinct container execution domains for separate Contexts by default.
@@ -31,6 +33,9 @@ ORRERY is a Linux desktop environment combining persistent Contexts and spatial 
 
 ## Explicitly out of scope
 
+- Recreating conventional desktop utilities (launchers, panels, docks, notification daemons, status utilities, settings applications and similar facilities) where suitable existing software can be integrated.
+- Requiring existing Wayland clients to be rewritten as React components or ORRERY-specific plugins.
+- A bespoke desktop-component framework or protocol that duplicates established Wayland mechanisms without a demonstrated gap.
 - Virtual-machine equivalence or protection against kernel compromise.
 - Mandatory Docker or OCI dependency.
 - Replacing, shadowing or translating standard Dev Container fields into a competing ORRERY-native schema.
@@ -47,8 +52,8 @@ ORRERY is a Linux desktop environment combining persistent Contexts and spatial 
 
 Context owns container identity, execution lifecycle, persistent data policy and isolation configuration. The container runtime implements the execution boundary but does not own ORRERY domain identity. An Environment profile is a reusable reference to standard Dev Container configuration; it does not own Context identity, container lifecycle or persistent data. Workspace owns spatial presentation, not execution or container lifecycle. The Rust/Smithay compositor owns desktop component identity/roles, native surface attachment, placement, geometry, visibility, stacking, focus and input policy; React renders component content but does not own desktop lifecycle or presentation. The semantic runtime owns canonical domain state and operations. LaunchAttempt records invocation and evidence-backed outcome. ApplicationInstance records only confirmed process membership with immutable Context association. Terminal emulation belongs to an adopted upstream emulator; ORRERY owns only the PTY/session integration and native desktop presentation boundary. Terminal applications remain independent of their host.
 
-See [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md) and [ADR-0011](../decisions/ADR-0011-compositor-owned-desktop-component-model.md) for the component ownership contract.
+See [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [ADR-0011](../decisions/ADR-0011-compositor-owned-desktop-component-model.md) and [ADR-0012](../decisions/ADR-0012-integration-first-desktop-ecosystem.md) for the desktop integration and component ownership contracts.
 
 ## Scope admission
 
-A proposed feature must identify the user journey, canonical owner, state lifecycle, reason existing Linux/Wayland mechanisms are insufficient, failure/security implications, testable acceptance criteria and cost to the first usable desktop. Any proposal that changes Context isolation, persistence or host integration requires explicit security review and ADR.
+A proposed feature must identify the user journey, canonical owner, state lifecycle, existing applications/services/protocols/libraries/frameworks evaluated, why they are insufficient or unsuitable, failure/security implications, testable acceptance criteria and cost to the first usable desktop. A new implementation of conventional desktop functionality requires an explicit reuse-gap justification. Any proposal that changes Context isolation, persistence or host integration requires explicit security review and ADR.
