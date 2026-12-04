@@ -39,7 +39,7 @@ The Context Execution Manager coordinates container creation/start/stop/rebuild,
 
 Every Context MUST own a containerised execution environment. A supervisor, systemd user service/scope or cgroup alone is not a container boundary. The container runtime must provide a distinct filesystem view and the required Linux namespace/security/resource controls defined in [Context Execution Model](CONTEXT_EXECUTION_MODEL.md).
 
-Separate Contexts have distinct container execution domains by default. Required isolation failure prevents launch; there is no host-process fallback. Prefer rootless operation and least privilege. Docker/OCI are not mandatory domain dependencies; runtime selection remains behind an adapter.
+Separate Contexts have distinct container execution domains by default. Required isolation failure prevents launch; there is no host-process fallback. Prefer rootless operation and least privilege. Docker Engine is the initial compatibility-oriented runtime candidate; Docker/OCI are not mandatory domain dependencies and runtime selection remains behind an adapter.
 
 ## Dev Container architecture
 
