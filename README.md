@@ -48,7 +48,7 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - Existing terminal emulator behind an ORRERY-owned host adapter; Ghostty/libghostty is the embedded-backend candidate, while Ghostty, Kitty and compatible terminals can host applications externally. ORRERY does not implement terminal emulation.
 - Three.js: candidate for the first spatial-renderer prototype, subject to host/workload validation.
 - Embedded SurrealDB/SurrealKV: persistence candidate, accessed only by Node and subject to a technical gate.
-- Hyrx: typed messaging substrate for runtime composition; HyrxMQ only where brokered/external integration is justified.
+- Hyrx: standard application messaging and service-contract framework. The target topology uses a global broker plus one broker per Context, connected through host-controlled gateways; HyrxMQ is a candidate broker implementation subject to the M002 feasibility spike.
 - Versioned Unix-domain-socket protocol between compositor and runtime.
 - Nix, Cargo and pnpm for development and dependency management.
 
