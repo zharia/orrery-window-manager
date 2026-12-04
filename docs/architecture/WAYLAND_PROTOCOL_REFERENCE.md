@@ -1,7 +1,7 @@
 # Wayland Protocol Reference
 
 **Status:** Architecture reference; protocol selection is a planned M001 implementation baseline, not a claim of implemented support.  
-**Baseline:** Repository currently declares `smithay = "0.4"` with `wayland_frontend`. Verify every item against the exact resolved Smithay version, enabled Cargo features and selected backend before relying on it.
+**Baseline:** Repository resolves Smithay **0.4.4** and currently enables only `wayland_frontend`. The source-level findings and enabled-feature gap are documented in the [Smithay 0.4.4 API and Feature Audit](SMITHAY_0_4_API_FEATURE_AUDIT.md).
 
 This document identifies the protocol contracts ORRERY needs to host ordinary desktop applications, desktop-shell surfaces, physical outputs, input devices and rendered frames. It distinguishes protocol requirements from compositor policy and from backend facilities.
 
@@ -140,13 +140,13 @@ This is a recommended order, not a mandate to implement every optional extension
 
 ## 9. Smithay 0.4 verification checklist
 
-The repository currently declares:
+The repository currently resolves Smithay 0.4.4 and declares:
 
 ```toml
 smithay = { version = "0.4", default-features = false, features = ["wayland_frontend"] }
 ```
 
-Before implementation, resolve and record the exact crate version and verify the following against its source/API and enabled features:
+The source-level API and feature audit is complete; see [Smithay 0.4.4 API and Feature Audit](SMITHAY_0_4_API_FEATURE_AUDIT.md). The remaining checklist below concerns ORRERY integration and runtime validation, not whether upstream helper modules exist:
 
 - [ ] Core compositor, SHM, seat, output, selection/data-device and XDG Shell handlers/delegation.
 - [ ] XDG popup and popup-grab handling, not only toplevel creation.
@@ -155,7 +155,7 @@ Before implementation, resolve and record the exact crate version and verify the
 - [ ] presentation-time feedback and correct frame callback delivery.
 - [ ] XDG Output, decoration, activation, viewporter, fractional-scale and primary-selection availability/API.
 - [ ] Input extensions selected for the initial client set.
-- [ ] DRM/KMS, session management, libinput and renderer backend features are enabled where needed; `wayland_frontend` alone is not a complete hardware compositor.
+- [ ] Select and explicitly enable the required DRM/KMS, session management, libinput, allocator and renderer features; `wayland_frontend` alone is not a complete hardware compositor.
 - [ ] No protocol is advertised unless its semantics are implemented and tested.
 - [ ] Document any protocol that requires direct wayland-protocols integration or a separate adapter rather than a Smithay helper.
 
