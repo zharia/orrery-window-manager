@@ -87,7 +87,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 
 ### Acceptance
 - [ ] Standard Dev Container fields retain their specification-defined semantics.
-- [ ] Base configuration is not duplicated in an ORRERY-native schema.
+- [ ] Base configuration is not duplicated in an ORRERY-native schema; an Environment profile is only a source reference.
 - [ ] ORRERY extensions are versioned and namespaced.
 - [ ] Supported features and known deviations are documented in a conformance matrix.
 - [ ] Rebuild preserves explicitly persistent workspace/home/configuration data.
