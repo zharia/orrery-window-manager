@@ -4,7 +4,7 @@
 
 ## Governing model
 
-A Context is a persistent owner of a containerised execution environment. The Dev Container specification and `devcontainer.json` define its definitive base configuration; an ORRERY Context is a superset, not a competing environment model.
+A Context is a persistent owner of a containerised execution environment. It selects a reusable Environment profile/source containing standard `devcontainer.json`; that specification defines the definitive base configuration. An ORRERY Context is a superset, not a competing environment model.
 
 - **Context:** persistent identity, container lifecycle, isolated execution domain and persistent data owner.
 - **Environment profile:** reusable reference to a standard Dev Container configuration source; no parallel ORRERY schema and no shared Context identity/lifecycle.
