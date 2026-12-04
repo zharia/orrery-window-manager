@@ -1,9 +1,9 @@
 # Project Status
 
-- Overall: architecture and project-management scaffold; implementation not started.
-- Current phase: architecture and bootstrap.
-- Current milestone: M001 planned.
-- Current sprint: S001-01 planned.
+- Overall: architecture and bootstrap scaffold; executable implementation not yet started.
+- Current phase: S001-01 repository/toolchain baseline.
+- Current milestone: M001 in progress.
+- Current sprint: S001-01 in progress; CI/toolchain baseline under review.
 
 ## Normative model
 
