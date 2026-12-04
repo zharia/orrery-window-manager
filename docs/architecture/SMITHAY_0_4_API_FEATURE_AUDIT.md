@@ -82,7 +82,7 @@ The initial native hardware target is now selected by [ADR-0013](../decisions/AD
 - `backend_udev`
 - `backend_session_libseat` (enables `backend_session`)
 
-This is the selected initial feature set. It is not yet hardware-validated. Confirm session acquisition, GPU/driver support, allocator/import path and renderer on the target machine. Pixman, Winit, X11, Vulkan, XWayland and multi-GPU support remain deferred. SHM client-buffer support is not equivalent to a Pixman software compositor.
+This is the selected initial feature set. Initial target-machine diagnostics now confirm NVIDIA GBM EGL 1.5 and GLES 3.2 on a GTX 1650/TU116 using driver 615.71.09, with DRM KMS enabled and device nodes present. This is a graphics-stack preflight, not end-to-end DRM/KMS validation: libseat acquisition, GBM scanout allocation, framebuffer creation, modesetting, page-flip presentation and VT recovery remain untested. See ADR-0013 for the captured diagnostic results. Pixman, Winit, X11, Vulkan, XWayland and multi-GPU support remain deferred. SHM client-buffer support is not equivalent to a Pixman software compositor.
 
 ## 3. Protocol and helper coverage matrix
 
