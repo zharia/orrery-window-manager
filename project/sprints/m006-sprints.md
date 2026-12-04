@@ -114,6 +114,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 **Goal:** Prototype a semantic launcher with visible and learned marking interaction, independent gesture recognition/mapping, and modality-equivalent command invocation.
 
 ### Work
+- [ ] Evaluate existing launchers and gesture-menu projects (including Kando where technically compatible), application discovery sources and standard launch/invocation interfaces; record adopt/integrate/extend/build findings before implementing a bespoke surface
 - [ ] Define the ORRERY launcher request envelope: selected application, explicit target Context and only generic launch metadata supported by the desktop integration; do not define application-specific action schemas or a universal launch-contract framework
 - [ ] Define immutable ApplicationInstance Context affinity and distinguish active launch Context from focused-window Context
 - [ ] Specify behaviour for single-instance applications and delegated activation that would otherwise cross Context boundaries
