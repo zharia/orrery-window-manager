@@ -17,12 +17,12 @@ The native compositor is implemented with Rust and Smithay. **Smithay supplies t
 | Native Wayland surfaces, layer surfaces and protocol state | ORRERY compositor (Rust/Smithay) |
 | Component placement, geometry, visibility, stacking and presentation policy | ORRERY compositor (Rust/Smithay) |
 | Native focus and input routing/arbitration | ORRERY compositor (Rust/Smithay) |
-| Graphical component rendering and UI composition | React + TypeScript component/client implementation |
+| Client-side rendering and UI composition | The adopted client's own toolkit/framework; React only for ORRERY-specific interfaces where appropriate |
 | Component-specific interaction logic and transient UI state | Individual component implementation |
 | Canonical domain state and privileged/domain operations | Node/TypeScript semantic runtime |
 | Typed coordination and event transport | Hyrx where justified; not mandatory for every interaction |
 
-The compositor is authoritative for native desktop presentation. The semantic runtime remains authoritative for domain identity and business state. React is a rendering and interaction implementation, not an alternative compositor or desktop lifecycle authority.
+The compositor is authoritative for native desktop presentation. The semantic runtime remains authoritative for domain identity and business state. Each adopted client retains its own rendering and interaction implementation; React is optional and is not an alternative compositor or desktop lifecycle authority.
 
 ## Component presentation contract
 
@@ -43,7 +43,7 @@ An adopted component may use GTK, Qt, wlroots-oriented client libraries, a toolk
 
 ## Relationship to applications and Workspaces
 
-Desktop components are distinct from ordinary application windows in their compositor presentation role and policy. This does not require inventing a new canonical business-domain entity for every visible widget.
+Where desktop-specific policy is required, a surface may have a compositor-recognised role distinct from an ordinary application window. That role should normally come from an established Wayland protocol. This does not require a bespoke ORRERY component entity, registry or process for every visible widget.
 
 Workspace remains the spatial presentation/navigation domain for ordinary application windows. Desktop components participate in the compositor's desktop presentation model and may have compositor-defined scope/visibility rules (for example, output-wide or Workspace-associated presentation). The implementation must specify those rules explicitly rather than treating every component as an ordinary top-level window by default.
 
@@ -95,7 +95,7 @@ Every proposed replacement must document the candidates considered, the specific
 
 ## Implementation status
 
-This document records architectural ownership and contracts. It does not claim that the compositor-side component model, React component clients, protocols or lifecycle implementation already exist. Their concrete representation and integration must be specified and tested in implementation milestones.
+This document records architectural ownership and integration contracts. It does not claim that protocol support, client compatibility or compositor policy is already implemented or tested. Their concrete representation and integration must be specified and tested in implementation milestones.
 
 ## Related decisions
 
