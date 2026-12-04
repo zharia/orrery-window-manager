@@ -15,6 +15,10 @@
 - Application-specific launch contracts are not generalised by ORRERY.
 - General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.
 
+## Terminal application and hosting decision
+
+ORRERY does not build a terminal emulator. It adopts an existing emulator behind a replaceable terminal-host integration boundary and provides native compositor-managed terminal surfaces for embedded desktop use. OpenTUI is the preferred framework for ORRERY-authored terminal applications; it is not the graphical Strategic Interface renderer. The same terminal applications remain usable in external terminals such as Ghostty and Kitty. Ghostty/libghostty is an embedded-backend candidate only, pending a feasibility spike; Kitty is an external-host compatibility target. Context owns process execution/lifecycle, the emulator owns terminal emulation/rendering, and the compositor/Workspace system owns native surface presentation. See [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md) and [ADR-0010](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md).
+
 ## Foundational Dev Container decision
 
 The Dev Container specification and `devcontainer.json` are the definitive base specification for each Context. An ORRERY Context is a superset; standard fields retain native semantics, and ORRERY adds namespaced, versioned extensions. No parallel schema duplicates standard concepts. The upstream CLI/ecosystem is preferred. Implementation may be staged against a documented conformance matrix. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) and [ADR-0009](../decisions/ADR-0009-devcontainer-as-context-base-spec.md).
