@@ -41,7 +41,7 @@ A persistent execution-environment identity and lifecycle owner. A Context has o
 
 ### Context configuration
 
-The Context's base development-environment configuration is a standard `devcontainer.json`, whose fields and semantics are defined by the Dev Container specification. ORRERY-specific extensions supplement that file in a documented namespace; they do not redefine standard fields.
+A Context selects an Environment profile/source, normally a directory containing standard `devcontainer.json` and its referenced files. The profile/source may be reused by multiple Contexts. Its standard fields and semantics are defined by the Dev Container specification; Context-specific ORRERY metadata/policy supplements it without redefining standard fields.
 
 A Context may reference a particular configuration revision or source location. The resolved execution plan is immutable for a particular create/rebuild operation and combines the standard Dev Container configuration with validated ORRERY policy and runtime facts.
 
