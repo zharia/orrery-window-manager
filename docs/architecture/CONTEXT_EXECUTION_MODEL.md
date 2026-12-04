@@ -45,7 +45,7 @@ A Context selects an Environment profile/source, normally a directory containing
 
 A Context may reference a particular configuration revision or source location. The resolved execution plan is immutable for a particular create/rebuild operation and combines the standard Dev Container configuration with validated ORRERY policy and runtime facts.
 
-Initially support one base Dev Container configuration per Context. Do not create a parallel ORRERY Environment schema for image, workspace, mounts, users, variables, Features or lifecycle.
+Initially support one selected Environment profile/source per Context. Do not create a parallel ORRERY schema for standard image/build, workspace, mounts, users, variables, Features or lifecycle concepts.
 
 ### Workspace
 
