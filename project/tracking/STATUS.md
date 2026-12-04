@@ -9,8 +9,9 @@
 
 - Workspace: spatial presentation; each native top-level window has one Workspace assignment.
 - Context: persistent owner of a containerised execution environment, its lifecycle, isolation policy and explicitly persistent data.
-- Context base configuration: standard `devcontainer.json`, authoritative under the Dev Container specification.
-- ORRERY Context: additive superset with namespaced extensions for persistent identity/lifecycle, data policy, isolation and desktop integration.
+- Environment profile: reusable reference to a standard Dev Container configuration source; may be shared across Contexts without sharing Context identity or lifecycle.
+- Context base configuration: the selected profile/source's standard `devcontainer.json`, authoritative under the Dev Container specification.
+- ORRERY Context: additive superset with namespaced metadata/policy for persistent identity/lifecycle, data policy, isolation and desktop integration.
 - LaunchAttempt: record of invocation request and evidence-backed outcome.
 - ApplicationInstance: confirmed invocation with immutable Context association, created only after process membership inside the Context container is verified.
 
