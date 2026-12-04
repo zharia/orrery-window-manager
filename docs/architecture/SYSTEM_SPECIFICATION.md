@@ -10,7 +10,7 @@ Deliver a Linux desktop combining Context-based containerised development-enviro
 
 **Context:** persistent identity and lifecycle owner of a containerised execution environment. Applications launched into the Context execute inside its container. Separate Contexts have distinct container execution domains by default. Context definitions and explicitly persistent data survive container recreation; process state follows explicit lifecycle policy.
 
-**Environment profile:** reusable reference to a standard Dev Container configuration source, normally a directory containing `devcontainer.json` and referenced files. It is not a separate ORRERY schema and may be shared by Contexts.
+**Environment profile:** reusable reference to a standard Dev Container configuration source, normally a directory containing `devcontainer.json` and referenced files. It is not a separate ORRERY schema and may be shared by Contexts. Each Context records the source revision/snapshot it has adopted; profile updates do not silently update existing Contexts.
 
 **Context configuration:** selected Environment profile/source plus additive, namespaced ORRERY metadata/policy for persistent identity, lifecycle/data policy, isolation enforcement and mediated desktop integration. Standard Dev Container fields retain native semantics.
 
