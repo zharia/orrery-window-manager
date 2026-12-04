@@ -42,8 +42,9 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - Rust + Smithay: native Wayland protocol, surfaces, input, focus, outputs, frame scheduling and fallback.
 - TypeScript + Node.js LTS: canonical domain model, Context and Dev Container configuration semantics, container lifecycle orchestration, Workspace policy and persistence.
 - Docker Engine is the initial compatibility-oriented container runtime candidate, accessed behind an ORRERY-owned adapter; the canonical Context configuration remains Dev Container-based.
-- Rust + Smithay: owns the desktop component model and native presentation policy for launchers, panels/dock, dashboards and status components.
-- React + TypeScript: renders and composes graphical component content, interaction and accessibility; it does not own desktop component lifecycle or placement.
+- Rust + Smithay: native Wayland compositor foundation; ORRERY adds only the presentation policy and integration required for its spatial desktop.
+- Existing Wayland applications, desktop utilities, protocols, libraries and frameworks are preferred for conventional desktop functionality. ORRERY integrates and composes them rather than recreating launchers, panels, docks, notification systems, status utilities or settings applications by default.
+- React + TypeScript: used for ORRERY-specific graphical interfaces and composition where existing software is insufficient; it is not a mandatory framework for desktop components and does not own native surface lifecycle or placement.
 - OpenTUI: preferred framework for independent terminal applications, not the graphical desktop renderer.
 - Existing terminal emulator behind an ORRERY-owned host adapter; Ghostty/libghostty is the embedded-backend candidate, while Ghostty, Kitty and compatible terminals can host applications externally. ORRERY does not implement terminal emulation.
 - Three.js: candidate for the first spatial-renderer prototype, subject to host/workload validation.
@@ -51,6 +52,10 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - Hyrx: typed messaging substrate for runtime composition; HyrxMQ only where brokered/external integration is justified.
 - Versioned Unix-domain-socket protocol between compositor and runtime.
 - Nix, Cargo and pnpm for development and dependency management.
+
+### Integration-first principle
+
+ORRERY is an integration and orchestration project, not an attempt to recreate a conventional Linux desktop stack. Prefer, in order: adopt an existing application or service; use an established Wayland/Linux protocol or API; integrate an existing library/framework; compose compatible components; and implement new ORRERY-specific functionality only where a concrete requirement remains unmet. Existing applications remain independent clients wherever possible. Do not introduce a bespoke component framework, protocol, service or UI implementation merely to make software look native to ORRERY. Compatibility is validated against the actual protocols and behaviours required; it is not assumed from a project's name or toolkit.
 
 ### Architecture and governance
 
@@ -69,6 +74,7 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - [Gesture-Driven Application Launcher](docs/architecture/GESTURE_DRIVEN_LAUNCHER.md)
 - [Desktop Component Model](docs/architecture/DESKTOP_COMPONENT_MODEL.md)
 - [ADR-0011: Compositor-Owned Desktop Component Model](docs/decisions/ADR-0011-compositor-owned-desktop-component-model.md)
+- [ADR-0012: Integration-First Desktop Ecosystem](docs/decisions/ADR-0012-integration-first-desktop-ecosystem.md)
 - [Terminal Hosting Architecture](docs/architecture/TERMINAL_HOSTING_ARCHITECTURE.md)
 - [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](docs/decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md)
 
