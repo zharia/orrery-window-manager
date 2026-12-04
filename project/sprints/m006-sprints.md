@@ -51,7 +51,7 @@ All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and
 - [ ] Spatial overview
 - [ ] Selection
 - [ ] LOD/viewport
-- [ ] Context, Environment and Workspace represented as distinct state dimensions
+- [ ] Context, Environment-profile reference and Workspace represented as distinct state dimensions
 - [ ] Workspace presents application instances from at least two Contexts without merging their identity or execution membership
 - [ ] A Context's application instances can be represented in more than one Workspace without duplication
 - [ ] Context detail distinguishes active launch target from the Context affinity of existing instances
