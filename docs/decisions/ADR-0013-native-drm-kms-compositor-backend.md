@@ -45,6 +45,30 @@ The selected path is:
 
 The initial target is a single-GPU DRM/KMS compositor. Multi-GPU rendering is deferred until there is a concrete hardware requirement and a tested cross-device import strategy.
 
+### First hardware-validation target
+
+The first target machine reports:
+
+- GPU: NVIDIA GeForce GTX 1650, TU116 (Turing; PCI device family `1F0A`).
+- Board subsystem: Micro-Star International (MSI), subsystem device `8d97`.
+- Active kernel driver: `nvidia` (the `nouveau` module is present but not active).
+
+The initial implementation remains driver-neutral, but its first hardware spike must explicitly validate NVIDIA's proprietary-driver GBM/EGL path. NVIDIA documents a GBM backend for GBM-based Wayland compositors; this path requires DRM KMS and compatible GBM/EGL components. Do not infer that GBM works merely because the driver is loaded or `nvidia-smi` succeeds.
+
+Before attempting compositor startup, record at least:
+
+```sh
+nvidia-smi
+modinfo nvidia | grep -E '^(version|license):'
+cat /sys/module/nvidia_drm/parameters/modeset
+cat /sys/module/nvidia_drm/parameters/fbdev 2>/dev/null || true
+ls -l /dev/dri/by-path/
+ls -l /dev/dri/
+eglinfo -B
+```
+
+The `modeset` parameter must report enabled for the intended DRM/KMS path. Confirm that the selected DRM card corresponds to the GTX 1650, that libseat can grant the compositor access, and that GBM allocation plus EGL/GLES initialisation succeed on that same device. Record the NVIDIA driver version, kernel version, GBM/EGL vendor strings and actual presentation result in the hardware test report. The reported active module name does not establish whether NVIDIA's open or proprietary kernel-module flavour is installed.
+
 ## Explicit exclusions from the initial backend
 
 - Winit and X11 nested backends are not the primary development or production architecture.
