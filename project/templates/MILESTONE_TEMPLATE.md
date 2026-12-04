@@ -14,6 +14,9 @@ Describe observable user/system outcome.
 ### In scope
 ### Out of scope
 
+## Integration and reuse assessment
+List existing applications/services, protocols/APIs and libraries/frameworks to evaluate. Any new implementation of conventional desktop functionality requires a documented reuse gap and compatibility evidence. See [Integration and Reuse Review](../../docs/architecture/INTEGRATION_REUSE_REVIEW.md).
+
 ## Deliverables
 
 ## Acceptance criteria
