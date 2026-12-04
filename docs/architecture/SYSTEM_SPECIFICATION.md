@@ -10,7 +10,9 @@ Deliver a Linux desktop combining Context-based containerised development-enviro
 
 **Context:** persistent identity and lifecycle owner of a containerised execution environment. Applications launched into the Context execute inside its container. Separate Contexts have distinct container execution domains by default. Context definitions and explicitly persistent data survive container recreation; process state follows explicit lifecycle policy.
 
-**Dev Container configuration:** standard `devcontainer.json` and the Dev Container specification define the definitive base configuration for a Context. An ORRERY Context is a superset, adding namespaced, versioned extensions for persistent identity, lifecycle/data policy, isolation enforcement and mediated desktop integration. Standard fields retain their native semantics; ORRERY does not duplicate them in a parallel Environment schema.
+**Environment profile:** reusable reference to a standard Dev Container configuration source, normally a directory containing `devcontainer.json` and referenced files. It is not a separate ORRERY schema and may be shared by Contexts.
+
+**Context configuration:** selected Environment profile/source plus additive, namespaced ORRERY metadata/policy for persistent identity, lifecycle/data policy, isolation enforcement and mediated desktop integration. Standard Dev Container fields retain native semantics.
 
 **Workspace:** spatial presentation/navigation domain. Each native top-level window has exactly one Workspace assignment. Workspace operations do not affect container or process lifecycle.
 
@@ -36,7 +38,7 @@ Deliver a Linux desktop combining Context-based containerised development-enviro
 
 ## 4. Subsystem ownership
 
-Rust/Smithay owns Wayland, surfaces, focus, outputs, input, DRM/KMS and frame scheduling. Node/TypeScript owns canonical domain, Context and Dev Container configuration semantics, container-runtime adapter orchestration, launch records, Workspace policy, persistence and protocol coordination. React/TypeScript owns UI composition, interaction, accessibility and presentation orchestration. Container runtime implements OS execution/isolation behind an adapter. Database is accessed exclusively by Node.
+Rust/Smithay owns Wayland, surfaces, focus, outputs, input, DRM/KMS and frame scheduling. Node/TypeScript owns canonical domain, Context, Environment-profile reference and Dev Container configuration semantics, container-runtime adapter orchestration, launch records, Workspace policy, persistence and protocol coordination. React/TypeScript owns UI composition, interaction, accessibility and presentation orchestration. Container runtime implements OS execution/isolation behind an adapter. Database is accessed exclusively by Node.
 
 ## 5. Context execution contract
 
