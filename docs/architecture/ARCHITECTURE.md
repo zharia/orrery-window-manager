@@ -15,13 +15,13 @@ Active Context changes future launch defaults only. Workspace placement is indep
 
 ## Execution domains
 
-1. Rust/Smithay native Wayland compositor.
+1. Rust/Smithay native Wayland compositor and spatial presentation policy.
 2. TypeScript/Node.js runtime and canonical domain model.
-3. Rust/Smithay compositor-owned desktop component model and native presentation.
-4. React/TypeScript graphical component rendering and interaction.
-4. Container runtime behind an ORRERY-owned adapter.
-5. Embedded persistence candidate owned exclusively by Node.
-6. Adopted terminal-emulator backend behind an ORRERY-owned terminal integration boundary.
+3. Container runtime behind an ORRERY-owned adapter.
+4. Embedded persistence candidate owned exclusively by Node.
+5. Adopted terminal-emulator backend behind an ORRERY-owned terminal integration boundary.
+6. Existing Wayland clients and desktop services integrated through supported protocols and bounded adapters.
+7. Optional React/TypeScript interfaces for ORRERY-specific graphical functionality.
 
 ## Rust compositor
 
@@ -99,4 +99,4 @@ Compositor ↔ Node uses a bounded, versioned Unix-domain-socket protocol behind
 
 ## Related documents
 
-[Context Execution Model](CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md), [Project Scope](PROJECT_SCOPE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [Context Integration Model](CONTEXT_INTEGRATION_MODEL.md), [Architecture Closure](ARCHITECTURE_CLOSURE.md), [System Specification](SYSTEM_SPECIFICATION.md), [ADR-0008: Presentation, Input Routing and Rendering Lifecycle](../decisions/ADR-0008-presentation-input-and-rendering-clarifications.md), [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md), [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md), [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [ADR-0011: Compositor-Owned Desktop Component Model](../decisions/ADR-0011-compositor-owned-desktop-component-model.md), [Presentation and Interaction Review Checklist](PRESENTATION_INTERACTION_REVIEW_CHECKLIST.md), [Testing Strategy](../testing/TESTING_STRATEGY.md).
+[Context Execution Model](CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md), [Project Scope](PROJECT_SCOPE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [Context Integration Model](CONTEXT_INTEGRATION_MODEL.md), [Architecture Closure](ARCHITECTURE_CLOSURE.md), [System Specification](SYSTEM_SPECIFICATION.md), [ADR-0008: Presentation, Input Routing and Rendering Lifecycle](../decisions/ADR-0008-presentation-input-and-rendering-clarifications.md), [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md), [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md), [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [ADR-0011: Compositor-Owned Desktop Component Model](../decisions/ADR-0011-compositor-owned-desktop-component-model.md), [ADR-0012: Integration-First Desktop Ecosystem](../decisions/ADR-0012-integration-first-desktop-ecosystem.md), [Presentation and Interaction Review Checklist](PRESENTATION_INTERACTION_REVIEW_CHECKLIST.md), [Testing Strategy](../testing/TESTING_STRATEGY.md).
