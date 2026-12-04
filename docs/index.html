@@ -191,16 +191,18 @@
       *, *::before, *::after { transition-duration: .01ms !important; }
     }
   </style>
+  <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
   <header class="wrap">
     <nav aria-label="Main navigation">
       <a class="wordmark" href="#top" aria-label="ORRERY home">ORR<span>E</span>RY</a>
       <div class="navlinks">
-        <a href="#concept">The concept</a>
-        <a href="#innovation">What is different</a>
-        <a href="#importance">Why it matters</a>
-        <a href="#architecture">Architecture</a>
+        <a href="index.html">Overview</a>
+        <a href="model.html">The model</a>
+        <a href="contexts.html">Contexts</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="interaction.html">Interaction</a>
         <a href="https://github.com/zharia/orrery-window-manager">Repository ↗</a>
       </div>
     </nav>
@@ -353,7 +355,7 @@
         <div class="architecture-copy">
           <p><strong>Workspaces are spatial.</strong> They govern window placement, presentation and navigation. They do not define security boundaries or own application processes.</p>
           <p><strong>Contexts are operational.</strong> Each Context owns a containerised execution environment, with its own process population, filesystem view and lifecycle.</p>
-          <p>The dimensions remain independent. A Context can be represented in more than one Workspace through its windows, without turning a visual arrangement into an execution boundary — or an execution domain into a visual grouping.</p>
+          <p>The dimensions remain independent. A Context may have windows represented across multiple Workspaces, while each individual top-level window belongs to exactly one Workspace at a time. A visual arrangement never becomes an execution boundary, and an execution domain never becomes a visual grouping.</p>
         </div>
       </div>
     </section>
