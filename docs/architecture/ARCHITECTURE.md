@@ -20,6 +20,7 @@ Active Context changes future launch defaults only. Workspace placement is indep
 3. React/TypeScript strategic interface and presentation orchestration.
 4. Container runtime behind an ORRERY-owned adapter.
 5. Embedded persistence candidate owned exclusively by Node.
+6. Adopted terminal-emulator backend behind an ORRERY-owned terminal integration boundary.
 
 ## Rust compositor
 
@@ -57,9 +58,11 @@ An ApplicationInstance may own multiple windows, each independently assigned to 
 
 The Presentation Engine derives renderer-neutral scene snapshots from canonical runtime projections. Keep canonical domain model, renderer-neutral revisioned scene graph and backend render graph distinct.
 
-## React and renderer
+## Strategic Interface and terminal applications
 
-React owns application composition, controls, accessibility, transient interaction and orchestration. Three.js remains a candidate for the spatial-renderer prototype, not a production commitment. Renderer objects never become canonical identity.
+React/TypeScript owns the graphical Strategic Interface: application composition, controls, accessibility, transient interaction and orchestration. Three.js remains a candidate for the spatial-renderer prototype, not a production commitment. Renderer objects never become canonical identity.
+
+OpenTUI is the preferred framework for ORRERY-authored terminal applications, not for the compositor or Strategic Interface renderer. ORRERY does not build a terminal emulator. It adopts an existing emulator behind a replaceable terminal-host integration boundary and presents embedded terminal sessions as native compositor-managed surfaces. The same applications remain usable in external terminals. See [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md) and [ADR-0010](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md).
 
 ## Contextual interaction and launcher
 
@@ -87,4 +90,4 @@ Compositor ↔ Node uses a bounded, versioned Unix-domain-socket protocol behind
 
 ## Related documents
 
-[Context Execution Model](CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md), [Project Scope](PROJECT_SCOPE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [Context Integration Model](CONTEXT_INTEGRATION_MODEL.md), [Architecture Closure](ARCHITECTURE_CLOSURE.md), [System Specification](SYSTEM_SPECIFICATION.md), [ADR-0008: Presentation, Input Routing and Rendering Lifecycle](../decisions/ADR-0008-presentation-input-and-rendering-clarifications.md), [Presentation and Interaction Review Checklist](PRESENTATION_INTERACTION_REVIEW_CHECKLIST.md), [Testing Strategy](../testing/TESTING_STRATEGY.md).
+[Context Execution Model](CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md), [Project Scope](PROJECT_SCOPE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [Context Integration Model](CONTEXT_INTEGRATION_MODEL.md), [Architecture Closure](ARCHITECTURE_CLOSURE.md), [System Specification](SYSTEM_SPECIFICATION.md), [ADR-0008: Presentation, Input Routing and Rendering Lifecycle](../decisions/ADR-0008-presentation-input-and-rendering-clarifications.md), [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md), [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md), [Presentation and Interaction Review Checklist](PRESENTATION_INTERACTION_REVIEW_CHECKLIST.md), [Testing Strategy](../testing/TESTING_STRATEGY.md).
