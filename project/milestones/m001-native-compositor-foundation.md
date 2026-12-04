@@ -34,4 +34,4 @@ S001-01 toolchain; S001-02 compositor skeleton; S001-03 native surfaces/input/fa
 
 - [Wayland Protocol Reference](../../docs/architecture/WAYLAND_PROTOCOL_REFERENCE.md)
 - [Smithay 0.4.4 API and Feature Audit](../../docs/architecture/SMITHAY_0_4_API_FEATURE_AUDIT.md)
-- [Smithay 0.4 API documentation](https://docs.rs/smithay/0.4.0/smithay/)
+- [Smithay 0.4 API documentation](https://docs.rs/smithay/0.4.4/smithay/)
