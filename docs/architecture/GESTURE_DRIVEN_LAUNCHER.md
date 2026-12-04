@@ -64,7 +64,7 @@ A mapping change is a user-visible configuration change. Provide migration or co
 Use a hybrid spatial model:
 
 - **Gesture surface:** transient screen-space overlay, usually anchored at gesture origin.
-- **Invocation scope:** aware of selected entity, focused native surface, applicable Context, active Environment, current Workspace, analytical view and output.
+- **Invocation scope:** aware of selected entity, focused native surface, applicable Context, active Environment profile, current Workspace, analytical view and output.
 - **Persistent spatial representations:** applications, projects and workspaces may have representations elsewhere in ORRERY, but these are not required for quick invocation.
 
 Support cursor-anchored and context-anchored surfaces where they improve the task. Environment-anchored launcher stations may be explored later.
