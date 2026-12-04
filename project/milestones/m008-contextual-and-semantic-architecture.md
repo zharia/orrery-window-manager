@@ -10,7 +10,8 @@
 - Analytical section/restriction/compatibility operations where formally defined.
 - Persistent Context definitions and Context-owned container execution environments.
 - Container runtime adapter and Context lifecycle orchestration.
-- Standard `devcontainer.json` as the definitive Context base configuration, with additive ORRERY extensions.
+- Reusable Environment profiles referencing standard Dev Container configuration sources; no parallel ORRERY schema.
+- Standard `devcontainer.json` as the definitive base configuration for each Context, with additive ORRERY metadata/policy.
 - Explicit Context filesystem, mounts, persistent data and resource policy.
 - Required namespace/filesystem isolation and fail-closed host capability validation.
 - LaunchAttempt outcomes and confirmed ApplicationInstance-to-Context affinity.
