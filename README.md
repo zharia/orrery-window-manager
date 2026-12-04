@@ -35,7 +35,7 @@ Every managed native top-level window belongs to exactly one Workspace at a time
 
 An ApplicationInstance is created only when process membership inside the selected Context container is confirmed. A delegated single-instance or D-Bus activation whose process cannot be attributed remains an unattributed LaunchAttempt.
 
-The standard Dev Container configuration plus ORRERY extensions resolves into an immutable, versioned execution plan for each container creation/rebuild. Persistent Context data is distinguished from disposable container state. Secrets are handled separately from ordinary configuration.
+An Environment profile is a reusable reference to standard Dev Container configuration and may be shared. Each Context records the source revision/snapshot it has adopted; profile updates require explicit adoption and do not silently mutate running or configured Contexts. The selected source plus per-Context ORRERY policy resolves into an immutable execution plan for each container creation/rebuild. Persistent Context data is distinguished from disposable container state. Secrets are handled separately from ordinary configuration.
 
 ### Technical overview
 
