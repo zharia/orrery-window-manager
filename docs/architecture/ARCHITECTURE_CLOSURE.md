@@ -15,9 +15,11 @@
 - Application-specific launch contracts are not generalised by ORRERY.
 - General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.
 
-## Desktop component ownership decision
+## Desktop integration and component ownership decisions
 
-The Rust/Smithay ORRERY compositor owns the desktop component model and native presentation policy: component roles/identity, surface attachment, placement, geometry, visibility, stacking, output/Workspace scope, focus and input arbitration. Smithay is the compositor foundation; ORRERY supplies its own component semantics. React/TypeScript renders component content and handles component-specific interaction/accessibility but does not own desktop component lifecycle or placement. The semantic runtime remains authoritative for domain state and operations. Hyrx is used when asynchronous coordination or process boundaries justify it, not as a mandatory transport for all UI interactions. Component failure must remain isolated from compositor integrity and unrelated desktop operation. See [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md) and [ADR-0011](../decisions/ADR-0011-compositor-owned-desktop-component-model.md).
+ORRERY follows an integration-first strategy: adopt existing Linux/Wayland applications and services, prefer established protocols/APIs, integrate existing libraries/frameworks and compose compatible software before building replacements. Conventional desktop facilities are not an ORRERY reinvention objective. Existing clients remain independent Wayland clients wherever possible; React is optional for ORRERY-specific interfaces, not a universal component framework.
+
+Rust/Smithay provides the compositor foundation. ORRERY implements the spatial-desktop policy and native integration required to host and coordinate clients. Standard Wayland protocols are preferred over bespoke component protocols; protocol availability and compatibility are validated against the selected implementation. Additional compositor-side component semantics are introduced only where standard client roles/protocols cannot express a demonstrated requirement. The semantic runtime remains authoritative for domain state and operations. Hyrx is used when asynchronous coordination or process boundaries justify it, not as a mandatory transport for all UI interactions. Client/component failure must remain isolated from compositor integrity and unrelated desktop operation. See [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [ADR-0011](../decisions/ADR-0011-compositor-owned-desktop-component-model.md) and [ADR-0012](../decisions/ADR-0012-integration-first-desktop-ecosystem.md).
 
 ## Terminal application and hosting decision
 
@@ -94,6 +96,10 @@ Only `confirmed` creates a Context-bound ApplicationInstance. Delegated, timed-o
 ## Deferred implementation choices, not deferred requirements
 
 Docker Engine is the initial runtime candidate. Runtime adapter conformance, OCI compatibility, rootfs construction, distribution support matrix, exact desktop portal/proxy architecture, GPU mediation and the staged Dev Container conformance matrix require technical spikes/ADRs. These are implementation decisions. They do not reopen the normative base specification or make containerisation/isolation optional.
+
+## Integration-first anti-duplication rule
+
+A proposal to implement functionality already present in the Linux/Wayland ecosystem MUST identify the existing applications, services, protocols, libraries or frameworks considered and document why adoption or integration is inadequate. Prefer interoperability through standard protocols and narrow adapters. Do not require React, an ORRERY-specific plugin API or a bespoke component registry for software that can participate as an ordinary Wayland client. This rule applies to launchers, panels, docks, notifications, status utilities, settings interfaces, terminal hosting and other conventional desktop facilities.
 
 ## Change control and anti-regression rule
 
