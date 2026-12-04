@@ -24,7 +24,7 @@ Active Context changes future launch defaults only. Workspace placement is indep
 
 Owns Wayland protocol server/state, XWayland, DRM/KMS, outputs, input devices, event dispatch, surfaces, buffers/DMA-BUF, native window geometry, keyboard/pointer focus, frame scheduling and basic fallback window policy.
 
-Rust MUST NOT own canonical Context, Environment, Workspace, LaunchAttempt or ApplicationInstance semantics; container lifecycle policy; semantic graph; navigation policy; session database; or high-level presentation intelligence.
+Rust MUST NOT own canonical Context, Environment-profile reference, Workspace, LaunchAttempt or ApplicationInstance semantics; container lifecycle policy; semantic graph; navigation policy; session database; or high-level presentation intelligence.
 
 The compositor receives resolved native commands and reports native facts. It does not interpret semantic intent. No synchronous IPC/database dependency is permitted in frame or input paths.
 
