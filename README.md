@@ -60,6 +60,7 @@ ORRERY is an integration and orchestration project, not an attempt to recreate a
 
 - [Design Principles](docs/architecture/DESIGN_PRINCIPLES.md)
 - [Architecture and Separation of Duties](docs/architecture/ARCHITECTURE.md)
+- [Wayland Protocol Reference](docs/architecture/WAYLAND_PROTOCOL_REFERENCE.md)
 - [Context Execution Model](docs/architecture/CONTEXT_EXECUTION_MODEL.md)
 - [Dev Container Architecture](docs/architecture/DEV_CONTAINER_ARCHITECTURE.md)
 - [ADR-0009: Dev Container as Context Base Specification](docs/decisions/ADR-0009-devcontainer-as-context-base-spec.md)
