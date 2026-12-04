@@ -42,7 +42,9 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - Rust + Smithay: native Wayland protocol, surfaces, input, focus, outputs, frame scheduling and fallback.
 - TypeScript + Node.js LTS: canonical domain model, Context and Dev Container configuration semantics, container lifecycle orchestration, Workspace policy and persistence.
 - Docker Engine is the initial compatibility-oriented container runtime candidate, accessed behind an ORRERY-owned adapter; the canonical Context configuration remains Dev Container-based.
-- React + TypeScript: strategic UI composition, interaction and accessibility.
+- React + TypeScript: graphical Strategic Interface composition, interaction and accessibility.
+- OpenTUI: preferred framework for independent terminal applications, not the graphical desktop renderer.
+- Existing terminal emulator behind an ORRERY-owned host adapter; Ghostty/libghostty is the embedded-backend candidate, while Ghostty, Kitty and compatible terminals can host applications externally. ORRERY does not implement terminal emulation.
 - Three.js: candidate for the first spatial-renderer prototype, subject to host/workload validation.
 - Embedded SurrealDB/SurrealKV: persistence candidate, accessed only by Node and subject to a technical gate.
 - Hyrx: typed messaging substrate for runtime composition; HyrxMQ only where brokered/external integration is justified.
@@ -64,6 +66,8 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - [System Specification](docs/architecture/SYSTEM_SPECIFICATION.md)
 - [Testing Strategy](docs/testing/TESTING_STRATEGY.md)
 - [Gesture-Driven Application Launcher](docs/architecture/GESTURE_DRIVEN_LAUNCHER.md)
+- [Terminal Hosting Architecture](docs/architecture/TERMINAL_HOSTING_ARCHITECTURE.md)
+- [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](docs/decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md)
 
 ### Branding assets
 
@@ -74,7 +78,8 @@ An Environment profile is a reusable reference to standard Dev Container configu
 
 ```text
 apps/runtime/             Node process composition root
-apps/strategic-ui/        React strategic interface and renderer adapter
+apps/strategic-ui/        React graphical strategic interface and renderer adapter
+apps/terminal/             independently launchable terminal applications (planned)
 rust/compositor/          Rust / Smithay compositor
 packages/contracts/       Versioned domain and IPC contracts
 packages/ontology/        Canonical ontology definitions
@@ -91,7 +96,7 @@ project/milestones/ project/sprints/ project/templates/ project/tracking/
 
 ### Current status
 
-This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration or UI is implemented. Begin with M001 and M002. Runtime adapter conformance, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
+This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration, terminal-host integration or UI is implemented. Begin with M001 and M002. Runtime adapter conformance, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
 
 ### Development
 
