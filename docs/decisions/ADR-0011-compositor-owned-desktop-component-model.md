@@ -1,10 +1,12 @@
-# ADR-0011: Compositor-Owned Desktop Component Model
+# ADR-0011: Compositor-Owned Native Presentation and Desktop Integration
 
 - **Status:** Accepted architectural decision
 - **Date:** 2026-12-04
 - **Context:** Clarification of ownership for launchers, dock/panel surfaces, dashboards and status components.
 
 ## Context
+
+This decision establishes native compositor ownership, not a requirement to create a bespoke ORRERY component ontology or registry. Protocol-defined client roles and ordinary Wayland clients are the default integration model.
 
 ORRERY needs to host and coordinate desktop facilities such as launchers, panels, dashboards and status indicators. The project intends to reuse existing Linux/Wayland applications and services wherever possible. React/TypeScript is available for ORRERY-specific graphical interfaces; the native Wayland compositor is implemented in Rust with Smithay.
 
