@@ -22,6 +22,8 @@ The earlier architecture treated Dev Container concepts as foundational input bu
 9. Implementation may be staged against a documented compatibility matrix; staged delivery does not change the normative base specification.
 10. Docker Engine is the initial compatibility-oriented runtime candidate, behind an ORRERY-owned adapter. Runtime choice does not alter the canonical Context model.
 11. A reusable Environment profile is a named reference to a standard Dev Container configuration source (normally a directory containing `devcontainer.json` and its referenced files). It is not a parallel schema. Multiple Contexts may reference the same profile/source while retaining distinct Context identity, container lifecycle and persistent-data policy.
+12. Each Context records the profile/source revision or resolved snapshot it has adopted. Publishing a new profile revision does not silently update referencing Contexts; adoption is explicit and produces a new resolved execution-plan revision.
+13. Because profiles may be shared, per-Context identity, lifecycle, persistent-data, isolation and host-integration policy belongs in the ORRERY Context registry. `customizations.orrery` is reserved for source-scoped extensions that remain safe when the profile is reused.
 
 ## Consequences
 
