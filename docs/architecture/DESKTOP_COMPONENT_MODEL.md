@@ -100,6 +100,7 @@ This document records architectural ownership and integration contracts. It does
 ## Related decisions
 
 - [Architecture and Separation of Duties](ARCHITECTURE.md)
+- [Integration and Reuse Review](INTEGRATION_REUSE_REVIEW.md)
 - [System Specification](SYSTEM_SPECIFICATION.md)
 - [Presentation Engine](PRESENTATION_ENGINE.md)
 - [ADR-0008: Presentation, Input Routing and Rendering Lifecycle](../decisions/ADR-0008-presentation-input-and-rendering-clarifications.md)
