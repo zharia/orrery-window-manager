@@ -70,12 +70,12 @@ Implemented foundations:
 - Private socket binder that refuses existing paths, applies mode 0600 and requires a private owner-controlled parent directory.
 - Shared protocol-v1 JSONL golden fixtures exercised by both Rust and TypeScript framing tests, plus tests for partial/coalesced frames, malformed frames, acknowledgements, remote errors, deadline ambiguity, queue bounds and disconnect behaviour.
 - Version-independent TypeScript `hello`/`welcome` validators and highest-common-version negotiation; nonce-bound client handshake now runs on every socket connection. The Node client sends `hello` immediately after connect, validates the returned `welcome` and nonce, and does not transmit queued application envelopes until negotiation completes. Shared JSONL handshake fixtures are exercised by TypeScript tests.
-- Rust has a per-connection `HandshakeState` gate and version-range negotiation primitive, but the gate is not yet connected to JSON decoding or the Rust socket endpoint. Rust wire-level handshake dispatch and end-to-end Rust/Node handshake interoperability remain outstanding.
+- Rust now has a bounded JSON protocol decoder and per-connection `IpcProtocolSession`. `IpcConnection::read_ready` routes complete framed payloads through this session: the first message must be a valid `hello`, the server selects a supported version and queues a nonce-echoing `welcome`, and only then can application envelopes be returned for dispatch. Duplicate/extra handshake fields, duplicate JSON keys, invalid version ranges, malformed JSON, excessive nesting and pre-negotiation application traffic are rejected. Shared JSONL handshake fixtures are consumed by Rust tests.
 - Rust non-blocking per-peer read/write transport with bounded dispatch work, bounded output buffering and tests for framed exchange and queue saturation.
 
 Still outstanding for S002-02:
 
-1. Implement Rust wire-level JSON handshake dispatch and connect `HandshakeState` to per-connection frame decoding so normal envelopes cannot be dispatched before a successful `hello`/`welcome` exchange; verify the shared fixtures in Rust.
+1. Connect the now-tested Rust session/transport primitives to the actual calloop listener and Node runtime process; add an end-to-end Rust/Node socket test. Snapshot reconciliation, sequence-gap handling and command idempotency remain outstanding.
 2. Integrate the non-blocking listener/connection primitives with the compositor event loop once S001-02 creates the actual calloop runtime; no IPC waits may enter frame/input dispatch.
 3. Connect the Node runtime composition root to the supervised compositor process and refresh peer identity on restart.
 4. Add authoritative snapshot request/reconciliation and sequence-gap handling.
