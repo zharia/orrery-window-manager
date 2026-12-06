@@ -1,0 +1,201 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:net";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import {
+  IpcDeadlineError,
+  IpcFrameDecoder,
+  IpcProtocolError,
+  IpcRemoteError,
+  UnixIpcClient,
+  encodeIpcFrame,
+} from "../dist/ipc.js";
+
+const base = {
+  protocolVersion: 1,
+  messageId: "message-001",
+  correlationId: "correlation-001",
+  sequence: 1,
+};
+const command = (correlationId = base.correlationId) => ({
+  ...base,
+  correlationId,
+  kind: "command",
+  command: "compositor.window.focus",
+  payload: { windowId: "window-1" },
+});
+const ack = (correlationId = base.correlationId) => ({
+  ...base,
+  correlationId,
+  kind: "ack",
+  accepted: true,
+  duplicate: false,
+});
+
+async function withSocketPath(run) {
+  const directory = await mkdtemp(join(tmpdir(), "orrery-ipc-"));
+  const socketPath = join(directory, "runtime.sock");
+  try {
+    await run(socketPath);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+function listen(socketPath, onFrame) {
+  let buffered = Buffer.alloc(0);
+  const server = createServer((socket) => {
+    socket.on("data", (chunk) => {
+      buffered = Buffer.concat([buffered, chunk]);
+      while (buffered.length >= 4) {
+        const length = buffered.readUInt32BE(0);
+        if (buffered.length < length + 4) break;
+        const message = JSON.parse(buffered.toString("utf8", 4, length + 4));
+        buffered = buffered.subarray(length + 4);
+        onFrame(message, socket);
+      }
+    });
+  });
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(socketPath, () => resolve(server));
+  });
+}
+
+test("encodes and incrementally decodes partial and coalesced frames", () => {
+  const first = encodeIpcFrame(command("corr-1"));
+  const second = encodeIpcFrame(ack("corr-2"));
+  const decoder = new IpcFrameDecoder();
+  assert.deepEqual(decoder.push(first.subarray(0, 2)), []);
+  assert.deepEqual(decoder.push(first.subarray(2, 9)), []);
+  assert.deepEqual(decoder.push(Buffer.concat([first.subarray(9), second])), [
+    command("corr-1"),
+    ack("corr-2"),
+  ]);
+});
+
+test("rejects oversized, empty, malformed and unsupported frames", () => {
+  const decoder = new IpcFrameDecoder();
+  const empty = Buffer.alloc(4);
+  assert.throws(() => decoder.push(empty), IpcProtocolError);
+
+  const oversized = Buffer.alloc(4);
+  oversized.writeUInt32BE(1_048_577);
+  assert.throws(() => decoder.push(oversized), IpcProtocolError);
+
+  const malformed = Buffer.from([0, 0, 0, 1, 0xff]);
+  assert.throws(() => decoder.push(malformed), IpcProtocolError);
+
+  const invalid = Buffer.from(JSON.stringify({ kind: "command" }));
+  const invalidFrame = Buffer.alloc(4 + invalid.length);
+  invalidFrame.writeUInt32BE(invalid.length);
+  invalid.copy(invalidFrame, 4);
+  assert.throws(() => decoder.push(invalidFrame), IpcProtocolError);
+});
+
+test("validates envelopes before encoding", () => {
+  assert.throws(() => encodeIpcFrame({ kind: "command" }), IpcProtocolError);
+});
+
+test("connects on demand and resolves requests only after correlated acknowledgement", async () => {
+  await withSocketPath(async (socketPath) => {
+    const server = await listen(socketPath, (message, socket) => {
+      socket.write(encodeIpcFrame(ack(message.correlationId)));
+    });
+    const client = new UnixIpcClient({ socketPath });
+    try {
+      const result = await client.request(command());
+      assert.equal(result.kind, "ack");
+      assert.equal(result.accepted, true);
+      assert.equal(client.connected, true);
+    } finally {
+      await client.close();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
+
+test("maps correlated remote errors without treating them as transport failures", async () => {
+  await withSocketPath(async (socketPath) => {
+    const server = await listen(socketPath, (message, socket) => {
+      socket.write(encodeIpcFrame({
+        ...base,
+        correlationId: message.correlationId,
+        kind: "error",
+        error: { code: "FOCUS_DENIED", message: "Focus denied", retryable: false },
+      }));
+    });
+    const client = new UnixIpcClient({ socketPath });
+    try {
+      await assert.rejects(client.request(command()), (error) => {
+        assert.ok(error instanceof IpcRemoteError);
+        assert.equal(error.code, "FOCUS_DENIED");
+        assert.equal(error.retryable, false);
+        return true;
+      });
+      assert.equal(client.connected, true);
+    } finally {
+      await client.close();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
+
+test("reports unknown execution status when a transmitted request times out", async () => {
+  await withSocketPath(async (socketPath) => {
+    const server = await listen(socketPath, () => {});
+    const client = new UnixIpcClient({ socketPath });
+    try {
+      await assert.rejects(client.request(command(), 30), (error) => {
+        assert.ok(error instanceof IpcDeadlineError);
+        assert.equal(error.executionStatus, "unknown");
+        return true;
+      });
+    } finally {
+      await client.close();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
+
+test("bounds outstanding requests instead of allowing an unbounded queue", async () => {
+  await withSocketPath(async (socketPath) => {
+    const server = await listen(socketPath, () => {});
+    const client = new UnixIpcClient({ socketPath, maxQueuedMessages: 1 });
+    try {
+      const first = client.request(command("corr-first"), 100);
+      await assert.rejects(client.request(command("corr-second")), /queue is full/);
+      await assert.rejects(first, IpcDeadlineError);
+    } finally {
+      await client.close();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
+
+test("does not replay in-flight commands after a peer disconnect", async () => {
+  await withSocketPath(async (socketPath) => {
+    let received = 0;
+    let server = await listen(socketPath, () => { received += 1; });
+    const client = new UnixIpcClient({ socketPath });
+    try {
+      const pending = client.request(command("corr-before-disconnect"), 2_000);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => server.close(resolve));
+      await assert.rejects(pending, /disconnected/);
+      assert.equal(received, 1);
+
+      server = await listen(socketPath, (message, socket) => {
+        socket.write(encodeIpcFrame(ack(message.correlationId)));
+      });
+      const result = await client.request(command("corr-after-reconnect"));
+      assert.equal(result.correlationId, "corr-after-reconnect");
+      assert.equal(received, 1);
+    } finally {
+      await client.close();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
