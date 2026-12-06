@@ -68,12 +68,12 @@ Implemented foundations:
 - Linux `SO_PEERCRED` extraction and exact PID/UID/GID comparison against a trusted supervisor identity; construction of an `IpcConnection` requires the expected supervised identity and fails closed on mismatch.
 - Private socket binder that refuses existing paths, applies mode 0600 and requires a private owner-controlled parent directory.
 - Shared protocol-v1 JSONL golden fixtures exercised by both Rust and TypeScript framing tests, plus tests for partial/coalesced frames, malformed frames, acknowledgements, remote errors, deadline ambiguity, queue bounds and disconnect behaviour.
-- Version-independent TypeScript handshake validators and highest-common-version negotiation, mirrored by a Rust version-range negotiation primitive.
+- Version-independent TypeScript handshake validators and highest-common-version negotiation, mirrored by a Rust version-range negotiation primitive. Rust now also has a per-connection `HandshakeState` gate: it rejects application traffic before negotiation, rejects a second hello, records the selected version and rejects envelopes using a different version. This is a tested state-machine primitive; it is not yet connected to JSON frame decoding or a live socket endpoint.
 - Rust non-blocking per-peer read/write transport with bounded dispatch work, bounded output buffering and tests for framed exchange and queue saturation.
 
 Still outstanding for S002-02:
 
-1. Define the wire-level JSON handshake dispatch and enforce the precondition that normal envelopes cannot precede successful negotiation.
+1. Define and implement wire-level JSON handshake dispatch, then connect `HandshakeState` to per-connection frame decoding so normal envelopes cannot be dispatched before a successful `hello`/`welcome` exchange.
 2. Integrate the non-blocking listener/connection primitives with the compositor event loop once S001-02 creates the actual calloop runtime; no IPC waits may enter frame/input dispatch.
 3. Connect the Node runtime composition root to the supervised compositor process and refresh peer identity on restart.
 4. Add authoritative snapshot request/reconciliation and sequence-gap handling.
