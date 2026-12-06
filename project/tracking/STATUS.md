@@ -3,13 +3,13 @@
 - Overall: architecture/specification and engineering scaffold; no complete interactive compositor, Context execution service or strategic desktop has been delivered.
 - Current phase: P0 — Engineering foundation.
 - Current milestone: M001 — Native Compositor Foundation.
-- Active sprints: S001-01 — Repository and Toolchain Baseline; S001-02 — DRM/KMS Backend Bootstrap (initial calloop source-registration smoke).
+- Active sprints: S001-01 — Repository and Toolchain Baseline; S001-02 — DRM/KMS Backend Bootstrap (event-source and lifecycle-callback smoke).
 - Secondary active work: S002-01 runtime shell/contracts scaffold; S002-02 compositor/runtime IPC and peer identity.
 - M003 ontology foundation: S003-01 and S003-02 complete; registry-aware semantic validation remains planned.
 
 ## Verified repository state
 
-- Rust/Smithay dependency and opt-in DRM/GBM/libseat hardware preflight exist. The preflight now registers libseat, udev and DRM event sources with a Smithay-reexported calloop event loop and dispatches a short smoke cycle. This is not a long-running compositor; normal execution still reports that interactive Wayland operation is not wired.
+- Rust/Smithay dependency and opt-in DRM/GBM/libseat hardware preflight exist. The preflight registers libseat, udev and DRM event sources with a Smithay-reexported calloop event loop, handles session pause/resume callbacks, observes udev add/change/remove notifications and reports DRM notifier events. It performs only a bounded smoke dispatch; normal execution still reports that interactive Wayland operation is not wired.
 - Node runtime has a tested lifecycle scaffold and bounded Unix IPC client with nonce-bound version negotiation. Rust has matching framing, Linux peer-identity primitives, bounded non-blocking transport and a per-connection JSON handshake gate; application frames cannot be dispatched before negotiation. The transport is not yet registered with calloop or connected to a supervised Node/Rust process pair. No complete domain service graph or container orchestration is delivered.
 - Versioned TypeScript command/query/event/ack/error/snapshot envelopes exist, with structural validation.
 - Canonical ontology registry, JSON Schema, validator, generated TypeScript declarations, governance and tests exist.
@@ -43,10 +43,12 @@ Update active sprint changes with date, commit, evidence, blockers and review no
 
 ## S001-02 implementation progress
 
-- Extended the non-destructive DRM/GBM preflight to create a calloop event loop and register the libseat session notifier, udev monitor and DRM device notifier.
-- The preflight performs a bounded 100 ms dispatch smoke cycle, then releases GBM/DRM resources, event-loop sources and the libseat session in dependency order. It does not modeset, page-flip or claim interactive compositor operation.
-- Code commit: `bb006f98f2ec280d402863581af1b2665b4319e4`; formatting correction: `1f0f75a3e3e2878325a1434dc5e886f4c17ef580`. CI run [135](https://github.com/zharia/orrery-window-manager/actions/runs/47718542275) is pending.
-- Remaining: long-lived event loop, DRM device lifecycle/hotplug, output/connector discovery and configuration, renderer initialisation, session pause/resume handling, safe shutdown and actual frame presentation. S001-02 remains in progress.
+- The non-destructive DRM/GBM preflight creates a calloop event loop and registers the libseat session notifier, udev monitor and DRM device notifier.
+- The preflight now handles `PauseSession` by pausing the Smithay DRM device and `ActivateSession` by attempting reactivation without resetting connector state. It records udev add/change/remove notifications, detects removal of the selected DRM node, and distinguishes DRM vblank notifications from DRM notifier errors.
+- Dispatch remains bounded to 100 ms. The probe does not modeset, submit a page flip, configure a renderer, or claim a persistent session/device lifecycle. No real VT-switch or hotplug event has yet been demonstrated on hardware.
+- Initial source-registration implementation: `bb006f98f2ec280d402863581af1b2665b4319e4`; formatting correction: `1f0f75a3e3e2878325a1434dc5e886f4c17ef580`. CI run [135](https://github.com/zharia/orrery-window-manager/actions/runs/47718542275) passed both Rust and TypeScript jobs, including Rust format, Clippy, tests, TypeScript build, typecheck and tests.
+- Event callback implementation: `8aa2698298145ade5eed3a46354e10cad0e64261`. CI run [136](https://github.com/zharia/orrery-window-manager/actions/runs/47719006941) is running; do not treat this increment as verified until its Rust job passes.
+- Remaining: long-lived event loop; DRM device add/remove lifecycle; connector/mode/CRTC discovery and configuration; EGL/GLES renderer initialisation; libinput registration and dispatch; complete session pause/resume teardown/reacquisition; safe shutdown; actual frame presentation. S001-02 remains in progress.
 
 ## S002-01 implementation progress
 
