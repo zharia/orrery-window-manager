@@ -137,7 +137,7 @@ export class Runtime {
         stopErrors.push(error);
         this.#logger.log("error", "Runtime service shutdown failed", {
           service: service.name,
-          error: error instanceof Error ? error.message : String(error),
+          errorType: error instanceof Error ? error.name : typeof error,
         });
       }
     }
