@@ -23,7 +23,7 @@ test("every relationship reference resolves", async () => {
   const ids = new Set(ontology.terms.map(term => term.id));
   for (const term of ontology.terms.filter(term => term.kind === "relationship")) {
     for (const field of ["domain", "range"]) {
-      if (term[field]) assert.ok(ids.has(term[field]), \`\${term.id} has unresolved \${field}\`);
+      if (term[field]) assert.ok(ids.has(term[field]), `${term.id} has unresolved ${field}`);
     }
   }
 });
