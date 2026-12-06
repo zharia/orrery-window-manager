@@ -51,7 +51,7 @@ flowchart TD
 | ID | Milestone | Depends on | Sprints | Status |
 |---|---|---|---:|---|
 | M001 | Native Compositor Foundation | Repository bootstrap | 5 | In progress — S001-01 |
-| M002 | Runtime and Messaging Foundation | M001 assumptions; contract work may proceed in parallel | 4 | In progress — S002-01 scaffold |
+| M002 | Runtime and Messaging Foundation | M001 assumptions; contract work may proceed in parallel | 4 | In progress — S002-01/02 |
 | M003 | Ontology and Semantic Record Foundation | M002 contract conventions | 3 | Partially complete — S003-01/02 |
 | M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Planned |
 | M005 | Transformation Engine | M003 | 3 | Planned |
@@ -113,10 +113,12 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 - **Work:** Runtime configuration/lifecycle; service composition; command/query/event/error/snapshot envelopes; schema/version validation; structured logs/correlation/health; startup rollback.
 - **Exit:** Deterministic start/stop/restart; malformed/unsupported contracts rejected; strict public types; domain packages independent of app entrypoints and storage SDKs.
 
-### S002-02 — Compositor/Runtime IPC and Peer Identity
+### S002-02 — Compositor/Runtime IPC and Peer Identity *(In progress — transport primitives)*
 - **Goal:** Bounded asynchronous local control protocol.
 - **Work:** Unix-domain-socket framing/negotiation; OS peer credentials; size/deadline/rate limits; correlation/ack/error taxonomy; bounded queues/backpressure; reconnect/snapshot; Rust/TS fixtures.
-- **Exit:** Both sides reject malformed/unsupported frames; reconnect reconciles snapshot; retries bounded/idempotent as declared; compositor frame/input/DRM paths never block.
+- **Implemented foundations:** TypeScript framing/client, correlated ack/error handling, deadlines, bounded outstanding requests/bytes, backpressure and no automatic replay; Rust framing, private socket binding and Linux SO_PEERCRED process-identity verification. Tests cover codecs, partial/coalesced frames, malformed input, ack/error, deadline ambiguity, queue saturation and disconnect.
+- **Outstanding:** Protocol handshake negotiation; non-blocking Rust accept/read/write integration into Smithay's event loop; runtime supervision/process wiring; snapshot reconciliation/sequence gaps; shared Rust/TS golden fixtures and real endpoint integration; command idempotency/deduplication contract.
+- **Exit:** Both sides reject malformed/unsupported frames; process identity is verified from trusted supervisor evidence; reconnect reconciles snapshot; retries bounded/idempotent as declared; compositor frame/input/DRM paths never block.
 
 ### S002-03 — Hyrx Capability and Hierarchical Topology Spike
 - **Goal:** Prove actual Hyrx semantics before choosing deployment topology.
