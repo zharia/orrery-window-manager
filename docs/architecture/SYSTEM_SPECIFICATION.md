@@ -2,6 +2,8 @@
 
 **ID:** ORR-SPEC-001 | **Status:** Foundational baseline
 
+The canonical term definitions and relationship cardinalities are maintained in the [ORRERY Ontology](../ontology/ORRERY_ONTOLOGY.md) and [machine-readable registry](../../packages/ontology/ontology.json). In case of terminology ambiguity, the ontology governs term meaning; this specification governs system requirements and operational behaviour.
+
 ## 1. Purpose
 
 Deliver a Linux desktop combining Context-based containerised development-environment management with independent spatial Workspaces.
