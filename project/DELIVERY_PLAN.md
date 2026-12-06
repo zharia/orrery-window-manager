@@ -50,7 +50,7 @@ flowchart TD
 
 | ID | Milestone | Depends on | Sprints | Status |
 |---|---|---|---:|---|
-| M001 | Native Compositor Foundation | Repository bootstrap | 5 | In progress — S001-01 |
+| M001 | Native Compositor Foundation | Repository bootstrap | 5 | In progress — S001-01/02 |
 | M002 | Runtime and Messaging Foundation | M001 assumptions; contract work may proceed in parallel | 4 | In progress — S002-01/02 |
 | M003 | Ontology and Semantic Record Foundation | M002 contract conventions | 3 | Partially complete — S003-01/02 |
 | M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Planned |
@@ -80,9 +80,10 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 - **Work:** Pin Rust/Node/pnpm; validate Nix shell and lockfiles; align package scripts/CI; document clean Linux bootstrap and agent onboarding.
 - **Exit:** Clean locked build; Rust format/clippy/test and TS build/typecheck/test in CI; commands match docs; lockfiles committed; reproducible clean-run evidence attached.
 
-### S001-02 — DRM/KMS Backend Bootstrap
+### S001-02 — DRM/KMS Backend Bootstrap *(In progress — calloop source-registration smoke)*
 - **Goal:** Convert hardware preflight into interactive Smithay backend bootstrap.
 - **Work:** libseat session, DRM device selection, udev, GBM/EGL/GLES, calloop, backend lifecycle, diagnostics and clean shutdown.
+- **Implemented initial slice:** The opt-in non-destructive hardware preflight now registers libseat, udev and DRM event sources with calloop and dispatches a bounded 100 ms smoke cycle. This is source-registration evidence only; no modeset, page flip, renderer or persistent compositor loop is present. CI run [135](https://github.com/zharia/orrery-window-manager/actions/runs/47718542275) is pending.
 - **Exit:** Interactive compositor starts on supported TTY; session/DRM resources release cleanly; connector detected; failure paths safe. Diagnostic probe is not counted as compositor implementation.
 
 ### S001-03 — Wayland Globals and Surface Lifecycle
