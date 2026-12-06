@@ -28,6 +28,16 @@ export function renderOntologyTypes(ontology) {
     }),
     "}",
     "export type OntologyTermIdOfKind<K extends OntologyTermKind> = OntologyTermIdByKind[K];",
+    "export interface OntologyMultiplicity { readonly min: number; readonly max: number | null; }",
+    "export interface OntologyRelationshipCardinality { readonly domainToRange: OntologyMultiplicity; readonly rangeToDomain: OntologyMultiplicity; }",
+    "export interface OntologyRelationshipCardinalityById {",
+    ...ontology.terms.filter(term => term.kind === "relationship").map(term => {
+      const renderMultiplicity = value => `{ readonly min: ${value.min}; readonly max: ${value.max === null ? "null" : value.max}; }`;
+      return `  readonly ${JSON.stringify(term.id)}: { readonly domainToRange: ${renderMultiplicity(term.cardinality.domainToRange)}; readonly rangeToDomain: ${renderMultiplicity(term.cardinality.rangeToDomain)}; };`;
+    }),
+    "}",
+    "export type OntologyRelationshipId = keyof OntologyRelationshipCardinalityById;",
+    "export type OntologyRelationshipCardinalityOf<Id extends OntologyRelationshipId> = OntologyRelationshipCardinalityById[Id];",
     "",
   ];
   return lines.join("\n");

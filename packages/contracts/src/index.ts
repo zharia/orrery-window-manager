@@ -1,7 +1,25 @@
 /** Versioned transport-neutral protocol envelope. */
-import type { OntologyTermId, OntologyTermIdOfKind, OntologyTermKind } from "@orrery/ontology/generated";
+import type {
+  OntologyMultiplicity,
+  OntologyRelationshipCardinality,
+  OntologyRelationshipCardinalityById,
+  OntologyRelationshipCardinalityOf,
+  OntologyRelationshipId,
+  OntologyTermId,
+  OntologyTermIdOfKind,
+  OntologyTermKind,
+} from "@orrery/ontology/generated";
 
-export type { OntologyTermId, OntologyTermIdOfKind, OntologyTermKind };
+export type {
+  OntologyMultiplicity,
+  OntologyRelationshipCardinality,
+  OntologyRelationshipCardinalityById,
+  OntologyRelationshipCardinalityOf,
+  OntologyRelationshipId,
+  OntologyTermId,
+  OntologyTermIdOfKind,
+  OntologyTermKind,
+};
 export type ContextTermId = Extract<OntologyTermIdOfKind<"entity">, "orrery:entity/context">;
 export type WorkspaceTermId = Extract<OntologyTermIdOfKind<"entity">, "orrery:entity/workspace">;
 export const PROTOCOL_VERSION = 1 as const;

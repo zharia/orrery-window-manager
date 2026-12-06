@@ -108,6 +108,9 @@ test("generated TypeScript identifiers are deterministic and kind-aware", async 
   assert.equal(first, second);
   assert.ok(first.includes('"orrery:entity/context"'));
   assert.ok(first.includes('readonly "protocol-object": "orrery:protocol/wayland-surface"'));
+  assert.ok(first.includes('export interface OntologyMultiplicity { readonly min: number; readonly max: number | null; }'));
+  assert.ok(first.includes('"orrery:relation/presents-window": { readonly domainToRange: { readonly min: 0; readonly max: null; }; readonly rangeToDomain: { readonly min: 1; readonly max: 1; }; }'));
+  assert.ok(first.includes('export type OntologyRelationshipCardinalityOf<Id extends OntologyRelationshipId> = OntologyRelationshipCardinalityById[Id];'));
 });
 
 test("generated TypeScript file matches the canonical ontology", async () => {
