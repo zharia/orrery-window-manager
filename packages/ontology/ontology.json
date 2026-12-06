@@ -362,7 +362,8 @@
       "direction": "Context to Environment profile",
       "semantics": "Identifies the reusable configuration source selected by a Context; the adopted revision is recorded by that Context.",
       "inverse": "is-used-by-context",
-      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem"
+      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
+      "definition": "Identifies the reusable configuration source selected by a Context; the adopted revision is recorded by that Context."
     },
     {
       "id": "orrery:relation/contains-application-instance",
@@ -374,7 +375,8 @@
       "cardinality": "Context 1 -> ApplicationInstance 0..n; ApplicationInstance -> Context exactly 1",
       "direction": "Context to ApplicationInstance",
       "semantics": "Represents verified execution membership, not merely a requested launch.",
-      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem"
+      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
+      "definition": "Represents verified execution membership, not merely a requested launch."
     },
     {
       "id": "orrery:relation/presents-window",
@@ -386,7 +388,8 @@
       "cardinality": "Workspace 1 -> Window 0..n; Window -> Workspace exactly 1",
       "direction": "Workspace to Window",
       "semantics": "Assigns a managed Window to exactly one Workspace at a time.",
-      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem"
+      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
+      "definition": "Assigns a managed Window to exactly one Workspace at a time."
     },
     {
       "id": "orrery:relation/owns-window",
@@ -398,7 +401,8 @@
       "cardinality": "ApplicationInstance 1 -> Window 0..n; Window -> ApplicationInstance 0..1",
       "direction": "ApplicationInstance to Window",
       "semantics": "Associates a Window with its ApplicationInstance only when attribution is reliable.",
-      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem"
+      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
+      "definition": "Associates a Window with its ApplicationInstance only when attribution is reliable."
     },
     {
       "id": "orrery:relation/realised-by-surface",
@@ -410,7 +414,8 @@
       "cardinality": "Window 1 -> root Surface 1",
       "direction": "Window to root Surface",
       "semantics": "Connects the managed top-level Window to its native protocol root surface.",
-      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem"
+      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
+      "definition": "Connects the managed top-level Window to its native protocol root surface."
     },
     {
       "id": "orrery:relation/adjacent-to",
@@ -422,7 +427,8 @@
       "semantics": "Describes spatial/geometric adjacency only. It MUST NOT be interpreted as ownership, containment, dependency or semantic association.",
       "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
       "domainKind": "entity",
-      "rangeKind": "entity"
+      "rangeKind": "entity",
+      "definition": "Describes spatial/geometric adjacency only. It MUST NOT be interpreted as ownership, containment, dependency or semantic association."
     }
   ],
   "controlledValues": {
