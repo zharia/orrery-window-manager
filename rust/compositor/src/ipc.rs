@@ -590,13 +590,16 @@ impl JsonObjectParser<'_> {
                 self.offset += 1;
             }
             let exponent_start = self.offset;
-            while self.bytes.get(self.offset).is_some_and(u8::is_ascii_digit) { self.offset += 1; }
+            while self.bytes.get(self.offset).is_some_and(u8::is_ascii_digit) {
+                self.offset += 1;
+            }
             if self.offset == exponent_start {
                 return Err(invalid_json("invalid IPC JSON exponent"));
             }
         }
         Ok(std::str::from_utf8(&self.bytes[start..self.offset])
-            .map_err(|_| invalid_json("invalid IPC JSON number"))?.to_owned())
+            .map_err(|_| invalid_json("invalid IPC JSON number"))?
+            .to_owned())
     }
 
     fn parse_string(&mut self) -> io::Result<String> {
@@ -632,18 +635,31 @@ impl JsonObjectParser<'_> {
                             let first = self.parse_hex_quad()?;
                             let scalar = if (0xd800..=0xdbff).contains(&first) {
                                 if self.bytes.get(self.offset..self.offset + 2) != Some(b"\\u") {
-                                    return Err(invalid_json("unpaired high surrogate in IPC JSON string"));
+                                    return Err(invalid_json(
+                                        "unpaired high surrogate in IPC JSON string",
+                                    ));
                                 }
                                 self.offset += 2;
                                 let second = self.parse_hex_quad()?;
                                 if !(0xdc00..=0xdfff).contains(&second) {
-                                    return Err(invalid_json("invalid low surrogate in IPC JSON string"));
+                                    return Err(invalid_json(
+                                        "invalid low surrogate in IPC JSON string",
+                                    ));
                                 }
-                                0x10000 + (((first - 0xd800) as u32) << 10) + (second - 0xdc00) as u32
+                                0x10000
+                                    + (((first - 0xd800) as u32) << 10)
+                                    + (second - 0xdc00) as u32
                             } else if (0xdc00..=0xdfff).contains(&first) {
-                                return Err(invalid_json("unpaired low surrogate in IPC JSON string"));
-                            } else { first as u32 };
-                            output.push(char::from_u32(scalar).ok_or_else(|| invalid_json("invalid unicode scalar"))?);
+                                return Err(invalid_json(
+                                    "unpaired low surrogate in IPC JSON string",
+                                ));
+                            } else {
+                                first as u32
+                            };
+                            output.push(
+                                char::from_u32(scalar)
+                                    .ok_or_else(|| invalid_json("invalid unicode scalar"))?,
+                            );
                         }
                         _ => return Err(invalid_json("invalid IPC JSON escape")),
                     }
@@ -668,10 +684,18 @@ impl JsonObjectParser<'_> {
     }
 
     fn parse_hex_quad(&mut self) -> io::Result<u16> {
-        let end = self.offset.checked_add(4).ok_or_else(|| invalid_json("invalid unicode escape"))?;
-        let digits = self.bytes.get(self.offset..end).ok_or_else(|| invalid_json("truncated unicode escape"))?;
-        let text = std::str::from_utf8(digits).map_err(|_| invalid_json("invalid unicode escape"))?;
-        let value = u16::from_str_radix(text, 16).map_err(|_| invalid_json("invalid unicode escape"))?;
+        let end = self
+            .offset
+            .checked_add(4)
+            .ok_or_else(|| invalid_json("invalid unicode escape"))?;
+        let digits = self
+            .bytes
+            .get(self.offset..end)
+            .ok_or_else(|| invalid_json("truncated unicode escape"))?;
+        let text =
+            std::str::from_utf8(digits).map_err(|_| invalid_json("invalid unicode escape"))?;
+        let value =
+            u16::from_str_radix(text, 16).map_err(|_| invalid_json("invalid unicode escape"))?;
         self.offset = end;
         Ok(value)
     }
