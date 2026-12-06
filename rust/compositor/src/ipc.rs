@@ -26,10 +26,7 @@ pub struct IpcConnection {
 }
 
 impl IpcConnection {
-    pub fn new_authorized(
-        stream: UnixStream,
-        expected_peer: PeerCredentials,
-    ) -> io::Result<Self> {
+    pub fn new_authorized(stream: UnixStream, expected_peer: PeerCredentials) -> io::Result<Self> {
         let peer = verify_peer_identity(&stream, expected_peer)?;
         stream.set_nonblocking(true)?;
         Ok(Self {
