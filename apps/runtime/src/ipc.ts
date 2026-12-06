@@ -1,0 +1,351 @@
+import { createConnection, type Socket } from "node:net";
+import {
+  isEnvelope,
+  type AckEnvelope,
+  type CommandEnvelope,
+  type ErrorEnvelope,
+  type ProtocolEnvelope,
+  type QueryEnvelope,
+} from "@orrery/contracts";
+
+export const MAX_IPC_FRAME_BYTES = 1_048_576;
+export const MAX_IPC_QUEUED_MESSAGES = 128;
+export const MAX_IPC_QUEUED_BYTES = 4 * 1_048_576;
+export const DEFAULT_IPC_DEADLINE_MS = 5_000;
+export const DEFAULT_IPC_CONNECT_TIMEOUT_MS = 3_000;
+
+export class IpcProtocolError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "IpcProtocolError";
+  }
+}
+
+export class IpcRemoteError extends Error {
+  readonly code: string;
+  readonly retryable: boolean;
+
+  constructor(envelope: ErrorEnvelope) {
+    super(envelope.error.message);
+    this.name = "IpcRemoteError";
+    this.code = envelope.error.code;
+    this.retryable = envelope.error.retryable;
+  }
+}
+
+export class IpcDeadlineError extends Error {
+  readonly executionStatus: "not-sent" | "unknown";
+
+  constructor(executionStatus: "not-sent" | "unknown") {
+    super(executionStatus === "not-sent"
+      ? "IPC request expired before transmission"
+      : "IPC request deadline elapsed; remote execution status is unknown");
+    this.name = "IpcDeadlineError";
+    this.executionStatus = executionStatus;
+  }
+}
+
+export function encodeIpcFrame(envelope: ProtocolEnvelope): Buffer {
+  if (!isEnvelope(envelope)) throw new IpcProtocolError("Refusing to encode an invalid protocol envelope");
+
+  const payload = Buffer.from(JSON.stringify(envelope), "utf8");
+  if (payload.length === 0 || payload.length > MAX_IPC_FRAME_BYTES) {
+    throw new IpcProtocolError(`IPC payload must be between 1 and ${MAX_IPC_FRAME_BYTES} bytes`);
+  }
+
+  const frame = Buffer.allocUnsafe(4 + payload.length);
+  frame.writeUInt32BE(payload.length, 0);
+  payload.copy(frame, 4);
+  return frame;
+}
+
+/** Incremental big-endian length-prefixed decoder with a strict per-frame memory bound. */
+export class IpcFrameDecoder {
+  #buffer = Buffer.alloc(0);
+  #expectedLength: number | undefined;
+
+  push(chunk: Buffer): ProtocolEnvelope[] {
+    const messages: ProtocolEnvelope[] = [];
+    let offset = 0;
+
+    while (offset < chunk.length) {
+      const targetLength = this.#expectedLength === undefined
+        ? 4
+        : 4 + this.#expectedLength;
+      const take = Math.min(targetLength - this.#buffer.length, chunk.length - offset);
+      this.#buffer = this.#buffer.length === 0
+        ? Buffer.from(chunk.subarray(offset, offset + take))
+        : Buffer.concat([this.#buffer, chunk.subarray(offset, offset + take)]);
+      offset += take;
+
+      if (this.#expectedLength === undefined && this.#buffer.length === 4) {
+        const length = this.#buffer.readUInt32BE(0);
+        if (length === 0 || length > MAX_IPC_FRAME_BYTES) {
+          this.reset();
+          throw new IpcProtocolError(`Invalid IPC frame length: ${length}`);
+        }
+        this.#expectedLength = length;
+      }
+
+      if (this.#expectedLength !== undefined && this.#buffer.length === 4 + this.#expectedLength) {
+        let value: unknown;
+        try {
+          value = JSON.parse(this.#buffer.toString("utf8", 4));
+        } catch {
+          this.reset();
+          throw new IpcProtocolError("IPC frame does not contain valid JSON");
+        }
+        if (!isEnvelope(value)) {
+          this.reset();
+          throw new IpcProtocolError("IPC frame contains an invalid or unsupported protocol envelope");
+        }
+        messages.push(value);
+        this.#buffer = Buffer.alloc(0);
+        this.#expectedLength = undefined;
+      }
+    }
+
+    return messages;
+  }
+
+  reset(): void {
+    this.#buffer = Buffer.alloc(0);
+    this.#expectedLength = undefined;
+  }
+}
+
+interface PendingRequest {
+  readonly resolve: (ack: AckEnvelope) => void;
+  readonly reject: (error: Error) => void;
+  readonly timer: NodeJS.Timeout;
+  sent: boolean;
+}
+
+interface QueuedFrame {
+  readonly correlationId: string;
+  readonly frame: Buffer;
+}
+
+export interface UnixIpcClientOptions {
+  readonly socketPath: string;
+  readonly connectTimeoutMs?: number;
+  readonly maxQueuedMessages?: number;
+  readonly maxQueuedBytes?: number;
+}
+
+type RequestEnvelope = CommandEnvelope | QueryEnvelope;
+
+/**
+ * Persistent Unix-domain-socket client. It never replays commands after disconnect:
+ * callers must reconnect and reconcile from an authoritative snapshot before retrying.
+ */
+export class UnixIpcClient {
+  readonly #options: Required<UnixIpcClientOptions>;
+  readonly #pending = new Map<string, PendingRequest>();
+  readonly #queue: QueuedFrame[] = [];
+  readonly #listeners = new Set<(message: ProtocolEnvelope) => void>();
+  #socket: Socket | undefined;
+  #connectPromise: Promise<void> | undefined;
+  #decoder = new IpcFrameDecoder();
+  #queuedBytes = 0;
+  #closed = false;
+  #writing = false;
+
+  constructor(options: UnixIpcClientOptions) {
+    if (options.socketPath.trim().length === 0) throw new TypeError("socketPath must be non-empty");
+    this.#options = {
+      socketPath: options.socketPath,
+      connectTimeoutMs: options.connectTimeoutMs ?? DEFAULT_IPC_CONNECT_TIMEOUT_MS,
+      maxQueuedMessages: options.maxQueuedMessages ?? MAX_IPC_QUEUED_MESSAGES,
+      maxQueuedBytes: options.maxQueuedBytes ?? MAX_IPC_QUEUED_BYTES,
+    };
+  }
+
+  get connected(): boolean {
+    return this.#socket !== undefined && !this.#socket.destroyed;
+  }
+
+  onMessage(listener: (message: ProtocolEnvelope) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  connect(): Promise<void> {
+    if (this.#closed) return Promise.reject(new Error("IPC client has been closed"));
+    if (this.connected) return Promise.resolve();
+    if (this.#connectPromise) return this.#connectPromise;
+
+    this.#connectPromise = new Promise<void>((resolve, reject) => {
+      const socket = createConnection({ path: this.#options.socketPath });
+      let settled = false;
+      const timeout = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        socket.destroy();
+        reject(new Error("IPC connection deadline elapsed"));
+      }, this.#options.connectTimeoutMs);
+
+      socket.once("connect", () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        socket.setNoDelay(true);
+        this.#socket = socket;
+        this.#decoder.reset();
+        socket.on("data", (chunk: Buffer) => this.#receive(chunk));
+        socket.on("error", (error) => this.#failConnection(error));
+        socket.on("close", () => this.#failConnection(new Error("IPC peer disconnected")));
+        resolve();
+        this.#pump();
+      });
+
+      socket.once("error", (error) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeout);
+          reject(error);
+        }
+      });
+    }).finally(() => {
+      this.#connectPromise = undefined;
+    });
+
+    return this.#connectPromise;
+  }
+
+  request(envelope: RequestEnvelope, deadlineMs = DEFAULT_IPC_DEADLINE_MS): Promise<AckEnvelope> {
+    if (this.#closed) return Promise.reject(new Error("IPC client has been closed"));
+    if (!isEnvelope(envelope) || (envelope.kind !== "command" && envelope.kind !== "query")) {
+      return Promise.reject(new IpcProtocolError("IPC request must be a valid command or query envelope"));
+    }
+    if (!Number.isSafeInteger(deadlineMs) || deadlineMs <= 0) {
+      return Promise.reject(new TypeError("deadlineMs must be a positive safe integer"));
+    }
+    if (this.#pending.has(envelope.correlationId)) {
+      return Promise.reject(new IpcProtocolError("A request with this correlationId is already pending"));
+    }
+
+    let frame: Buffer;
+    try {
+      frame = encodeIpcFrame(envelope);
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    }
+
+    if (this.#queue.length >= this.#options.maxQueuedMessages
+      || this.#queuedBytes + frame.length > this.#options.maxQueuedBytes) {
+      return Promise.reject(new Error("IPC outbound queue is full"));
+    }
+
+    return new Promise<AckEnvelope>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const pending = this.#pending.get(envelope.correlationId);
+        if (!pending) return;
+        this.#pending.delete(envelope.correlationId);
+        this.#removeQueued(envelope.correlationId);
+        reject(new IpcDeadlineError(pending.sent ? "unknown" : "not-sent"));
+      }, deadlineMs);
+
+      this.#pending.set(envelope.correlationId, { resolve, reject, timer, sent: false });
+      this.#queue.push({ correlationId: envelope.correlationId, frame });
+      this.#queuedBytes += frame.length;
+      this.#pump();
+    });
+  }
+
+  async close(): Promise<void> {
+    if (this.#closed) return;
+    this.#closed = true;
+    this.#failPending(new Error("IPC client closed"));
+    const socket = this.#socket;
+    this.#socket = undefined;
+    if (!socket || socket.destroyed) return;
+    await new Promise<void>((resolve) => {
+      socket.end(() => resolve());
+      socket.once("close", () => resolve());
+      socket.destroy();
+    });
+  }
+
+  #pump(): void {
+    const socket = this.#socket;
+    if (!socket || socket.destroyed || this.#writing) return;
+
+    while (this.#queue.length > 0) {
+      const item = this.#queue.shift();
+      if (!item) return;
+      const pending = this.#pending.get(item.correlationId);
+      if (!pending) {
+        this.#queuedBytes -= item.frame.length;
+        continue;
+      }
+
+      pending.sent = true;
+      this.#writing = true;
+      const canContinue = socket.write(item.frame, () => {
+        this.#queuedBytes -= item.frame.length;
+        this.#writing = false;
+        this.#pump();
+      });
+      if (!canContinue) {
+        socket.once("drain", () => {
+          if (!this.#writing) this.#pump();
+        });
+      }
+      return;
+    }
+  }
+
+  #receive(chunk: Buffer): void {
+    try {
+      for (const message of this.#decoder.push(chunk)) {
+        if (message.kind === "ack") {
+          const pending = this.#pending.get(message.correlationId);
+          if (pending) {
+            clearTimeout(pending.timer);
+            this.#pending.delete(message.correlationId);
+            pending.resolve(message);
+            continue;
+          }
+        } else if (message.kind === "error") {
+          const pending = this.#pending.get(message.correlationId);
+          if (pending) {
+            clearTimeout(pending.timer);
+            this.#pending.delete(message.correlationId);
+            pending.reject(new IpcRemoteError(message));
+            continue;
+          }
+        }
+        for (const listener of this.#listeners) listener(message);
+      }
+    } catch (error) {
+      this.#socket?.destroy(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
+
+  #removeQueued(correlationId: string): void {
+    const index = this.#queue.findIndex((item) => item.correlationId === correlationId);
+    if (index < 0) return;
+    const [item] = this.#queue.splice(index, 1);
+    if (item) this.#queuedBytes -= item.frame.length;
+  }
+
+  #failPending(error: Error): void {
+    for (const pending of this.#pending.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(error);
+    }
+    this.#pending.clear();
+    this.#queue.length = 0;
+    this.#queuedBytes = 0;
+    this.#writing = false;
+  }
+
+  #failConnection(error: Error): void {
+    const socket = this.#socket;
+    if (!socket) return;
+    this.#socket = undefined;
+    this.#decoder.reset();
+    this.#failPending(error);
+  }
+}
