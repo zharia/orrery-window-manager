@@ -377,18 +377,43 @@ mod tests {
 
     #[test]
     fn negotiates_highest_common_protocol_version() {
-        let local = ProtocolVersionRange { minimum: 1, maximum: 3 };
-        let peer = ProtocolVersionRange { minimum: 2, maximum: 4 };
+        let local = ProtocolVersionRange {
+            minimum: 1,
+            maximum: 3,
+        };
+        let peer = ProtocolVersionRange {
+            minimum: 2,
+            maximum: 4,
+        };
         assert_eq!(negotiate_protocol_version(local, peer).unwrap(), 3);
     }
 
     #[test]
     fn rejects_invalid_or_disjoint_protocol_version_ranges() {
-        let invalid = ProtocolVersionRange { minimum: 0, maximum: 1 };
-        let valid = ProtocolVersionRange { minimum: 1, maximum: 1 };
-        assert_eq!(negotiate_protocol_version(invalid, valid).unwrap_err().kind(), io::ErrorKind::InvalidData);
-        let disjoint = ProtocolVersionRange { minimum: 2, maximum: 3 };
-        assert_eq!(negotiate_protocol_version(valid, disjoint).unwrap_err().kind(), io::ErrorKind::Unsupported);
+        let invalid = ProtocolVersionRange {
+            minimum: 0,
+            maximum: 1,
+        };
+        let valid = ProtocolVersionRange {
+            minimum: 1,
+            maximum: 1,
+        };
+        assert_eq!(
+            negotiate_protocol_version(invalid, valid)
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::InvalidData
+        );
+        let disjoint = ProtocolVersionRange {
+            minimum: 2,
+            maximum: 3,
+        };
+        assert_eq!(
+            negotiate_protocol_version(valid, disjoint)
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::Unsupported
+        );
     }
 
     #[test]
@@ -396,8 +421,13 @@ mod tests {
         let (server, mut client) = UnixStream::pair().unwrap();
         let mut connection = IpcConnection::new(server).unwrap();
 
-        client.write_all(&encode_frame(b"from-client").unwrap()).unwrap();
-        assert_eq!(connection.read_ready().unwrap(), vec![b"from-client".to_vec()]);
+        client
+            .write_all(&encode_frame(b"from-client").unwrap())
+            .unwrap();
+        assert_eq!(
+            connection.read_ready().unwrap(),
+            vec![b"from-client".to_vec()]
+        );
 
         connection.queue_payload(b"from-server").unwrap();
         assert!(connection.queued_bytes() > 0);
