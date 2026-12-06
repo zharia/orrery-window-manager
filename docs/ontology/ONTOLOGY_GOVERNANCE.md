@@ -88,3 +88,7 @@ Relationship cardinality is represented as two directional multiplicities: `doma
 ## Typed property references
 
 A property `type` beginning with `orrery:` is a reference to a registered ontology term and MUST resolve. A relationship term cannot be used as a property value type. A property constrained by a controlled value set declares that set explicitly through `valueSet`; the referenced key MUST exist in the registry's `controlledValues` object, and its data type MUST be `string`. Primitive or implementation-defined property types remain ordinary strings and are not implicitly treated as ontology terms. This avoids guessing whether an unqualified type token is a primitive, a domain-specific type or a misspelt value-set name.
+
+## Semantic record envelope
+
+The transport-neutral object/relationship envelope and its deliberately narrow structural guard are defined by [ADR-0016](../decisions/ADR-0016-semantic-record-envelope-and-validation-boundary.md) and implemented in `packages/contracts`. A successful envelope check is not ontology-aware semantic validation. Term resolution, property validation, provenance and graph-scope cardinality enforcement remain separate responsibilities.

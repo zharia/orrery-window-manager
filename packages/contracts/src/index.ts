@@ -34,3 +34,5 @@ export function isEnvelope(value: unknown): value is EnvelopeBase & Record<strin
   const v = value as Record<string, unknown>;
   return v.protocolVersion === PROTOCOL_VERSION && typeof v.messageId === "string" && typeof v.correlationId === "string" && typeof v.sequence === "number" && Number.isSafeInteger(v.sequence) && v.sequence >= 0 && (v.kind === "command" || v.kind === "event" || v.kind === "error");
 }
+
+export * from "./semantic-records.js";
