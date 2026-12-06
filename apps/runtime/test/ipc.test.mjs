@@ -45,7 +45,15 @@ async function withSocketPath(run) {
   }
 }
 
-function listen(socketPath, onFrame) {
+function encodeControlFrame(message) {
+  const payload = Buffer.from(JSON.stringify(message), "utf8");
+  const frame = Buffer.allocUnsafe(4 + payload.length);
+  frame.writeUInt32BE(payload.length, 0);
+  payload.copy(frame, 4);
+  return frame;
+}
+
+function listen(socketPath, onFrame, onHandshake) {
   let buffered = Buffer.alloc(0);
   const server = createServer((socket) => {
     socket.on("data", (chunk) => {
@@ -55,6 +63,15 @@ function listen(socketPath, onFrame) {
         if (buffered.length < length + 4) break;
         const message = JSON.parse(buffered.toString("utf8", 4, length + 4));
         buffered = buffered.subarray(length + 4);
+        if (message.kind === "hello") {
+          if (onHandshake) onHandshake(message, socket);
+          else socket.write(encodeControlFrame({
+            kind: "welcome",
+            selectedVersion: 1,
+            nonce: message.nonce,
+          }));
+          continue;
+        }
         onFrame(message, socket);
       }
     });
@@ -101,6 +118,42 @@ test("rejects oversized, empty, malformed and unsupported frames", () => {
 
 test("validates envelopes before encoding", () => {
   assert.throws(() => encodeIpcFrame({ kind: "command" }), IpcProtocolError);
+});
+
+
+test("completes nonce-bound handshake before sending queued application requests", async () => {
+  await withSocketPath(async (socketPath) => {
+    let handshake;
+    let receivedCommand = false;
+    const server = await listen(socketPath, (message, socket) => {
+      receivedCommand = true;
+      socket.write(encodeIpcFrame(ack(message.correlationId)));
+    }, (message, socket) => {
+      handshake = message;
+      assert.equal(message.kind, "hello");
+      assert.equal(message.minimumVersion, 1);
+      assert.equal(message.maximumVersion, 1);
+      assert.equal(typeof message.nonce, "string");
+      setTimeout(() => socket.write(encodeControlFrame({
+        kind: "welcome",
+        selectedVersion: 1,
+        nonce: message.nonce,
+      })), 30);
+    });
+    const client = new UnixIpcClient({ socketPath });
+    try {
+      const pending = client.request(command("corr-handshake"));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      assert.ok(handshake);
+      assert.equal(receivedCommand, false);
+      const result = await pending;
+      assert.equal(result.kind, "ack");
+      assert.equal(receivedCommand, true);
+    } finally {
+      await client.close();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
 });
 
 test("connects on demand and resolves requests only after correlated acknowledgement", async () => {
