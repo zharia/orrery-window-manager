@@ -1,49 +1,10 @@
-# M004 Sprint Definitions
+# M004 Sprint Plan
 
-All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and dependencies. At completion record exact commands, commit references, evidence, defects, ontology/ADR/doc changes and follow-up.
+The canonical sprint definitions for this milestone are maintained in [project/DELIVERY_PLAN.md](../DELIVERY_PLAN.md). This file is retained as a stable project navigation path.
 
-## S004-01 Spatial Coordinates and Regions
+- Sprint count: 3
+- Milestone dependencies, sprint goals, work items and exit criteria: see the corresponding M004 section in the canonical plan.
+- Status and evidence: [SPRINT_STATUS.md](../tracking/SPRINT_STATUS.md).
+- Roadmap and dependency graph: [ROADMAP.md](../ROADMAP.md).
 
-**Goal:** Define coordinate frames and persistent regions.
-
-### Work
-- [ ] World/region/output/viewport/surface frames
-- [ ] transforms
-- [ ] hierarchy
-- [ ] anchors
-- [ ] planar index evaluation
-- [ ] scene-node bounds and renderer-neutral layout inputs
-- [ ] stable layout constraints and deterministic snapshot inputs.
-
-### Acceptance
-- [ ] Frame types prevent mixing
-- [ ] display changes do not rewrite world coordinates
-- [ ] index replaceable
-- [ ] layout outputs identify coordinate frame and source revision
-- [ ] repeated layout for identical inputs is stable within declared tolerance.
-
-## S004-02 Navigation and Spatial Memory
-
-**Goal:** Implement deterministic navigation and spatial memory.
-
-### Work
-- [ ] Directional resolution
-- [ ] navigate separate from move
-- [ ] history/bookmarks
-- [ ] pinned anchors
-- [ ] bounded layout
-- [ ] keys
-- [ ] scene transitions preserve anchor/entity correspondence across context changes.
-
-### Acceptance
-- [ ] Deterministic focus
-- [ ] navigation does not move
-- [ ] anchors persist
-- [ ] history restores context
-- [ ] stale layout results cannot overwrite current navigation
-- [ ] scene hierarchy is not persisted as canonical containment.
-
-
-## Milestone integration review
-
-Record delivered/not delivered, tests and exact commands, evidence/PR, defects/follow-up, ontology/ADR/docs updated.
+Do not add a competing sprint breakdown here. Update the canonical plan and this navigation page only if the milestone's sprint inventory changes.

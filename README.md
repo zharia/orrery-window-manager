@@ -112,6 +112,12 @@ project/milestones/ project/sprints/ project/templates/ project/tracking/
 
 This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration, terminal-host integration or UI is implemented. Begin with M001 and M002. Runtime adapter conformance, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
 
+### Delivery plan
+
+- [Implementation Plan and 45-sprint breakdown](project/DELIVERY_PLAN.md)
+- [Architecture and delivery audit](project/ARCHITECTURE_AND_DELIVERY_AUDIT.md)
+- [Roadmap](project/ROADMAP.md) · [Sprint index](project/sprints/SPRINT_INDEX.md) · [Project status](project/tracking/STATUS.md)
+
 ### Development
 
 The root flake.nix defines the Linux development shell. See [Development Bootstrap](docs/development/BOOTSTRAP.md) for toolchain verification, lockfile generation and the full test commands.

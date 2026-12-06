@@ -1,17 +1,12 @@
 # M005 — Transformation Engine
 
 - Status: Planned
-- Objective: Typed, composable, verifiable mappings between information spaces.
-- Dependencies: M003.
+- Dependencies: M003
+- Objective: Deliver typed, composable and verifiable transformations while preserving source identity and provenance.
+- Sprint count: 3
 
-## Scope
-Transformation contracts/registry; correspondence; projection; restriction; aggregation; decomposition; composition; provenance.
+Detailed sprint goals, work items and exit criteria: [Canonical M005 plan](../DELIVERY_PLAN.md#m005--transformation-engine).
 
-## Sprint breakdown
-S005-01 contracts; S005-02 operations.
+Scope: contracts/registry; pre/postconditions; projection/restriction; aggregation/decomposition; correspondence; composition/differencing.
 
-## Acceptance criteria
-- [ ] Loss/reversibility explicit
-- [ ] source unchanged
-- [ ] composition compatibility validated
-- [ ] identity/provenance tests.
+Non-goals: implicit canonical-source mutation; undocumented loss; geometric transforms confused with semantic transforms.

@@ -1,31 +1,34 @@
 # Project Status
 
-- Overall: architecture and bootstrap scaffold; executable implementation not yet started.
-- Current phase: S001-01 repository/toolchain baseline.
-- Current milestone: M001 in progress.
-- Current sprint: S001-01 in progress; CI/toolchain baseline under review.
+- Overall: architecture/specification and engineering scaffold; no complete interactive compositor, Context execution service or strategic desktop has been delivered.
+- Current phase: P0 — Engineering foundation.
+- Current milestone: M001 — Native Compositor Foundation.
+- Active sprint: S001-01 — Repository and Toolchain Baseline.
+- Secondary active work: S002-01 runtime shell/contracts scaffold.
+- M003 ontology foundation: S003-01 and S003-02 complete; registry-aware semantic validation remains planned.
 
-## Normative model
+## Verified repository state
 
-- Workspace: spatial presentation; each native top-level window has one Workspace assignment.
-- Context: persistent owner of a containerised execution environment, its lifecycle, isolation policy and explicitly persistent data.
-- Environment profile: reusable reference to a standard Dev Container configuration source; may be shared across Contexts without sharing Context identity or lifecycle.
-- Contexts record the adopted profile/source revision or snapshot; profile updates require explicit adoption.
-- Context base configuration: the selected profile/source's standard `devcontainer.json`, authoritative under the Dev Container specification.
-- ORRERY Context: additive superset with namespaced metadata/policy for persistent identity/lifecycle, data policy, isolation and desktop integration.
-- LaunchAttempt: record of invocation request and evidence-backed outcome.
-- ApplicationInstance: confirmed invocation with immutable Context association, created only after process membership inside the Context container is verified.
+- Rust/Smithay dependency and opt-in DRM/GBM/libseat hardware preflight exist. Normal compositor execution explicitly reports that interactive Wayland operation is not wired.
+- Node runtime has a start/stop scaffold; no complete domain service graph, IPC server or container orchestration is delivered.
+- Versioned TypeScript command/event envelopes exist.
+- Canonical ontology registry, JSON Schema, validator, generated TypeScript declarations, governance and tests exist.
+- Semantic object/relationship envelopes and a structural guard exist; registry-aware property, endpoint and graph validation remain outstanding.
+- Context/Dev Container, hierarchical Hyrx, terminal hosting, spatial presentation and persistence are architecturally specified; integrated runtime implementations remain outstanding.
 
-## Foundational constraints
+## Normative model and constraints
 
-- Every Context executes applications inside a container by default.
-- Different Contexts have distinct container execution domains.
-- Required isolation fails closed; no direct-host-process fallback.
-- Upstream Dev Container CLI/ecosystem integration and conformance work are architectural requirements; implementation support is tracked by an explicit matrix.
-- Docker Engine is the initial compatibility-oriented runtime candidate; Docker/OCI are not mandatory domain dependencies, and runtime selection remains behind an adapter.
-- Host integration is explicit and mediated.
-- General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.
+- **Context:** persistent owner of a containerised execution environment, lifecycle, isolation policy and explicitly persistent data.
+- **Environment profile:** reusable reference to standard Dev Container configuration; it may be shared without sharing Context identity, lifecycle or data.
+- **Workspace:** spatial presentation/navigation domain; each managed native top-level window has exactly one Workspace assignment.
+- **ApplicationInstance:** confirmed invocation with immutable Context affinity, created only after process membership inside the selected Context container is verified.
+- **LaunchAttempt:** invocation request and evidence-backed outcome; hand-off is not proof of process membership.
+- The Dev Container specification and `devcontainer.json` are the definitive base configuration; ORRERY extensions are additive, namespaced and versioned.
+- Smithay owns native Wayland surface lifecycle, focus, output/input and compositor presentation. React is optional UI technology, not the compositor component model.
+- Hyrx is communication infrastructure, not canonical domain state. Context brokers are isolated and connect to global services only through host-controlled gateways.
+- Scene graph is a derived presentation projection, never the canonical ontology or semantic graph.
+- Required container isolation fails closed; no direct-host-process fallback.
+- Host integrations are explicit and mediated; no unrestricted host filesystem/session/device exposure by default.
+- ORRERY adopts an existing terminal emulator; it does not implement terminal emulation.
 
-Update active milestone/sprint changes with date, commit/PR, evidence and blockers. Do not mark done based on intent.
-
-First implementation session validates toolchain and creates the smallest executable compositor/runtime skeleton. The first integrated Context journey must create two isolated Context containers, verify process attribution and filesystem/process isolation, exercise explicit desktop integration, and prove Workspace switching is independent.
+Update active sprint changes with date, commit, evidence, blockers and review notes. Never mark work complete without reproducible evidence.

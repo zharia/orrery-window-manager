@@ -1,0 +1,378 @@
+# ORRERY Implementation Plan
+
+- Plan revision: 2026-12-07
+- Status: Approved planning baseline; implementation status remains tracked separately
+- Normative architecture: `docs/architecture/`, `docs/decisions/` and `docs/ontology/`
+- Tracking: [Project Status](tracking/STATUS.md) · [Sprint Status](tracking/SPRINT_STATUS.md) · [Risk Register](tracking/RISKS.md)
+
+This is the canonical implementation plan. Per-milestone and per-sprint files link here to avoid competing copies of the schedule. Sprint completion requires evidence, not merely implementation intent or a green unrelated CI run.
+
+## 1. Delivery strategy
+
+The project is sequenced around a first usable and secure desktop:
+
+```mermaid
+flowchart TD
+  M001[M001 Native compositor] --> M002[M002 Runtime and messaging]
+  M002 --> M003[M003 Ontology and semantic validation]
+  M003 --> M004[M004 Workspace and spatial navigation]
+  M003 --> M008[M008 Context execution and Dev Containers]
+  M002 --> M008
+  M008 --> M006[M006 Strategic interface and desktop integration]
+  M004 --> M006
+  M001 --> M006
+  M003 --> M005[M005 Transformation engine]
+  M005 --> M007[M007 Geometric engine]
+  M006 --> M007
+  M005 --> M009[M009 Multidimensional representation]
+  M006 --> M009
+  M007 --> M009
+  M008 --> M011[M011 Persistence and recovery]
+  M011 --> M010[M010 Temporal information]
+  M005 --> M010
+  M003 --> M010
+  M001 --> M012[M012 Production hardening and release]
+  M002 --> M012
+  M003 --> M012
+  M004 --> M012
+  M005 --> M012
+  M006 --> M012
+  M007 --> M012
+  M008 --> M012
+  M009 --> M012
+  M010 --> M012
+  M011 --> M012
+```
+
+**Critical path to first usable ORRERY:** M001 → M002 → M003 → M008 → M004 → M006. M004 can proceed in parallel with M008 after M003 contracts stabilise. Advanced transformations, geometry, multidimensional transitions and temporal views must not block this path.
+
+## 2. Milestone register
+
+| ID | Milestone | Depends on | Sprints | Status |
+|---|---|---|---:|---|
+| M001 | Native Compositor Foundation | Repository bootstrap | 5 | In progress — S001-01 |
+| M002 | Runtime and Messaging Foundation | M001 assumptions; contract work may proceed in parallel | 4 | In progress — S002-01 scaffold |
+| M003 | Ontology and Semantic Record Foundation | M002 contract conventions | 3 | Partially complete — S003-01/02 |
+| M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Planned |
+| M005 | Transformation Engine | M003 | 3 | Planned |
+| M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Planned |
+| M007 | Geometric Engine | M004, M005, M006 | 3 | Planned |
+| M008 | Context Execution and Dev Container Integration | M002, M003; minimum durable registry port | 6 | Planned |
+| M009 | Multidimensional Representation and Interpolation | M005, M006, M007 | 2 | Planned |
+| M010 | Temporal and Dynamic Information | M003, M005, M008, M011 | 3 | Planned |
+| M011 | Persistence and Recovery | M002, M003, M008 | 4 | Planned |
+| M012 | Production Hardening and Release | M001–M011 | 4 | Planned |
+
+Total: **45 bounded sprints**. IDs are retained from the existing repository; dependency order is explicit and is not required to follow numeric milestone order.
+
+## 3. Milestones and sprint breakdown
+
+## M001 — Native Compositor Foundation
+
+**Objective:** Deliver a real, minimal DRM/KMS-backed Smithay Wayland compositor that hosts ordinary native Wayland clients independently of Node and Hyrx.
+
+**Scope:** Rust/Smithay; DRM/KMS, libseat, udev, GBM/EGL/GLES; Wayland globals and XDG Shell; input/focus; output lifecycle; selected layer-shell/clipboard support; buffer presentation and fallback.
+
+**Non-goals:** Strategic renderer, Context runtime, bespoke shell utilities, in-house terminal emulator, broad protocol implementation without a client requirement.
+
+### S001-01 — Repository and Toolchain Baseline *(In progress)*
+- **Goal:** Reproducible clean-checkout build and engineering gates.
+- **Work:** Pin Rust/Node/pnpm; validate Nix shell and lockfiles; align package scripts/CI; document clean Linux bootstrap and agent onboarding.
+- **Exit:** Clean locked build; Rust format/clippy/test and TS build/typecheck/test in CI; commands match docs; lockfiles committed; reproducible clean-run evidence attached.
+
+### S001-02 — DRM/KMS Backend Bootstrap
+- **Goal:** Convert hardware preflight into interactive Smithay backend bootstrap.
+- **Work:** libseat session, DRM device selection, udev, GBM/EGL/GLES, calloop, backend lifecycle, diagnostics and clean shutdown.
+- **Exit:** Interactive compositor starts on supported TTY; session/DRM resources release cleanly; connector detected; failure paths safe. Diagnostic probe is not counted as compositor implementation.
+
+### S001-03 — Wayland Globals and Surface Lifecycle
+- **Goal:** Host ordinary Wayland clients.
+- **Work:** Wayland display/compositor state; SHM; required XDG Shell toplevel/popup lifecycle; seat/focus; configure/ack; map/unmap/destroy/disconnect.
+- **Exit:** Test client maps, draws, resizes, receives input and closes; popup/client failure cleanup works; no Node dependency.
+
+### S001-04 — Input, Outputs and Desktop Protocol Interoperability
+- **Goal:** Reliable input/output handling and selected desktop protocols.
+- **Work:** libinput; output announce/hotplug/reconfigure; coordinate frames; layer-shell and clipboard only for selected integrations; record XWayland decision from actual client requirements.
+- **Exit:** Input/output lifecycle works; hotplug does not crash; selected clients interoperate; clipboard paths and protocol gaps documented.
+
+### S001-05 — GPU Buffers and Frame Scheduling
+- **Goal:** Complete minimum reliable native presentation.
+- **Work:** GBM allocation; EGL/GLES; buffer import/commit; frame scheduling; linux-dmabuf/presentation-time assessment; SHM fallback; GPU loss/allocation handling; frame metrics.
+- **Exit:** SHM and supported GPU clients work; callbacks/scheduling coherent; unsupported paths fail/fallback explicitly; compositor works without runtime/broker/storage.
+
+## M002 — Runtime and Messaging Foundation
+
+**Objective:** Deliver the Node/TypeScript composition root, bounded versioned compositor/runtime IPC, and an evidence-based Hyrx topology decision.
+
+**Scope:** Runtime lifecycle; typed contracts; Unix socket IPC; peer identity; Hyrx capability audit; global broker/service contracts; health and supervision.
+
+**Non-goals:** Hyrx as canonical state; arbitrary broker federation; compositor hot-path dependency on Node; production Context lifecycle before M008.
+
+### S002-01 — Runtime Shell and Typed Contracts *(In progress)*
+- **Goal:** Deterministic Node runtime and public contracts.
+- **Work:** Runtime configuration/lifecycle; service composition; command/query/event/error/snapshot envelopes; schema/version validation; structured logs/correlation/health; startup rollback.
+- **Exit:** Deterministic start/stop/restart; malformed/unsupported contracts rejected; strict public types; domain packages independent of app entrypoints and storage SDKs.
+
+### S002-02 — Compositor/Runtime IPC and Peer Identity
+- **Goal:** Bounded asynchronous local control protocol.
+- **Work:** Unix-domain-socket framing/negotiation; OS peer credentials; size/deadline/rate limits; correlation/ack/error taxonomy; bounded queues/backpressure; reconnect/snapshot; Rust/TS fixtures.
+- **Exit:** Both sides reject malformed/unsupported frames; reconnect reconciles snapshot; retries bounded/idempotent as declared; compositor frame/input/DRM paths never block.
+
+### S002-03 — Hyrx Capability and Hierarchical Topology Spike
+- **Goal:** Prove actual Hyrx semantics before choosing deployment topology.
+- **Work:** Inspect Hyrx source; test independent broker namespaces, Unix sockets/shared memory, inter-broker transport/forwarding, request/reply, delivery/order/ack/duplicate semantics, quotas/backpressure/restart; prototype global broker + two Context brokers + two gateways; adversarial identity/lateral tests.
+- **Exit:** Capability matrix marks proven/unsupported/unknown; local traffic isolated; unapproved lateral traffic denied; authorised forwarding preserves correlation and safe reply routing; gateway identity host-bound; failures/resource overhead measured; topology ADR recorded.
+
+### S002-04 — Global Service Contracts and Broker Supervision
+- **Goal:** Implement minimal global messaging plane after capability gate.
+- **Work:** Service catalogue independent of queue topology; global command/query/event contracts; provision queues only for real consumers; broker health/restart; idempotency/outbox integration point; audit/redaction.
+- **Exit:** Versioned service ownership/auth/visibility; broker health distinct from runtime health; retries explicit; compositor survives broker failure. If Hyrx fails the gate, preserve logical architecture with an evidenced alternative.
+
+## M003 — Ontology and Semantic Record Foundation
+
+**Objective:** Complete registry-aware semantic validation over the canonical ontology, including graph-scope-aware relationship cardinalities.
+
+**Scope:** Canonical registry/governance; generated identifiers/cardinalities; object/relationship envelopes; term resolution; property validation; endpoint resolution; provenance; graph-scope completeness.
+
+**Non-goals:** Persistence schema; scene graph as semantic graph; semantic facts inferred from geometry or embeddings.
+
+### S003-01 — Canonical Ontology Registry *(Complete)*
+- **Delivered:** Canonical JSON registry, schema, validator, generated TypeScript IDs/cardinalities, governance/changelog and positive/negative tests.
+- **Exit evidence:** Registry/schema validate; duplicate IDs and dangling endpoints reject; generation deterministic.
+
+### S003-02 — Semantic Record Envelopes and Identity Contracts *(Complete)*
+- **Delivered:** Object/relationship envelope types; separate record and ontology identities; explicit endpoint refs; structural guard; generated relationship cardinality types; ADR-0016 and tests.
+- **Exit evidence:** Malformed envelopes reject; guard explicitly does not claim registry resolution; contracts build/typecheck/test.
+
+### S003-03 — Registry-Aware Semantic and Graph Validation
+- **Goal:** Validate actual records and scoped graph snapshots.
+- **Work:** Resolve ontology versions/status; validate terms, property names/types/cardinalities/controlled values; resolve endpoint records and actual kinds; distinguish missing/unknown/deprecated/incompatible; model partial/complete graph scopes; enforce directional bounds only when scope permits; preserve explicit/inferred/derived/predicted provenance.
+- **Exit:** Namespace-shaped but unregistered IDs reject; typed diagnostics; partial projections do not falsely fail minimum cardinalities; complete scopes enforce both directions; deterministic non-mutating validation with property tests.
+
+## M004 — Workspace, Spatial Model and Navigation
+
+**Objective:** Implement canonical Workspace/window assignment and deterministic spatial navigation independently of Context execution.
+
+**Scope:** Workspace/window state; coordinate frames; regions/anchors; deterministic layout; focus/navigation/history/bookmarks.
+
+**Non-goals:** Hyperbolic/conformal requirement; scene hierarchy as semantic containment; multi-Workspace window cloning.
+
+### S004-01 — Workspace and Coordinate-Frame Contracts
+- **Work:** One-Workspace-per-window invariant; separate surface/window/application/process identity; typed world/region/output/viewport/surface frames; explicit move versus switch; revisions/stable IDs.
+- **Exit:** Exactly one Workspace assignment; move changes assignment only; switch has no execution side effect; coordinate frames explicit; Wayland handles are not canonical IDs.
+
+### S004-02 — Deterministic Spatial Layout, Regions and Anchors
+- **Work:** Presentation region hierarchy; layout inputs/constraints; deterministic Euclidean layout; anchor/pin/lock; replaceable spatial index; stable canonical correspondence; output topology handling.
+- **Exit:** Identical inputs yield stable layout within tolerance; anchors survive view/output changes; scene hierarchy creates no ontology facts.
+
+### S004-03 — Navigation, Focus and Spatial Memory
+- **Work:** Directional/semantic navigation; separate navigation from movement; history/bookmarks; deterministic focus; stale-result cancellation; keyboard-first operations.
+- **Exit:** Navigation deterministic and non-mutating; focus survives unrelated changes; history restores expected view; stale work cannot override newer intent.
+
+## M005 — Transformation Engine
+
+**Objective:** Deliver typed, composable, verifiable transformations while preserving source identity and provenance.
+
+**Scope:** Contracts/registry; pre/postconditions; projection/restriction; aggregation/decomposition; correspondence; composition/differencing.
+
+**Non-goals:** Implicit canonical-source mutation; undocumented loss; geometric transforms confused with semantic transforms.
+
+### S005-01 — Transformation Contracts and Registry
+- **Work:** Typed input/output, pre/postconditions, correspondence/coverage, loss/reversibility, deterministic errors and versioning.
+- **Exit:** Invalid transforms reject; loss/reversibility explicit; provenance traceable; contracts renderer/storage independent.
+
+### S005-02 — Projection, Restriction and Aggregation
+- **Work:** Projection/restriction; aggregation/decomposition; membership/omission records; identity/correspondence; missing/filtered semantics; epistemic status.
+- **Exit:** Sources unchanged; lossy outputs disclose coverage; restriction preserves retained data; aggregation deterministic.
+
+### S005-03 — Composition, Differencing and Verification
+- **Work:** Compatibility/composition; semantic diffs; identity/provenance propagation; bounded execution/cancellation.
+- **Exit:** Incompatible compositions reject; lineage inspectable; deterministic output; cancellation cannot leave partial canonical mutation.
+
+## M006 — Strategic Interface and Desktop Integration
+
+**Objective:** Deliver the first usable ORRERY desktop interface: strategic spatial view, safe commands/launcher and native terminal surface.
+
+**Scope:** React-based ORRERY client UI where useful; runtime client; revisioned renderer-neutral presentation; 2D-first/optional 3D; command engine; launcher/gesture adapters; adopted terminal emulator and PTY integration.
+
+**Non-goals:** React as compositor component model; in-house terminal emulator; replacement of conventional desktop utilities where integration suffices.
+
+### S006-01 — Integration/Reuse and UI/Renderer Host Gate
+- **Work:** Inventory existing Wayland utilities; decide adopt/integrate/compose/build; compare React host strategies; validate GPU/focus/input/accessibility/multi-output; define renderer-neutral contracts; compare 2D/Three.js/React Three Fiber and WebGPU/WebGL.
+- **Exit:** Reuse assessment and host ADR evidence; Smithay owns native surfaces/components; React is optional client UI; 2D fallback works; no backend-specific types in contracts.
+
+### S006-02 — Strategic Overview and Presentation Engine
+- **Work:** Runtime snapshot/event client; immutable revisioned scene snapshots; stable presentation IDs/canonical correspondence; 2D-first overview; optional 3D adapter; selection/picking; LOD/visibility; stale-result rejection; demand-driven rendering and bounded paging.
+- **Exit:** UI derives from runtime; selection resolves canonical identity; stale results reject; visibility states distinct; scene hierarchy is not domain truth; renderer failure cannot corrupt compositor/domain.
+
+### S006-03 — Contextual Interaction Engine and Safe Commands
+- **Work:** Stable command IDs/schemas/scope/risk/idempotency; preview/commit/pending/result/cancel state machine; keyboard palette; optional radial surface; focus capture/restore; target/Context/policy revalidation; authoritative acknowledgement.
+- **Exit:** Preview/cancel never mutate; commit revalidates; retries explicit; keyboard reaches essential commands; focus released on all paths; success only after authoritative result.
+
+### S006-04 — Semantic Launcher and Gesture Adapters
+- **Work:** Evaluate Kando and standard discovery/launch; explicit Context target; keyboard/search baseline; separate adapters/recogniser/profile mapper/resolver/executor; deterministic trace/replay; visible/learned marking; collision reporting; delegated activation handling.
+- **Exit:** Modalities resolve to stable command IDs; ambiguity never executes; Context change does not migrate processes; launch outcomes truthful; keyboard/accessibility complete.
+
+### S006-05 — Terminal Host, PTY and Native Terminal Surface
+- **Work:** libghostty API/licence/packaging/render/input/focus/resize/clipboard/accessibility feasibility; embedded adapter or external-host fallback; PTY/session coordination; compositor-managed terminal surface; session independent of placement; one interactive attachment/geometry; OpenTUI authored apps; external terminal compatibility.
+- **Exit:** No in-house parser/glyph renderer; emulator owns VT/rendering; Context owns process lifecycle; compositor owns surface/focus/geometry; external terminal works; moving surface does not restart process; unsupported embedding degrades cleanly.
+
+## M007 — Geometric Engine
+
+**Objective:** Add optional advanced geometric models where they materially improve hierarchical navigation and spatial comprehension.
+
+**Scope:** Metric interfaces; Euclidean baseline; Poincaré/hyperbolic prototype; conformal scale fields; numerical stability and landmarks.
+
+**Non-goals:** Advanced geometry as prerequisite for desktop; projection mislabelled as intrinsic geometry; visual transforms as canonical entity movement.
+
+### S007-01 — Metric and Euclidean Foundations
+- **Work:** Declare metrics/units/frames/tolerances; Euclidean operations; numerical errors; projection/model separation.
+- **Exit:** APIs declare metric/units; invalid combinations reject; numerical bounds tested.
+
+### S007-02 — Hyperbolic Model and Projection
+- **Work:** Selected Poincaré model; distances/geodesics; model-to-view projection; boundary/crowding; landmarks; compare Euclidean zoom.
+- **Exit:** Intrinsic operations and projection distinct; reference values meet tolerance; landmarks stable; Euclidean fallback.
+
+### S007-03 — Conformal Fields and Adaptive Detail
+- **Work:** Bounded conformal scale field; angle-preservation tests; LOD integration; anchors/crowding/focus; user/reduced-motion control.
+- **Exit:** Conformal properties and scale bounds tested; anchors/focus stable; dense regions navigable; geometry disablement loses no canonical state.
+
+## M008 — Context Execution and Dev Container Integration
+
+**Objective:** Implement persistent Context ownership of containerised execution, standard Dev Container configuration, fail-closed isolation, verified app attribution and Context-bound Hyrx gateway lifecycle.
+
+**Scope:** Context registry; reusable Environment profile references; immutable Dev Container plans; runtime adapter/supervisor; namespaces/filesystem/resource/security policy; LaunchAttempt/ApplicationInstance; process attribution; mediated desktop; Context brokers/gateways.
+
+**Non-goals:** Host process-group substitute; host fallback; parallel schema for Dev Container fields; per-app containers; universal app capability/launch framework; VM-equivalence claim.
+
+### S008-01 — Context Registry, Environment Profiles and Minimum Durable State
+- **Work:** Context identity/lifecycle; Environment profile as reusable source/revision reference; per-Context adopted revision/policy; secret references; minimal persistence behind repository port with ADR; CRUD/adoption.
+- **Exit:** Context survives runtime restart; profiles may be shared without shared Context lifecycle/data; profile updates do not silently mutate; no parallel base schema; secrets not logged.
+
+### S008-02 — Dev Container Resolution and Immutable Execution Plans
+- **Work:** Upstream CLI integration; resolve pinned source/referenced files; supported feature matrix; validate namespaced extensions; immutable plan/source/policy hashes; reject unsupported required settings; safe secret handling.
+- **Exit:** Standard fields retain semantics; pinned inputs deterministic; denied requirements fail explicitly; deviations documented.
+
+### S008-03 — Container Runtime Adapter, Lifecycle and Supervisor
+- **Work:** Runtime adapter/conformance; Docker/rootless evaluation; prepare/create/start/stop/rebuild/recreate/delete; supervisor/process tree; desired/actual reconciliation; persistent/disposable data classes.
+- **Exit:** Distinct container per Context; deterministic/idempotent lifecycle; runtime types behind adapter; unsupported operations fail explicitly.
+
+### S008-04 — Isolation Enforcement and Fail-Closed Host Policy
+- **Work:** User/mount/PID/IPC/UTS namespaces; filesystem/rootfs; network/egress; cgroups v2; capabilities/seccomp/LSM; rootless/user mapping; deny privileged mounts/devices by default.
+- **Exit:** Two Contexts isolated; required failure blocks launch; negative tests prove no host fallback; quotas verified; residual risk documented.
+
+### S008-05 — Launch Attribution, Workspace Association and Desktop Mediation
+- **Work:** LaunchAttempt state machine; explicit Context launch; trusted process/container membership; ApplicationInstance only after confirmation; Wayland client/window correlation; delegated-unattributed state; least-privilege portal/Wayland/clipboard/D-Bus/PipeWire/GPU/filesystem mediation; one Workspace per window.
+- **Exit:** No false attribution; Context switch does not migrate; Workspace move does not alter process membership; host integrations mediated/audited; unknown remains unknown.
+
+### S008-06 — Context Hyrx Gateway Lifecycle and Two-Context Journey
+- **Work:** Per-Context broker/gateway provisioning; trusted identity binding; allowlisted contracts/credentials; revocation on stop/quarantine/delete; correlation/causation/idempotency; loop prevention; audit; failure/restart; full two-Context journey.
+- **Exit:** Local traffic stays local; global traffic explicitly authorised; A cannot directly message B; gateway restart safe; compromised Context cannot obtain host/global credentials; two-Context journey passes.
+
+## M009 — Multidimensional Representation and Interpolation
+
+**Objective:** Support multiple coherent representations and interruptible transitions without identity duplication or invented correspondence.
+
+**Scope:** Representation contracts/providers; canonical identity correspondence; interpolation; transition coordinator; reduced motion.
+
+**Non-goals:** Interpolation without declared correspondence; visual morph as semantic transformation.
+
+### S009-01 — Representation Registry and Identity Correspondence
+- **Work:** Representation kinds/providers/validity; correspondence to canonical record IDs; lifecycle/resource ownership; independent views.
+- **Exit:** Representations resolve to canonical identity or declare non-semantic visual role; ownership explicit; cross-view selection consistent.
+
+### S009-02 — Interpolation and Transition Coordinator
+- **Work:** Interpolation domains/functions; transition state machine; cancel/supersede/reverse where valid; preserve focus/selection/anchors; reduced motion.
+- **Exit:** Undefined interpolation rejects; interruption safe; domain changes do not wait for animation; provenance/loss visible.
+
+## M010 — Temporal and Dynamic Information
+
+**Objective:** Represent historical, current and projected information without conflating observation, assertion, derivation and prediction.
+
+**Scope:** Temporal event/interval/snapshot contracts; valid/observation/recording time; temporal slicing/diffs/timeline; projections/provenance.
+
+**Non-goals:** Prediction presented as observation; ordering treated as causation; hidden local-time assumptions.
+
+### S010-01 — Temporal Semantics and Snapshot Model
+- **Work:** Event/interval/snapshot contracts; canonical UTC instants and explicit local/realm interpretation; separate valid/observation/recording time; epistemic statuses.
+- **Exit:** Time semantics/precision explicit; slices reproducible; ordering not causation; predictions not observations.
+
+### S010-02 — Temporal Slicing, Differencing and Timeline
+- **Work:** Temporal filters/snapshot selection; revision comparison; deterministic record/property diffs; timeline view model; provenance; late/out-of-order event policy.
+- **Exit:** Historical slices reproducible; diffs identify exact changes; late events handled by policy; history immutable.
+
+### S010-03 — Projected Views and Epistemic Presentation
+- **Work:** Projection inputs/model versions/assumptions; justified confidence/provenance; structural/visual separation; forecast-vs-observation comparison; expiry/retraction.
+- **Exit:** Projected data never emitted as observed; assumptions inspectable; stale projections invalidated.
+
+## M011 — Persistence and Recovery
+
+**Objective:** Generalise the initial Context registry into durable, ordered, recoverable runtime state.
+
+**Scope:** Backend selection; repository ports; migrations; journal/WAL; ordered queue/outbox; checkpoints; recovery/reconciliation; backup/restore.
+
+**Non-goals:** Database SDK in domain packages; DB access from Rust/UI; premature vendor coupling; cross-provider transactions.
+
+### S011-01 — Persistence Backend Evaluation and Adapter Contract
+- **Work:** Compare SurrealDB/SurrealKV and SQLite against workload, transaction/query needs, packaging, migration and crash recovery; define repository/transaction ports; record ADR.
+- **Exit:** Evidence-backed choice; replaceable adapter; vendor-independent domain contracts; Context registry migration path safe.
+
+### S011-02 — Repositories, Schema and Migrations
+- **Work:** Context/profile revision repositories; Workspace/window assignments; launch records; migrations/indexes/integrity; transaction boundaries; backup/redaction.
+- **Exit:** Only Node accesses storage; deterministic migrations; integrity enforced; no vendor types leak.
+
+### S011-03 — Ordered Persistence, Journal and Outbox
+- **Work:** Ordered queue/single writer where needed; coalescing by record class; journal/WAL/checkpoints; durable ack policy; outbox/retry/backpressure.
+- **Exit:** Ack semantics explicit; acked writes survive crash; events recoverable; failures cannot reorder mutations; UI/compositor not blocked.
+
+### S011-04 — Recovery, Reconciliation, Backup and Restore
+- **Work:** Startup recovery; reconcile actual containers/processes/windows; ambiguous state remains unknown; backup/restore/retention/deletion; migration rollback; runbooks.
+- **Exit:** No ApplicationInstance recreated without verified membership; Context desired/actual state reconciles; backup/restore verified; acknowledged changes never silently lost.
+
+## M012 — Production Hardening and Release
+
+**Objective:** Validate the complete system under realistic load/failure and make it reproducibly installable and supportable.
+
+**Scope:** Performance budgets; fault injection; security/threat model; host compatibility; compositor/runtime resilience; GPU pressure; packaging; upgrade/rollback; diagnostics.
+
+**Non-goals:** Unsupported sandbox/VM claims; release based solely on green unit tests; secret leakage.
+
+### S012-01 — Observability and Performance Budgets
+- **Work:** Workload/reference hardware; instrument frame/input/IPC/runtime/broker/container/storage/scene; p50/p95/p99 budgets; structured diagnostics/correlation; memory budgets.
+- **Exit:** Reproducible reports; owned budgets; hot paths isolated; diagnostics redact secrets.
+
+### S012-02 — Security Review and Supported-Host Matrix
+- **Work:** Threat model; test rootless/user mapping/namespaces/filesystem/cgroups/capabilities/seccomp/LSM/network/GPU/devices/portal mediation; dependency/supply-chain review; support matrix.
+- **Exit:** Claims backed by adversarial evidence; unsupported hosts fail explicitly; Context root cannot obtain gateway credentials; kernel residual risk explicit.
+
+### S012-03 — Resilience, Fault Injection and Integrated Acceptance
+- **Work:** Inject compositor/runtime/broker/gateway/container/storage/GPU/output failures; test restart/backpressure/exhaustion; two-Context isolation under load; full Workspace/terminal/launcher journey.
+- **Exit:** Critical failures bounded; compositor usable through runtime/messaging failure; no cross-Context leakage/false attribution; persistence guarantees hold; first usable journey passes.
+
+### S012-04 — Packaging, Upgrade and Release Readiness
+- **Work:** Package Rust/Node/UI/runtime; install/uninstall/config migration; prerequisite/fail-closed checks; image/rootfs provenance; upgrade/rollback; diagnostics/support bundle; docs/release checklist.
+- **Exit:** Install/upgrade/rollback/restore repeatable; artifacts reproducible; secrets redacted; unsupported isolation reported before launch; release evidence complete.
+
+## 4. First usable ORRERY acceptance journey
+
+1. Boot the compositor and display ordinary Wayland clients.
+2. Start Node runtime and establish versioned asynchronous IPC.
+3. Select a reusable Environment profile referencing standard Dev Container configuration.
+4. Create two persistent Contexts adopting the same or different pinned profile revisions.
+5. Resolve each immutable Dev Container execution plan.
+6. Start two distinct container execution domains; prove filesystem/process isolation and fail-closed behaviour.
+7. Launch applications and confirm process membership before creating ApplicationInstance records.
+8. Assign each managed window to exactly one Workspace; move/switch without changing Context affinity or process lifecycle.
+9. Inspect Contexts, Workspaces, windows and launch outcomes in the strategic interface.
+10. Open a native terminal surface backed by an adopted emulator; prove the same PTY app works externally.
+11. Prove Context-local Hyrx isolation and explicitly authorised gateway-mediated global traffic.
+12. Restart runtime and reconcile without inventing process membership or losing declared persistent data.
+
+## 5. Global definition of done
+
+- Acceptance criteria are observable and automated where feasible.
+- Integration/manual tests name host, GPU/driver, runtime and configuration.
+- Domain ownership, ontology, ADR and package boundaries remain consistent.
+- Failures are explicit; unknown state is never fabricated as success.
+- Security and persistence claims are supported by tests at the actual enforcement boundary.
+- Evidence, commit, CI run, defects and follow-up are recorded in tracking.

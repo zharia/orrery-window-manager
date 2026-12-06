@@ -1,21 +1,12 @@
-# M004 — Spatial Environment and Navigation
+# M004 — Workspace, Spatial Model and Navigation
 
 - Status: Planned
-- Objective: Persistent spatial placement, hierarchical regions, deterministic navigation and stable presentation layout contracts.
-- Dependencies: M001, M002, M003.
+- Dependencies: M001, M002, M003
+- Objective: Implement canonical Workspace/window assignment and deterministic spatial navigation independently of Context execution.
+- Sprint count: 3
 
-## Scope
-Coordinate frames; region hierarchy; spatial index abstraction; Euclidean layout; directional navigation; history; anchors/bookmarks; scene bounds and stable node correspondence; deterministic layout inputs.
+Detailed sprint goals, work items and exit criteria: [Canonical M004 plan](../DELIVERY_PLAN.md#m004--workspace-spatial-model-and-navigation).
 
-## Sprint breakdown
-S004-01 spatial model; S004-02 navigation/memory.
+Scope: Workspace/window state; coordinate frames; regions/anchors; deterministic layout; navigation/focus/history/bookmarks.
 
-## Acceptance criteria
-- [ ] Frames distinct
-- [ ] display changes do not rewrite world positions
-- [ ] navigation separate from movement
-- [ ] deterministic focus
-- [ ] scene coordinates explicitly identify coordinate frames
-- [ ] identical canonical revisions, layout policy and constraints produce stable layout within declared tolerance
-- [ ] pinned anchors survive context changes and output topology changes
-- [ ] scene hierarchy does not create canonical containment relationships
+Non-goals: hyperbolic/conformal prerequisite; scene hierarchy as semantic containment; multi-Workspace window cloning.
