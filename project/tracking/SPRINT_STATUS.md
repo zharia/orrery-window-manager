@@ -31,7 +31,9 @@
 ### S002-01 — Runtime Shell and Typed Contracts
 - Status: In progress.
 - Existing: Node start/stop scaffold, workspace, base protocol envelope and ontology-derived types.
-- Outstanding: service composition, configuration/logging/error boundaries, graceful lifecycle tests and public contract surface.
+- Implemented: ordered service composition/lifecycle coordinator; serialised concurrent start/stop; reverse-order shutdown; rollback after partial startup; retryable cleanup; structured JSON logging and validated log-level configuration; command/query/event/error/snapshot protocol envelope variants with structural validation; runtime and protocol tests.
+- Still outstanding: register real services; add health reporting and startup configuration boundaries; define stable command-specific payload schemas and Rust/TypeScript compatibility fixtures; verify no undocumented public `any` across the public contract surface.
+- Verification: latest CI run is pending at the time of this update; do not treat this work as complete until TypeScript build/typecheck/tests and Rust gates pass.
 - Exit evidence: deterministic lifecycle tests and package build/typecheck/test; no undocumented public `any`.
 
 ### S003-01 — Canonical Ontology Registry
