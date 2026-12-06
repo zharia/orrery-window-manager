@@ -159,6 +159,63 @@ pub fn negotiate_protocol_version(
     Ok(maximum)
 }
 
+/// Server-side protocol gate. No application payload may be dispatched until a
+/// mutually supported version has been selected from the initial hello message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandshakeState {
+    AwaitingHello,
+    Established { version: u32 },
+    Rejected,
+}
+
+impl Default for HandshakeState {
+    fn default() -> Self { Self::AwaitingHello }
+}
+
+impl HandshakeState {
+    /// Consume the client's advertised range exactly once.
+    pub fn accept_hello(&mut self, peer: ProtocolVersionRange) -> io::Result<u32> {
+        if *self != Self::AwaitingHello {
+            *self = Self::Rejected;
+            return Err(io::Error::new(io::ErrorKind::InvalidData,
+                "IPC hello is only valid as the first protocol message"));
+        }
+        match negotiate_protocol_version(
+            ProtocolVersionRange { minimum: IPC_PROTOCOL_VERSION, maximum: IPC_PROTOCOL_VERSION },
+            peer,
+        ) {
+            Ok(version) => {
+                *self = Self::Established { version };
+                Ok(version)
+            }
+            Err(error) => {
+                *self = Self::Rejected;
+                Err(error)
+            }
+        }
+    }
+
+    /// Enforce the gate before dispatching a normal protocol envelope.
+    pub fn require_established(&self, version: u32) -> io::Result<()> {
+        match self {
+            Self::Established { version: selected } if *selected == version => Ok(()),
+            Self::Established { .. } => Err(io::Error::new(io::ErrorKind::Unsupported,
+                "IPC envelope version differs from negotiated version")),
+            Self::AwaitingHello => Err(io::Error::new(io::ErrorKind::PermissionDenied,
+                "IPC application traffic arrived before protocol negotiation")),
+            Self::Rejected => Err(io::Error::new(io::ErrorKind::PermissionDenied,
+                "IPC protocol handshake has been rejected")),
+        }
+    }
+
+    pub fn selected_version(&self) -> Option<u32> {
+        match self {
+            Self::Established { version } => Some(*version),
+            Self::AwaitingHello | Self::Rejected => None,
+        }
+    }
+}
+
 fn effective_uid() -> u32 {
     // SAFETY: geteuid has no pointer arguments or memory preconditions.
     unsafe { libc::geteuid() }
@@ -417,6 +474,38 @@ mod tests {
                 .kind(),
             io::ErrorKind::Unsupported
         );
+    }
+
+    #[test]
+    fn handshake_gate_requires_first_message_and_negotiated_version() {
+        let mut state = HandshakeState::default();
+        assert_eq!(
+            state.require_established(IPC_PROTOCOL_VERSION).unwrap_err().kind(),
+            io::ErrorKind::PermissionDenied
+        );
+        let selected = state.accept_hello(ProtocolVersionRange { minimum: 1, maximum: 3 }).unwrap();
+        assert_eq!(selected, IPC_PROTOCOL_VERSION);
+        assert_eq!(state.selected_version(), Some(IPC_PROTOCOL_VERSION));
+        state.require_established(IPC_PROTOCOL_VERSION).unwrap();
+        assert_eq!(
+            state.require_established(IPC_PROTOCOL_VERSION + 1).unwrap_err().kind(),
+            io::ErrorKind::Unsupported
+        );
+        assert_eq!(
+            state.accept_hello(ProtocolVersionRange { minimum: 1, maximum: 1 }).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert_eq!(state, HandshakeState::Rejected);
+    }
+
+    #[test]
+    fn handshake_gate_rejects_disjoint_protocol_ranges() {
+        let mut state = HandshakeState::default();
+        assert_eq!(
+            state.accept_hello(ProtocolVersionRange { minimum: 2, maximum: 4 }).unwrap_err().kind(),
+            io::ErrorKind::Unsupported
+        );
+        assert_eq!(state, HandshakeState::Rejected);
     }
 
     #[test]
