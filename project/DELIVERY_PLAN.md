@@ -314,7 +314,7 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 **Non-goals:** Database SDK in domain packages; DB access from Rust/UI; premature vendor coupling; cross-provider transactions.
 
 ### S011-01 — Persistence Backend Evaluation and Adapter Contract
-- **Work:** Compare SurrealDB/SurrealKV and SQLite against workload, transaction/query needs, packaging, migration and crash recovery; define repository/transaction ports; record ADR.
+- **Work:** Compare SurrealDB/SurrealKV and SQLite against workload, transaction/query needs, packaging, migration and crash recovery; define repository/transaction ports; migrate the initial M008 Context registry adapter if the selected backend differs; record ADR.
 - **Exit:** Evidence-backed choice; replaceable adapter; vendor-independent domain contracts; Context registry migration path safe.
 
 ### S011-02 — Repositories, Schema and Migrations

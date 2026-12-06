@@ -110,7 +110,7 @@ project/milestones/ project/sprints/ project/templates/ project/tracking/
 
 ### Current status
 
-This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration, terminal-host integration or UI is implemented. Begin with M001 and M002. Runtime adapter conformance, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
+This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration, terminal-host integration or UI is implemented. M001 and M002 are the active engineering foundation; the ontology registry and semantic-record envelope foundations in M003 are already implemented, while registry-aware graph validation remains outstanding. Follow the delivery plan for the corrected dependency order. Runtime adapter conformance, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
 
 ### Delivery plan
 

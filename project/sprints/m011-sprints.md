@@ -3,7 +3,7 @@
 The canonical sprint definitions for this milestone are maintained in [project/DELIVERY_PLAN.md](../DELIVERY_PLAN.md). This file is retained as a stable project navigation path.
 
 - Sprint count: 4
-- Milestone dependencies, sprint goals, work items and exit criteria: see the corresponding M0011 section in the canonical plan.
+- Milestone dependencies, sprint goals, work items and exit criteria: see the corresponding M011 section in the canonical plan.
 - Status and evidence: [SPRINT_STATUS.md](../tracking/SPRINT_STATUS.md).
 - Roadmap and dependency graph: [ROADMAP.md](../ROADMAP.md).
 

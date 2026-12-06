@@ -5,7 +5,7 @@
 - Owner:
 - Timebox/capacity:
 - Dependencies:
-- Branch/PR:
+- Commit/reference (work directly on `main` unless explicitly directed otherwise):
 
 ## Sprint goal
 ## Work items
