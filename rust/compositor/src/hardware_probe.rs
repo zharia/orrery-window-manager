@@ -5,7 +5,7 @@
 //! its DRM and GBM device abstractions. The bounded dispatch exercises real session,
 //! udev and DRM event callbacks, but is not the long-running compositor backend.
 
-use std::{error::Error, path::PathBuf, time::Duration};
+use std::{cell::RefCell, error::Error, path::PathBuf, rc::Rc, time::Duration};
 
 use smithay::{
     backend::{
@@ -17,6 +17,15 @@ use smithay::{
     reexports::{calloop::EventLoop, rustix::fs::OFlags},
     utils::DeviceFd,
 };
+
+#[derive(Default)]
+struct ProbeEventState {
+    session_events: u64,
+    udev_events: u64,
+    drm_events: u64,
+    selected_device_removed: bool,
+    session_callback_error: Option<String>,
+}
 
 pub fn run() -> Result<(), Box<dyn Error>> {
     let mut event_loop = EventLoop::<()>::try_new()?;
@@ -69,34 +78,39 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let gbm = GbmDevice::new(drm_fd)?;
     println!("Smithay GBM device initialised successfully");
 
-    let mut session_events = 0_u64;
-    let mut udev_events = 0_u64;
-    let mut drm_events = 0_u64;
-    let mut selected_device_removed = false;
-    let mut session_callback_error: Option<String> = None;
+    // Event-source callbacks outlive the insertion call. Shared, narrowly scoped
+    // state makes their observations available after the bounded dispatch without
+    // moving the device out of the probe's ownership.
+    let drm = Rc::new(RefCell::new(drm));
+    let event_state = Rc::new(RefCell::new(ProbeEventState::default()));
 
+    let session_drm = Rc::clone(&drm);
+    let session_state = Rc::clone(&event_state);
     event_loop
         .handle()
         .insert_source(session_notifier, move |event, _, _| {
-            session_events += 1;
+            let mut state = session_state.borrow_mut();
+            state.session_events += 1;
             match event {
                 SessionEvent::PauseSession => {
                     println!("libseat event: session paused; suspending DRM device access");
-                    drm.pause();
+                    session_drm.borrow_mut().pause();
                 }
                 SessionEvent::ActivateSession => {
                     println!("libseat event: session activated; attempting DRM reactivation");
-                    if let Err(error) = drm.activate(false) {
-                        session_callback_error = Some(error.to_string());
+                    if let Err(error) = session_drm.borrow_mut().activate(false) {
+                        state.session_callback_error = Some(error.to_string());
                     }
                 }
             }
         })?;
 
+    let udev_state = Rc::clone(&event_state);
     event_loop
         .handle()
         .insert_source(udev, move |event, _, _| {
-            udev_events += 1;
+            let mut state = udev_state.borrow_mut();
+            state.udev_events += 1;
             match event {
                 UdevEvent::Added { device_id, path } => {
                     println!("udev: DRM device added: {device_id} at {}", path.display());
@@ -107,16 +121,18 @@ pub fn run() -> Result<(), Box<dyn Error>> {
                 UdevEvent::Removed { device_id } => {
                     println!("udev: DRM device removed: {device_id}");
                     if device_id == selected_device {
-                        selected_device_removed = true;
+                        state.selected_device_removed = true;
                     }
                 }
             }
         })?;
 
+    let drm_state = Rc::clone(&event_state);
     event_loop
         .handle()
         .insert_source(drm_notifier, move |event, _, _| {
-            drm_events += 1;
+            let mut state = drm_state.borrow_mut();
+            state.drm_events += 1;
             match event {
                 DrmEvent::VBlank(crtc) => {
                     println!("DRM: vblank observed for CRTC {crtc:?}");
@@ -132,10 +148,24 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     // claim to validate a persistent compositor lifecycle or frame presentation.
     event_loop.dispatch(Some(Duration::from_millis(100)), &mut ())?;
 
+    let state = event_state.borrow();
+    let session_callback_error = state.session_callback_error.clone();
+    let selected_device_removed = state.selected_device_removed;
     println!(
-        "DRM/GBM preflight passed: session_events={session_events}, udev_events={udev_events}, drm_events={drm_events}, selected_device_removed={selected_device_removed}, drm_active={}",
-        drm.is_active()
+        "DRM/GBM preflight dispatched: session_events={}, udev_events={}, drm_events={}, selected_device_removed={}, drm_active={}",
+        state.session_events,
+        state.udev_events,
+        state.drm_events,
+        selected_device_removed,
+        drm.borrow().is_active()
     );
+    drop(state);
+
+    // Drop event sources before the device and its GBM allocator, then the session.
+    drop(event_loop);
+    drop(gbm);
+    drop(drm);
+    drop(session);
 
     if let Some(error) = session_callback_error {
         return Err(format!("DRM reactivation failed during session callback: {error}").into());
@@ -143,12 +173,6 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     if selected_device_removed {
         return Err("selected DRM device was removed during the preflight".into());
     }
-
-    // Explicitly drop resources in reverse dependency order before the session.
-    drop(gbm);
-    drop(drm);
-    drop(event_loop);
-    drop(session);
 
     Ok(())
 }
