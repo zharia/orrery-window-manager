@@ -4,7 +4,7 @@
 
 | Milestone | Sprint count | Status |
 |---|---:|---|
-| M001 | 5 | S001-01 In progress; S001-02–05 Planned |
+| M001 | 5 | S001-01 In progress; S001-02 In progress; S001-03–05 Planned |
 | M002 | 4 | S002-01 In progress; S002-02 In progress; S002-03/04 Planned |
 | M003 | 3 | S003-01 Complete; S003-02 Complete; S003-03 Planned |
 | M004 | 3 | Planned |
@@ -48,6 +48,13 @@
 - Implemented Rust wire-level handshake decoder/session and integrated the gate into `IpcConnection::read_ready`: first-frame hello negotiation, nonce-echoing welcome response, duplicate/extra field rejection, malformed JSON rejection, version gate and shared JSONL fixture tests. The non-blocking transport now returns application payloads only after handshake establishment. Final implementation commit `2177ae582d63077fbb243f6ccdecba5ef741e6a9`. CI run [132](https://github.com/zharia/orrery-window-manager/actions/runs/47718278894) passed both jobs: Rust formatting, Clippy and tests; TypeScript build, typecheck and tests. Earlier run 128 exposed only formatting differences; those were corrected before run 132.
 - Outstanding: calloop listener/connection registration once S001-02 creates the actual compositor loop; runtime process supervision and peer identity refresh; snapshot reconciliation and sequence-gap handling; real Rust/Node endpoint integration; command idempotency/deduplication.
 - Do not treat S002-02 as complete until real Rust/Node endpoint integration and all exit evidence pass.
+
+### S001-02 — DRM/KMS Backend Bootstrap
+- Status: In progress — initial calloop source-registration smoke; not yet a long-running compositor.
+- Added to the non-destructive hardware preflight: create a calloop event loop; register the libseat notifier, udev monitor and DRM device notifier; dispatch for a bounded 100 ms; release event-loop sources before the libseat session.
+- The probe still does not modeset, submit a page flip, configure a renderer or claim interactive Wayland operation.
+- Code commit: `bb006f98f2ec280d402863581af1b2665b4319e4`; formatting correction: `1f0f75a3e3e2878325a1434dc5e886f4c17ef580`. CI run [135](https://github.com/zharia/orrery-window-manager/actions/runs/47718542275) is pending.
+- Outstanding: persistent calloop runtime; DRM device add/remove/change lifecycle; connector/mode/CRTC discovery; EGL/GLES renderer creation; libinput registration; session pause/resume; safe teardown; hardware presentation evidence.
 
 ### S003-01 — Canonical Ontology Registry
 - Status: Complete.
