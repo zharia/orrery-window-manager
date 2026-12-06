@@ -95,12 +95,21 @@ test("retains failed rollback services for a later cleanup attempt", async () =>
 
 test("attempts every service during shutdown and reports failures", async () => {
   const calls = [];
+  let failFirstStop = true;
+  const first = {
+    name: "one",
+    async start() { calls.push("start:one"); },
+    async stop() {
+      calls.push("stop:one");
+      if (failFirstStop) {
+        failFirstStop = false;
+        throw new Error("one did not stop");
+      }
+    },
+  };
   const runtime = new Runtime({
     logger: silentLogger,
-    services: [
-      service("one", calls, { stopError: new Error("one did not stop") }),
-      service("two", calls),
-    ],
+    services: [first, service("two", calls)],
   });
 
   await runtime.start();
