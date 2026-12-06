@@ -1,4 +1,5 @@
 import { createConnection, type Socket } from "node:net";
+import { TextDecoder } from "node:util";
 import {
   isEnvelope,
   type AckEnvelope,
@@ -13,6 +14,7 @@ export const MAX_IPC_QUEUED_MESSAGES = 128;
 export const MAX_IPC_QUEUED_BYTES = 4 * 1_048_576;
 export const DEFAULT_IPC_DEADLINE_MS = 5_000;
 export const DEFAULT_IPC_CONNECT_TIMEOUT_MS = 3_000;
+const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 
 export class IpcProtocolError extends Error {
   constructor(message: string) {
@@ -90,7 +92,7 @@ export class IpcFrameDecoder {
       if (this.#expectedLength !== undefined && this.#buffer.length === 4 + this.#expectedLength) {
         let value: unknown;
         try {
-          value = JSON.parse(this.#buffer.toString("utf8", 4));
+          value = JSON.parse(UTF8_DECODER.decode(this.#buffer.subarray(4)));
         } catch {
           this.reset();
           throw new IpcProtocolError("IPC frame does not contain valid JSON");
@@ -154,12 +156,19 @@ export class UnixIpcClient {
 
   constructor(options: UnixIpcClientOptions) {
     if (options.socketPath.trim().length === 0) throw new TypeError("socketPath must be non-empty");
-    this.#options = {
-      socketPath: options.socketPath,
-      connectTimeoutMs: options.connectTimeoutMs ?? DEFAULT_IPC_CONNECT_TIMEOUT_MS,
-      maxQueuedMessages: options.maxQueuedMessages ?? MAX_IPC_QUEUED_MESSAGES,
-      maxQueuedBytes: options.maxQueuedBytes ?? MAX_IPC_QUEUED_BYTES,
-    };
+    const connectTimeoutMs = options.connectTimeoutMs ?? DEFAULT_IPC_CONNECT_TIMEOUT_MS;
+    const maxQueuedMessages = options.maxQueuedMessages ?? MAX_IPC_QUEUED_MESSAGES;
+    const maxQueuedBytes = options.maxQueuedBytes ?? MAX_IPC_QUEUED_BYTES;
+    if (!Number.isSafeInteger(connectTimeoutMs) || connectTimeoutMs <= 0) {
+      throw new TypeError("connectTimeoutMs must be a positive safe integer");
+    }
+    if (!Number.isSafeInteger(maxQueuedMessages) || maxQueuedMessages <= 0) {
+      throw new TypeError("maxQueuedMessages must be a positive safe integer");
+    }
+    if (!Number.isSafeInteger(maxQueuedBytes) || maxQueuedBytes < 5) {
+      throw new TypeError("maxQueuedBytes must be at least five bytes");
+    }
+    this.#options = { socketPath: options.socketPath, connectTimeoutMs, maxQueuedMessages, maxQueuedBytes };
   }
 
   get connected(): boolean {
