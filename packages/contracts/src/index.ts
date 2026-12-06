@@ -1,4 +1,9 @@
 /** Versioned transport-neutral protocol envelope. Payloads receive command-specific schemas. */
+import type { OntologyTermId, OntologyTermIdOfKind, OntologyTermKind } from "@orrery/ontology/generated";
+
+export type { OntologyTermId, OntologyTermIdOfKind, OntologyTermKind };
+export type ContextTermId = "orrery:entity/context";
+export type WorkspaceTermId = "orrery:entity/workspace";
 export const PROTOCOL_VERSION = 1 as const;
 export type ContextId = string & { readonly __brand: "ContextId" };
 export type WorkspaceId = string & { readonly __brand: "WorkspaceId" };
