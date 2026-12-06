@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isEnvelope, PROTOCOL_VERSION } from "../dist/index.js";
+import { isEnvelope, isProtocolHello, isProtocolWelcome, negotiateProtocolVersion, PROTOCOL_VERSION } from "../dist/index.js";
 
 const base = {
   protocolVersion: PROTOCOL_VERSION,
@@ -40,4 +40,20 @@ test("rejects missing or malformed discriminant-specific fields", () => {
   assert.equal(isEnvelope({ ...base, kind: "unknown" }), false);
   assert.equal(isEnvelope(null), false);
   assert.equal(isEnvelope([]), false);
+});
+
+test("negotiates the highest mutually supported protocol version before normal traffic", () => {
+  const hello = { kind: "hello", minimumVersion: 1, maximumVersion: 3, nonce: "0123456789abcdef" };
+  assert.equal(isProtocolHello(hello), true);
+  assert.equal(negotiateProtocolVersion(hello, [1, 2]), 2);
+  assert.equal(negotiateProtocolVersion(hello, [4, 5]), undefined);
+  assert.equal(isProtocolWelcome({ kind: "welcome", selectedVersion: 2, nonce: hello.nonce }), true);
+});
+
+test("rejects malformed or unsafe handshake ranges and welcome versions", () => {
+  assert.equal(isProtocolHello({ kind: "hello", minimumVersion: 0, maximumVersion: 1, nonce: "0123456789abcdef" }), false);
+  assert.equal(isProtocolHello({ kind: "hello", minimumVersion: 2, maximumVersion: 1, nonce: "0123456789abcdef" }), false);
+  assert.equal(isProtocolHello({ kind: "hello", minimumVersion: 1, maximumVersion: 2, nonce: "short" }), false);
+  assert.equal(isProtocolWelcome({ kind: "welcome", selectedVersion: 0, nonce: "0123456789abcdef" }), false);
+  assert.equal(isProtocolWelcome({ kind: "welcome", selectedVersion: 1, nonce: "" }), false);
 });
