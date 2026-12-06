@@ -34,6 +34,12 @@ test("duplicate identifiers are rejected", async () => {
   assert.ok(validateOntology(ontology).some(error => error.message.includes("Duplicate term ID")));
 });
 
+test("identifier namespace must agree with term kind", async () => {
+  const ontology = structuredClone(await loadOntology());
+  ontology.terms[0].id = "orrery:protocol/context";
+  assert.ok(validateOntology(ontology).some(error => error.message.includes("does not match term kind")));
+});
+
 test("unresolved relationship references are rejected", async () => {
   const ontology = structuredClone(await loadOntology());
   const relation = ontology.terms.find(term => term.kind === "relationship");
@@ -61,6 +67,12 @@ test("missing relationship cardinality is rejected", async () => {
   const relation = ontology.terms.find(term => term.kind === "relationship");
   delete relation.cardinality;
   assert.ok(validateOntology(ontology).some(error => error.path.endsWith(".cardinality")));
+});
+
+test("invalid property cardinality is rejected", async () => {
+  const ontology = structuredClone(await loadOntology());
+  ontology.terms[0].properties.identity.cardinality = "many-ish";
+  assert.ok(validateOntology(ontology).some(error => error.path.endsWith(".properties.identity")));
 });
 
 test("missing term ownership is rejected", async () => {
