@@ -33,7 +33,7 @@
 - Existing: Node start/stop scaffold, workspace, base protocol envelope and ontology-derived types.
 - Implemented: ordered service composition/lifecycle coordinator; serialised concurrent start/stop; reverse-order shutdown; rollback after partial startup; retryable cleanup; structured JSON logging and validated log-level configuration; command/query/event/error/snapshot protocol envelope variants with structural validation; runtime and protocol tests.
 - Still outstanding: register real services; add health reporting and startup configuration boundaries; define stable command-specific payload schemas and Rust/TypeScript compatibility fixtures; verify no undocumented public `any` across the public contract surface.
-- Verification: CI run 81 passed on code commit `3d8f475d`: TypeScript build/typecheck/tests and Rust toolchain/format/Clippy/tests. The runtime tests cover eight lifecycle/configuration cases; contract tests cover the five envelope variants and malformed inputs. This verifies the current scaffold, not a live compositor/runtime integration.
+- Verification: CI run 81 passed on code commit `3d8f475d`, and CI run 105 passed after logging hardening: TypeScript build/typecheck/tests and Rust toolchain/format/Clippy/tests. The runtime tests cover eight lifecycle/configuration cases; contract tests cover the five envelope variants and malformed inputs. This verifies the current scaffold, not a live compositor/runtime integration.
 - Exit evidence: deterministic lifecycle tests and package build/typecheck/test; no undocumented public `any`.
 
 ### S002-02 — Compositor/Runtime IPC and Peer Identity
@@ -42,7 +42,7 @@
 - Rust: matching incremental frame codec, 1 MiB frame bound, private socket binder (0700 parent/0600 socket), Linux SO_PEERCRED extraction and exact PID/UID/GID verification against trusted supervisor identity.
 - Tests added: partial/coalesced frames, invalid/oversized frames, acknowledgement and remote error correlation, timeout execution ambiguity, bounded request queue and disconnect/no-replay behaviour; Rust codec/socket/credential tests.
 - Architecture: [Compositor/Runtime IPC](../../docs/architecture/COMPOSITOR_RUNTIME_IPC.md).
-- Completed in this slice: shared protocol-v1 JSONL fixtures are consumed by both Rust and TypeScript framing tests. CI run 103 passed the Rust formatting/Clippy/tests and TypeScript build/typecheck/tests on commit `f9aaab10`.
+- Completed in this slice: shared protocol-v1 JSONL fixtures are consumed by both Rust and TypeScript framing tests. CI run 103 passed the Rust formatting/Clippy/tests and TypeScript build/typecheck/tests on commit `f9aaab10`; CI run 105 also passed after runtime logging hardening.
 - Outstanding: version handshake; non-blocking Rust listener/read/write integration with Smithay calloop; runtime process supervision; snapshot reconciliation and sequence-gap handling; real endpoint integration; command idempotency/deduplication.
 - Verification: CI run 103 passed the current framing/client primitives and shared cross-language fixtures. A subsequent logging-hardening change is being verified in CI run 105. Do not treat S002-02 as complete until real Rust/Node endpoint integration and all exit evidence pass.
 
