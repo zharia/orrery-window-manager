@@ -71,7 +71,11 @@ Non-observed assertions carry an assertion mode and source. Supported modes are:
 
 ## Validation requirements
 
-Before implementation consumes the registry, validate at minimum:
+The initial dependency-free validator and conformance tests are implemented in `packages/ontology`. Run `pnpm --filter @orrery/ontology validate`, `pnpm --filter @orrery/ontology typecheck` and `pnpm --filter @orrery/ontology test`. The JSON Schema 2020-12 structural contract is `packages/ontology/ontology.schema.json`.
+
+The current validator checks required metadata, stable ID syntax and uniqueness, term kinds/statuses, relationship references and required semantics, property cardinalities, controlled-value uniqueness and global invariants. It does not yet generate application types or enforce ontology rules in the live compositor/runtime.
+
+The validation contract is:
 
 1. JSON syntax and schema/version compatibility.
 2. Unique term IDs.
