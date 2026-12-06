@@ -94,6 +94,21 @@ impl FrameDecoder {
 
 /// Bind a private socket without deleting or replacing an existing filesystem entry.
 pub fn bind_private_socket(path: &Path) -> io::Result<UnixListener> {
+    use std::os::unix::fs::MetadataExt;
+    let parent = path.parent().ok_or_else(|| {
+        io::Error::new(io::ErrorKind::InvalidInput, "IPC socket path must have a parent directory")
+    })?;
+    let parent_metadata = std::fs::symlink_metadata(parent)?;
+    if !parent_metadata.is_dir()
+        || parent_metadata.uid() != unsafe { libc::geteuid() }
+        || parent_metadata.mode() & 0o077 != 0
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "IPC socket parent must be a private directory owned by the compositor uid",
+        ));
+    }
+
     if path.exists() {
         return Err(io::Error::new(
             io::ErrorKind::AddrInUse,
