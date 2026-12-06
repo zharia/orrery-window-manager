@@ -305,7 +305,11 @@ impl IpcProtocolSession {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum JsonFieldValue { String(String), Number(u32), Other }
+enum JsonFieldValue {
+    String(String),
+    Number(u32),
+    Other,
+}
 
 /// Parse the top-level protocol fields, reject duplicate keys and bound JSON nesting.
 /// Application bodies remain opaque and are validated by their owning contract.
@@ -429,14 +433,22 @@ struct JsonObjectParser<'a> {
 
 impl JsonObjectParser<'_> {
     fn skip_whitespace(&mut self) {
-        while self.bytes.get(self.offset).is_some_and(u8::is_ascii_whitespace) { self.offset += 1; }
+        while self
+            .bytes
+            .get(self.offset)
+            .is_some_and(u8::is_ascii_whitespace)
+        {
+            self.offset += 1;
+        }
     }
 
     fn parse_object(&mut self) -> io::Result<std::collections::BTreeMap<String, JsonFieldValue>> {
         self.expect(b'{')?;
         let mut fields = std::collections::BTreeMap::new();
         self.skip_whitespace();
-        if self.consume(b'}') { return Ok(fields); }
+        if self.consume(b'}') {
+            return Ok(fields);
+        }
         loop {
             self.skip_whitespace();
             let key = self.parse_string()?;
@@ -444,27 +456,54 @@ impl JsonObjectParser<'_> {
             self.expect(b':')?;
             self.skip_whitespace();
             let value = self.parse_value(1)?;
-            if fields.insert(key, value).is_some() { return Err(invalid_json("duplicate IPC JSON object key")); }
+            if fields.insert(key, value).is_some() {
+                return Err(invalid_json("duplicate IPC JSON object key"));
+            }
             self.skip_whitespace();
-            if self.consume(b'}') { break; }
+            if self.consume(b'}') {
+                break;
+            }
             self.expect(b',')?;
         }
         Ok(fields)
     }
 
     fn parse_value(&mut self, depth: usize) -> io::Result<JsonFieldValue> {
-        if depth > 32 { return Err(invalid_json("IPC JSON nesting exceeds limit")); }
+        if depth > 32 {
+            return Err(invalid_json("IPC JSON nesting exceeds limit"));
+        }
         match self.bytes.get(self.offset).copied() {
             Some(b'"') => self.parse_string().map(JsonFieldValue::String),
-            Some(b'{') => { self.parse_nested_object(depth + 1)?; Ok(JsonFieldValue::Other) }
-            Some(b'[') => { self.parse_array(depth + 1)?; Ok(JsonFieldValue::Other) }
-            Some(b't') => { self.expect_literal(b"true")?; Ok(JsonFieldValue::Other) }
-            Some(b'f') => { self.expect_literal(b"false")?; Ok(JsonFieldValue::Other) }
-            Some(b'n') => { self.expect_literal(b"null")?; Ok(JsonFieldValue::Other) }
+            Some(b'{') => {
+                self.parse_nested_object(depth + 1)?;
+                Ok(JsonFieldValue::Other)
+            }
+            Some(b'[') => {
+                self.parse_array(depth + 1)?;
+                Ok(JsonFieldValue::Other)
+            }
+            Some(b't') => {
+                self.expect_literal(b"true")?;
+                Ok(JsonFieldValue::Other)
+            }
+            Some(b'f') => {
+                self.expect_literal(b"false")?;
+                Ok(JsonFieldValue::Other)
+            }
+            Some(b'n') => {
+                self.expect_literal(b"null")?;
+                Ok(JsonFieldValue::Other)
+            }
             Some(b'-' | b'0'..=b'9') => {
                 let token = self.parse_number()?;
-                if !token.starts_with('-') && !token.contains('.') && !token.contains('e') && !token.contains('E') {
-                    if let Ok(value) = token.parse::<u32>() { return Ok(JsonFieldValue::Number(value)); }
+                if !token.starts_with('-')
+                    && !token.contains('.')
+                    && !token.contains('e')
+                    && !token.contains('E')
+                {
+                    if let Ok(value) = token.parse::<u32>() {
+                        return Ok(JsonFieldValue::Number(value));
+                    }
                 }
                 Ok(JsonFieldValue::Other)
             }
@@ -481,7 +520,9 @@ impl JsonObjectParser<'_> {
         loop {
             self.skip_whitespace();
             let key = self.parse_string()?;
-            if !keys.insert(key) { return Err(invalid_json("duplicate nested IPC JSON object key")); }
+            if !keys.insert(key) {
+                return Err(invalid_json("duplicate nested IPC JSON object key"));
+            }
             self.skip_whitespace();
             self.expect(b':')?;
             self.skip_whitespace();
@@ -497,12 +538,16 @@ impl JsonObjectParser<'_> {
         if depth > 32 { return Err(invalid_json("IPC JSON nesting exceeds limit")); }
         self.expect(b'[')?;
         self.skip_whitespace();
-        if self.consume(b']') { return Ok(()); }
+        if self.consume(b']') {
+            return Ok(());
+        }
         loop {
             self.skip_whitespace();
             self.parse_value(depth + 1)?;
             self.skip_whitespace();
-            if self.consume(b']') { break; }
+            if self.consume(b']') {
+                break;
+            }
             self.expect(b',')?;
         }
         Ok(())
@@ -520,21 +565,35 @@ impl JsonObjectParser<'_> {
             }
             Some(b'1'..=b'9') => {
                 self.offset += 1;
-                while self.bytes.get(self.offset).is_some_and(u8::is_ascii_digit) { self.offset += 1; }
+                while self.bytes.get(self.offset).is_some_and(u8::is_ascii_digit) {
+                    self.offset += 1;
+                }
             }
             _ => return Err(invalid_json("invalid IPC JSON number")),
         }
         if self.consume(b'.') {
             let fraction_start = self.offset;
-            while self.bytes.get(self.offset).is_some_and(u8::is_ascii_digit) { self.offset += 1; }
-            if self.offset == fraction_start { return Err(invalid_json("invalid IPC JSON fraction")); }
+            while self.bytes.get(self.offset).is_some_and(u8::is_ascii_digit) {
+                self.offset += 1;
+            }
+            if self.offset == fraction_start {
+                return Err(invalid_json("invalid IPC JSON fraction"));
+            }
         }
         if self.bytes.get(self.offset).is_some_and(|b| matches!(*b, b'e' | b'E')) {
             self.offset += 1;
-            if self.bytes.get(self.offset).is_some_and(|b| matches!(*b, b'+' | b'-')) { self.offset += 1; }
+            if self
+                .bytes
+                .get(self.offset)
+                .is_some_and(|b| matches!(*b, b'+' | b'-'))
+            {
+                self.offset += 1;
+            }
             let exponent_start = self.offset;
             while self.bytes.get(self.offset).is_some_and(u8::is_ascii_digit) { self.offset += 1; }
-            if self.offset == exponent_start { return Err(invalid_json("invalid IPC JSON exponent")); }
+            if self.offset == exponent_start {
+                return Err(invalid_json("invalid IPC JSON exponent"));
+            }
         }
         Ok(std::str::from_utf8(&self.bytes[start..self.offset])
             .map_err(|_| invalid_json("invalid IPC JSON number"))?.to_owned())
@@ -544,12 +603,21 @@ impl JsonObjectParser<'_> {
         self.expect(b'"')?;
         let mut output = String::new();
         loop {
-            let byte = *self.bytes.get(self.offset).ok_or_else(|| invalid_json("unterminated IPC JSON string"))?;
+            let byte = *self
+                .bytes
+                .get(self.offset)
+                .ok_or_else(|| invalid_json("unterminated IPC JSON string"))?;
             match byte {
-                b'"' => { self.offset += 1; return Ok(output); }
+                b'"' => {
+                    self.offset += 1;
+                    return Ok(output);
+                }
                 b'\\' => {
                     self.offset += 1;
-                    let escaped = *self.bytes.get(self.offset).ok_or_else(|| invalid_json("truncated IPC JSON escape"))?;
+                    let escaped = *self
+                        .bytes
+                        .get(self.offset)
+                        .ok_or_else(|| invalid_json("truncated IPC JSON escape"))?;
                     self.offset += 1;
                     match escaped {
                         b'"' => output.push('"'),
@@ -581,11 +649,17 @@ impl JsonObjectParser<'_> {
                     }
                 }
                 0x00..=0x1f => return Err(invalid_json("control byte in IPC JSON string")),
-                0x20..=0x7f => { output.push(byte as char); self.offset += 1; }
+                0x20..=0x7f => {
+                    output.push(byte as char);
+                    self.offset += 1;
+                }
                 _ => {
                     let remaining = std::str::from_utf8(&self.bytes[self.offset..])
                         .map_err(|_| invalid_json("IPC JSON string is not UTF-8"))?;
-                    let character = remaining.chars().next().ok_or_else(|| invalid_json("invalid IPC JSON string"))?;
+                    let character = remaining
+                        .chars()
+                        .next()
+                        .ok_or_else(|| invalid_json("invalid IPC JSON string"))?;
                     output.push(character);
                     self.offset += character.len_utf8();
                 }
@@ -606,7 +680,9 @@ impl JsonObjectParser<'_> {
         if self.bytes.get(self.offset..self.offset + literal.len()) == Some(literal) {
             self.offset += literal.len();
             Ok(())
-        } else { Err(invalid_json("invalid IPC JSON literal")) }
+        } else {
+            Err(invalid_json("invalid IPC JSON literal"))
+        }
     }
 
     fn expect(&mut self, expected: u8) -> io::Result<()> {
