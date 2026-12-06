@@ -131,4 +131,60 @@ export function isEnvelope(value: unknown): value is ProtocolEnvelope {
   return false;
 }
 
+
+/**
+ * Connection bootstrap messages are deliberately separate from normal envelopes:
+ * peers must be able to negotiate before either side assumes a protocol version.
+ */
+export interface ProtocolHello {
+  readonly kind: "hello";
+  readonly minimumVersion: number;
+  readonly maximumVersion: number;
+  readonly nonce: string;
+}
+
+export interface ProtocolWelcome {
+  readonly kind: "welcome";
+  readonly selectedVersion: number;
+  readonly nonce: string;
+}
+
+export type ProtocolHandshake = ProtocolHello | ProtocolWelcome;
+
+export function isProtocolHello(value: unknown): value is ProtocolHello {
+  if (!isRecord(value)) return false;
+  return value.kind === "hello"
+    && Number.isSafeInteger(value.minimumVersion)
+    && Number.isSafeInteger(value.maximumVersion)
+    && (value.minimumVersion as number) > 0
+    && (value.maximumVersion as number) >= (value.minimumVersion as number)
+    && typeof value.nonce === "string"
+    && value.nonce.length >= 16
+    && value.nonce.length <= 128;
+}
+
+export function isProtocolWelcome(value: unknown): value is ProtocolWelcome {
+  if (!isRecord(value)) return false;
+  return value.kind === "welcome"
+    && Number.isSafeInteger(value.selectedVersion)
+    && (value.selectedVersion as number) > 0
+    && typeof value.nonce === "string"
+    && value.nonce.length >= 16
+    && value.nonce.length <= 128;
+}
+
+/** Select the highest mutually supported version, or return undefined. */
+export function negotiateProtocolVersion(
+  hello: ProtocolHello,
+  supportedVersions: readonly number[],
+): number | undefined {
+  if (!isProtocolHello(hello)) return undefined;
+  const candidates = supportedVersions.filter((version) =>
+    Number.isSafeInteger(version)
+      && version >= hello.minimumVersion
+      && version <= hello.maximumVersion,
+  );
+  return candidates.length === 0 ? undefined : Math.max(...candidates);
+}
+
 export * from "./semantic-records.js";
