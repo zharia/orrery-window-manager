@@ -40,3 +40,12 @@
 - S001-01 remains in progress pending a committed Nix flake lock, Nix evaluation, and successful CI evidence for the new checks.
 
 Update active sprint changes with date, commit, evidence, blockers and review notes. Never mark work complete without reproducible evidence.
+
+## S002-01 implementation progress
+
+- Added an ordered runtime service lifecycle coordinator with serialized start/stop requests, reverse-order shutdown, startup rollback and retryable cleanup after partial failure.
+- Added structured JSON logging with validated `ORRERY_LOG_LEVEL`; raw exception messages are not emitted by default.
+- Expanded the protocol envelope union to command, query, event, error and snapshot variants, with a discriminant-aware structural guard.
+- Added Node test coverage for lifecycle ordering, concurrent requests, startup rollback, cleanup retry, shutdown aggregation, service-name validation, log-level parsing and envelope validation.
+- The composition root currently registers no domain services. Runtime IPC, health endpoints, persistence and domain service implementations remain future work in their scheduled sprints.
+- The current code changes await the latest CI run before being treated as verified.
