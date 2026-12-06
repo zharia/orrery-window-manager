@@ -100,7 +100,7 @@ pub fn bind_private_socket(path: &Path) -> io::Result<UnixListener> {
     })?;
     let parent_metadata = std::fs::symlink_metadata(parent)?;
     if !parent_metadata.is_dir()
-        || parent_metadata.uid() != unsafe { libc::geteuid() }
+        || parent_metadata.uid() != libc::geteuid()
         || parent_metadata.mode() & 0o077 != 0
     {
         return Err(io::Error::new(
