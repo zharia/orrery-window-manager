@@ -140,3 +140,29 @@ test("accepts only the supported runtime log levels", () => {
   }
   assert.throws(() => parseLogLevel("trace"), /Invalid ORRERY_LOG_LEVEL/);
 });
+
+test("reports immutable health and supports a clean restart", async () => {
+  const calls = [];
+  const runtime = new Runtime({ logger: silentLogger, services: [service("one", calls)] });
+
+  assert.deepEqual(runtime.health, {
+    state: "stopped",
+    serviceCount: 1,
+    activeServices: [],
+    pendingCleanupServices: [],
+  });
+  await runtime.start();
+  assert.deepEqual(runtime.health, {
+    state: "running",
+    serviceCount: 1,
+    activeServices: ["one"],
+    pendingCleanupServices: [],
+  });
+  assert.equal(Object.isFrozen(runtime.health), true);
+  assert.equal(Object.isFrozen(runtime.health.activeServices), true);
+
+  await runtime.stop();
+  await runtime.start();
+  await runtime.stop();
+  assert.deepEqual(calls, ["start:one", "stop:one", "start:one", "stop:one"]);
+});
