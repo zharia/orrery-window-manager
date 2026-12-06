@@ -1,0 +1,6 @@
+{"protocolVersion":1,"messageId":"msg-command-001","correlationId":"corr-command-001","sequence":1,"kind":"command","command":"compositor.window.focus","payload":{"windowId":"window-1"}}
+{"protocolVersion":1,"messageId":"msg-query-001","correlationId":"corr-query-001","sequence":2,"kind":"query","query":"compositor.outputs.list","payload":{}}
+{"protocolVersion":1,"messageId":"msg-event-001","correlationId":"corr-event-001","sequence":3,"kind":"event","event":"compositor.window.focused","payload":{"windowId":"window-1"}}
+{"protocolVersion":1,"messageId":"msg-ack-001","correlationId":"corr-command-001","sequence":4,"kind":"ack","accepted":true,"duplicate":false}
+{"protocolVersion":1,"messageId":"msg-error-001","correlationId":"corr-command-002","sequence":5,"kind":"error","error":{"code":"FOCUS_DENIED","message":"Focus denied","retryable":false}}
+{"protocolVersion":1,"messageId":"msg-snapshot-001","correlationId":"corr-snapshot-001","sequence":6,"kind":"snapshot","snapshotVersion":1,"payload":{"revision":7,"windows":[]}}
