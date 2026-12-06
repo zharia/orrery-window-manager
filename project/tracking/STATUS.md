@@ -10,8 +10,8 @@
 ## Verified repository state
 
 - Rust/Smithay dependency and opt-in DRM/GBM/libseat hardware preflight exist. Normal compositor execution explicitly reports that interactive Wayland operation is not wired.
-- Node runtime has a start/stop scaffold; no complete domain service graph, IPC server or container orchestration is delivered.
-- Versioned TypeScript command/event envelopes exist.
+- Node runtime has a tested lifecycle scaffold and bounded Unix IPC client; Rust has IPC framing and Linux peer-identity primitives. The client/server path is not yet integrated into a functioning compositor/runtime endpoint. No complete domain service graph or container orchestration is delivered.
+- Versioned TypeScript command/query/event/ack/error/snapshot envelopes exist, with structural validation.
 - Canonical ontology registry, JSON Schema, validator, generated TypeScript declarations, governance and tests exist.
 - Semantic object/relationship envelopes and a structural guard exist; registry-aware property, endpoint and graph validation remain outstanding.
 - Context/Dev Container, hierarchical Hyrx, terminal hosting, spatial presentation and persistence are architecturally specified; integrated runtime implementations remain outstanding.
@@ -49,3 +49,13 @@ Update active sprint changes with date, commit, evidence, blockers and review no
 - Added Node test coverage for lifecycle ordering, concurrent requests, startup rollback, cleanup retry, shutdown aggregation, service-name validation, log-level parsing and envelope validation.
 - The composition root currently registers no domain services. Runtime IPC, health endpoints, persistence and domain service implementations remain future work in their scheduled sprints.
 - CI run 81 passed on code commit `3d8f475dd8a9fcb4d157d4943c1722006748b4f6`: TypeScript build/typecheck/tests and Rust toolchain/format/Clippy/tests all succeeded.
+
+## S002-02 implementation progress
+
+- Added a shared IPC framing contract: 4-byte big-endian length prefix, UTF-8 JSON envelope, 1 MiB maximum payload.
+- Added a TypeScript Unix-domain-socket client with correlated acknowledgements/errors, request deadlines, bounded outstanding requests and byte queues, stream backpressure, and explicit no-replay behaviour after disconnect.
+- Added Rust framing primitives, private socket binding, Linux SO_PEERCRED extraction and exact PID/UID/GID verification against trusted supervisor evidence.
+- Added tests for partial/coalesced frames, invalid and oversized frames, acknowledgement/error handling, timeout ambiguity, queue bounds and disconnect behaviour.
+- Documented the authority boundary, socket permissions, peer identity, limits and outstanding integration in [Compositor/Runtime IPC](../../docs/architecture/COMPOSITOR_RUNTIME_IPC.md).
+- Still outstanding: handshake negotiation; non-blocking Rust accept/read/write integration into Smithay's event loop; runtime process supervision; snapshot reconciliation; cross-language golden fixtures and real endpoint tests. S002-02 remains in progress.
+- CI verification is pending for this implementation.
