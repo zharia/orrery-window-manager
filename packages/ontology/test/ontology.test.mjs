@@ -23,7 +23,7 @@ test("every relationship reference resolves", async () => {
   const ids = new Set(ontology.terms.map(term => term.id));
   for (const term of ontology.terms.filter(term => term.kind === "relationship")) {
     for (const field of ["domain", "range"]) {
-      if (term[field]) assert.ok(ids.has(term[field]), `${term.id} has unresolved ${field}`);
+      if (term[field]) assert.ok(ids.has(term[field]), \`\${term.id} has unresolved \${field}\`);
     }
   }
 });
@@ -62,11 +62,25 @@ test("relationship endpoint kinds must match referenced terms", async () => {
   assert.ok(validateOntology(ontology).some(error => error.message.includes("does not match rangeKind")));
 });
 
-test("missing relationship cardinality is rejected", async () => {
+test("relationship cardinality requires both directions", async () => {
   const ontology = structuredClone(await loadOntology());
   const relation = ontology.terms.find(term => term.kind === "relationship");
-  delete relation.cardinality;
-  assert.ok(validateOntology(ontology).some(error => error.path.endsWith(".cardinality")));
+  delete relation.cardinality.rangeToDomain;
+  assert.ok(validateOntology(ontology).some(error => error.message.includes("domainToRange and rangeToDomain")));
+});
+
+test("relationship cardinality rejects max less than min", async () => {
+  const ontology = structuredClone(await loadOntology());
+  const relation = ontology.terms.find(term => term.id === "orrery:relation/presents-window");
+  relation.cardinality.domainToRange = { min: 2, max: 1 };
+  assert.ok(validateOntology(ontology).some(error => error.message.includes("Maximum multiplicity cannot be less than minimum")));
+});
+
+test("symmetric relationships require symmetric multiplicities", async () => {
+  const ontology = structuredClone(await loadOntology());
+  const relation = ontology.terms.find(term => term.id === "orrery:relation/adjacent-to");
+  relation.cardinality.rangeToDomain.max = 3;
+  assert.ok(validateOntology(ontology).some(error => error.message.includes("Symmetric relationships")));
 });
 
 test("invalid property cardinality is rejected", async () => {
