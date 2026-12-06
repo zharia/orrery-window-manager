@@ -175,6 +175,30 @@ pub fn verify_peer_uid(stream: &UnixStream, expected_uid: u32) -> io::Result<Pee
     Ok(credentials)
 }
 
+/// Verify the complete process identity captured by a trusted supervisor.
+pub fn verify_peer_identity(
+    stream: &UnixStream,
+    expected: PeerCredentials,
+) -> io::Result<PeerCredentials> {
+    let actual = peer_credentials(stream)?;
+    if actual != expected {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "IPC peer process identity does not match the supervised peer",
+        ));
+    }
+    Ok(actual)
+}
+
+pub fn accept_authorized(
+    listener: &UnixListener,
+    expected: PeerCredentials,
+) -> io::Result<UnixStream> {
+    let (stream, _) = listener.accept()?;
+    verify_peer_identity(&stream, expected)?;
+    Ok(stream)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,6 +259,12 @@ mod tests {
         assert_eq!(credentials.uid, unsafe { libc::geteuid() });
         assert!(credentials.pid > 0);
         assert_eq!(verify_peer_uid(&stream, credentials.uid).unwrap(), credentials);
+        assert_eq!(verify_peer_identity(&stream, credentials).unwrap(), credentials);
+        let wrong_pid = PeerCredentials { pid: credentials.pid + 1, ..credentials };
+        assert_eq!(
+            verify_peer_identity(&stream, wrong_pid).unwrap_err().kind(),
+            io::ErrorKind::PermissionDenied
+        );
         assert_eq!(
             verify_peer_uid(&stream, u32::MAX).unwrap_err().kind(),
             io::ErrorKind::PermissionDenied
@@ -249,6 +279,7 @@ mod tests {
             .as_nanos();
         let directory = std::env::temp_dir().join(format!("orrery-ipc-{}-{unique}", std::process::id()));
         std::fs::create_dir(&directory).unwrap();
+        std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();
         let path = directory.join("compositor.sock");
 
         let listener = bind_private_socket(&path).unwrap();
