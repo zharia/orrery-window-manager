@@ -115,7 +115,8 @@
                 "type": "string"
               },
               "cardinality": {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?:[0-9]+|[0-9]+\\\\.\\\\.[0-9]+|[0-9]+\\\\.\\\\.n|n)$"
               },
               "note": {
                 "type": "string"
@@ -164,8 +165,21 @@
           ]
         },
         "cardinality": {
-          "type": "string",
-          "minLength": 1
+          "description": "For relationships, declares the allowed number of range instances per domain instance and domain instances per range instance.",
+          "type": "object",
+          "required": [
+            "domainToRange",
+            "rangeToDomain"
+          ],
+          "properties": {
+            "domainToRange": {
+              "$ref": "#/$defs/multiplicity"
+            },
+            "rangeToDomain": {
+              "$ref": "#/$defs/multiplicity"
+            }
+          },
+          "additionalProperties": false
         },
         "direction": {
           "type": "string",
@@ -177,6 +191,27 @@
         }
       },
       "additionalProperties": true
+    },
+    "multiplicity": {
+      "type": "object",
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": true
