@@ -28,6 +28,8 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      - name: Verify pinned Node.js and pnpm versions
+        run: bash scripts/check-toolchain.sh node
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm typecheck
@@ -53,6 +55,8 @@ jobs:
         with:
           toolchain: 1.86.0
           components: rustfmt, clippy
+      - name: Verify pinned Rust toolchain and components
+        run: bash scripts/check-toolchain.sh rust
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust -> target
