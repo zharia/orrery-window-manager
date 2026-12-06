@@ -96,7 +96,10 @@ impl FrameDecoder {
 pub fn bind_private_socket(path: &Path) -> io::Result<UnixListener> {
     use std::os::unix::fs::MetadataExt;
     let parent = path.parent().ok_or_else(|| {
-        io::Error::new(io::ErrorKind::InvalidInput, "IPC socket path must have a parent directory")
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "IPC socket path must have a parent directory",
+        )
     })?;
     let parent_metadata = std::fs::symlink_metadata(parent)?;
     if !parent_metadata.is_dir()
@@ -258,7 +261,10 @@ mod tests {
 
     #[test]
     fn rejects_empty_and_oversized_payloads_on_encode() {
-        assert_eq!(encode_frame(&[]).unwrap_err().kind(), io::ErrorKind::InvalidInput);
+        assert_eq!(
+            encode_frame(&[]).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
         let oversized = vec![0; MAX_IPC_FRAME_BYTES + 1];
         assert_eq!(
             encode_frame(&oversized).unwrap_err().kind(),
@@ -271,11 +277,20 @@ mod tests {
     fn reads_kernel_peer_credentials_and_checks_uid() {
         let (stream, _peer) = UnixStream::pair().unwrap();
         let credentials = peer_credentials(&stream).unwrap();
-        assert_eq!(credentials.uid, unsafe { libc::geteuid() });
+        assert_eq!(credentials.uid, libc::geteuid());
         assert!(credentials.pid > 0);
-        assert_eq!(verify_peer_uid(&stream, credentials.uid).unwrap(), credentials);
-        assert_eq!(verify_peer_identity(&stream, credentials).unwrap(), credentials);
-        let wrong_pid = PeerCredentials { pid: credentials.pid + 1, ..credentials };
+        assert_eq!(
+            verify_peer_uid(&stream, credentials.uid).unwrap(),
+            credentials
+        );
+        assert_eq!(
+            verify_peer_identity(&stream, credentials).unwrap(),
+            credentials
+        );
+        let wrong_pid = PeerCredentials {
+            pid: credentials.pid + 1,
+            ..credentials
+        };
         assert_eq!(
             verify_peer_identity(&stream, wrong_pid).unwrap_err().kind(),
             io::ErrorKind::PermissionDenied
@@ -292,7 +307,8 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let directory = std::env::temp_dir().join(format!("orrery-ipc-{}-{unique}", std::process::id()));
+        let directory =
+            std::env::temp_dir().join(format!("orrery-ipc-{}-{unique}", std::process::id()));
         std::fs::create_dir(&directory).unwrap();
         std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();
         let path = directory.join("compositor.sock");
