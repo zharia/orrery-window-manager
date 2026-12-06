@@ -117,7 +117,7 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 - **Goal:** Bounded asynchronous local control protocol.
 - **Work:** Unix-domain-socket framing/negotiation; OS peer credentials; size/deadline/rate limits; correlation/ack/error taxonomy; bounded queues/backpressure; reconnect/snapshot; Rust/TS fixtures.
 - **Implemented foundations:** TypeScript framing/client, correlated ack/error handling, deadlines, bounded outstanding requests/bytes, backpressure and no automatic replay; Rust framing, private socket binding and Linux SO_PEERCRED process-identity verification. Tests cover codecs, partial/coalesced frames, malformed input, ack/error, deadline ambiguity, queue saturation and disconnect.
-- **Outstanding:** Protocol handshake negotiation; non-blocking Rust accept/read/write integration into Smithay's event loop; runtime supervision/process wiring; snapshot reconciliation/sequence gaps; shared Rust/TS golden fixtures and real endpoint integration; command idempotency/deduplication contract.
+- **Outstanding:** Protocol handshake negotiation; non-blocking Rust accept/read/write integration into Smithay's event loop; runtime supervision/process wiring; snapshot reconciliation/sequence gaps; real endpoint integration; command idempotency/deduplication contract.
 - **Exit:** Both sides reject malformed/unsupported frames; process identity is verified from trusted supervisor evidence; reconnect reconciles snapshot; retries bounded/idempotent as declared; compositor frame/input/DRM paths never block.
 
 ### S002-03 — Hyrx Capability and Hierarchical Topology Spike
