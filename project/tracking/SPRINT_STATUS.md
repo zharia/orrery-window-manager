@@ -23,7 +23,7 @@
 - Status: In progress.
 - Existing: Rust/TypeScript scaffolding, CI, Nix development shell, Node/Rust version declarations and pnpm/Cargo lockfiles.
 - Added: `scripts/check-toolchain.sh` verifies declared Node.js, pnpm and Rust versions plus rustfmt/clippy installation. CI invokes the Node/pnpm and Rust checks in their respective jobs.
-- Verified from GitHub: CI run 62 on code commit `730d432` passed both TypeScript and Rust jobs, including frozen pnpm install, build, typecheck, tests, rustfmt, clippy and cargo tests. This run predates the new toolchain-check steps and is not evidence for them.
+- Verified from GitHub: CI run 64 on code commit `7bd29a64` passed both jobs with the new Node/pnpm and Rust toolchain checks, frozen pnpm install, build, typecheck, tests, rustfmt, clippy and cargo tests. CI run 81 also passed after the runtime/protocol changes.
 - Lockfile review: pnpm lockfile contains SHA-512 integrity hashes. No committed `flake.lock` exists; the Nixpkgs branch input is not revision-pinned.
 - Outstanding: obtain CI result for the new checks; generate and review `flake.lock` on a Nix-capable host; evaluate `nix develop` from a clean checkout; record clean-checkout bootstrap evidence.
 - Exit evidence: exact Node/pnpm/Rust checks pass; Nix flake is locked and evaluates; clean checkout bootstrap succeeds; CI passes on the resulting code commit.
@@ -33,7 +33,7 @@
 - Existing: Node start/stop scaffold, workspace, base protocol envelope and ontology-derived types.
 - Implemented: ordered service composition/lifecycle coordinator; serialised concurrent start/stop; reverse-order shutdown; rollback after partial startup; retryable cleanup; structured JSON logging and validated log-level configuration; command/query/event/error/snapshot protocol envelope variants with structural validation; runtime and protocol tests.
 - Still outstanding: register real services; add health reporting and startup configuration boundaries; define stable command-specific payload schemas and Rust/TypeScript compatibility fixtures; verify no undocumented public `any` across the public contract surface.
-- Verification: latest CI run is pending at the time of this update; do not treat this work as complete until TypeScript build/typecheck/tests and Rust gates pass.
+- Verification: CI run 81 passed on code commit `3d8f475d`: TypeScript build/typecheck/tests and Rust toolchain/format/Clippy/tests. The runtime tests cover eight lifecycle/configuration cases; contract tests cover the five envelope variants and malformed inputs. This verifies the current scaffold, not a live compositor/runtime integration.
 - Exit evidence: deterministic lifecycle tests and package build/typecheck/test; no undocumented public `any`.
 
 ### S003-01 — Canonical Ontology Registry
