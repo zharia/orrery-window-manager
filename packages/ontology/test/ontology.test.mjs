@@ -117,6 +117,28 @@ test("generated TypeScript file matches the canonical ontology", async () => {
   assert.equal(generated, renderOntologyTypes(ontology));
 });
 
+
+test("relationship cardinality declarations are fully machine-readable", async () => {
+  const ontology = await loadOntology();
+  for (const relation of ontology.terms.filter(term => term.kind === "relationship")) {
+    assert.deepEqual(Object.keys(relation.cardinality).sort(), ["domainToRange", "rangeToDomain"]);
+    for (const multiplicity of Object.values(relation.cardinality)) {
+      assert.ok(Number.isSafeInteger(multiplicity.min) && multiplicity.min >= 0);
+      assert.ok(multiplicity.max === null || (Number.isSafeInteger(multiplicity.max) && multiplicity.max >= multiplicity.min));
+    }
+  }
+});
+
+test("JSON Schema property cardinality pattern matches supported compact notation", async () => {
+  const schemaPath = new URL("../ontology.schema.json", import.meta.url);
+  const schema = JSON.parse(await readFile(fileURLToPath(schemaPath), "utf8"));
+  const pattern = new RegExp(schema.$defs.term.properties.properties.additionalProperties.properties.cardinality.pattern);
+  assert.equal(pattern.test("1"), true);
+  assert.equal(pattern.test("0..1"), true);
+  assert.equal(pattern.test("0..n"), true);
+  assert.equal(pattern.test("many-ish"), false);
+});
+
 test("JSON Schema document is valid JSON and accepts semantic versions", async () => {
   const schemaPath = new URL("../ontology.schema.json", import.meta.url);
   const schema = JSON.parse(await readFile(fileURLToPath(schemaPath), "utf8"));
