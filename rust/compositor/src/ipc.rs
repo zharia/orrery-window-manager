@@ -21,6 +21,7 @@ pub struct IpcConnection {
     stream: UnixStream,
     peer: PeerCredentials,
     decoder: FrameDecoder,
+    protocol: IpcProtocolSession,
     outgoing: VecDeque<(Vec<u8>, usize)>,
     queued_bytes: usize,
 }
@@ -33,6 +34,7 @@ impl IpcConnection {
             stream,
             peer,
             decoder: FrameDecoder::new(),
+            protocol: IpcProtocolSession::default(),
             outgoing: VecDeque::new(),
             queued_bytes: 0,
         })
@@ -59,7 +61,8 @@ impl IpcConnection {
         Ok(())
     }
 
-    /// Read at most one dispatch budget; WouldBlock is normal and returns accumulated frames.
+    /// Read and protocol-gate frames. Handshake responses are queued internally; only
+    /// negotiated application payloads are returned to the caller for dispatch.
     pub fn read_ready(&mut self) -> io::Result<Vec<Vec<u8>>> {
         let mut frames = Vec::new();
         let mut consumed = 0usize;
@@ -76,7 +79,13 @@ impl IpcConnection {
                 }
                 Ok(read) => {
                     consumed += read;
-                    frames.extend(self.decoder.push(&buffer[..read])?);
+                    let decoded = self.decoder.push(&buffer[..read])?;
+                    for payload in decoded {
+                        match self.protocol.receive(&payload)? {
+                            IpcSessionOutput::Send(response) => self.queue_payload(&response)?,
+                            IpcSessionOutput::Dispatch(application) => frames.push(application),
+                        }
+                    }
                 }
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => break,
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
@@ -857,13 +866,23 @@ mod tests {
         let expected_peer = peer_credentials(&server).unwrap();
         let mut connection = IpcConnection::new_authorized(server, expected_peer).unwrap();
 
-        client
-            .write_all(&encode_frame(b"from-client").unwrap())
-            .unwrap();
-        assert_eq!(
-            connection.read_ready().unwrap(),
-            vec![b"from-client".to_vec()]
-        );
+        let hello = br#"{"kind":"hello","minimumVersion":1,"maximumVersion":1,"nonce":"00112233445566778899aabbccddeeff"}"#;
+        client.write_all(&encode_frame(hello).unwrap()).unwrap();
+        assert!(connection.read_ready().unwrap().is_empty());
+        assert!(connection.flush_ready().unwrap());
+        let mut welcome_header = [0u8; IPC_HEADER_BYTES];
+        client.read_exact(&mut welcome_header).unwrap();
+        let welcome_length = u32::from_be_bytes(welcome_header) as usize;
+        let mut welcome_payload = vec![0u8; welcome_length];
+        client.read_exact(&mut welcome_payload).unwrap();
+        assert_eq!(decode_wire_message(&welcome_payload).unwrap(), IpcWireMessage::Welcome {
+            selected_version: IPC_PROTOCOL_VERSION,
+            nonce: "00112233445566778899aabbccddeeff".to_owned(),
+        });
+
+        let application = br#"{"kind":"command","protocolVersion":1,"messageId":"m1","correlationId":"c1","sequence":0,"command":"noop","payload":{}}"#;
+        client.write_all(&encode_frame(application).unwrap()).unwrap();
+        assert_eq!(connection.read_ready().unwrap(), vec![application.to_vec()]);
 
         connection.queue_payload(b"from-server").unwrap();
         assert!(connection.queued_bytes() > 0);
