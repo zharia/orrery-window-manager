@@ -4,12 +4,12 @@ import { validateOntology } from "../src/index.mjs";
 
 const root = new URL("../", import.meta.url);
 const sourcePath = new URL("ontology.json", root);
-const outputPath = new URL("../contracts/src/ontology.generated.d.ts", root);
+const outputPath = new URL("src/generated.d.ts", root);
 
 export function renderOntologyTypes(ontology) {
   const errors = validateOntology(ontology);
   if (errors.length) {
-    throw new Error(`Cannot generate types from invalid ontology:\\n${errors.map(error => `- ${error.path}: ${error.message}`).join("\\n")}`);
+    throw new Error(`Cannot generate types from invalid ontology:\n${errors.map(error => `- ${error.path}: ${error.message}`).join("\n")}`);
   }
 
   const groups = [...new Set(ontology.terms.map(term => term.kind))].sort();
@@ -30,7 +30,7 @@ export function renderOntologyTypes(ontology) {
     "export type OntologyTermIdOfKind<K extends OntologyTermKind> = OntologyTermIdByKind[K];",
     "",
   ];
-  return lines.join("\\n");
+  return lines.join("\n");
 }
 
 const ontology = JSON.parse(await readFile(fileURLToPath(sourcePath), "utf8"));
@@ -45,12 +45,12 @@ if (check) {
     current = undefined;
   }
   if (current !== generated) {
-    process.stderr.write("Generated ontology types are stale. Run 'pnpm --filter @orrery/ontology generate'.\\n");
+    process.stderr.write("Generated ontology types are stale. Run 'pnpm --filter @orrery/ontology generate'.\n");
     process.exitCode = 1;
   } else {
-    process.stdout.write("Generated ontology types are current.\\n");
+    process.stdout.write("Generated ontology types are current.\n");
   }
 } else {
   await writeFile(fileURLToPath(outputPath), generated, "utf8");
-  process.stdout.write(`Generated ontology types for ${ontology.terms.length} terms (v${ontology.ontologyVersion}).\\n`);
+  process.stdout.write(`Generated ontology types for ${ontology.terms.length} terms (v${ontology.ontologyVersion}).\n`);
 }
