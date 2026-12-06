@@ -1,6 +1,6 @@
 # M001 — Native Compositor Foundation
 
-- Status: In progress — S001-01
+- Status: In progress — S001-01 and S001-02
 - Dependencies: Repository bootstrap
 - Objective: Deliver a real, minimal DRM/KMS-backed Smithay compositor that hosts ordinary Wayland clients independently of Node and Hyrx.
 - Sprint count: 5
