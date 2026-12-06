@@ -4,13 +4,118 @@
 //! drive non-blocking accepts/reads/writes from the compositor's asynchronous event loop.
 
 use std::{
-    io,
+    collections::VecDeque,
+    io::{self, Read, Write},
     os::unix::net::{UnixListener, UnixStream},
     path::Path,
 };
 
 pub const MAX_IPC_FRAME_BYTES: usize = 1_048_576;
 pub const IPC_HEADER_BYTES: usize = 4;
+
+pub const MAX_IPC_QUEUED_BYTES: usize = 4 * 1024 * 1024;
+pub const MAX_IPC_DISPATCH_BYTES: usize = 256 * 1024;
+
+/// Non-blocking per-peer transport state. Protocol decoding/dispatch remains above this layer.
+pub struct IpcConnection {
+    stream: UnixStream,
+    decoder: FrameDecoder,
+    outgoing: VecDeque<(Vec<u8>, usize)>,
+    queued_bytes: usize,
+}
+
+impl IpcConnection {
+    pub fn new(stream: UnixStream) -> io::Result<Self> {
+        stream.set_nonblocking(true)?;
+        Ok(Self {
+            stream,
+            decoder: FrameDecoder::new(),
+            outgoing: VecDeque::new(),
+            queued_bytes: 0,
+        })
+    }
+
+    pub fn peer_credentials(&self) -> io::Result<PeerCredentials> {
+        peer_credentials(&self.stream)
+    }
+
+    pub fn queued_bytes(&self) -> usize {
+        self.queued_bytes
+    }
+
+    pub fn queue_payload(&mut self, payload: &[u8]) -> io::Result<()> {
+        let frame = encode_frame(payload)?;
+        if self.queued_bytes.saturating_add(frame.len()) > MAX_IPC_QUEUED_BYTES {
+            return Err(io::Error::new(
+                io::ErrorKind::WouldBlock,
+                "IPC peer output queue is full",
+            ));
+        }
+        self.queued_bytes += frame.len();
+        self.outgoing.push_back((frame, 0));
+        Ok(())
+    }
+
+    /// Read at most one dispatch budget; WouldBlock is normal and returns accumulated frames.
+    pub fn read_ready(&mut self) -> io::Result<Vec<Vec<u8>>> {
+        let mut frames = Vec::new();
+        let mut consumed = 0usize;
+        let mut buffer = [0u8; 16 * 1024];
+
+        while consumed < MAX_IPC_DISPATCH_BYTES {
+            let limit = buffer.len().min(MAX_IPC_DISPATCH_BYTES - consumed);
+            match self.stream.read(&mut buffer[..limit]) {
+                Ok(0) => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "IPC peer closed the connection",
+                    ));
+                }
+                Ok(read) => {
+                    consumed += read;
+                    frames.extend(self.decoder.push(&buffer[..read])?);
+                }
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => break,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error),
+            }
+        }
+
+        Ok(frames)
+    }
+
+    /// Write at most one dispatch budget; returns true when the queue is fully drained.
+    pub fn flush_ready(&mut self) -> io::Result<bool> {
+        let mut written = 0usize;
+        while written < MAX_IPC_DISPATCH_BYTES {
+            let Some((frame, offset)) = self.outgoing.front_mut() else {
+                return Ok(true);
+            };
+            let remaining_budget = MAX_IPC_DISPATCH_BYTES - written;
+            let end = frame.len().min(*offset + remaining_budget);
+            match self.stream.write(&frame[*offset..end]) {
+                Ok(0) => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::WriteZero,
+                        "IPC peer accepted zero bytes",
+                    ));
+                }
+                Ok(count) => {
+                    *offset += count;
+                    written += count;
+                    self.queued_bytes -= count;
+                    if *offset == frame.len() {
+                        self.outgoing.pop_front();
+                    }
+                }
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(false),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(self.outgoing.is_empty())
+    }
+}
 
 pub const IPC_PROTOCOL_VERSION: u32 = 1;
 
