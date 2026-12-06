@@ -73,7 +73,7 @@ export class Runtime {
       this.#logger.log("info", "Runtime startup completed");
     } catch (startupError) {
       this.#logger.log("error", "Runtime startup failed", {
-        error: startupError instanceof Error ? startupError.message : String(startupError),
+        errorType: startupError instanceof Error ? startupError.name : typeof startupError,
       });
       const remaining: RuntimeService[] = [];
       const rollbackErrors: unknown[] = [];
@@ -86,7 +86,7 @@ export class Runtime {
           rollbackErrors.push(error);
           this.#logger.log("error", "Runtime startup rollback failed", {
             service: service.name,
-            error: error instanceof Error ? error.message : String(error),
+            errorType: error instanceof Error ? error.name : typeof error,
           });
         }
       }
