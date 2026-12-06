@@ -21,9 +21,12 @@
 
 ### S001-01 — Repository and Toolchain Baseline
 - Status: In progress.
-- Existing: Rust/TypeScript scaffolding, CI, Nix development shell and lockfiles.
-- Outstanding: clean-checkout bootstrap validation, exact locked Rust feature/dependency validation, full format/lint/typecheck/test evidence and onboarding consistency.
-- Exit evidence: clean run and CI on commit containing final bootstrap changes.
+- Existing: Rust/TypeScript scaffolding, CI, Nix development shell, Node/Rust version declarations and pnpm/Cargo lockfiles.
+- Added: `scripts/check-toolchain.sh` verifies declared Node.js, pnpm and Rust versions plus rustfmt/clippy installation. CI invokes the Node/pnpm and Rust checks in their respective jobs.
+- Verified from GitHub: CI run 62 on code commit `730d432` passed both TypeScript and Rust jobs, including frozen pnpm install, build, typecheck, tests, rustfmt, clippy and cargo tests. This run predates the new toolchain-check steps and is not evidence for them.
+- Lockfile review: pnpm lockfile contains SHA-512 integrity hashes. No committed `flake.lock` exists; the Nixpkgs branch input is not revision-pinned.
+- Outstanding: obtain CI result for the new checks; generate and review `flake.lock` on a Nix-capable host; evaluate `nix develop` from a clean checkout; record clean-checkout bootstrap evidence.
+- Exit evidence: exact Node/pnpm/Rust checks pass; Nix flake is locked and evaluates; clean checkout bootstrap succeeds; CI passes on the resulting code commit.
 
 ### S002-01 — Runtime Shell and Typed Contracts
 - Status: In progress.
