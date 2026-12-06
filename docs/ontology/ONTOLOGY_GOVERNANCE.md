@@ -69,21 +69,17 @@ For every ontology change, evaluate:
 
 Non-observed assertions carry an assertion mode and source. Supported modes are: observed, explicitly asserted, externally sourced, deterministically derived, inferred and predicted. Confidence is not truth. Similarity is not identity. Temporal succession is not causation. Visual adjacency is not semantic association.
 
-## Validation requirements
+## Validation and generated contracts
 
-The initial dependency-free validator and conformance tests are implemented in `packages/ontology`. Run `pnpm --filter @orrery/ontology validate`, `pnpm --filter @orrery/ontology typecheck` and `pnpm --filter @orrery/ontology test`. The JSON Schema 2020-12 structural contract is `packages/ontology/ontology.schema.json`.
+The dependency-free validator, conformance tests and TypeScript identifier generator are implemented in `packages/ontology`.
 
-The current validator checks required metadata, stable ID syntax and uniqueness, term kinds/statuses, relationship references and required relationship fields, property cardinalities, controlled-value uniqueness and global invariants. It does not yet generate application types or enforce ontology rules in the live compositor/runtime.
+- `pnpm --filter @orrery/ontology validate` validates the canonical registry.
+- `pnpm --filter @orrery/ontology test` runs positive, negative and generated-file conformance tests.
+- `pnpm --filter @orrery/ontology generate` regenerates the TypeScript term-ID declarations.
+- `pnpm --filter @orrery/ontology check-generated` detects stale generated declarations.
 
-The validation contract is:
+The validator checks required metadata, stable ID syntax, namespace/kind agreement, uniqueness, term kinds/statuses, relationship endpoint declarations and references, explicit endpoint-kind agreement, property cardinalities, controlled-value uniqueness and global invariants.
 
-1. JSON syntax and schema/version compatibility.
-2. Unique term IDs.
-3. Every referenced term ID exists.
-4. Relationship domain/range kinds are valid.
-5. Cardinality declarations are parseable and internally consistent.
-6. Controlled values are unique and referenced consistently.
-7. Accepted terms have definitions and owners; invariant statements are recorded where applicable.
-8. No contradictory definitions across normative architecture documents.
+The generated declarations expose term IDs as TypeScript unions for use by `@orrery/contracts`. They are not generated domain models, runtime validation, persistence schemas or live enforcement. The ontology JSON remains canonical; generated files are derivative and CI-checked.
 
-The registry is canonical vocabulary, not yet a generated domain model, persistence implementation or live runtime enforcement layer.
+The current validator does not yet parse free-form relationship cardinality prose into a formal cardinality algebra, nor does it establish that runtime components enforce every invariant. Those remain explicit future work rather than implied guarantees.
