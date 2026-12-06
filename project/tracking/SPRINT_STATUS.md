@@ -37,14 +37,14 @@
 - Exit evidence: deterministic lifecycle tests and package build/typecheck/test; no undocumented public `any`.
 
 ### S002-02 — Compositor/Runtime IPC and Peer Identity
-- Status: In progress — transport primitives implemented; end-to-end endpoint not yet wired.
-- TypeScript: bounded 4-byte big-endian frame codec, strict UTF-8/JSON/envelope validation, persistent Unix-socket client, correlated acknowledgements/errors, deadlines, bounded outstanding requests/bytes, stream backpressure and no automatic command replay.
-- Rust: matching incremental frame codec, 1 MiB frame bound, private socket binder (0700 parent/0600 socket), Linux SO_PEERCRED extraction and exact PID/UID/GID verification against trusted supervisor identity.
-- Tests added: partial/coalesced frames, invalid/oversized frames, acknowledgement and remote error correlation, timeout execution ambiguity, bounded request queue and disconnect/no-replay behaviour; Rust codec/socket/credential tests.
+- Status: In progress — client and bounded peer-transport primitives implemented; end-to-end endpoint not yet wired.
+- TypeScript: bounded 4-byte big-endian frame codec, strict UTF-8/JSON/envelope validation, persistent Unix-socket client, correlated acknowledgements/errors, deadlines, bounded outstanding requests/bytes, stream backpressure and no automatic command replay. Added version-independent hello/welcome validation and highest-common-version negotiation.
+- Rust: matching incremental frame codec, 1 MiB frame bound, private socket binder (0700 parent/0600 socket), Linux SO_PEERCRED extraction and exact PID/UID/GID verification against trusted supervisor identity. Added non-blocking per-peer reads/writes with a 256 KiB per-dispatch I/O budget and 4 MiB bounded output queue.
+- Tests added: partial/coalesced frames, invalid/oversized frames, negotiation ranges, acknowledgement and remote error correlation, timeout execution ambiguity, bounded request queue, disconnect/no-replay behaviour, non-blocking framed exchange and output queue saturation.
 - Architecture: [Compositor/Runtime IPC](../../docs/architecture/COMPOSITOR_RUNTIME_IPC.md).
-- Completed in this slice: shared protocol-v1 JSONL fixtures are consumed by both Rust and TypeScript framing tests. CI run 103 passed the Rust formatting/Clippy/tests and TypeScript build/typecheck/tests on commit `f9aaab10`; CI run 105 also passed after runtime logging hardening.
-- Outstanding: version handshake; non-blocking Rust listener/read/write integration with Smithay calloop; runtime process supervision; snapshot reconciliation and sequence-gap handling; real endpoint integration; command idempotency/deduplication.
-- Verification: CI run 103 passed the current framing/client primitives and shared cross-language fixtures. A subsequent logging-hardening change is being verified in CI run 105. Do not treat S002-02 as complete until real Rust/Node endpoint integration and all exit evidence pass.
+- Previous verification: CI run 105 passed the prior transport/client implementation. The current handshake and non-blocking transport changes require fresh CI verification.
+- Outstanding: wire-level handshake dispatch/enforcement; calloop listener/connection registration once S001-02 creates the actual compositor loop; runtime process supervision; snapshot reconciliation and sequence-gap handling; real endpoint integration; command idempotency/deduplication.
+- Do not treat S002-02 as complete until real Rust/Node endpoint integration and all exit evidence pass.
 
 ### S003-01 — Canonical Ontology Registry
 - Status: Complete.
