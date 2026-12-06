@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { loadOntology, validateOntology } from "../src/index.mjs";
+import { renderOntologyTypes } from "../scripts/generate-types.mjs";
 
 test("canonical ontology is valid", async () => {
   const ontology = await loadOntology();
@@ -38,6 +41,21 @@ test("unresolved relationship references are rejected", async () => {
   assert.ok(validateOntology(ontology).some(error => error.message.includes("Unresolved term reference")));
 });
 
+test("relationship endpoints must be declared by term or kind", async () => {
+  const ontology = structuredClone(await loadOntology());
+  const relation = ontology.terms.find(term => term.kind === "relationship");
+  delete relation.domain;
+  delete relation.domainKind;
+  assert.ok(validateOntology(ontology).some(error => error.path.endsWith(".domain")));
+});
+
+test("relationship endpoint kinds must match referenced terms", async () => {
+  const ontology = structuredClone(await loadOntology());
+  const relation = ontology.terms.find(term => term.id === "orrery:relation/realised-by-surface");
+  relation.rangeKind = "entity";
+  assert.ok(validateOntology(ontology).some(error => error.message.includes("does not match rangeKind")));
+});
+
 test("missing relationship cardinality is rejected", async () => {
   const ontology = structuredClone(await loadOntology());
   const relation = ontology.terms.find(term => term.kind === "relationship");
@@ -57,9 +75,23 @@ test("duplicate controlled values are rejected", async () => {
   assert.ok(validateOntology(ontology).some(error => error.message.includes("must be unique")));
 });
 
+test("generated TypeScript identifiers are deterministic and kind-aware", async () => {
+  const ontology = await loadOntology();
+  const first = renderOntologyTypes(ontology);
+  const second = renderOntologyTypes(ontology);
+  assert.equal(first, second);
+  assert.match(first, /"orrery:entity\\/context"/);
+  assert.match(first, /readonly "protocol-object": "orrery:protocol\\/wayland-surface"/);
+});
+
+test("generated TypeScript file matches the canonical ontology", async () => {
+  const ontology = await loadOntology();
+  const generatedPath = new URL("../../contracts/src/ontology.generated.d.ts", import.meta.url);
+  const generated = await readFile(fileURLToPath(generatedPath), "utf8");
+  assert.equal(generated, renderOntologyTypes(ontology));
+});
+
 test("JSON Schema document is valid JSON and accepts semantic versions", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const { fileURLToPath } = await import("node:url");
   const schemaPath = new URL("../ontology.schema.json", import.meta.url);
   const schema = JSON.parse(await readFile(fileURLToPath(schemaPath), "utf8"));
   assert.equal(schema.$schema, "https://json-schema.org/draft/2020-12/schema");
