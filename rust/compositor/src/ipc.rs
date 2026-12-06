@@ -418,6 +418,8 @@ mod tests {
         let mut connection = IpcConnection::new(server).unwrap();
         let payload = vec![0u8; MAX_IPC_FRAME_BYTES];
         connection.queue_payload(&payload).unwrap();
+        connection.queue_payload(&payload).unwrap();
+        connection.queue_payload(&payload).unwrap();
         assert_eq!(
             connection.queue_payload(&payload).unwrap_err().kind(),
             io::ErrorKind::WouldBlock
