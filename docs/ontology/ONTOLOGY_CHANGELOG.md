@@ -17,4 +17,12 @@
 
 - Initial governance policy and candidate vocabulary were established before a canonical machine-readable registry existed.
 
+## 2026-12-06 — Validation tooling
+
+- **Added:** JSON Schema 2020-12 structural contract at `packages/ontology/ontology.schema.json`.
+- **Added:** dependency-free Node.js registry validator and positive/negative conformance tests in `packages/ontology`.
+- **Added:** workspace integration so root recursive build, typecheck and test commands include ontology validation.
+- **Scope:** tooling addition only; no ontology term semantics or persisted domain schema changed.
+- **Evidence:** GitHub Actions CI run [47705511236](https://github.com/zharia/orrery-window-manager/actions/runs/47705511236) was pending when this entry was written.
+
 Each entry records date, term IDs, change type, rationale, compatibility impact, migration and approving architectural decisions.
