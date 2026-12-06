@@ -42,8 +42,9 @@
 - Rust: matching incremental frame codec, 1 MiB frame bound, private socket binder (0700 parent/0600 socket), Linux SO_PEERCRED extraction and exact PID/UID/GID verification against trusted supervisor identity.
 - Tests added: partial/coalesced frames, invalid/oversized frames, acknowledgement and remote error correlation, timeout execution ambiguity, bounded request queue and disconnect/no-replay behaviour; Rust codec/socket/credential tests.
 - Architecture: [Compositor/Runtime IPC](../../docs/architecture/COMPOSITOR_RUNTIME_IPC.md).
-- Outstanding: version handshake; non-blocking Rust listener/read/write integration with Smithay calloop; runtime process supervision; snapshot reconciliation and sequence-gap handling; shared cross-language golden fixtures; command idempotency/deduplication.
-- Verification: pending CI for the current IPC implementation. Do not treat S002-02 as complete until real Rust/Node endpoint integration and all exit evidence pass.
+- Completed in this slice: shared protocol-v1 JSONL fixtures are consumed by both Rust and TypeScript framing tests. CI run 103 passed the Rust formatting/Clippy/tests and TypeScript build/typecheck/tests on commit `f9aaab10`.
+- Outstanding: version handshake; non-blocking Rust listener/read/write integration with Smithay calloop; runtime process supervision; snapshot reconciliation and sequence-gap handling; real endpoint integration; command idempotency/deduplication.
+- Verification: CI run 103 passed the current framing/client primitives and shared cross-language fixtures. A subsequent logging-hardening change is being verified in CI run 105. Do not treat S002-02 as complete until real Rust/Node endpoint integration and all exit evidence pass.
 
 ### S003-01 — Canonical Ontology Registry
 - Status: Complete.
