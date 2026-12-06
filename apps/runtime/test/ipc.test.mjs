@@ -209,7 +209,7 @@ test("does not replay in-flight commands after a peer disconnect", async () => {
 
 test("uses the shared protocol-v1 golden fixtures byte-for-byte", async () => {
   const fixtureUrl = new URL("../../../packages/contracts/test/fixtures/ipc-v1.jsonl", import.meta.url);
-  const lines = (await readFile(fixtureUrl, "utf8")).trim().split("\\n");
+  const lines = (await readFile(fixtureUrl, "utf8")).trim().split(/\\r?\\n/);
   const decoder = new IpcFrameDecoder();
 
   assert.equal(lines.length, 6);
