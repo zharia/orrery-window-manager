@@ -73,7 +73,7 @@ Non-observed assertions carry an assertion mode and source. Supported modes are:
 
 The initial dependency-free validator and conformance tests are implemented in `packages/ontology`. Run `pnpm --filter @orrery/ontology validate`, `pnpm --filter @orrery/ontology typecheck` and `pnpm --filter @orrery/ontology test`. The JSON Schema 2020-12 structural contract is `packages/ontology/ontology.schema.json`.
 
-The current validator checks required metadata, stable ID syntax and uniqueness, term kinds/statuses, relationship references and required semantics, property cardinalities, controlled-value uniqueness and global invariants. It does not yet generate application types or enforce ontology rules in the live compositor/runtime.
+The current validator checks required metadata, stable ID syntax and uniqueness, term kinds/statuses, relationship references and required relationship fields, property cardinalities, controlled-value uniqueness and global invariants. It does not yet generate application types or enforce ontology rules in the live compositor/runtime.
 
 The validation contract is:
 
@@ -83,7 +83,7 @@ The validation contract is:
 4. Relationship domain/range kinds are valid.
 5. Cardinality declarations are parseable and internally consistent.
 6. Controlled values are unique and referenced consistently.
-7. Accepted terms have definitions, owners and invariants.
+7. Accepted terms have definitions and owners; invariant statements are recorded where applicable.
 8. No contradictory definitions across normative architecture documents.
 
-The registry is canonical vocabulary, not yet a runtime schema or persistence implementation. Add validators, generated types and conformance tests as a separately tracked implementation task; do not claim they exist until present and passing.
+The registry is canonical vocabulary, not yet a generated domain model, persistence implementation or live runtime enforcement layer.
