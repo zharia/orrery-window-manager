@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -204,4 +205,19 @@ test("does not replay in-flight commands after a peer disconnect", async () => {
       await new Promise((resolve) => server.close(resolve));
     }
   });
+});
+
+test("uses the shared protocol-v1 golden fixtures byte-for-byte", async () => {
+  const fixtureUrl = new URL("../../../packages/contracts/test/fixtures/ipc-v1.jsonl", import.meta.url);
+  const lines = (await readFile(fixtureUrl, "utf8")).trim().split("\\n");
+  const decoder = new IpcFrameDecoder();
+
+  assert.equal(lines.length, 6);
+  for (const line of lines) {
+    const envelope = JSON.parse(line);
+    const frame = encodeIpcFrame(envelope);
+    assert.equal(frame.readUInt32BE(0), Buffer.byteLength(line));
+    assert.equal(frame.subarray(4).toString("utf8"), JSON.stringify(envelope));
+    assert.deepEqual(decoder.push(frame), [envelope]);
+  }
 });
