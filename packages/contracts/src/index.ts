@@ -51,6 +51,12 @@ export interface EventEnvelope<T = unknown> extends EnvelopeBase {
   readonly payload: T;
 }
 
+export interface AckEnvelope extends EnvelopeBase {
+  readonly kind: "ack";
+  readonly accepted: boolean;
+  readonly duplicate: boolean;
+}
+
 export interface ErrorEnvelope extends EnvelopeBase {
   readonly kind: "error";
   readonly error: {
@@ -70,6 +76,7 @@ export type ProtocolEnvelope<T = unknown> =
   | CommandEnvelope<T>
   | QueryEnvelope<T>
   | EventEnvelope<T>
+  | AckEnvelope
   | ErrorEnvelope
   | SnapshotEnvelope<T>;
 
@@ -104,6 +111,9 @@ export function isEnvelope(value: unknown): value is ProtocolEnvelope {
   }
   if (value.kind === "event") {
     return typeof value.event === "string" && value.event.trim().length > 0 && hasPayload(value);
+  }
+  if (value.kind === "ack") {
+    return typeof value.accepted === "boolean" && typeof value.duplicate === "boolean";
   }
   if (value.kind === "error") {
     return isRecord(value.error)
