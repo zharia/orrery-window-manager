@@ -14,6 +14,13 @@ export interface RuntimeOptions {
   readonly logger: Logger;
 }
 
+export interface RuntimeHealth {
+  readonly state: RuntimeState;
+  readonly serviceCount: number;
+  readonly activeServices: readonly string[];
+  readonly pendingCleanupServices: readonly string[];
+}
+
 export class Runtime {
   readonly #services: readonly RuntimeService[];
   readonly #logger: Logger;
@@ -36,6 +43,16 @@ export class Runtime {
 
   get state(): RuntimeState {
     return this.#state;
+  }
+
+  get health(): RuntimeHealth {
+    const activeServices = this.#activeServices.map((service) => service.name);
+    return Object.freeze({
+      state: this.#state,
+      serviceCount: this.#services.length,
+      activeServices: Object.freeze(activeServices),
+      pendingCleanupServices: Object.freeze(this.#state === "failed" ? [...activeServices] : []),
+    });
   }
 
   start(): Promise<void> {
