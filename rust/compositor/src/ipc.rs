@@ -392,6 +392,40 @@ mod tests {
     }
 
     #[test]
+    fn nonblocking_connection_reads_and_flushes_framed_payloads() {
+        let (server, mut client) = UnixStream::pair().unwrap();
+        let mut connection = IpcConnection::new(server).unwrap();
+
+        client.write_all(&encode_frame(b"from-client").unwrap()).unwrap();
+        assert_eq!(connection.read_ready().unwrap(), vec![b"from-client".to_vec()]);
+
+        connection.queue_payload(b"from-server").unwrap();
+        assert!(connection.queued_bytes() > 0);
+        assert!(connection.flush_ready().unwrap());
+        assert_eq!(connection.queued_bytes(), 0);
+
+        let mut header = [0u8; IPC_HEADER_BYTES];
+        client.read_exact(&mut header).unwrap();
+        let length = u32::from_be_bytes(header) as usize;
+        let mut payload = vec![0u8; length];
+        client.read_exact(&mut payload).unwrap();
+        assert_eq!(payload, b"from-server");
+    }
+
+    #[test]
+    fn nonblocking_connection_enforces_output_queue_bound() {
+        let (server, _client) = UnixStream::pair().unwrap();
+        let mut connection = IpcConnection::new(server).unwrap();
+        let payload = vec![0u8; MAX_IPC_FRAME_BYTES];
+        connection.queue_payload(&payload).unwrap();
+        assert_eq!(
+            connection.queue_payload(&payload).unwrap_err().kind(),
+            io::ErrorKind::WouldBlock
+        );
+        assert!(connection.queued_bytes() <= MAX_IPC_QUEUED_BYTES);
+    }
+
+    #[test]
     fn decodes_partial_and_coalesced_frames() {
         let first = encode_frame(b"first").unwrap();
         let second = encode_frame(b"second").unwrap();
