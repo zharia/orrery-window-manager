@@ -358,7 +358,16 @@
       "status": "accepted",
       "domain": "orrery:entity/context",
       "range": "orrery:entity/environment-profile",
-      "cardinality": "Context 1 -> EnvironmentProfile 1; EnvironmentProfile 1 -> Context 0..n",
+      "cardinality": {
+        "domainToRange": {
+          "min": 1,
+          "max": 1
+        },
+        "rangeToDomain": {
+          "min": 0,
+          "max": null
+        }
+      },
       "direction": "Context to Environment profile",
       "semantics": "Identifies the reusable configuration source selected by a Context; the adopted revision is recorded by that Context.",
       "inverse": "is-used-by-context",
@@ -372,7 +381,16 @@
       "status": "accepted",
       "domain": "orrery:entity/context",
       "range": "orrery:entity/application-instance",
-      "cardinality": "Context 1 -> ApplicationInstance 0..n; ApplicationInstance -> Context exactly 1",
+      "cardinality": {
+        "domainToRange": {
+          "min": 0,
+          "max": null
+        },
+        "rangeToDomain": {
+          "min": 1,
+          "max": 1
+        }
+      },
       "direction": "Context to ApplicationInstance",
       "semantics": "Represents verified execution membership, not merely a requested launch.",
       "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
@@ -385,7 +403,16 @@
       "status": "accepted",
       "domain": "orrery:entity/workspace",
       "range": "orrery:entity/window",
-      "cardinality": "Workspace 1 -> Window 0..n; Window -> Workspace exactly 1",
+      "cardinality": {
+        "domainToRange": {
+          "min": 0,
+          "max": null
+        },
+        "rangeToDomain": {
+          "min": 1,
+          "max": 1
+        }
+      },
       "direction": "Workspace to Window",
       "semantics": "Assigns a managed Window to exactly one Workspace at a time.",
       "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
@@ -398,7 +425,16 @@
       "status": "accepted",
       "domain": "orrery:entity/application-instance",
       "range": "orrery:entity/window",
-      "cardinality": "ApplicationInstance 1 -> Window 0..n; Window -> ApplicationInstance 0..1",
+      "cardinality": {
+        "domainToRange": {
+          "min": 0,
+          "max": null
+        },
+        "rangeToDomain": {
+          "min": 0,
+          "max": 1
+        }
+      },
       "direction": "ApplicationInstance to Window",
       "semantics": "Associates a Window with its ApplicationInstance only when attribution is reliable.",
       "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
@@ -411,7 +447,16 @@
       "status": "accepted",
       "domain": "orrery:entity/window",
       "range": "orrery:protocol/wayland-surface",
-      "cardinality": "Window 1 -> root Surface 1",
+      "cardinality": {
+        "domainToRange": {
+          "min": 1,
+          "max": 1
+        },
+        "rangeToDomain": {
+          "min": 1,
+          "max": 1
+        }
+      },
       "direction": "Window to root Surface",
       "semantics": "Connects the managed top-level Window to its native protocol root surface.",
       "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
@@ -422,7 +467,16 @@
       "label": "adjacent to",
       "kind": "relationship",
       "status": "accepted",
-      "cardinality": "0..n",
+      "cardinality": {
+        "domainToRange": {
+          "min": 0,
+          "max": null
+        },
+        "rangeToDomain": {
+          "min": 0,
+          "max": null
+        }
+      },
       "direction": "symmetric",
       "semantics": "Describes spatial/geometric adjacency only. It MUST NOT be interpreted as ownership, containment, dependency or semantic association.",
       "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
