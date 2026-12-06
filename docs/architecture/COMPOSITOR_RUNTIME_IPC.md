@@ -23,7 +23,7 @@ No synchronous request, database access or IPC wait may enter the compositor's f
 - `error` carries a stable code, human-readable message and retryability declaration. Callers must not infer retryability from the text.
 - `snapshot` is the reconciliation mechanism after reconnect; a future handshake must negotiate protocol compatibility before normal traffic.
 
-The current protocol version is 1. The initial implementation has the framing and structural validation foundations; explicit handshake negotiation and snapshot request/reconciliation are still outstanding.
+The current normal-envelope protocol version is 1. Connection bootstrap uses version-independent `hello` and `welcome` control messages: the client advertises a supported range and nonce, and the server selects the highest mutually supported version while echoing the nonce. Normal envelopes are forbidden until this exchange succeeds. The nonce correlates the handshake; it is not an authentication credential.
 
 ## Socket and process identity
 
@@ -35,7 +35,7 @@ The current protocol version is 1. The initial implementation has the framing an
 - PID changes on restart. The supervisor must refresh the expected peer identity before accepting a replacement process.
 - A peer-supplied role, Context ID or claimed UID is metadata, not authentication evidence.
 
-The current Rust support module implements private socket binding, non-blocking listener setup, kernel credential retrieval and exact supervised-identity verification. The accept helper expects the listener to be driven by an asynchronous caller; it is not wired into Smithay's calloop yet.
+The current Rust support module implements private socket binding, non-blocking listener setup, kernel credential retrieval and exact supervised-identity verification. `IpcConnection` provides bounded non-blocking reads and writes with a 256 KiB per-dispatch I/O budget and a 4 MiB per-peer output queue. The connection is an event-loop-neutral transport primitive; it is not yet registered with Smithay's calloop, and process supervision is not wired.
 
 ## Bounds, deadlines and failure semantics
 
@@ -68,11 +68,13 @@ Implemented foundations:
 - Linux `SO_PEERCRED` extraction and exact PID/UID/GID comparison against a trusted supervisor identity.
 - Private socket binder that refuses existing paths, applies mode 0600 and requires a private owner-controlled parent directory.
 - Shared protocol-v1 JSONL golden fixtures exercised by both Rust and TypeScript framing tests, plus tests for partial/coalesced frames, malformed frames, acknowledgements, remote errors, deadline ambiguity, queue bounds and disconnect behaviour.
+- Version-independent TypeScript handshake validators and highest-common-version negotiation, mirrored by a Rust version-range negotiation primitive.
+- Rust non-blocking per-peer read/write transport with bounded dispatch work, bounded output buffering and tests for framed exchange and queue saturation.
 
 Still outstanding for S002-02:
 
-1. Define and implement a version-negotiation handshake.
-2. Integrate a non-blocking Rust accept/read/write state machine into the compositor event loop without blocking frame/input dispatch.
+1. Define the wire-level JSON handshake dispatch and enforce the precondition that normal envelopes cannot precede successful negotiation.
+2. Integrate the non-blocking listener/connection primitives with the compositor event loop once S001-02 creates the actual calloop runtime; no IPC waits may enter frame/input dispatch.
 3. Connect the Node runtime composition root to the supervised compositor process and refresh peer identity on restart.
 4. Add authoritative snapshot request/reconciliation and sequence-gap handling.
 5. Add end-to-end tests against the real Rust endpoint and validate command-level idempotency/deduplication.
