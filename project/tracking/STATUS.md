@@ -31,4 +31,12 @@
 - Host integrations are explicit and mediated; no unrestricted host filesystem/session/device exposure by default.
 - ORRERY adopts an existing terminal emulator; it does not implement terminal emulation.
 
+## S001-01 findings
+
+- Added `scripts/check-toolchain.sh`, which checks Node.js and pnpm against repository declarations and Rust/rustfmt/clippy against the pinned Rust toolchain.
+- CI now runs the corresponding Node/pnpm and Rust toolchain checks before package and compositor validation.
+- The pnpm lockfile already contains SHA-512 integrity hashes; the previous bootstrap note claiming otherwise was incorrect and has been corrected.
+- **Open blocker:** `flake.lock` is absent. The Nixpkgs input currently follows the `nixos-25.11` branch, so the Nix development shell is not yet revision-pinned or fully reproducible.
+- S001-01 remains in progress pending a committed Nix flake lock, Nix evaluation, and successful CI evidence for the new checks.
+
 Update active sprint changes with date, commit, evidence, blockers and review notes. Never mark work complete without reproducible evidence.
