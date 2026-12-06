@@ -58,4 +58,4 @@ Update active sprint changes with date, commit, evidence, blockers and review no
 - Added tests for partial/coalesced frames, invalid and oversized frames, acknowledgement/error handling, timeout ambiguity, queue bounds and disconnect behaviour.
 - Documented the authority boundary, socket permissions, peer identity, limits and outstanding integration in [Compositor/Runtime IPC](../../docs/architecture/COMPOSITOR_RUNTIME_IPC.md).
 - Still outstanding: handshake negotiation; non-blocking Rust accept/read/write integration into Smithay's event loop; runtime process supervision; snapshot reconciliation; cross-language golden fixtures and real endpoint tests. S002-02 remains in progress.
-- CI verification is pending for this implementation.
+- CI run 103 passed the TypeScript build/typecheck/tests and Rust format/Clippy/tests, including the shared Rust/TypeScript wire fixtures. CI run 105 is verifying the subsequent runtime logging-hardening changes.
