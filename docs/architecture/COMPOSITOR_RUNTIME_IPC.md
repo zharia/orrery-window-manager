@@ -67,7 +67,7 @@ Implemented foundations:
 - Rust incremental frame codec with the same 4-byte big-endian framing and 1 MiB limit.
 - Linux `SO_PEERCRED` extraction and exact PID/UID/GID comparison against a trusted supervisor identity.
 - Private socket binder that refuses existing paths, applies mode 0600 and requires a private owner-controlled parent directory.
-- Unit/integration tests for partial/coalesced frames, malformed frames, acknowledgements, remote errors, deadline ambiguity, queue bounds and disconnect behaviour.
+- Shared protocol-v1 JSONL golden fixtures exercised by both Rust and TypeScript framing tests, plus tests for partial/coalesced frames, malformed frames, acknowledgements, remote errors, deadline ambiguity, queue bounds and disconnect behaviour.
 
 Still outstanding for S002-02:
 
@@ -75,7 +75,7 @@ Still outstanding for S002-02:
 2. Integrate a non-blocking Rust accept/read/write state machine into the compositor event loop without blocking frame/input dispatch.
 3. Connect the Node runtime composition root to the supervised compositor process and refresh peer identity on restart.
 4. Add authoritative snapshot request/reconciliation and sequence-gap handling.
-5. Add shared Rust/TypeScript golden fixtures and end-to-end tests against the real Rust endpoint.
+5. Add end-to-end tests against the real Rust endpoint and validate command-level idempotency/deduplication.
 6. Define command-level idempotency and bounded deduplication semantics; transport retries remain disabled.
 
 This is not yet a functioning end-to-end compositor/runtime IPC service. The current work establishes tested transport primitives and a client; the remaining integration is tracked in S002-02.
