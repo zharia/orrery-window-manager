@@ -512,11 +512,15 @@ impl JsonObjectParser<'_> {
     }
 
     fn parse_nested_object(&mut self, depth: usize) -> io::Result<()> {
-        if depth > 32 { return Err(invalid_json("IPC JSON nesting exceeds limit")); }
+        if depth > 32 {
+            return Err(invalid_json("IPC JSON nesting exceeds limit"));
+        }
         self.expect(b'{')?;
         let mut keys = std::collections::BTreeSet::new();
         self.skip_whitespace();
-        if self.consume(b'}') { return Ok(()); }
+        if self.consume(b'}') {
+            return Ok(());
+        }
         loop {
             self.skip_whitespace();
             let key = self.parse_string()?;
@@ -528,7 +532,9 @@ impl JsonObjectParser<'_> {
             self.skip_whitespace();
             self.parse_value(depth + 1)?;
             self.skip_whitespace();
-            if self.consume(b'}') { break; }
+            if self.consume(b'}') {
+                break;
+            }
             self.expect(b',')?;
         }
         Ok(())
@@ -580,7 +586,11 @@ impl JsonObjectParser<'_> {
                 return Err(invalid_json("invalid IPC JSON fraction"));
             }
         }
-        if self.bytes.get(self.offset).is_some_and(|b| matches!(*b, b'e' | b'E')) {
+        if self
+            .bytes
+            .get(self.offset)
+            .is_some_and(|b| matches!(*b, b'e' | b'E'))
+        {
             self.offset += 1;
             if self
                 .bytes
@@ -634,7 +644,7 @@ impl JsonObjectParser<'_> {
                         b'u' => {
                             let first = self.parse_hex_quad()?;
                             let scalar = if (0xd800..=0xdbff).contains(&first) {
-                                if self.bytes.get(self.offset..self.offset + 2) != Some(b"\\u") {
+                                if self.bytes.get(self.offset..self.offset + 2) != Some(b"\\u".as_slice()) {
                                     return Err(invalid_json(
                                         "unpaired high surrogate in IPC JSON string",
                                     ));
