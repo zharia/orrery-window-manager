@@ -21,7 +21,8 @@ No synchronous request, database access or IPC wait may enter the compositor's f
 - `messageId` identifies a message; `correlationId` links a request to its acknowledgement/error; `sequence` is a non-negative safe integer scoped by the sending peer.
 - `ack` is a transport-level acknowledgement of acceptance/rejection and duplicate status. It is not proof that a higher-level visual effect has already been presented.
 - `error` carries a stable code, human-readable message and retryability declaration. Callers must not infer retryability from the text.
-- `snapshot` is the reconciliation mechanism after reconnect; a future handshake must negotiate protocol compatibility before normal traffic.
+- Connection bootstrap uses version-independent `hello` and `welcome` control messages; the client advertises a supported range and fresh nonce, and the server must select a mutually supported version while echoing that nonce. Normal envelopes are forbidden until the exchange succeeds.
+- `snapshot` is the reconciliation mechanism after reconnect; it remains outstanding.
 
 The current normal-envelope protocol version is 1. Connection bootstrap uses version-independent `hello` and `welcome` control messages: the client advertises a supported range and nonce, and the server selects the highest mutually supported version while echoing the nonce. Normal envelopes are forbidden until this exchange succeeds. The nonce correlates the handshake; it is not an authentication credential.
 
@@ -68,12 +69,13 @@ Implemented foundations:
 - Linux `SO_PEERCRED` extraction and exact PID/UID/GID comparison against a trusted supervisor identity; construction of an `IpcConnection` requires the expected supervised identity and fails closed on mismatch.
 - Private socket binder that refuses existing paths, applies mode 0600 and requires a private owner-controlled parent directory.
 - Shared protocol-v1 JSONL golden fixtures exercised by both Rust and TypeScript framing tests, plus tests for partial/coalesced frames, malformed frames, acknowledgements, remote errors, deadline ambiguity, queue bounds and disconnect behaviour.
-- Version-independent TypeScript handshake validators and highest-common-version negotiation, mirrored by a Rust version-range negotiation primitive. Rust now also has a per-connection `HandshakeState` gate: it rejects application traffic before negotiation, rejects a second hello, records the selected version and rejects envelopes using a different version. This is a tested state-machine primitive; it is not yet connected to JSON frame decoding or a live socket endpoint.
+- Version-independent TypeScript `hello`/`welcome` validators and highest-common-version negotiation; nonce-bound client handshake now runs on every socket connection. The Node client sends `hello` immediately after connect, validates the returned `welcome` and nonce, and does not transmit queued application envelopes until negotiation completes. Shared JSONL handshake fixtures are exercised by TypeScript tests.
+- Rust has a per-connection `HandshakeState` gate and version-range negotiation primitive, but the gate is not yet connected to JSON decoding or the Rust socket endpoint. Rust wire-level handshake dispatch and end-to-end Rust/Node handshake interoperability remain outstanding.
 - Rust non-blocking per-peer read/write transport with bounded dispatch work, bounded output buffering and tests for framed exchange and queue saturation.
 
 Still outstanding for S002-02:
 
-1. Define and implement wire-level JSON handshake dispatch, then connect `HandshakeState` to per-connection frame decoding so normal envelopes cannot be dispatched before a successful `hello`/`welcome` exchange.
+1. Implement Rust wire-level JSON handshake dispatch and connect `HandshakeState` to per-connection frame decoding so normal envelopes cannot be dispatched before a successful `hello`/`welcome` exchange; verify the shared fixtures in Rust.
 2. Integrate the non-blocking listener/connection primitives with the compositor event loop once S001-02 creates the actual calloop runtime; no IPC waits may enter frame/input dispatch.
 3. Connect the Node runtime composition root to the supervised compositor process and refresh peer identity on restart.
 4. Add authoritative snapshot request/reconciliation and sequence-gap handling.
