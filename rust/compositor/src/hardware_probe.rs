@@ -83,6 +83,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     // Explicitly drop resources in reverse dependency order before the session.
     drop(gbm);
     drop(drm);
+    drop(event_loop);
     drop(session);
 
     Ok(())
