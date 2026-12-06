@@ -169,7 +169,9 @@ pub enum HandshakeState {
 }
 
 impl Default for HandshakeState {
-    fn default() -> Self { Self::AwaitingHello }
+    fn default() -> Self {
+        Self::AwaitingHello
+    }
 }
 
 impl HandshakeState {
@@ -177,11 +179,16 @@ impl HandshakeState {
     pub fn accept_hello(&mut self, peer: ProtocolVersionRange) -> io::Result<u32> {
         if *self != Self::AwaitingHello {
             *self = Self::Rejected;
-            return Err(io::Error::new(io::ErrorKind::InvalidData,
-                "IPC hello is only valid as the first protocol message"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "IPC hello is only valid as the first protocol message",
+            ));
         }
         match negotiate_protocol_version(
-            ProtocolVersionRange { minimum: IPC_PROTOCOL_VERSION, maximum: IPC_PROTOCOL_VERSION },
+            ProtocolVersionRange {
+                minimum: IPC_PROTOCOL_VERSION,
+                maximum: IPC_PROTOCOL_VERSION,
+            },
             peer,
         ) {
             Ok(version) => {
@@ -199,12 +206,18 @@ impl HandshakeState {
     pub fn require_established(&self, version: u32) -> io::Result<()> {
         match self {
             Self::Established { version: selected } if *selected == version => Ok(()),
-            Self::Established { .. } => Err(io::Error::new(io::ErrorKind::Unsupported,
-                "IPC envelope version differs from negotiated version")),
-            Self::AwaitingHello => Err(io::Error::new(io::ErrorKind::PermissionDenied,
-                "IPC application traffic arrived before protocol negotiation")),
-            Self::Rejected => Err(io::Error::new(io::ErrorKind::PermissionDenied,
-                "IPC protocol handshake has been rejected")),
+            Self::Established { .. } => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "IPC envelope version differs from negotiated version",
+            )),
+            Self::AwaitingHello => Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "IPC application traffic arrived before protocol negotiation",
+            )),
+            Self::Rejected => Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "IPC protocol handshake has been rejected",
+            )),
         }
     }
 
@@ -480,19 +493,36 @@ mod tests {
     fn handshake_gate_requires_first_message_and_negotiated_version() {
         let mut state = HandshakeState::default();
         assert_eq!(
-            state.require_established(IPC_PROTOCOL_VERSION).unwrap_err().kind(),
+            state
+                .require_established(IPC_PROTOCOL_VERSION)
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::PermissionDenied
         );
-        let selected = state.accept_hello(ProtocolVersionRange { minimum: 1, maximum: 3 }).unwrap();
+        let selected = state
+            .accept_hello(ProtocolVersionRange {
+                minimum: 1,
+                maximum: 3,
+            })
+            .unwrap();
         assert_eq!(selected, IPC_PROTOCOL_VERSION);
         assert_eq!(state.selected_version(), Some(IPC_PROTOCOL_VERSION));
         state.require_established(IPC_PROTOCOL_VERSION).unwrap();
         assert_eq!(
-            state.require_established(IPC_PROTOCOL_VERSION + 1).unwrap_err().kind(),
+            state
+                .require_established(IPC_PROTOCOL_VERSION + 1)
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::Unsupported
         );
         assert_eq!(
-            state.accept_hello(ProtocolVersionRange { minimum: 1, maximum: 1 }).unwrap_err().kind(),
+            state
+                .accept_hello(ProtocolVersionRange {
+                    minimum: 1,
+                    maximum: 1,
+                })
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::InvalidData
         );
         assert_eq!(state, HandshakeState::Rejected);
@@ -502,7 +532,13 @@ mod tests {
     fn handshake_gate_rejects_disjoint_protocol_ranges() {
         let mut state = HandshakeState::default();
         assert_eq!(
-            state.accept_hello(ProtocolVersionRange { minimum: 2, maximum: 4 }).unwrap_err().kind(),
+            state
+                .accept_hello(ProtocolVersionRange {
+                    minimum: 2,
+                    maximum: 4,
+                })
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::Unsupported
         );
         assert_eq!(state, HandshakeState::Rejected);
