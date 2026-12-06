@@ -10,7 +10,7 @@
 ## Verified repository state
 
 - Rust/Smithay dependency and opt-in DRM/GBM/libseat hardware preflight exist. Normal compositor execution explicitly reports that interactive Wayland operation is not wired.
-- Node runtime has a tested lifecycle scaffold and bounded Unix IPC client; Rust has IPC framing and Linux peer-identity primitives. The client/server path is not yet integrated into a functioning compositor/runtime endpoint. No complete domain service graph or container orchestration is delivered.
+- Node runtime has a tested lifecycle scaffold and bounded Unix IPC client, including version-independent handshake contracts. Rust has IPC framing, Linux peer-identity primitives and bounded non-blocking per-peer transport. The client/server path is not yet integrated into a functioning compositor/runtime endpoint. No complete domain service graph or container orchestration is delivered.
 - Versioned TypeScript command/query/event/ack/error/snapshot envelopes exist, with structural validation.
 - Canonical ontology registry, JSON Schema, validator, generated TypeScript declarations, governance and tests exist.
 - Semantic object/relationship envelopes and a structural guard exist; registry-aware property, endpoint and graph validation remain outstanding.
@@ -57,5 +57,5 @@ Update active sprint changes with date, commit, evidence, blockers and review no
 - Added Rust framing primitives, private socket binding, Linux SO_PEERCRED extraction and exact PID/UID/GID verification against trusted supervisor evidence.
 - Added tests for partial/coalesced frames, invalid and oversized frames, acknowledgement/error handling, timeout ambiguity, queue bounds and disconnect behaviour.
 - Documented the authority boundary, socket permissions, peer identity, limits and outstanding integration in [Compositor/Runtime IPC](../../docs/architecture/COMPOSITOR_RUNTIME_IPC.md).
-- Still outstanding: handshake negotiation; non-blocking Rust accept/read/write integration into Smithay's event loop; runtime process supervision; snapshot reconciliation; cross-language golden fixtures and real endpoint tests. S002-02 remains in progress.
+- Still outstanding: wire-level handshake dispatch/enforcement; calloop listener/connection integration after the compositor event loop exists; runtime process supervision; snapshot reconciliation; real endpoint tests and command idempotency/deduplication. S002-02 remains in progress. Shared protocol-v1 framing fixtures already pass in both languages.
 - CI run 103 passed the TypeScript build/typecheck/tests and Rust format/Clippy/tests, including the shared Rust/TypeScript wire fixtures. CI run 105 passed on the runtime logging-hardening changes; TypeScript build/typecheck/tests and Rust format/Clippy/tests all succeeded.
