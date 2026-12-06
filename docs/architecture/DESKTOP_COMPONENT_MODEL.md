@@ -77,6 +77,10 @@ Hyrx requests that require compositor action pass through an authorised adapter 
 
 This document records accepted architecture, not completed protocol or runtime implementation. Hyrx transport, identity, authorisation, service contracts and compositor adapters require implementation and conformance tests.
 
+## Ontology
+
+The canonical term for a desktop component is a presentation role, not a universal domain entity. Native Wayland surfaces, managed Windows and desktop-component roles remain distinct. See [ORRERY Ontology](../ontology/ORRERY_ONTOLOGY.md) and the [machine-readable registry](../../packages/ontology/ontology.json).
+
 ## Related documents
 
 - [Architecture and Separation of Duties](ARCHITECTURE.md)
