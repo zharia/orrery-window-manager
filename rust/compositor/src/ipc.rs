@@ -541,7 +541,9 @@ impl JsonObjectParser<'_> {
     }
 
     fn parse_array(&mut self, depth: usize) -> io::Result<()> {
-        if depth > 32 { return Err(invalid_json("IPC JSON nesting exceeds limit")); }
+        if depth > 32 {
+            return Err(invalid_json("IPC JSON nesting exceeds limit"));
+        }
         self.expect(b'[')?;
         self.skip_whitespace();
         if self.consume(b']') {
@@ -644,7 +646,9 @@ impl JsonObjectParser<'_> {
                         b'u' => {
                             let first = self.parse_hex_quad()?;
                             let scalar = if (0xd800..=0xdbff).contains(&first) {
-                                if self.bytes.get(self.offset..self.offset + 2) != Some(b"\\u".as_slice()) {
+                                if self.bytes.get(self.offset..self.offset + 2)
+                                    != Some(b"\\u".as_slice())
+                                {
                                     return Err(invalid_json(
                                         "unpaired high surrogate in IPC JSON string",
                                     ));
