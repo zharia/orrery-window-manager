@@ -150,6 +150,7 @@ export class UnixIpcClient {
   #queuedBytes = 0;
   #closed = false;
   #writing = false;
+  #blocked = false;
 
   constructor(options: UnixIpcClientOptions) {
     if (options.socketPath.trim().length === 0) throw new TypeError("socketPath must be non-empty");
@@ -232,7 +233,7 @@ export class UnixIpcClient {
       return Promise.reject(error instanceof Error ? error : new Error(String(error)));
     }
 
-    if (this.#queue.length >= this.#options.maxQueuedMessages
+    if (this.#pending.size >= this.#options.maxQueuedMessages
       || this.#queuedBytes + frame.length > this.#options.maxQueuedBytes) {
       return Promise.reject(new Error("IPC outbound queue is full"));
     }
@@ -250,6 +251,11 @@ export class UnixIpcClient {
       this.#queue.push({ correlationId: envelope.correlationId, frame });
       this.#queuedBytes += frame.length;
       this.#pump();
+      if (!this.connected) {
+        void this.connect().catch((error: unknown) => {
+          this.#failPending(error instanceof Error ? error : new Error(String(error)));
+        });
+      }
     });
   }
 
@@ -269,7 +275,7 @@ export class UnixIpcClient {
 
   #pump(): void {
     const socket = this.#socket;
-    if (!socket || socket.destroyed || this.#writing) return;
+    if (!socket || socket.destroyed || this.#writing || this.#blocked) return;
 
     while (this.#queue.length > 0) {
       const item = this.#queue.shift();
@@ -283,13 +289,16 @@ export class UnixIpcClient {
       pending.sent = true;
       this.#writing = true;
       const canContinue = socket.write(item.frame, () => {
+        if (this.#socket !== socket) return;
         this.#queuedBytes -= item.frame.length;
         this.#writing = false;
         this.#pump();
       });
       if (!canContinue) {
+        this.#blocked = true;
         socket.once("drain", () => {
-          if (!this.#writing) this.#pump();
+          this.#blocked = false;
+          this.#pump();
         });
       }
       return;
@@ -339,6 +348,7 @@ export class UnixIpcClient {
     this.#queue.length = 0;
     this.#queuedBytes = 0;
     this.#writing = false;
+    this.#blocked = false;
   }
 
   #failConnection(error: Error): void {
