@@ -8,6 +8,7 @@ The runtime owns canonical domain state while running. Keep business/domain logi
 
 - `Runtime` composes explicitly supplied services and starts them in declaration order.
 - Shutdown runs in reverse order. Concurrent start/stop requests are serialised.
+- An immutable in-process health snapshot exposes lifecycle state, service count, active services and services requiring cleanup retry.
 - Startup failure triggers reverse-order rollback, including cleanup of the service whose startup failed.
 - Failed cleanup remains tracked and can be retried; shutdown attempts every active service before reporting aggregate failure.
 - A service's `stop()` implementation must therefore tolerate cleanup after partial startup and be safe to retry.
