@@ -241,33 +241,62 @@ impl HandshakeState {
 /// A validated message at the protocol boundary. Application payloads remain opaque here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IpcWireMessage {
-    Hello { minimum_version: u32, maximum_version: u32, nonce: String },
-    Welcome { selected_version: u32, nonce: String },
-    Application { protocol_version: u32, payload: Vec<u8> },
+    Hello {
+        minimum_version: u32,
+        maximum_version: u32,
+        nonce: String,
+    },
+    Welcome {
+        selected_version: u32,
+        nonce: String,
+    },
+    Application {
+        protocol_version: u32,
+        payload: Vec<u8>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum IpcSessionOutput { Send(Vec<u8>), Dispatch(Vec<u8>) }
+pub enum IpcSessionOutput {
+    Send(Vec<u8>),
+    Dispatch(Vec<u8>),
+}
 
 /// Per-connection wire handshake and protocol-version gate.
 #[derive(Debug, Default)]
-pub struct IpcProtocolSession { handshake: HandshakeState }
+pub struct IpcProtocolSession {
+    handshake: HandshakeState,
+}
 
 impl IpcProtocolSession {
-    pub fn selected_version(&self) -> Option<u32> { self.handshake.selected_version() }
+    pub fn selected_version(&self) -> Option<u32> {
+        self.handshake.selected_version()
+    }
 
     pub fn receive(&mut self, payload: &[u8]) -> io::Result<IpcSessionOutput> {
         match decode_wire_message(payload)? {
-            IpcWireMessage::Hello { minimum_version, maximum_version, nonce } => {
-                let selected = self.handshake.accept_hello(ProtocolVersionRange { minimum: minimum_version, maximum: maximum_version })?;
+            IpcWireMessage::Hello {
+                minimum_version,
+                maximum_version,
+                nonce,
+            } => {
+                let selected = self.handshake.accept_hello(ProtocolVersionRange {
+                    minimum: minimum_version,
+                    maximum: maximum_version,
+                })?;
                 let welcome = format!(
                     "{{\"kind\":\"welcome\",\"selectedVersion\":{selected},\"nonce\":\"{}\"}}",
                     escape_json_string(&nonce)
                 );
                 Ok(IpcSessionOutput::Send(welcome.into_bytes()))
             }
-            IpcWireMessage::Welcome { .. } => Err(invalid_json("server-side IPC session received welcome")),
-            IpcWireMessage::Application { protocol_version, payload } => {
+            IpcWireMessage::Welcome { .. } => {
+                Err(invalid_json("server-side IPC session received welcome"))
+            }
+            IpcWireMessage::Application {
+                protocol_version,
+                payload,
+            } => {
                 self.handshake.require_established(protocol_version)?;
                 Ok(IpcSessionOutput::Dispatch(payload))
             }
@@ -284,26 +313,42 @@ pub fn decode_wire_message(payload: &[u8]) -> io::Result<IpcWireMessage> {
     if payload.is_empty() || payload.len() > MAX_IPC_FRAME_BYTES {
         return Err(invalid_json("IPC JSON payload is outside bounds"));
     }
-    let mut parser = JsonObjectParser { bytes: payload, offset: 0 };
+    let mut parser = JsonObjectParser {
+        bytes: payload,
+        offset: 0,
+    };
     let fields = parser.parse_object()?;
     parser.skip_whitespace();
-    if parser.offset != payload.len() { return Err(invalid_json("trailing bytes after IPC JSON object")); }
+    if parser.offset != payload.len() {
+        return Err(invalid_json("trailing bytes after IPC JSON object"));
+    }
     let kind = match fields.get("kind") {
         Some(JsonFieldValue::String(value)) => value.as_str(),
         _ => return Err(invalid_json("IPC message kind must be a string")),
     };
     match kind {
         "hello" => {
-            require_exact_keys(&fields, &["kind", "minimumVersion", "maximumVersion", "nonce"])?;
+            require_exact_keys(
+                &fields,
+                &["kind", "minimumVersion", "maximumVersion", "nonce"],
+            )?;
             let minimum_version = number_field(&fields, "minimumVersion")?;
             let maximum_version = number_field(&fields, "maximumVersion")?;
             let nonce = string_field(&fields, "nonce")?;
-            if minimum_version == 0 || maximum_version < minimum_version
+            if minimum_version == 0
+                || maximum_version < minimum_version
                 || !(16..=128).contains(&nonce.len())
-                || !nonce.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+                || !nonce
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            {
                 return Err(invalid_json("invalid IPC hello version range or nonce"));
             }
-            Ok(IpcWireMessage::Hello { minimum_version, maximum_version, nonce })
+            Ok(IpcWireMessage::Hello {
+                minimum_version,
+                maximum_version,
+                nonce,
+            })
         }
         "welcome" => {
             require_exact_keys(&fields, &["kind", "selectedVersion", "nonce"])?;
@@ -312,7 +357,10 @@ pub fn decode_wire_message(payload: &[u8]) -> io::Result<IpcWireMessage> {
             if selected_version == 0 || !(16..=128).contains(&nonce.len()) {
                 return Err(invalid_json("invalid IPC welcome version or nonce"));
             }
-            Ok(IpcWireMessage::Welcome { selected_version, nonce })
+            Ok(IpcWireMessage::Welcome {
+                selected_version,
+                nonce,
+            })
         }
         _ => Ok(IpcWireMessage::Application {
             protocol_version: number_field(&fields, "protocolVersion")?,
@@ -325,21 +373,34 @@ fn invalid_json(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
 
-fn require_exact_keys(fields: &std::collections::BTreeMap<String, JsonFieldValue>, expected: &[&str]) -> io::Result<()> {
+fn require_exact_keys(
+    fields: &std::collections::BTreeMap<String, JsonFieldValue>,
+    expected: &[&str],
+) -> io::Result<()> {
     if fields.len() != expected.len() || expected.iter().any(|key| !fields.contains_key(*key)) {
-        return Err(invalid_json("IPC handshake contains missing or unexpected fields"));
+        return Err(invalid_json(
+            "IPC handshake contains missing or unexpected fields",
+        ));
     }
     Ok(())
 }
 
-fn number_field(fields: &std::collections::BTreeMap<String, JsonFieldValue>, key: &str) -> io::Result<u32> {
+fn number_field(
+    fields: &std::collections::BTreeMap<String, JsonFieldValue>,
+    key: &str,
+) -> io::Result<u32> {
     match fields.get(key) {
         Some(JsonFieldValue::Number(value)) => Ok(*value),
-        _ => Err(invalid_json("IPC version field must be an unsigned 32-bit integer")),
+        _ => Err(invalid_json(
+            "IPC version field must be an unsigned 32-bit integer",
+        )),
     }
 }
 
-fn string_field(fields: &std::collections::BTreeMap<String, JsonFieldValue>, key: &str) -> io::Result<String> {
+fn string_field(
+    fields: &std::collections::BTreeMap<String, JsonFieldValue>,
+    key: &str,
+) -> io::Result<String> {
     match fields.get(key) {
         Some(JsonFieldValue::String(value)) => Ok(value.clone()),
         _ => Err(invalid_json("IPC string field is missing or invalid")),
@@ -352,14 +413,19 @@ fn escape_json_string(value: &str) -> String {
         match character {
             '"' => escaped.push_str("\\\""),
             '\\' => escaped.push_str("\\\\"),
-            character if character.is_control() => escaped.push_str(&format!("\\u{:04x}", character as u32)),
+            character if character.is_control() => {
+                escaped.push_str(&format!("\\u{:04x}", character as u32))
+            }
             character => escaped.push(character),
         }
     }
     escaped
 }
 
-struct JsonObjectParser<'a> { bytes: &'a [u8], offset: usize }
+struct JsonObjectParser<'a> {
+    bytes: &'a [u8],
+    offset: usize,
+}
 
 impl JsonObjectParser<'_> {
     fn skip_whitespace(&mut self) {
@@ -544,12 +610,21 @@ impl JsonObjectParser<'_> {
     }
 
     fn expect(&mut self, expected: u8) -> io::Result<()> {
-        if self.bytes.get(self.offset) == Some(&expected) { self.offset += 1; Ok(()) }
-        else { Err(invalid_json("unexpected IPC JSON token")) }
+        if self.bytes.get(self.offset) == Some(&expected) {
+            self.offset += 1;
+            Ok(())
+        } else {
+            Err(invalid_json("unexpected IPC JSON token"))
+        }
     }
 
     fn consume(&mut self, expected: u8) -> bool {
-        if self.bytes.get(self.offset) == Some(&expected) { self.offset += 1; true } else { false }
+        if self.bytes.get(self.offset) == Some(&expected) {
+            self.offset += 1;
+            true
+        } else {
+            false
+        }
     }
 }
 
