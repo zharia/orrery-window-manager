@@ -13,4 +13,4 @@ The package re-exports generated, ontology-derived relationship cardinality type
 
 `semantic-records.ts` defines the transport-neutral object/relationship record discriminated union and a narrow `isSemanticRecordEnvelope` guard. Object records carry an ontology term ID and a property map; relationship records carry a relationship term ID and explicit domain/range references. Record IDs remain distinct from ontology IDs and native handles.
 
-The guard validates envelope shape only. It does not resolve terms against a registry, validate properties, establish provenance or enforce graph cardinalities. See [ADR-0016](../../docs/decisions/ADR-0016-semantic-record-envelope-and-validation-boundary.md) for the normative validation boundary.
+The guard validates envelope shape only and returns envelope-level types whose term identifiers remain strings. It does not resolve terms against a registry, validate properties, establish provenance or enforce graph cardinalities. See [ADR-0016](../../docs/decisions/ADR-0016-semantic-record-envelope-and-validation-boundary.md) for the normative validation boundary.

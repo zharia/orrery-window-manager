@@ -23,6 +23,20 @@ test("accepts a structurally valid semantic relationship record", () => {
   }), true);
 });
 
+test("accepts a syntactically valid but unregistered object term without claiming registry resolution", () => {
+  const candidate = {
+    recordType: "object",
+    recordId: "record:future:01",
+    ontologyVersion: "1.0.0",
+    termId: "orrery:entity/not-yet-registered",
+    properties: {},
+  };
+  assert.equal(isSemanticRecordEnvelope(candidate), true);
+  if (isSemanticRecordEnvelope(candidate)) {
+    assert.equal(candidate.termId, "orrery:entity/not-yet-registered");
+  }
+});
+
 test("rejects an object record using a relationship term as its object type", () => {
   assert.equal(isSemanticRecordEnvelope({
     recordType: "object",

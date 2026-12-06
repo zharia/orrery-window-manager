@@ -40,7 +40,7 @@ Each endpoint reference carries both `recordId` and `termId`. The record identif
 
 ### 3. Validation layers
 
-The first implementation provides only an envelope guard. It checks the discriminant, non-empty record identity, semantic ontology-version syntax, term-ID namespace shape, property-map shape and relationship endpoint-reference shape.
+The first implementation provides only an envelope guard. It checks the discriminant, non-empty record identity, semantic ontology-version syntax, term-ID namespace shape, property-map shape and relationship endpoint-reference shape. Its return type preserves term identifiers as strings: it deliberately does not narrow a syntactically valid identifier to the generated registered-term union.
 
 The guard does **not**:
 - prove that a syntactically valid term ID exists in the selected ontology version;

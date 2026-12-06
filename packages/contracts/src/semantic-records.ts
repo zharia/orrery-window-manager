@@ -11,11 +11,26 @@ export interface SemanticObjectReference {
   readonly termId: OntologyObjectTermId;
 }
 
+/** Syntactic endpoint shape before ontology-registry resolution. */
+export interface SemanticObjectReferenceEnvelope {
+  readonly recordId: string;
+  readonly termId: string;
+}
+
 export interface SemanticObjectRecord {
   readonly recordType: "object";
   readonly recordId: string;
   readonly ontologyVersion: string;
   readonly termId: OntologyObjectTermId;
+  readonly properties: Readonly<Record<string, unknown>>;
+}
+
+/** Envelope-level shape; termId is not yet narrowed to a registered term. */
+export interface SemanticObjectRecordEnvelope {
+  readonly recordType: "object";
+  readonly recordId: string;
+  readonly ontologyVersion: string;
+  readonly termId: string;
   readonly properties: Readonly<Record<string, unknown>>;
 }
 
@@ -28,7 +43,18 @@ export interface SemanticRelationshipRecord {
   readonly range: SemanticObjectReference;
 }
 
+/** Envelope-level shape; IDs are syntax-checked, not registry-resolved. */
+export interface SemanticRelationshipRecordEnvelope {
+  readonly recordType: "relationship";
+  readonly recordId: string;
+  readonly ontologyVersion: string;
+  readonly relationshipId: string;
+  readonly domain: SemanticObjectReferenceEnvelope;
+  readonly range: SemanticObjectReferenceEnvelope;
+}
+
 export type SemanticRecord = SemanticObjectRecord | SemanticRelationshipRecord;
+export type SemanticRecordEnvelope = SemanticObjectRecordEnvelope | SemanticRelationshipRecordEnvelope;
 
 const OBJECT_TERM_ID = /^orrery:(?:entity|role|protocol|infrastructure)\/[a-z0-9][a-z0-9-]*$/;
 const RELATIONSHIP_TERM_ID = /^orrery:relation\/[a-z0-9][a-z0-9-]*$/;
@@ -44,7 +70,7 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function isObjectReference(value: unknown): value is SemanticObjectReference {
+function isObjectReference(value: unknown): value is SemanticObjectReferenceEnvelope {
   return isRecord(value)
     && isNonEmptyString(value.recordId)
     && typeof value.termId === "string"
@@ -55,7 +81,7 @@ function isObjectReference(value: unknown): value is SemanticObjectReference {
  * Checks only the transport-neutral record envelope. It does not resolve
  * ontology terms, validate property values, or prove graph cardinalities.
  */
-export function isSemanticRecordEnvelope(value: unknown): value is SemanticRecord {
+export function isSemanticRecordEnvelope(value: unknown): value is SemanticRecordEnvelope {
   if (!isRecord(value)
     || !isNonEmptyString(value.recordId)
     || typeof value.ontologyVersion !== "string"
