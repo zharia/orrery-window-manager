@@ -26,6 +26,8 @@ Active Context changes future launch defaults only. Workspace placement is indep
 
 ## Rust compositor
 
+The bounded local control channel to the Node runtime is specified in [Compositor/Runtime IPC](COMPOSITOR_RUNTIME_IPC.md). It is a control-plane adapter, not a synchronous dependency of Wayland dispatch, frame scheduling, input or DRM paths.
+
 Owns Wayland protocol server/state, XWayland, DRM/KMS, outputs, input devices, event dispatch, surfaces, buffers/DMA-BUF, native window geometry, keyboard/pointer focus, frame scheduling and basic fallback window policy.
 
 Rust MUST NOT own canonical Context, Environment-profile reference, Workspace, LaunchAttempt or ApplicationInstance semantics; container lifecycle policy; semantic graph; navigation policy; session database; or high-level presentation intelligence.
