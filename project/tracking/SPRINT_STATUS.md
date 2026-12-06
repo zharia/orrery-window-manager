@@ -25,7 +25,7 @@
 - Added: `scripts/check-toolchain.sh` verifies declared Node.js, pnpm and Rust versions plus rustfmt/clippy installation. CI invokes the Node/pnpm and Rust checks in their respective jobs.
 - Verified from GitHub: CI run 64 on code commit `7bd29a64` passed both jobs with the new Node/pnpm and Rust toolchain checks, frozen pnpm install, build, typecheck, tests, rustfmt, clippy and cargo tests. CI run 81 also passed after the runtime/protocol changes.
 - Lockfile review: pnpm lockfile contains SHA-512 integrity hashes. No committed `flake.lock` exists; the Nixpkgs branch input is not revision-pinned.
-- Outstanding: obtain CI result for the new checks; generate and review `flake.lock` on a Nix-capable host; evaluate `nix develop` from a clean checkout; record clean-checkout bootstrap evidence.
+- Outstanding: generate and review `flake.lock` on a Nix-capable host; evaluate `nix develop` from a clean checkout; record clean-checkout bootstrap evidence.
 - Exit evidence: exact Node/pnpm/Rust checks pass; Nix flake is locked and evaluates; clean checkout bootstrap succeeds; CI passes on the resulting code commit.
 
 ### S002-01 — Runtime Shell and Typed Contracts
@@ -50,11 +50,13 @@
 - Do not treat S002-02 as complete until real Rust/Node endpoint integration and all exit evidence pass.
 
 ### S001-02 — DRM/KMS Backend Bootstrap
-- Status: In progress — initial calloop source-registration smoke; not yet a long-running compositor.
-- Added to the non-destructive hardware preflight: create a calloop event loop; register the libseat notifier, udev monitor and DRM device notifier; dispatch for a bounded 100 ms; release event-loop sources before the libseat session.
-- The probe still does not modeset, submit a page flip, configure a renderer or claim interactive Wayland operation.
-- Code commit: `bb006f98f2ec280d402863581af1b2665b4319e4`; formatting correction: `1f0f75a3e3e2878325a1434dc5e886f4c17ef580`. CI run [135](https://github.com/zharia/orrery-window-manager/actions/runs/47718542275) is pending.
-- Outstanding: persistent calloop runtime; DRM device add/remove/change lifecycle; connector/mode/CRTC discovery; EGL/GLES renderer creation; libinput registration; session pause/resume; safe teardown; hardware presentation evidence.
+- Status: In progress — bounded event-source and lifecycle-callback smoke; not yet a long-running compositor.
+- Implemented in the preflight: create a calloop event loop; register the libseat notifier, udev monitor and DRM device notifier; dispatch for a bounded 100 ms; release event-loop sources before the libseat session.
+- Added callback behaviour: libseat pause events pause the Smithay DRM device; activation events attempt reactivation without resetting connector state. Udev add/change/remove events are observed, removal of the selected node is detected, and DRM vblank/error notifications are distinguished.
+- The probe still does not modeset, submit a page flip, configure a renderer, or demonstrate actual VT switching/device hotplug on hardware. It is not the persistent compositor event loop.
+- Initial source-registration code commit: `bb006f98f2ec280d402863581af1b2665b4319e4`; formatting correction: `1f0f75a3e3e2878325a1434dc5e886f4c17ef580`. CI run [135](https://github.com/zharia/orrery-window-manager/actions/runs/47718542275) passed both Rust and TypeScript jobs: Rust format, Clippy and tests; TypeScript build, typecheck and tests.
+- Event callback implementation commit: `8aa2698298145ade5eed3a46354e10cad0e64261`. CI run [136](https://github.com/zharia/orrery-window-manager/actions/runs/47719006941) is in progress; the Rust job has not yet completed.
+- Outstanding: persistent calloop runtime; DRM device add/remove lifecycle; connector/mode/CRTC discovery; EGL/GLES renderer creation; libinput registration and dispatch; complete session pause/resume teardown/reacquisition; safe shutdown; hardware presentation evidence.
 
 ### S003-01 — Canonical Ontology Registry
 - Status: Complete.
