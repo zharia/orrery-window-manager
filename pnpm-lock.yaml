@@ -19,6 +19,7 @@ importers:
         version: link:../../packages/contracts
   apps/strategic-ui: {}
   packages/contracts: {}
+  packages/ontology: {}
 
 packages:
   '@types/node@22.15.30':
