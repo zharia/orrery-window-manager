@@ -4,8 +4,8 @@ export type RuntimeState = "stopped" | "starting" | "running" | "stopping" | "fa
 
 export interface RuntimeService {
   readonly name: string;
-  /** Must tolerate cleanup after partial startup and be safe to retry. */
   start(): Promise<void>;
+  /** Must tolerate cleanup after partial startup and be safe to retry. */
   stop(): Promise<void>;
 }
 
