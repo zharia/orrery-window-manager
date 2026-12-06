@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 const ontologyPath = new URL("../ontology.json", import.meta.url);
 const TERM_KINDS = new Set(["entity", "relationship", "presentation-role", "protocol-object", "infrastructure"]);
 const RELATIONSHIP_ENDPOINT_KINDS = new Set(["entity", "protocol-object", "presentation-role", "infrastructure"]);
-const CARDINALITY = /^(?:[0-9]+|[0-9]+\.\.[0-9]+|[0-9]+\.\.n|n)$/;
+const PROPERTY_CARDINALITY = /^(?:[0-9]+|[0-9]+\.\.[0-9]+|[0-9]+\.\.n|n)$/;
 const ID_KIND = { entity: "entity", relation: "relationship", role: "presentation-role", protocol: "protocol-object", infrastructure: "infrastructure" };
 
 function issue(errors, path, message) {
@@ -13,6 +13,27 @@ function issue(errors, path, message) {
 
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validateMultiplicity(value, path, errors) {
+  if (!isRecord(value)) {
+    issue(errors, path, "Multiplicity must be an object with integer min and integer-or-null max.");
+    return;
+  }
+  if (!Number.isSafeInteger(value.min) || value.min < 0) {
+    issue(errors, path + ".min", "Minimum multiplicity must be a non-negative safe integer.");
+  }
+  if (value.max !== null && (!Number.isSafeInteger(value.max) || value.max < 0)) {
+    issue(errors, path + ".max", "Maximum multiplicity must be a non-negative safe integer or null (unbounded).");
+  }
+  if (Number.isSafeInteger(value.min) && value.min >= 0 &&
+      (value.max === null || (Number.isSafeInteger(value.max) && value.max >= value.min))) {
+    return;
+  }
+  if (Number.isSafeInteger(value.min) && value.min >= 0 &&
+      Number.isSafeInteger(value.max) && value.max < value.min) {
+    issue(errors, path, "Maximum multiplicity cannot be less than minimum multiplicity.");
+  }
 }
 
 export function validateOntology(ontology) {
@@ -69,7 +90,24 @@ export function validateOntology(ontology) {
       if (term.range !== undefined && !hasRange) issue(errors, path + ".range", "Range must be a non-empty term ID.");
       if (hasDomainKind && !RELATIONSHIP_ENDPOINT_KINDS.has(term.domainKind)) issue(errors, path + ".domainKind", "Invalid relationship domain kind.");
       if (hasRangeKind && !RELATIONSHIP_ENDPOINT_KINDS.has(term.rangeKind)) issue(errors, path + ".rangeKind", "Invalid relationship range kind.");
-      if (typeof term.cardinality !== "string" || !term.cardinality.trim()) issue(errors, path + ".cardinality", "Relationship requires an explicit cardinality.");
+
+      if (!isRecord(term.cardinality)) {
+        issue(errors, path + ".cardinality", "Relationship cardinality must declare domainToRange and rangeToDomain multiplicities.");
+      } else {
+        const keys = Object.keys(term.cardinality).sort();
+        if (keys.join(",") !== "domainToRange,rangeToDomain") {
+          issue(errors, path + ".cardinality", "Cardinality must contain exactly domainToRange and rangeToDomain.");
+        }
+        validateMultiplicity(term.cardinality.domainToRange, path + ".cardinality.domainToRange", errors);
+        validateMultiplicity(term.cardinality.rangeToDomain, path + ".cardinality.rangeToDomain", errors);
+        if (term.direction === "symmetric" &&
+            isRecord(term.cardinality.domainToRange) && isRecord(term.cardinality.rangeToDomain) &&
+            (term.cardinality.domainToRange.min !== term.cardinality.rangeToDomain.min ||
+             term.cardinality.domainToRange.max !== term.cardinality.rangeToDomain.max)) {
+          issue(errors, path + ".cardinality", "Symmetric relationships must declare identical multiplicities in both directions.");
+        }
+      }
+
       if (typeof term.direction !== "string" || !term.direction.trim()) issue(errors, path + ".direction", "Relationship requires direction semantics.");
       if (typeof term.semantics !== "string" || !term.semantics.trim()) issue(errors, path + ".semantics", "Relationship requires semantics.");
     }
@@ -80,7 +118,7 @@ export function validateOntology(ontology) {
       } else {
         for (const [name, property] of Object.entries(term.properties)) {
           if (!isRecord(property) || typeof property.type !== "string" ||
-              typeof property.cardinality !== "string" || !CARDINALITY.test(property.cardinality)) {
+              typeof property.cardinality !== "string" || !PROPERTY_CARDINALITY.test(property.cardinality)) {
             issue(errors, path + ".properties." + name, "Property requires a type and valid cardinality.");
           }
         }
