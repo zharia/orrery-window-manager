@@ -56,3 +56,14 @@ test("duplicate controlled values are rejected", async () => {
   ontology.controlledValues["launch-outcome"].push("requested");
   assert.ok(validateOntology(ontology).some(error => error.message.includes("must be unique")));
 });
+
+test("JSON Schema document is valid JSON and accepts semantic versions", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { fileURLToPath } = await import("node:url");
+  const schemaPath = new URL("../ontology.schema.json", import.meta.url);
+  const schema = JSON.parse(await readFile(fileURLToPath(schemaPath), "utf8"));
+  assert.equal(schema.$schema, "https://json-schema.org/draft/2020-12/schema");
+  const versionPattern = new RegExp(schema.properties.ontologyVersion.pattern);
+  assert.equal(versionPattern.test("1.0.0"), true);
+  assert.equal(versionPattern.test("1.x.0"), false);
+});
