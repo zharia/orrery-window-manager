@@ -12,6 +12,45 @@ use std::{
 pub const MAX_IPC_FRAME_BYTES: usize = 1_048_576;
 pub const IPC_HEADER_BYTES: usize = 4;
 
+pub const IPC_PROTOCOL_VERSION: u32 = 1;
+
+/// Version range advertised by a peer before normal protocol envelopes are exchanged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProtocolVersionRange {
+    pub minimum: u32,
+    pub maximum: u32,
+}
+
+impl ProtocolVersionRange {
+    pub fn validate(self) -> io::Result<Self> {
+        if self.minimum == 0 || self.maximum < self.minimum {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid IPC protocol version range",
+            ));
+        }
+        Ok(self)
+    }
+}
+
+/// Select the highest version in the intersection of two validated ranges.
+pub fn negotiate_protocol_version(
+    local: ProtocolVersionRange,
+    peer: ProtocolVersionRange,
+) -> io::Result<u32> {
+    let local = local.validate()?;
+    let peer = peer.validate()?;
+    let minimum = local.minimum.max(peer.minimum);
+    let maximum = local.maximum.min(peer.maximum);
+    if minimum > maximum {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "no mutually supported IPC protocol version",
+        ));
+    }
+    Ok(maximum)
+}
+
 fn effective_uid() -> u32 {
     // SAFETY: geteuid has no pointer arguments or memory preconditions.
     unsafe { libc::geteuid() }
@@ -230,6 +269,22 @@ mod tests {
         os::unix::net::UnixStream,
         time::{SystemTime, UNIX_EPOCH},
     };
+
+    #[test]
+    fn negotiates_highest_common_protocol_version() {
+        let local = ProtocolVersionRange { minimum: 1, maximum: 3 };
+        let peer = ProtocolVersionRange { minimum: 2, maximum: 4 };
+        assert_eq!(negotiate_protocol_version(local, peer).unwrap(), 3);
+    }
+
+    #[test]
+    fn rejects_invalid_or_disjoint_protocol_version_ranges() {
+        let invalid = ProtocolVersionRange { minimum: 0, maximum: 1 };
+        let valid = ProtocolVersionRange { minimum: 1, maximum: 1 };
+        assert_eq!(negotiate_protocol_version(invalid, valid).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        let disjoint = ProtocolVersionRange { minimum: 2, maximum: 3 };
+        assert_eq!(negotiate_protocol_version(valid, disjoint).unwrap_err().kind(), io::ErrorKind::Unsupported);
+    }
 
     #[test]
     fn decodes_partial_and_coalesced_frames() {
