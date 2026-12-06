@@ -42,7 +42,7 @@
 - Rust: matching incremental frame codec, 1 MiB frame bound, private socket binder (0700 parent/0600 socket), Linux SO_PEERCRED extraction and exact PID/UID/GID verification against trusted supervisor identity. Added non-blocking per-peer reads/writes with a 256 KiB per-dispatch I/O budget and 4 MiB bounded output queue.
 - Tests added: partial/coalesced frames, invalid/oversized frames, negotiation ranges, acknowledgement and remote error correlation, timeout execution ambiguity, bounded request queue, disconnect/no-replay behaviour, non-blocking framed exchange and output queue saturation.
 - Architecture: [Compositor/Runtime IPC](../../docs/architecture/COMPOSITOR_RUNTIME_IPC.md).
-- Previous verification: CI run 105 passed the prior transport/client implementation. The current handshake and non-blocking transport changes require fresh CI verification.
+- Verification: CI run [111](https://github.com/zharia/orrery-window-manager/actions/runs/47714942929) is running on the transport implementation commit. TypeScript build, typecheck and tests have passed; Rust toolchain setup is still in progress at the time of this update.
 - Outstanding: wire-level handshake dispatch/enforcement; calloop listener/connection registration once S001-02 creates the actual compositor loop; runtime process supervision; snapshot reconciliation and sequence-gap handling; real endpoint integration; command idempotency/deduplication.
 - Do not treat S002-02 as complete until real Rust/Node endpoint integration and all exit evidence pass.
 
