@@ -88,6 +88,9 @@ test("rejects oversized, empty, malformed and unsupported frames", () => {
   const malformed = Buffer.from([0, 0, 0, 1, 0xff]);
   assert.throws(() => decoder.push(malformed), IpcProtocolError);
 
+  const invalidUtf8 = Buffer.from([0, 0, 0, 1, 0xff]);
+  assert.throws(() => decoder.push(invalidUtf8), IpcProtocolError);
+
   const invalid = Buffer.from(JSON.stringify({ kind: "command" }));
   const invalidFrame = Buffer.alloc(4 + invalid.length);
   invalidFrame.writeUInt32BE(invalid.length);
