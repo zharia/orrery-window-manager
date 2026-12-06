@@ -12,6 +12,11 @@ use std::{
 pub const MAX_IPC_FRAME_BYTES: usize = 1_048_576;
 pub const IPC_HEADER_BYTES: usize = 4;
 
+fn effective_uid() -> u32 {
+    // SAFETY: geteuid has no pointer arguments or memory preconditions.
+    unsafe { libc::geteuid() }
+}
+
 pub fn encode_frame(payload: &[u8]) -> io::Result<Vec<u8>> {
     if payload.is_empty() || payload.len() > MAX_IPC_FRAME_BYTES {
         return Err(io::Error::new(
@@ -103,7 +108,7 @@ pub fn bind_private_socket(path: &Path) -> io::Result<UnixListener> {
     })?;
     let parent_metadata = std::fs::symlink_metadata(parent)?;
     if !parent_metadata.is_dir()
-        || parent_metadata.uid() != libc::geteuid()
+        || parent_metadata.uid() != effective_uid()
         || parent_metadata.mode() & 0o077 != 0
     {
         return Err(io::Error::new(
@@ -277,7 +282,7 @@ mod tests {
     fn reads_kernel_peer_credentials_and_checks_uid() {
         let (stream, _peer) = UnixStream::pair().unwrap();
         let credentials = peer_credentials(&stream).unwrap();
-        assert_eq!(credentials.uid, libc::geteuid());
+        assert_eq!(credentials.uid, effective_uid());
         assert!(credentials.pid > 0);
         assert_eq!(
             verify_peer_uid(&stream, credentials.uid).unwrap(),
