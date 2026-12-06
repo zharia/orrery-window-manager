@@ -1,7 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { createConnection, type Socket } from "node:net";
 import { TextDecoder } from "node:util";
 import {
   isEnvelope,
+  isProtocolWelcome,
+  type ProtocolHandshake,
   type AckEnvelope,
   type CommandEnvelope,
   type ErrorEnvelope,
@@ -61,13 +64,26 @@ export function encodeIpcFrame(envelope: ProtocolEnvelope): Buffer {
   return frame;
 }
 
+
+/** Encode a version-independent connection-bootstrap message. */
+export function encodeIpcHandshakeFrame(message: ProtocolHandshake): Buffer {
+  const payload = Buffer.from(JSON.stringify(message), "utf8");
+  if (payload.length === 0 || payload.length > MAX_IPC_FRAME_BYTES) {
+    throw new IpcProtocolError(`IPC handshake payload must be between 1 and ${MAX_IPC_FRAME_BYTES} bytes`);
+  }
+  const frame = Buffer.allocUnsafe(4 + payload.length);
+  frame.writeUInt32BE(payload.length, 0);
+  payload.copy(frame, 4);
+  return frame;
+}
+
 /** Incremental big-endian length-prefixed decoder with a strict per-frame memory bound. */
 export class IpcFrameDecoder {
   #buffer = Buffer.alloc(0);
   #expectedLength: number | undefined;
 
-  push(chunk: Buffer): ProtocolEnvelope[] {
-    const messages: ProtocolEnvelope[] = [];
+  push(chunk: Buffer): Array<ProtocolEnvelope | ProtocolHandshake> {
+    const messages: Array<ProtocolEnvelope | ProtocolHandshake> = [];
     let offset = 0;
 
     while (offset < chunk.length) {
@@ -97,11 +113,15 @@ export class IpcFrameDecoder {
           this.reset();
           throw new IpcProtocolError("IPC frame does not contain valid JSON");
         }
-        if (!isEnvelope(value)) {
+        if (isProtocolWelcome(value) || (typeof value === "object" && value !== null
+          && "kind" in value && value.kind === "hello")) {
+          messages.push(value as ProtocolHandshake);
+        } else if (isEnvelope(value)) {
+          messages.push(value);
+        } else {
           this.reset();
-          throw new IpcProtocolError("IPC frame contains an invalid or unsupported protocol envelope");
+          throw new IpcProtocolError("IPC frame contains an invalid handshake or unsupported protocol envelope");
         }
-        messages.push(value);
         this.#buffer = Buffer.alloc(0);
         this.#expectedLength = undefined;
       }
@@ -153,6 +173,9 @@ export class UnixIpcClient {
   #closed = false;
   #writing = false;
   #blocked = false;
+  #established = false;
+  #handshakeNonce: string | undefined;
+  #handshakeComplete: (() => void) | undefined;
 
   constructor(options: UnixIpcClientOptions) {
     if (options.socketPath.trim().length === 0) throw new TypeError("socketPath must be non-empty");
@@ -172,7 +195,7 @@ export class UnixIpcClient {
   }
 
   get connected(): boolean {
-    return this.#socket !== undefined && !this.#socket.destroyed;
+    return this.#socket !== undefined && !this.#socket.destroyed && this.#established;
   }
 
   onMessage(listener: (message: ProtocolEnvelope) => void): () => void {
@@ -192,30 +215,45 @@ export class UnixIpcClient {
         if (settled) return;
         settled = true;
         socket.destroy();
-        reject(new Error("IPC connection deadline elapsed"));
+        reject(new Error("IPC connection/handshake deadline elapsed"));
       }, this.#options.connectTimeoutMs);
 
-      socket.once("connect", () => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeout);
-        socket.setNoDelay(true);
-        this.#socket = socket;
-        this.#decoder.reset();
-        socket.on("data", (chunk: Buffer) => this.#receive(chunk));
-        socket.on("error", (error) => this.#failConnection(error));
-        socket.on("close", () => this.#failConnection(new Error("IPC peer disconnected")));
-        resolve();
-        this.#pump();
-      });
-
-      socket.once("error", (error) => {
+      const fail = (error: Error) => {
         if (!settled) {
           settled = true;
           clearTimeout(timeout);
           reject(error);
         }
+        this.#failConnection(error);
+      };
+
+      socket.once("connect", () => {
+        if (settled) return;
+        socket.setNoDelay(true);
+        this.#socket = socket;
+        this.#decoder.reset();
+        this.#established = false;
+        this.#handshakeNonce = randomBytes(24).toString("hex");
+        this.#handshakeComplete = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeout);
+          resolve();
+          this.#pump();
+        };
+        socket.on("data", (chunk: Buffer) => this.#receive(chunk));
+        socket.on("error", fail);
+        socket.on("close", () => fail(new Error("IPC peer disconnected")));
+        const hello = {
+          kind: "hello" as const,
+          minimumVersion: 1,
+          maximumVersion: 1,
+          nonce: this.#handshakeNonce,
+        };
+        socket.write(encodeIpcHandshakeFrame(hello));
       });
+
+      socket.once("error", fail);
     }).finally(() => {
       this.#connectPromise = undefined;
     });
@@ -284,7 +322,7 @@ export class UnixIpcClient {
 
   #pump(): void {
     const socket = this.#socket;
-    if (!socket || socket.destroyed || this.#writing || this.#blocked) return;
+    if (!socket || socket.destroyed || !this.#established || this.#writing || this.#blocked) return;
 
     while (this.#queue.length > 0) {
       const item = this.#queue.shift();
@@ -317,6 +355,26 @@ export class UnixIpcClient {
   #receive(chunk: Buffer): void {
     try {
       for (const message of this.#decoder.push(chunk)) {
+        if ("kind" in message && message.kind === "welcome") {
+          if (!isProtocolWelcome(message)
+            || message.nonce !== this.#handshakeNonce
+            || message.selectedVersion !== 1
+            || this.#established) {
+            throw new IpcProtocolError("IPC peer supplied an invalid or unexpected handshake welcome");
+          }
+          this.#established = true;
+          this.#handshakeNonce = undefined;
+          const complete = this.#handshakeComplete;
+          this.#handshakeComplete = undefined;
+          complete?.();
+          continue;
+        }
+        if ("kind" in message && message.kind === "hello") {
+          throw new IpcProtocolError("IPC server sent a client-only hello message");
+        }
+        if (!this.#established || !isEnvelope(message)) {
+          throw new IpcProtocolError("IPC application traffic arrived before handshake completion");
+        }
         if (message.kind === "ack") {
           const pending = this.#pending.get(message.correlationId);
           if (pending) {
@@ -365,6 +423,9 @@ export class UnixIpcClient {
     if (!socket) return;
     this.#socket = undefined;
     this.#decoder.reset();
+    this.#established = false;
+    this.#handshakeNonce = undefined;
+    this.#handshakeComplete = undefined;
     this.#failPending(error);
   }
 }
