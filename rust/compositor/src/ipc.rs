@@ -397,7 +397,7 @@ impl JsonObjectParser<'_> {
             Some(b'n') => { self.expect_literal(b"null")?; Ok(JsonFieldValue::Other) }
             Some(b'-' | b'0'..=b'9') => {
                 let token = self.parse_number()?;
-                if !token.starts_with('-') && !token.contains(['.', 'e', 'E']) {
+                if !token.starts_with('-') && !token.contains('.') && !token.contains('e') && !token.contains('E') {
                     if let Ok(value) = token.parse::<u32>() { return Ok(JsonFieldValue::Number(value)); }
                 }
                 Ok(JsonFieldValue::Other)
