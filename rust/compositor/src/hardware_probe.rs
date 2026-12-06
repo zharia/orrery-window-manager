@@ -9,10 +9,10 @@ use std::{error::Error, path::PathBuf, time::Duration};
 
 use smithay::{
     backend::{
+        allocator::gbm::GbmDevice,
         drm::{DrmDevice, DrmDeviceFd, DrmEvent, DrmNode},
         session::{libseat::LibSeatSession, Event as SessionEvent, Session},
         udev::{UdevBackend, UdevEvent},
-        allocator::gbm::GbmDevice,
     },
     reexports::{calloop::EventLoop, rustix::fs::OFlags},
     utils::DeviceFd,
@@ -28,7 +28,10 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     let (mut session, session_notifier) = LibSeatSession::new()?;
     let seat = session.seat();
-    println!("libseat session acquired: {seat}; active={}", session.is_active());
+    println!(
+        "libseat session acquired: {seat}; active={}",
+        session.is_active()
+    );
 
     // UdevBackend supplies only subsequent changes after registration. Its initial
     // device snapshot must be inspected before insertion into calloop.
@@ -72,51 +75,57 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let mut selected_device_removed = false;
     let mut session_callback_error: Option<String> = None;
 
-    event_loop.handle().insert_source(session_notifier, move |event, _, _| {
-        session_events += 1;
-        match event {
-            SessionEvent::PauseSession => {
-                println!("libseat event: session paused; suspending DRM device access");
-                drm.pause();
-            }
-            SessionEvent::ActivateSession => {
-                println!("libseat event: session activated; attempting DRM reactivation");
-                if let Err(error) = drm.activate(false) {
-                    session_callback_error = Some(error.to_string());
+    event_loop
+        .handle()
+        .insert_source(session_notifier, move |event, _, _| {
+            session_events += 1;
+            match event {
+                SessionEvent::PauseSession => {
+                    println!("libseat event: session paused; suspending DRM device access");
+                    drm.pause();
+                }
+                SessionEvent::ActivateSession => {
+                    println!("libseat event: session activated; attempting DRM reactivation");
+                    if let Err(error) = drm.activate(false) {
+                        session_callback_error = Some(error.to_string());
+                    }
                 }
             }
-        }
-    })?;
+        })?;
 
-    event_loop.handle().insert_source(udev, move |event, _, _| {
-        udev_events += 1;
-        match event {
-            UdevEvent::Added { device_id, path } => {
-                println!("udev: DRM device added: {device_id} at {}", path.display());
-            }
-            UdevEvent::Changed { device_id } => {
-                println!("udev: DRM device changed: {device_id}");
-            }
-            UdevEvent::Removed { device_id } => {
-                println!("udev: DRM device removed: {device_id}");
-                if device_id == selected_device {
-                    selected_device_removed = true;
+    event_loop
+        .handle()
+        .insert_source(udev, move |event, _, _| {
+            udev_events += 1;
+            match event {
+                UdevEvent::Added { device_id, path } => {
+                    println!("udev: DRM device added: {device_id} at {}", path.display());
+                }
+                UdevEvent::Changed { device_id } => {
+                    println!("udev: DRM device changed: {device_id}");
+                }
+                UdevEvent::Removed { device_id } => {
+                    println!("udev: DRM device removed: {device_id}");
+                    if device_id == selected_device {
+                        selected_device_removed = true;
+                    }
                 }
             }
-        }
-    })?;
+        })?;
 
-    event_loop.handle().insert_source(drm_notifier, move |event, _, _| {
-        drm_events += 1;
-        match event {
-            DrmEvent::VBlank(crtc) => {
-                println!("DRM: vblank observed for CRTC {crtc:?}");
+    event_loop
+        .handle()
+        .insert_source(drm_notifier, move |event, _, _| {
+            drm_events += 1;
+            match event {
+                DrmEvent::VBlank(crtc) => {
+                    println!("DRM: vblank observed for CRTC {crtc:?}");
+                }
+                DrmEvent::Error(error) => {
+                    eprintln!("DRM notifier reported an error: {error}");
+                }
             }
-            DrmEvent::Error(error) => {
-                eprintln!("DRM notifier reported an error: {error}");
-            }
-        }
-    })?;
+        })?;
 
     // This is deliberately bounded: it verifies that the registered sources can
     // dispatch and that pause/resume events have explicit handling. It does not
