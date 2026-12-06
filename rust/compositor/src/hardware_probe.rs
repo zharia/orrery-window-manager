@@ -4,7 +4,7 @@
 //! that libseat grants access to the selected DRM node and that Smithay can initialise
 //! its DRM and GBM device abstractions.
 
-use std::{error::Error, path::PathBuf};
+use std::{error::Error, path::PathBuf, time::Duration};
 
 use smithay::{
     backend::{
@@ -13,11 +13,13 @@ use smithay::{
         session::{libseat::LibSeatSession, Session},
         udev::UdevBackend,
     },
-    reexports::rustix::fs::OFlags,
+    reexports::{calloop::EventLoop, rustix::fs::OFlags},
     utils::DeviceFd,
 };
 
 pub fn run() -> Result<(), Box<dyn Error>> {
+    let mut event_loop = EventLoop::<()>::try_new()?;
+
     let configured_path = std::env::var_os("ORRERY_DRM_DEVICE")
         .map(PathBuf::from)
         .ok_or("ORRERY_DRM_DEVICE must name the DRM primary node (for example /dev/dri/by-path/pci-0000:26:00.0-card)")?;
@@ -26,6 +28,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let (mut session, _session_notifier) = LibSeatSession::new()?;
     let seat = session.seat();
     println!("libseat session acquired: {seat}");
+    event_loop
+        .handle()
+        .insert_source(_session_notifier, |_event, _, _| {})?;
 
     // Keep the udev monitor alive for the duration of this preflight. Its initial
     // snapshot confirms that the selected node belongs to the active seat.
@@ -40,6 +45,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         )
         .into());
     }
+    event_loop
+        .handle()
+        .insert_source(udev, |_event, _, _| {})?;
 
     let node = DrmNode::from_path(&device_path)?;
     println!("selected DRM node: {node} ({})", device_path.display());
@@ -52,7 +60,10 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     // Do not disable connectors in this diagnostic path. The probe must not
     // deliberately blank or modeset a display merely to report device access.
-    let (drm, _drm_notifier) = DrmDevice::new(drm_fd.clone(), false)?;
+    let (drm, drm_notifier) = DrmDevice::new(drm_fd.clone(), false)?;
+    event_loop
+        .handle()
+        .insert_source(drm_notifier, |_event, _, _| {})?;
     println!(
         "Smithay DRM device initialised: atomic_modesetting={}, crtcs={}",
         drm.is_atomic(),
@@ -61,15 +72,17 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     let gbm = GbmDevice::new(drm_fd)?;
     println!("Smithay GBM device initialised successfully");
+    // Exercise the registered libseat, udev and DRM event sources without
+    // attempting a modeset or entering the long-running compositor loop.
+    event_loop.dispatch(Some(Duration::from_millis(100)), &mut ())?;
     println!(
-        "DRM/GBM preflight passed for {}. No connector modeset or page flip was attempted.",
+        "DRM/GBM preflight passed for {}. Event sources dispatched; no connector modeset or page flip was attempted.",
         device_path.display()
     );
 
     // Explicitly drop resources in reverse dependency order before the session.
     drop(gbm);
     drop(drm);
-    drop(udev);
     drop(session);
 
     Ok(())
