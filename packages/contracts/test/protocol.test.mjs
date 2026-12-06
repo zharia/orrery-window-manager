@@ -14,6 +14,7 @@ test("accepts command, query, event, error and snapshot envelopes", () => {
     { ...base, kind: "command", command: "context.create", payload: {} },
     { ...base, kind: "query", query: "context.get", payload: { contextId: "ctx-1" } },
     { ...base, kind: "event", event: "context.created", payload: { contextId: "ctx-1" } },
+    { ...base, kind: "ack", accepted: true, duplicate: false },
     { ...base, kind: "error", error: { code: "INVALID_ARGUMENT", message: "Invalid input", retryable: false } },
     { ...base, kind: "snapshot", snapshotVersion: 1, payload: { revision: 3 } },
   ];
@@ -33,6 +34,7 @@ test("rejects missing or malformed discriminant-specific fields", () => {
   assert.equal(isEnvelope({ ...base, kind: "command", command: "", payload: {} }), false);
   assert.equal(isEnvelope({ ...base, kind: "query", query: " ", payload: {} }), false);
   assert.equal(isEnvelope({ ...base, kind: "event", event: "context.created" }), false);
+  assert.equal(isEnvelope({ ...base, kind: "ack", accepted: true, duplicate: "no" }), false);
   assert.equal(isEnvelope({ ...base, kind: "error", error: { code: "E", message: "x", retryable: "no" } }), false);
   assert.equal(isEnvelope({ ...base, kind: "snapshot", snapshotVersion: 0, payload: {} }), false);
   assert.equal(isEnvelope({ ...base, kind: "unknown" }), false);
