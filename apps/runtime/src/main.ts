@@ -21,7 +21,7 @@ const shutdown = (signal: NodeJS.Signals): Promise<void> => {
   logger.log("info", "Shutdown signal received", { signal });
   shutdownPromise = runtime.stop().catch((error: unknown) => {
     logger.log("error", "Runtime shutdown failed", {
-      error: error instanceof Error ? error.message : String(error),
+      errorType: error instanceof Error ? error.name : typeof error,
     });
     process.exitCode = 1;
   });
