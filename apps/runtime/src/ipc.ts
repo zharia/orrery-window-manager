@@ -3,6 +3,7 @@ import { createConnection, type Socket } from "node:net";
 import { TextDecoder } from "node:util";
 import {
   isEnvelope,
+  isProtocolHello,
   isProtocolWelcome,
   type ProtocolHandshake,
   type AckEnvelope,
@@ -113,9 +114,8 @@ export class IpcFrameDecoder {
           this.reset();
           throw new IpcProtocolError("IPC frame does not contain valid JSON");
         }
-        if (isProtocolWelcome(value) || (typeof value === "object" && value !== null
-          && "kind" in value && value.kind === "hello")) {
-          messages.push(value as ProtocolHandshake);
+        if (isProtocolWelcome(value) || isProtocolHello(value)) {
+          messages.push(value);
         } else if (isEnvelope(value)) {
           messages.push(value);
         } else {
