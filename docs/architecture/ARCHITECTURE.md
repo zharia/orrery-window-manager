@@ -102,6 +102,10 @@ Only Node opens the database. Domain packages use repository ports rather than v
 - UI exits: compositor/runtime continue.
 - Renderer unavailable: fallback renderer or reduced mode.
 
+## Ontology
+
+Canonical domain and architectural terms, relationship cardinalities and authority boundaries are defined in the [ORRERY Ontology](../ontology/ORRERY_ONTOLOGY.md), with the machine-readable registry at [packages/ontology/ontology.json](../../packages/ontology/ontology.json). The ontology distinguishes domain entities from protocol objects, presentation roles and infrastructure.
+
 ## Related documents
 
 [Wayland Protocol Reference](WAYLAND_PROTOCOL_REFERENCE.md), [Smithay API and Feature Audit](SMITHAY_0_4_API_FEATURE_AUDIT.md), [ADR-0013: Native DRM/KMS Backend](../decisions/ADR-0013-native-drm-kms-compositor-backend.md), [Context Execution Model](CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [System Specification](SYSTEM_SPECIFICATION.md), [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md), [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [Messaging Architecture](MESSAGING_ARCHITECTURE.md), [ADR-0014: Hyrx Standard Application Messaging](../decisions/ADR-0014-hyrx-standard-application-messaging.md), [ADR-0015: Hierarchical Context Messaging](../decisions/ADR-0015-hierarchical-context-messaging.md).
