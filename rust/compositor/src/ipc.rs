@@ -1,0 +1,266 @@
+//! Bounded Unix-domain-socket framing and Linux peer-credential primitives.
+//!
+//! This module deliberately contains no compositor event-loop integration. Callers must
+//! drive non-blocking accepts/reads/writes from the compositor's asynchronous event loop.
+
+use std::{
+    io,
+    os::unix::net::{UnixListener, UnixStream},
+    path::Path,
+};
+
+pub const MAX_IPC_FRAME_BYTES: usize = 1_048_576;
+pub const IPC_HEADER_BYTES: usize = 4;
+
+pub fn encode_frame(payload: &[u8]) -> io::Result<Vec<u8>> {
+    if payload.is_empty() || payload.len() > MAX_IPC_FRAME_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "IPC payload length is outside the supported bound",
+        ));
+    }
+
+    let length = u32::try_from(payload.len())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "IPC payload is too large"))?;
+    let mut frame = Vec::with_capacity(IPC_HEADER_BYTES + payload.len());
+    frame.extend_from_slice(&length.to_be_bytes());
+    frame.extend_from_slice(payload);
+    Ok(frame)
+}
+
+/// Incremental decoder. Retained memory is bounded to one maximum-sized frame.
+#[derive(Debug, Default)]
+pub struct FrameDecoder {
+    buffer: Vec<u8>,
+    expected_length: Option<usize>,
+}
+
+impl FrameDecoder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn push(&mut self, bytes: &[u8]) -> io::Result<Vec<Vec<u8>>> {
+        let mut frames = Vec::new();
+        let mut offset = 0;
+
+        while offset < bytes.len() {
+            let target_length = match self.expected_length {
+                Some(length) => IPC_HEADER_BYTES + length,
+                None => IPC_HEADER_BYTES,
+            };
+            let remaining = target_length.saturating_sub(self.buffer.len());
+            let take = remaining.min(bytes.len() - offset);
+            self.buffer.extend_from_slice(&bytes[offset..offset + take]);
+            offset += take;
+
+            if self.expected_length.is_none() && self.buffer.len() == IPC_HEADER_BYTES {
+                let length = u32::from_be_bytes([
+                    self.buffer[0],
+                    self.buffer[1],
+                    self.buffer[2],
+                    self.buffer[3],
+                ]) as usize;
+                if length == 0 || length > MAX_IPC_FRAME_BYTES {
+                    self.reset();
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!("invalid IPC frame length: {length}"),
+                    ));
+                }
+                self.expected_length = Some(length);
+            }
+
+            if let Some(length) = self.expected_length {
+                if self.buffer.len() == IPC_HEADER_BYTES + length {
+                    frames.push(self.buffer[IPC_HEADER_BYTES..].to_vec());
+                    self.reset();
+                }
+            }
+        }
+
+        Ok(frames)
+    }
+
+    pub fn reset(&mut self) {
+        self.buffer.clear();
+        self.expected_length = None;
+    }
+
+    pub fn buffered_bytes(&self) -> usize {
+        self.buffer.len()
+    }
+}
+
+/// Bind a private socket without deleting or replacing an existing filesystem entry.
+pub fn bind_private_socket(path: &Path) -> io::Result<UnixListener> {
+    if path.exists() {
+        return Err(io::Error::new(
+            io::ErrorKind::AddrInUse,
+            "refusing to replace an existing IPC socket path",
+        ));
+    }
+
+    let listener = UnixListener::bind(path)?;
+    use std::os::unix::fs::PermissionsExt;
+    if let Err(error) = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)) {
+        drop(listener);
+        let _ = std::fs::remove_file(path);
+        return Err(error);
+    }
+    listener.set_nonblocking(true)?;
+    Ok(listener)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PeerCredentials {
+    pub pid: u32,
+    pub uid: u32,
+    pub gid: u32,
+}
+
+/// Read credentials supplied by the kernel for the connected Unix-domain peer.
+#[cfg(target_os = "linux")]
+pub fn peer_credentials(stream: &UnixStream) -> io::Result<PeerCredentials> {
+    use std::mem::{size_of, zeroed};
+    use std::os::fd::AsRawFd;
+
+    let mut credentials: libc::ucred = unsafe { zeroed() };
+    let mut length = size_of::<libc::ucred>() as libc::socklen_t;
+    // SAFETY: credentials points to writable storage of the exact ucred size, length is
+    // initialised to that size, and the descriptor is borrowed from a live UnixStream.
+    let result = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            (&mut credentials as *mut libc::ucred).cast(),
+            &mut length,
+        )
+    };
+    if result != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if length as usize != size_of::<libc::ucred>() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "kernel returned an unexpected peer-credential size",
+        ));
+    }
+
+    Ok(PeerCredentials {
+        pid: u32::try_from(credentials.pid)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "invalid peer pid"))?,
+        uid: credentials.uid,
+        gid: credentials.gid,
+    })
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn peer_credentials(_stream: &UnixStream) -> io::Result<PeerCredentials> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "SO_PEERCRED is currently implemented only on Linux",
+    ))
+}
+
+pub fn verify_peer_uid(stream: &UnixStream, expected_uid: u32) -> io::Result<PeerCredentials> {
+    let credentials = peer_credentials(stream)?;
+    if credentials.uid != expected_uid {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "IPC peer uid is not authorised",
+        ));
+    }
+    Ok(credentials)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        os::unix::fs::PermissionsExt,
+        os::unix::net::UnixStream,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    #[test]
+    fn decodes_partial_and_coalesced_frames() {
+        let first = encode_frame(b"first").unwrap();
+        let second = encode_frame(b"second").unwrap();
+        let mut decoder = FrameDecoder::new();
+
+        assert!(decoder.push(&first[..2]).unwrap().is_empty());
+        assert!(decoder.push(&first[2..5]).unwrap().is_empty());
+        let mut remainder = first[5..].to_vec();
+        remainder.extend_from_slice(&second);
+        assert_eq!(
+            decoder.push(&remainder).unwrap(),
+            vec![b"first".to_vec(), b"second".to_vec()]
+        );
+        assert_eq!(decoder.buffered_bytes(), 0);
+    }
+
+    #[test]
+    fn rejects_zero_and_oversized_frames() {
+        let mut decoder = FrameDecoder::new();
+        assert_eq!(
+            decoder.push(&[0, 0, 0, 0]).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+
+        let oversized = (MAX_IPC_FRAME_BYTES as u32 + 1).to_be_bytes();
+        assert_eq!(
+            decoder.push(&oversized).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert_eq!(decoder.buffered_bytes(), 0);
+    }
+
+    #[test]
+    fn rejects_empty_and_oversized_payloads_on_encode() {
+        assert_eq!(encode_frame(&[]).unwrap_err().kind(), io::ErrorKind::InvalidInput);
+        let oversized = vec![0; MAX_IPC_FRAME_BYTES + 1];
+        assert_eq!(
+            encode_frame(&oversized).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reads_kernel_peer_credentials_and_checks_uid() {
+        let (stream, _peer) = UnixStream::pair().unwrap();
+        let credentials = peer_credentials(&stream).unwrap();
+        assert_eq!(credentials.uid, unsafe { libc::geteuid() });
+        assert!(credentials.pid > 0);
+        assert_eq!(verify_peer_uid(&stream, credentials.uid).unwrap(), credentials);
+        assert_eq!(
+            verify_peer_uid(&stream, u32::MAX).unwrap_err().kind(),
+            io::ErrorKind::PermissionDenied
+        );
+    }
+
+    #[test]
+    fn binds_private_socket_and_refuses_existing_paths() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory = std::env::temp_dir().join(format!("orrery-ipc-{}-{unique}", std::process::id()));
+        std::fs::create_dir(&directory).unwrap();
+        let path = directory.join("compositor.sock");
+
+        let listener = bind_private_socket(&path).unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        assert_eq!(
+            bind_private_socket(&path).unwrap_err().kind(),
+            io::ErrorKind::AddrInUse
+        );
+
+        drop(listener);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_dir(&directory).unwrap();
+    }
+}
