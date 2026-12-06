@@ -6,12 +6,17 @@
   "description": "Canonical ORRERY ontology registry and validation tooling",
   "exports": {
     ".": "./src/index.mjs",
-    "./ontology.json": "./ontology.json"
+    "./ontology.json": "./ontology.json",
+    "./generated": {
+      "types": "./src/generated.d.ts"
+    }
   },
   "scripts": {
     "validate": "node src/index.mjs",
-    "build": "pnpm validate",
-    "typecheck": "node --check src/index.mjs",
+    "generate": "node scripts/generate-types.mjs",
+    "check-generated": "node scripts/generate-types.mjs --check",
+    "build": "pnpm validate && pnpm check-generated",
+    "typecheck": "node --check src/index.mjs && node --check scripts/generate-types.mjs",
     "test": "node --test"
   }
 }
