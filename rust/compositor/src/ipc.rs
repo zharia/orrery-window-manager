@@ -19,24 +19,30 @@ pub const MAX_IPC_DISPATCH_BYTES: usize = 256 * 1024;
 /// Non-blocking per-peer transport state. Protocol decoding/dispatch remains above this layer.
 pub struct IpcConnection {
     stream: UnixStream,
+    peer: PeerCredentials,
     decoder: FrameDecoder,
     outgoing: VecDeque<(Vec<u8>, usize)>,
     queued_bytes: usize,
 }
 
 impl IpcConnection {
-    pub fn new(stream: UnixStream) -> io::Result<Self> {
+    pub fn new_authorized(
+        stream: UnixStream,
+        expected_peer: PeerCredentials,
+    ) -> io::Result<Self> {
+        let peer = verify_peer_identity(&stream, expected_peer)?;
         stream.set_nonblocking(true)?;
         Ok(Self {
             stream,
+            peer,
             decoder: FrameDecoder::new(),
             outgoing: VecDeque::new(),
             queued_bytes: 0,
         })
     }
 
-    pub fn peer_credentials(&self) -> io::Result<PeerCredentials> {
-        peer_credentials(&self.stream)
+    pub fn peer_credentials(&self) -> PeerCredentials {
+        self.peer
     }
 
     pub fn queued_bytes(&self) -> usize {
@@ -419,7 +425,8 @@ mod tests {
     #[test]
     fn nonblocking_connection_reads_and_flushes_framed_payloads() {
         let (server, mut client) = UnixStream::pair().unwrap();
-        let mut connection = IpcConnection::new(server).unwrap();
+        let expected_peer = peer_credentials(&server).unwrap();
+        let mut connection = IpcConnection::new_authorized(server, expected_peer).unwrap();
 
         client
             .write_all(&encode_frame(b"from-client").unwrap())
@@ -445,7 +452,8 @@ mod tests {
     #[test]
     fn nonblocking_connection_enforces_output_queue_bound() {
         let (server, _client) = UnixStream::pair().unwrap();
-        let mut connection = IpcConnection::new(server).unwrap();
+        let expected_peer = peer_credentials(&server).unwrap();
+        let mut connection = IpcConnection::new_authorized(server, expected_peer).unwrap();
         let payload = vec![0u8; MAX_IPC_FRAME_BYTES];
         connection.queue_payload(&payload).unwrap();
         connection.queue_payload(&payload).unwrap();
