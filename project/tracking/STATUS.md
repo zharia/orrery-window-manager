@@ -37,7 +37,7 @@
 - CI now runs the corresponding Node/pnpm and Rust toolchain checks before package and compositor validation.
 - The pnpm lockfile already contains SHA-512 integrity hashes; the previous bootstrap note claiming otherwise was incorrect and has been corrected.
 - **Open blocker:** `flake.lock` is absent. The Nixpkgs input currently follows the `nixos-25.11` branch, so the Nix development shell is not yet revision-pinned or fully reproducible.
-- S001-01 remains in progress pending a committed Nix flake lock, Nix evaluation, and successful CI evidence for the new checks.
+- S001-01 remains in progress pending a committed Nix flake lock and Nix evaluation. CI run 64 passed the new Node/pnpm and Rust toolchain checks plus all existing build/test gates.
 
 Update active sprint changes with date, commit, evidence, blockers and review notes. Never mark work complete without reproducible evidence.
 
@@ -48,4 +48,4 @@ Update active sprint changes with date, commit, evidence, blockers and review no
 - Expanded the protocol envelope union to command, query, event, error and snapshot variants, with a discriminant-aware structural guard.
 - Added Node test coverage for lifecycle ordering, concurrent requests, startup rollback, cleanup retry, shutdown aggregation, service-name validation, log-level parsing and envelope validation.
 - The composition root currently registers no domain services. Runtime IPC, health endpoints, persistence and domain service implementations remain future work in their scheduled sprints.
-- The current code changes await the latest CI run before being treated as verified.
+- CI run 81 passed on code commit `3d8f475dd8a9fcb4d157d4943c1722006748b4f6`: TypeScript build/typecheck/tests and Rust toolchain/format/Clippy/tests all succeeded.
