@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Runtime } from "../dist/runtime.js";
+import { parseLogLevel } from "../dist/logger.js";
 
 const silentLogger = { log() {} };
 
@@ -121,4 +122,12 @@ test("rejects duplicate and empty service names", () => {
     () => new Runtime({ logger: silentLogger, services: [service(" ", [])] }),
     /must be non-empty/,
   );
+});
+
+test("accepts only the supported runtime log levels", () => {
+  assert.equal(parseLogLevel(undefined), "info");
+  for (const level of ["debug", "info", "warn", "error"]) {
+    assert.equal(parseLogLevel(level), level);
+  }
+  assert.throws(() => parseLogLevel("trace"), /Invalid ORRERY_LOG_LEVEL/);
 });
