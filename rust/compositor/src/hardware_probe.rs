@@ -45,9 +45,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         )
         .into());
     }
-    event_loop
-        .handle()
-        .insert_source(udev, |_event, _, _| {})?;
+    event_loop.handle().insert_source(udev, |_event, _, _| {})?;
 
     let node = DrmNode::from_path(&device_path)?;
     println!("selected DRM node: {node} ({})", device_path.display());
