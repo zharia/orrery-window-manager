@@ -5,7 +5,7 @@
 | Milestone | Sprint count | Status |
 |---|---:|---|
 | M001 | 5 | S001-01 In progress; S001-02–05 Planned |
-| M002 | 4 | S002-01 In progress; S002-02–04 Planned |
+| M002 | 4 | S002-01 In progress; S002-02 In progress; S002-03/04 Planned |
 | M003 | 3 | S003-01 Complete; S003-02 Complete; S003-03 Planned |
 | M004 | 3 | Planned |
 | M005 | 3 | Planned |
@@ -35,6 +35,15 @@
 - Still outstanding: register real services; add health reporting and startup configuration boundaries; define stable command-specific payload schemas and Rust/TypeScript compatibility fixtures; verify no undocumented public `any` across the public contract surface.
 - Verification: CI run 81 passed on code commit `3d8f475d`: TypeScript build/typecheck/tests and Rust toolchain/format/Clippy/tests. The runtime tests cover eight lifecycle/configuration cases; contract tests cover the five envelope variants and malformed inputs. This verifies the current scaffold, not a live compositor/runtime integration.
 - Exit evidence: deterministic lifecycle tests and package build/typecheck/test; no undocumented public `any`.
+
+### S002-02 — Compositor/Runtime IPC and Peer Identity
+- Status: In progress — transport primitives implemented; end-to-end endpoint not yet wired.
+- TypeScript: bounded 4-byte big-endian frame codec, strict UTF-8/JSON/envelope validation, persistent Unix-socket client, correlated acknowledgements/errors, deadlines, bounded outstanding requests/bytes, stream backpressure and no automatic command replay.
+- Rust: matching incremental frame codec, 1 MiB frame bound, private socket binder (0700 parent/0600 socket), Linux SO_PEERCRED extraction and exact PID/UID/GID verification against trusted supervisor identity.
+- Tests added: partial/coalesced frames, invalid/oversized frames, acknowledgement and remote error correlation, timeout execution ambiguity, bounded request queue and disconnect/no-replay behaviour; Rust codec/socket/credential tests.
+- Architecture: [Compositor/Runtime IPC](../../docs/architecture/COMPOSITOR_RUNTIME_IPC.md).
+- Outstanding: version handshake; non-blocking Rust listener/read/write integration with Smithay calloop; runtime process supervision; snapshot reconciliation and sequence-gap handling; shared cross-language golden fixtures; command idempotency/deduplication.
+- Verification: pending CI for the current IPC implementation. Do not treat S002-02 as complete until real Rust/Node endpoint integration and all exit evidence pass.
 
 ### S003-01 — Canonical Ontology Registry
 - Status: Complete.
