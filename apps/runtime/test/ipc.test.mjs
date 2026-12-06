@@ -178,13 +178,16 @@ test("bounds outstanding requests instead of allowing an unbounded queue", async
 test("does not replay in-flight commands after a peer disconnect", async () => {
   await withSocketPath(async (socketPath) => {
     let received = 0;
+    let serverSocket;
     let server = await listen(socketPath, () => { received += 1; });
+    server.on("connection", (socket) => { serverSocket = socket; });
     const client = new UnixIpcClient({ socketPath });
     try {
       const pending = client.request(command("corr-before-disconnect"), 2_000);
       await new Promise((resolve) => setTimeout(resolve, 20));
-      await new Promise((resolve) => server.close(resolve));
+      serverSocket?.destroy();
       await assert.rejects(pending, /disconnected/);
+      await new Promise((resolve) => server.close(resolve));
       assert.equal(received, 1);
 
       server = await listen(socketPath, (message, socket) => {
