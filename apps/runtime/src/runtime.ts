@@ -16,6 +16,7 @@ export interface RuntimeOptions {
 export class Runtime {
   readonly #services: readonly RuntimeService[];
   readonly #logger: Logger;
+  #activeServices: RuntimeService[] = [];
   #state: RuntimeState = "stopped";
   #operation: Promise<void> = Promise.resolve();
 
@@ -58,37 +59,39 @@ export class Runtime {
 
     this.#state = "starting";
     this.#logger.log("info", "Runtime startup initiated", { serviceCount: this.#services.length });
-    const started: RuntimeService[] = [];
+    const attempted: RuntimeService[] = [];
 
     try {
       for (const service of this.#services) {
+        attempted.push(service);
         this.#logger.log("debug", "Starting runtime service", { service: service.name });
         await service.start();
-        started.push(service);
         this.#logger.log("info", "Runtime service started", { service: service.name });
       }
+      this.#activeServices = [...attempted];
       this.#state = "running";
       this.#logger.log("info", "Runtime startup completed");
     } catch (startupError) {
       this.#logger.log("error", "Runtime startup failed", {
         error: startupError instanceof Error ? startupError.message : String(startupError),
       });
-      const rollbackErrors: unknown[] = [];
-      for (const service of started.reverse()) {
+      const remaining: RuntimeService[] = [];
+      for (const service of attempted.reverse()) {
         try {
           await service.stop();
           this.#logger.log("warn", "Runtime startup rollback stopped service", { service: service.name });
         } catch (error) {
-          rollbackErrors.push(error);
+          remaining.push(service);
           this.#logger.log("error", "Runtime startup rollback failed", {
             service: service.name,
             error: error instanceof Error ? error.message : String(error),
           });
         }
       }
-      this.#state = rollbackErrors.length === 0 ? "stopped" : "failed";
-      if (rollbackErrors.length > 0) {
-        throw new AggregateError([startupError, ...rollbackErrors], "Runtime startup failed and rollback was incomplete");
+      this.#activeServices = remaining.reverse();
+      this.#state = remaining.length === 0 ? "stopped" : "failed";
+      if (remaining.length > 0) {
+        throw new AggregateError([startupError], "Runtime startup failed and rollback was incomplete");
       }
       throw startupError;
     }
@@ -102,14 +105,14 @@ export class Runtime {
 
     this.#state = "stopping";
     this.#logger.log("info", "Runtime shutdown initiated");
-    const errors: unknown[] = [];
+    const remaining: RuntimeService[] = [];
 
-    for (const service of [...this.#services].reverse()) {
+    for (const service of [...this.#activeServices].reverse()) {
       try {
         await service.stop();
         this.#logger.log("info", "Runtime service stopped", { service: service.name });
       } catch (error) {
-        errors.push(error);
+        remaining.push(service);
         this.#logger.log("error", "Runtime service shutdown failed", {
           service: service.name,
           error: error instanceof Error ? error.message : String(error),
@@ -117,9 +120,13 @@ export class Runtime {
       }
     }
 
-    this.#state = errors.length === 0 ? "stopped" : "failed";
-    if (errors.length > 0) {
-      throw new AggregateError(errors, "One or more runtime services failed to stop");
+    this.#activeServices = remaining.reverse();
+    this.#state = remaining.length === 0 ? "stopped" : "failed";
+    if (remaining.length > 0) {
+      throw new AggregateError(
+        remaining.map((service) => new Error(`Service did not stop: ${service.name}`)),
+        "One or more runtime services failed to stop",
+      );
     }
     this.#logger.log("info", "Runtime shutdown completed");
   }
