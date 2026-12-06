@@ -68,7 +68,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     // Do not disable connectors in this diagnostic path. The probe must not
     // deliberately blank or modeset a display merely to report device access.
-    let (mut drm, drm_notifier) = DrmDevice::new(drm_fd.clone(), false)?;
+    let (drm, drm_notifier) = DrmDevice::new(drm_fd.clone(), false)?;
     println!(
         "Smithay DRM device initialised: atomic_modesetting={}, crtcs={}",
         drm.is_atomic(),
