@@ -8,7 +8,7 @@ try {
   await runtime.start();
 } catch (error) {
   logger.log("error", "Runtime failed to start", {
-    error: error instanceof Error ? error.message : String(error),
+    errorType: error instanceof Error ? error.name : typeof error,
   });
   process.exitCode = 1;
 }
