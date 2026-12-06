@@ -65,7 +65,7 @@ Implemented foundations:
 - TypeScript encoder and incremental decoder with strict frame/UTF-8/envelope validation.
 - Persistent Node Unix-socket client with correlated acknowledgements/errors, request deadlines, bounded outstanding requests/bytes, backpressure handling, reconnect support and no automatic command replay.
 - Rust incremental frame codec with the same 4-byte big-endian framing and 1 MiB limit.
-- Linux `SO_PEERCRED` extraction and exact PID/UID/GID comparison against a trusted supervisor identity.
+- Linux `SO_PEERCRED` extraction and exact PID/UID/GID comparison against a trusted supervisor identity; construction of an `IpcConnection` requires the expected supervised identity and fails closed on mismatch.
 - Private socket binder that refuses existing paths, applies mode 0600 and requires a private owner-controlled parent directory.
 - Shared protocol-v1 JSONL golden fixtures exercised by both Rust and TypeScript framing tests, plus tests for partial/coalesced frames, malformed frames, acknowledgements, remote errors, deadline ambiguity, queue bounds and disconnect behaviour.
 - Version-independent TypeScript handshake validators and highest-common-version negotiation, mirrored by a Rust version-range negotiation primitive.
