@@ -249,6 +249,24 @@ mod tests {
     }
 
     #[test]
+    fn matches_shared_protocol_v1_wire_fixtures() {
+        const FIXTURES: &str =
+            include_str!("../../../packages/contracts/test/fixtures/ipc-v1.jsonl");
+        let mut decoder = FrameDecoder::new();
+
+        for payload in FIXTURES.lines().filter(|line| !line.is_empty()) {
+            let frame = encode_frame(payload.as_bytes()).unwrap();
+            let length = u32::from_be_bytes([frame[0], frame[1], frame[2], frame[3]]) as usize;
+            assert_eq!(length, payload.len());
+            assert_eq!(&frame[IPC_HEADER_BYTES..], payload.as_bytes());
+            assert_eq!(
+                decoder.push(&frame).unwrap(),
+                vec![payload.as_bytes().to_vec()]
+            );
+        }
+    }
+
+    #[test]
     fn rejects_zero_and_oversized_frames() {
         let mut decoder = FrameDecoder::new();
         assert_eq!(
