@@ -80,13 +80,13 @@ test("generated TypeScript identifiers are deterministic and kind-aware", async 
   const first = renderOntologyTypes(ontology);
   const second = renderOntologyTypes(ontology);
   assert.equal(first, second);
-  assert.match(first, /"orrery:entity\\/context"/);
-  assert.match(first, /readonly "protocol-object": "orrery:protocol\\/wayland-surface"/);
+  assert.ok(first.includes('"orrery:entity/context"'));
+  assert.ok(first.includes('readonly "protocol-object": "orrery:protocol/wayland-surface"'));
 });
 
 test("generated TypeScript file matches the canonical ontology", async () => {
   const ontology = await loadOntology();
-  const generatedPath = new URL("../../contracts/src/ontology.generated.d.ts", import.meta.url);
+  const generatedPath = new URL("../src/generated.d.ts", import.meta.url);
   const generated = await readFile(fileURLToPath(generatedPath), "utf8");
   assert.equal(generated, renderOntologyTypes(ontology));
 });
