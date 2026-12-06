@@ -12,6 +12,7 @@ import {
   IpcRemoteError,
   UnixIpcClient,
   encodeIpcFrame,
+  encodeIpcHandshakeFrame,
 } from "../dist/ipc.js";
 
 const base = {
@@ -258,6 +259,20 @@ test("does not replay in-flight commands after a peer disconnect", async () => {
       await new Promise((resolve) => server.close(resolve));
     }
   });
+});
+
+test("uses shared version-independent handshake wire fixtures", async () => {
+  const fixtureUrl = new URL("../../../packages/contracts/test/fixtures/ipc-handshake-v1.jsonl", import.meta.url);
+  const lines = (await readFile(fixtureUrl, "utf8")).trim().split(/\r?\n/);
+  const decoder = new IpcFrameDecoder();
+  assert.equal(lines.length, 2);
+  for (const line of lines) {
+    const message = JSON.parse(line);
+    const frame = encodeIpcHandshakeFrame(message);
+    assert.equal(frame.readUInt32BE(0), Buffer.byteLength(line));
+    assert.equal(frame.subarray(4).toString("utf8"), JSON.stringify(message));
+    assert.deepEqual(decoder.push(frame), [message]);
+  }
 });
 
 test("uses the shared protocol-v1 golden fixtures byte-for-byte", async () => {
