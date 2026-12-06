@@ -147,3 +147,31 @@ test("JSON Schema document is valid JSON and accepts semantic versions", async (
   assert.equal(versionPattern.test("1.0.0"), true);
   assert.equal(versionPattern.test("1.x.0"), false);
 });
+
+
+test("namespaced property types must resolve to non-relationship ontology terms", async () => {
+  const ontology = structuredClone(await loadOntology());
+  const context = ontology.terms.find(term => term.id === "orrery:entity/context");
+  context.properties.configurationSource.type = "orrery:entity/missing-type";
+  assert.ok(validateOntology(ontology).some(error => error.message.includes("Unresolved ontology type reference")));
+  context.properties.configurationSource.type = "orrery:relation/uses-environment-profile";
+  assert.ok(validateOntology(ontology).some(error => error.message.includes("relationship term cannot be used")));
+});
+
+test("controlled value set references must resolve and use string values", async () => {
+  const ontology = structuredClone(await loadOntology());
+  const launch = ontology.terms.find(term => term.id === "orrery:entity/launch-attempt");
+  launch.properties.outcome.valueSet = "missing-value-set";
+  assert.ok(validateOntology(ontology).some(error => error.message.includes("Unresolved controlled value set")));
+  launch.properties.outcome.valueSet = "launch-outcome";
+  launch.properties.outcome.type = "number";
+  assert.ok(validateOntology(ontology).some(error => error.message.includes("must use the string data type")));
+});
+
+test("controlled value sets are explicitly referenced by property declarations", async () => {
+  const ontology = await loadOntology();
+  const launch = ontology.terms.find(term => term.id === "orrery:entity/launch-attempt");
+  const desktop = ontology.terms.find(term => term.id === "orrery:role/desktop-component");
+  assert.equal(launch.properties.outcome.valueSet, "launch-outcome");
+  assert.equal(desktop.properties.presentationScope.valueSet, "presentation-scope");
+});

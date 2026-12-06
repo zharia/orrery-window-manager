@@ -120,6 +120,11 @@
               },
               "note": {
                 "type": "string"
+              },
+              "valueSet": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Name of a controlled value set declared in the registry's controlledValues object."
               }
             }
           }

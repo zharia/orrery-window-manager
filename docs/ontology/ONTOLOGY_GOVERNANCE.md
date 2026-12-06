@@ -83,3 +83,8 @@ The validator checks required metadata, stable ID syntax, namespace/kind agreeme
 The generated declarations expose term IDs as TypeScript unions for use by `@orrery/contracts`. They are not generated domain models, runtime validation, persistence schemas or live enforcement. The ontology JSON remains canonical; generated files are derivative and CI-checked.
 
 Relationship cardinality is represented as two directional multiplicities: `domainToRange` (range instances per domain instance) and `rangeToDomain` (domain instances per range instance). Each multiplicity has a non-negative integer `min` and an integer `max`, or `null` for unbounded. Symmetric relationships must declare identical multiplicities in both directions. Property cardinality remains a compact string notation. The validator checks the structure and internal consistency of these declarations; it does not yet prove that runtime components enforce them.
+
+
+## Typed property references
+
+A property `type` beginning with `orrery:` is a reference to a registered ontology term and MUST resolve. A relationship term cannot be used as a property value type. A property constrained by a controlled value set declares that set explicitly through `valueSet`; the referenced key MUST exist in the registry's `controlledValues` object, and its data type MUST be `string`. Primitive or implementation-defined property types remain ordinary strings and are not implicitly treated as ontology terms. This avoids guessing whether an unqualified type token is a primitive, a domain-specific type or a misspelt value-set name.

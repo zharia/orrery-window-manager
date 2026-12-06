@@ -131,8 +131,9 @@
           "cardinality": "1"
         },
         "outcome": {
-          "type": "launch-outcome",
-          "cardinality": "1"
+          "type": "string",
+          "cardinality": "1",
+          "valueSet": "launch-outcome"
         },
         "requestedApplication": {
           "type": "application-reference",
@@ -237,8 +238,9 @@
           "cardinality": "1..n"
         },
         "presentationScope": {
-          "type": "presentation-scope",
-          "cardinality": "1"
+          "type": "string",
+          "cardinality": "1",
+          "valueSet": "presentation-scope"
         }
       },
       "invariants": [

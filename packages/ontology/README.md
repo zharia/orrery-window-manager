@@ -25,10 +25,10 @@ The package build validates the registry and checks generated declarations. The 
 
 ## Validation boundary
 
-The validator checks required term metadata, stable identifier syntax and namespace/kind agreement, uniqueness, recognised term kinds and lifecycle states, relationship endpoint declarations and references, explicit endpoint-kind agreement, property cardinalities, controlled-value uniqueness and global invariants.
+The validator checks required term metadata, stable identifier syntax and namespace/kind agreement, uniqueness, recognised term kinds and lifecycle states, relationship endpoint declarations and references, explicit endpoint-kind agreement, namespaced property type references, controlled value-set references, property cardinalities, controlled-value uniqueness and global invariants.
 
 The JSON Schema defines the structural document contract. Cross-reference integrity and ontology-specific rules are enforced by the package validator.
 
-Generated TypeScript declarations provide closed unions for ontology term IDs and kind-specific IDs. They do not generate domain entities, runtime validators, persistence schemas, database migrations, Rust models or live semantic enforcement. The canonical JSON registry remains the sole source of truth; generated declarations must never be edited by hand.
+Generated TypeScript declarations provide closed unions for ontology term IDs and kind-specific IDs. They do not generate domain entities, runtime validators, persistence schemas, database migrations, Rust models or live semantic enforcement. Property declarations distinguish ordinary data types from ontology term references and explicitly named controlled value sets. The canonical JSON registry remains the sole source of truth; generated declarations must never be edited by hand.
 
 A passing registry test proves the vocabulary file satisfies these checks. It does not prove the compositor, container runtime or services implement every ontology invariant.

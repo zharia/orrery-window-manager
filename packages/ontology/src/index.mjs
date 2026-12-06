@@ -133,7 +133,30 @@ export function validateOntology(ontology) {
   }
 
   for (const [index, term] of ontology.terms.entries()) {
-    if (term?.kind !== "relationship") continue;
+    if (!isRecord(term)) continue;
+    if (isRecord(term.properties)) {
+      for (const [name, property] of Object.entries(term.properties)) {
+        if (!isRecord(property)) continue;
+        if (typeof property.type === "string" && property.type.startsWith("orrery:")) {
+          const target = termsById.get(property.type);
+          if (!target) {
+            issue(errors, "$.terms[" + index + "].properties." + name + ".type", "Unresolved ontology type reference '" + property.type + "'.");
+          } else if (target.kind === "relationship") {
+            issue(errors, "$.terms[" + index + "].properties." + name + ".type", "A relationship term cannot be used as a property value type.");
+          }
+        }
+        if (property.valueSet !== undefined) {
+          if (typeof property.valueSet !== "string" || !property.valueSet.trim()) {
+            issue(errors, "$.terms[" + index + "].properties." + name + ".valueSet", "Controlled value set reference must be a non-empty string.");
+          } else if (!isRecord(ontology.controlledValues) || !Object.prototype.hasOwnProperty.call(ontology.controlledValues, property.valueSet)) {
+            issue(errors, "$.terms[" + index + "].properties." + name + ".valueSet", "Unresolved controlled value set '" + property.valueSet + "'.");
+          } else if (property.type !== "string") {
+            issue(errors, "$.terms[" + index + "].properties." + name + ".type", "Properties backed by controlled value sets must use the string data type.");
+          }
+        }
+      }
+    }
+    if (term.kind !== "relationship") continue;
     for (const [field, expectedKindField] of [["domain", "domainKind"], ["range", "rangeKind"]]) {
       const reference = term[field];
       if (typeof reference !== "string") continue;
