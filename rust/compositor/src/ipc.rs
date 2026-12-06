@@ -705,6 +705,57 @@ mod tests {
     };
 
     #[test]
+    fn rust_handshake_decoder_matches_shared_jsonl_fixtures() {
+        let fixtures = include_str!("../../../packages/contracts/test/fixtures/ipc-handshake-v1.jsonl");
+        let messages = fixtures.lines().map(|line| decode_wire_message(line.as_bytes()).unwrap()).collect::<Vec<_>>();
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[0], IpcWireMessage::Hello {
+            minimum_version: 1,
+            maximum_version: 1,
+            nonce: "00112233445566778899aabbccddeeff".to_owned(),
+        });
+        assert_eq!(messages[1], IpcWireMessage::Welcome {
+            selected_version: 1,
+            nonce: "00112233445566778899aabbccddeeff".to_owned(),
+        });
+    }
+
+    #[test]
+    fn wire_session_gates_application_messages_until_hello() {
+        let mut session = IpcProtocolSession::default();
+        let application = br#"{"kind":"command","protocolVersion":1,"messageId":"m1","correlationId":"c1","sequence":0,"command":"noop","payload":{"nested":[1,true]}}"#;
+        assert_eq!(session.receive(application).unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+
+        let hello = br#"{"kind":"hello","minimumVersion":1,"maximumVersion":1,"nonce":"00112233445566778899aabbccddeeff"}"#;
+        let welcome = session.receive(hello).unwrap();
+        let IpcSessionOutput::Send(welcome) = welcome else { panic!("expected welcome response"); };
+        assert_eq!(
+            String::from_utf8(welcome).unwrap(),
+            r#"{"kind":"welcome","selectedVersion":1,"nonce":"00112233445566778899aabbccddeeff"}"#
+        );
+        assert_eq!(session.selected_version(), Some(IPC_PROTOCOL_VERSION));
+
+        let dispatched = session.receive(application).unwrap();
+        let IpcSessionOutput::Dispatch(payload) = dispatched else { panic!("expected application dispatch"); };
+        assert_eq!(payload, application);
+    }
+
+    #[test]
+    fn wire_session_rejects_duplicate_hello_and_malformed_control_messages() {
+        let hello = br#"{"kind":"hello","minimumVersion":1,"maximumVersion":1,"nonce":"00112233445566778899aabbccddeeff"}"#;
+        let mut session = IpcProtocolSession::default();
+        assert!(matches!(session.receive(hello).unwrap(), IpcSessionOutput::Send(_)));
+        assert_eq!(session.receive(hello).unwrap_err().kind(), io::ErrorKind::InvalidData);
+
+        let duplicate_key = br#"{"kind":"hello","kind":"hello","minimumVersion":1,"maximumVersion":1,"nonce":"00112233445566778899aabbccddeeff"}"#;
+        assert_eq!(decode_wire_message(duplicate_key).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        let extra_key = br#"{"kind":"hello","minimumVersion":1,"maximumVersion":1,"nonce":"00112233445566778899aabbccddeeff","unexpected":true}"#;
+        assert_eq!(decode_wire_message(extra_key).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        let short_nonce = br#"{"kind":"hello","minimumVersion":1,"maximumVersion":1,"nonce":"short"}"#;
+        assert_eq!(decode_wire_message(short_nonce).unwrap_err().kind(), io::ErrorKind::InvalidData);
+    }
+
+    #[test]
     fn negotiates_highest_common_protocol_version() {
         let local = ProtocolVersionRange {
             minimum: 1,
