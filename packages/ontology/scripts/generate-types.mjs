@@ -33,24 +33,27 @@ export function renderOntologyTypes(ontology) {
   return lines.join("\n");
 }
 
-const ontology = JSON.parse(await readFile(fileURLToPath(sourcePath), "utf8"));
-const generated = renderOntologyTypes(ontology);
-const check = process.argv.includes("--check");
-
-if (check) {
-  let current;
-  try {
-    current = await readFile(fileURLToPath(outputPath), "utf8");
-  } catch {
-    current = undefined;
-  }
-  if (current !== generated) {
-    process.stderr.write("Generated ontology types are stale. Run 'pnpm --filter @orrery/ontology generate'.\n");
-    process.exitCode = 1;
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const ontology = JSON.parse(await readFile(fileURLToPath(sourcePath), "utf8"));
+  const generated = renderOntologyTypes(ontology);
+  const check = process.argv.includes("--check");
+  
+  if (check) {
+    let current;
+    try {
+      current = await readFile(fileURLToPath(outputPath), "utf8");
+    } catch {
+      current = undefined;
+    }
+    if (current !== generated) {
+      process.stderr.write("Generated ontology types are stale. Run 'pnpm --filter @orrery/ontology generate'.\n");
+      process.exitCode = 1;
+    } else {
+      process.stdout.write("Generated ontology types are current.\n");
+    }
   } else {
-    process.stdout.write("Generated ontology types are current.\n");
+    await writeFile(fileURLToPath(outputPath), generated, "utf8");
+    process.stdout.write(`Generated ontology types for ${ontology.terms.length} terms (v${ontology.ontologyVersion}).\n`);
   }
-} else {
-  await writeFile(fileURLToPath(outputPath), generated, "utf8");
-  process.stdout.write(`Generated ontology types for ${ontology.terms.length} terms (v${ontology.ontologyVersion}).\n`);
+  
 }
