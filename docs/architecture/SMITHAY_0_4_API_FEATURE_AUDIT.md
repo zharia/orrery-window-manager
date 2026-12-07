@@ -482,3 +482,6 @@ The Wayland server now extracts frame callbacks from the rendered surface trees 
 
 
 Frame-callback correction (2026-12-07): callback registration now validates the frame-ID uniqueness invariant *before* draining callback objects from Smithay's committed surface state. This prevents the duplicate-ID error path from consuming callbacks before returning failure. CI run [47804559187](https://github.com/zharia/orrery-window-manager/actions/runs/47804559187) failed only at rustfmt; formatting corrections were pushed in `abd0ff9` and `84b3fa8`, then the pre-consumption identity guard in `1a8665e`. The latest CI run [47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) is pending. The callback increment is not yet CI-verified.
+
+
+Frame callback CI is now verified: [run 47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) passed on `1a8665e02b11b9cab57de01c1f8a0f7f9df9be59`, including Rust formatting, Clippy, workspace tests, compositor build, live Wayland smoke, and TypeScript build/typecheck/tests. The duplicate-frame-ID guard is checked before draining callback objects from Smithay's committed surface state. Physical GPU callback delivery remains untested.
