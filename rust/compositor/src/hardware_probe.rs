@@ -725,7 +725,7 @@ fn run_internal(
                             .as_mut()
                             .ok_or_else(|| "replacement resource owner disappeared".to_owned())
                             .and_then(|owner| {
-                                owner.render_diagnostic_frames(cursor_position.get()).map_err(|error| {
+                                owner.render_diagnostic_frames(callback_cursor_position.get()).map_err(|error| {
                                     format!("diagnostic frame submission failed: {error}")
                                 })
                             });
