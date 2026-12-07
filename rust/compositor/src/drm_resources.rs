@@ -93,10 +93,7 @@ fn draw_mouse_cursor<F: Frame>(
         );
         frame.clear(Color32F::new(0.005, 0.008, 0.015, 1.0), &[outline])?;
 
-        let foreground = Rectangle::new(
-            (left, row_y).into(),
-            (width, scale).into(),
-        );
+        let foreground = Rectangle::new((left, row_y).into(), (width, scale).into());
         frame.clear(Color32F::new(0.96, 0.98, 1.0, 1.0), &[foreground])?;
     }
     Ok(())
