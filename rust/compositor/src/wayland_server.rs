@@ -4,7 +4,19 @@
 //! Its sources can be registered into the DRM backend's event loop so protocol
 //! dispatch and device/session events share one compositor-owned dispatch domain.
 
-use std::{cell::RefCell, collections::HashMap, error::Error, rc::Rc, sync::Arc, time::Duration};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    error::Error,
+    rc::Rc,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+use crate::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
 
 use calloop::{
     generic::Generic,
@@ -121,6 +133,7 @@ fn initial_toplevel_location(index: usize) -> (i32, i32) {
 
 struct SceneToplevel {
     surface: WlSurface,
+    binding_id: SurfaceBindingId,
     location: (i32, i32),
     mapped: bool,
 }
@@ -129,6 +142,8 @@ struct SceneToplevel {
 #[derive(Clone)]
 pub struct MappedToplevel {
     pub surface: WlSurface,
+    /// Generation-scoped identity used to join this native surface to the scene projection.
+    pub binding_id: SurfaceBindingId,
     pub location: (i32, i32),
 }
 
@@ -138,6 +153,7 @@ struct WaylandState {
     shm: ShmState,
     outputs: Vec<Output>,
     scene_toplevels: Vec<SceneToplevel>,
+    surface_bindings: SurfaceBindingRegistry<WlSurface>,
     frame_callbacks: HashMap<u64, Vec<wl_callback::WlCallback>>,
     next_toplevel_index: usize,
     seat_state: SeatState<Self>,
@@ -243,8 +259,13 @@ impl XdgShellHandler for WaylandState {
             || initial_toplevel_location(index),
             |(output_size, window_size)| bounded_toplevel_location(index, output_size, window_size),
         );
+        let binding_id = self
+            .surface_bindings
+            .register(wl_surface.clone())
+            .expect("surface binding sequence exhausted");
         self.scene_toplevels.push(SceneToplevel {
             surface: wl_surface.clone(),
+            binding_id,
             location,
             mapped: false,
         });
@@ -282,6 +303,8 @@ impl XdgShellHandler for WaylandState {
             .position(|toplevel| toplevel.surface == wl_surface)
         {
             let toplevel = self.scene_toplevels.remove(index);
+            let removed_binding = self.surface_bindings.remove(toplevel.binding_id);
+            debug_assert!(removed_binding.is_some());
             println!(
                 "Scene toplevel destroyed: {:?}, was_mapped={}",
                 wl_surface.id(),
@@ -341,12 +364,20 @@ impl WaylandServer {
         let xdg_shell = XdgShellState::new::<WaylandState>(&display_handle);
         let shm = ShmState::new::<WaylandState>(&display_handle, vec![]);
         let seat_state = SeatState::new();
+        static NEXT_SERVER_GENERATION: AtomicU64 = AtomicU64::new(1);
+        let generation_counter = NEXT_SERVER_GENERATION.fetch_add(1, Ordering::Relaxed);
+        let clock_generation = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let binding_generation = clock_generation.wrapping_add(u128::from(generation_counter) << 64);
         let state = Rc::new(RefCell::new(WaylandState {
             compositor,
             xdg_shell,
             shm,
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
+            surface_bindings: SurfaceBindingRegistry::new(binding_generation),
             frame_callbacks: HashMap::new(),
             next_toplevel_index: 0,
             seat_state,
@@ -529,6 +560,7 @@ impl WaylandServer {
             .filter(|toplevel| toplevel.mapped)
             .map(|toplevel| MappedToplevel {
                 surface: toplevel.surface.clone(),
+                binding_id: toplevel.binding_id,
                 location: toplevel.location,
             })
             .collect()
