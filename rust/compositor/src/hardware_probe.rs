@@ -52,7 +52,10 @@ use smithay::{
         session::{libseat::LibSeatSession, Event as SessionEvent, Session},
         udev::{UdevBackend, UdevEvent},
     },
-    reexports::{calloop::EventLoop, input::Libinput},
+    reexports::{
+        calloop::EventLoop,
+        input::{event::keyboard::{KeyState, KeyboardEventTrait}, Libinput},
+    },
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -437,6 +440,7 @@ fn run_internal(
 
     if persistent {
         println!("Starting persistent DRM event monitor; press Ctrl-C to stop.");
+        println!("Shutdown is handled from libinput because the compositor owns the VT keyboard.");
     }
 
     let configured_path = std::env::var_os("ORRERY_DRM_DEVICE")
@@ -456,7 +460,8 @@ fn run_internal(
     // through the session interface, never through direct process permissions.
     let input_registry = Rc::new(RefCell::new(InputDeviceRegistry::default()));
     let input_events_seen = Rc::new(std::cell::Cell::new(0_u64));
-    let input_context = if with_wayland {
+    let shutdown_key_requested = Rc::new(std::cell::Cell::new(false));
+    let input_context = if with_wayland || persistent {
         let mut context = Libinput::new_with_udev::<LibinputSessionInterface<LibSeatSession>>(
             session.clone().into(),
         );
@@ -467,6 +472,11 @@ fn run_internal(
         let context = Rc::new(RefCell::new(context));
         let registry = Rc::clone(&input_registry);
         let event_counter = Rc::clone(&input_events_seen);
+        let shutdown_requested = Rc::clone(&shutdown_key_requested);
+        let left_ctrl_pressed = Rc::new(std::cell::Cell::new(false));
+        let right_ctrl_pressed = Rc::new(std::cell::Cell::new(false));
+        let left_ctrl = Rc::clone(&left_ctrl_pressed);
+        let right_ctrl = Rc::clone(&right_ctrl_pressed);
         event_loop.handle().insert_source(
             LibinputInputBackend::new(context.borrow().clone()),
             move |event, _, _| match event {
@@ -490,6 +500,22 @@ fn run_internal(
                     let id = device.id();
                     let removed = registry.borrow_mut().remove(&id);
                     println!("libinput device removed: id={id} tracked={removed}");
+                }
+                InputEvent::Keyboard { event } => {
+                    // Linux evdev keycodes: KEY_LEFTCTRL=29, KEY_RIGHTCTRL=97, KEY_C=46.
+                    // The compositor owns the VT keyboard, so Ctrl+C arrives via libinput
+                    // rather than the tty line discipline's SIGINT generation.
+                    let key = event.key();
+                    let pressed = event.key_state() == KeyState::Pressed;
+                    match key {
+                        29 => left_ctrl.set(pressed),
+                        97 => right_ctrl.set(pressed),
+                        46 if pressed && (left_ctrl.get() || right_ctrl.get()) => {
+                            println!("Shutdown shortcut received from libinput: Ctrl+C");
+                            shutdown_requested.set(true);
+                        }
+                        _ => event_counter.set(event_counter.get().saturating_add(1)),
+                    }
                 }
                 _ => event_counter.set(event_counter.get().saturating_add(1)),
             },
@@ -783,6 +809,7 @@ fn run_internal(
 
         let mut dispatch_error = None;
         while !event_state.borrow().shutdown_requested
+            && !shutdown_key_requested.get()
             && !wayland_server
                 .as_ref()
                 .is_some_and(crate::wayland_server::WaylandServer::shutdown_requested)
@@ -813,6 +840,11 @@ fn run_internal(
                 state.lifecycle.fail();
                 state.shutdown_requested = true;
             }
+        }
+        if shutdown_key_requested.get() {
+            let mut state = event_state.borrow_mut();
+            state.lifecycle.stop();
+            state.shutdown_requested = true;
         }
         dispatch_error
     } else {
