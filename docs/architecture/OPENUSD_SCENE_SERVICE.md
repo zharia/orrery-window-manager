@@ -126,3 +126,6 @@ The explicit per-frame calibration contract is verified by core CI [47828070750]
 
 
 The evaluation adapter now implements the initial mutation set: Workspace upsert on the durable Workspace layer; Window upsert and move projection on the transient runtime layer; and presentation removal on the layer that owns the prim. Workspace removal is rejected while any Window remains assigned to it. Unsupported operations and wrong-layer requests reject explicitly. Identity validation also rejects duplicate Window IDs and duplicate opaque surface-binding IDs, with rollback and unchanged revision. This remains an evaluation adapter; it is not yet wired to Node's live event stream.
+
+
+The complete initial mutation set, including atomic multi-layer Workspace removal and rollback, passed OpenUSD CI [47831496795](https://github.com/zharia/orrery-window-manager/actions/runs/47831496795) with 24 tests. Core CI [47831496885](https://github.com/zharia/orrery-window-manager/actions/runs/47831496885) passed Rust and TypeScript jobs.
