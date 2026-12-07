@@ -127,15 +127,15 @@ fn register_drm_notifier(
                             let mut state = state.borrow_mut();
                             state.drm_events += 1;
                             state.drm_vblanks += 1;
-                            state.completed_frames += completed as u64;
+                            state.completed_frames += completed.len() as u64;
                             if let Some(metadata) = metadata.as_ref() {
                                 println!(
-                                    "DRM: vblank crtc={crtc:?} sequence={} completed_buffers={completed} generation={generation}",
+                                    "DRM: vblank crtc={crtc:?} sequence={} completed_frame_ids={completed:?} generation={generation}",
                                     metadata.sequence
                                 );
                             } else {
                                 println!(
-                                    "DRM: vblank crtc={crtc:?} completed_buffers={completed} generation={generation}"
+                                    "DRM: vblank crtc={crtc:?} completed_frame_ids={completed:?} generation={generation}"
                                 );
                             }
                         }
