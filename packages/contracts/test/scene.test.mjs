@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isSceneMutation, isSceneSnapshot } from "../dist/scene.js";
+import { isSceneMutation, isSceneMutationResult, isSceneSnapshot } from "../dist/scene.js";
 
 const transform = { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
 const coordinateConvention = {
@@ -100,5 +100,65 @@ test("rejects malformed matrices, negative revisions and mismatched node variant
   assert.equal(isSceneSnapshot({
     ...snapshot,
     nodes: [{ ...windowNode, transform: { matrix: [1, 2] } }],
+  }), false);
+});
+
+
+test("rejects windows without a Workspace and duplicate native bindings", () => {
+  assert.equal(isSceneSnapshot({ ...snapshot, nodes: [{ ...windowNode, workspaceId: "missing-workspace" }] }), false);
+  assert.equal(isSceneSnapshot({ ...snapshot, nodes: [workspace, windowNode, { ...windowNode, windowId: "window-2", presentationId: "presentation-window-2" }] }), false);
+});
+
+test("rejects duplicate Workspace and window domain identities", () => {
+  assert.equal(isSceneSnapshot({ ...snapshot, nodes: [workspace, { ...workspace, presentationId: "presentation-workspace-2" }] }), false);
+  assert.equal(isSceneSnapshot({ ...snapshot, nodes: [workspace, windowNode, { ...windowNode, windowId: windowNode.windowId, presentationId: "presentation-window-2", surfaceBindingId: "surface-binding-2" }] }), false);
+});
+
+test("requires durable Workspace and user-override layers", () => {
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    layers: layers.map((layer) => layer.kind === "workspace" ? { ...layer, persistent: false } : layer),
+  }), false);
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    layers: layers.map((layer) => layer.kind === "user-override" ? { ...layer, persistent: false } : layer),
+  }), false);
+});
+
+test("successful mutation results advance exactly one revision", () => {
+  assert.equal(isSceneMutationResult({
+    accepted: true,
+    sceneId: "scene-main",
+    previousRevision: 4,
+    revision: 5,
+  }), true);
+  assert.equal(isSceneMutationResult({
+    accepted: true,
+    sceneId: "scene-main",
+    previousRevision: 4,
+    revision: 6,
+  }), false);
+});
+
+test("rejected mutation results preserve revision and carry a reason", () => {
+  assert.equal(isSceneMutationResult({
+    accepted: false,
+    sceneId: "scene-main",
+    previousRevision: 4,
+    revision: 4,
+    reason: "revision-conflict",
+  }), true);
+  assert.equal(isSceneMutationResult({
+    accepted: false,
+    sceneId: "scene-main",
+    previousRevision: 4,
+    revision: 5,
+    reason: "invalid-mutation",
+  }), false);
+  assert.equal(isSceneMutationResult({
+    accepted: false,
+    sceneId: "scene-main",
+    previousRevision: 4,
+    revision: 4,
   }), false);
 });
