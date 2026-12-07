@@ -7,15 +7,15 @@ use std::{error::Error, path::PathBuf};
 
 use smithay::{
     backend::{
-        allocator::gbm::GbmDevice,
-        drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmSurface},
+        allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
+        drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmSurface, GbmBufferedSurface},
         egl::{context::EGLContext, EGLDisplay},
         renderer::gles::GlesRenderer,
         session::{libseat::LibSeatSession, Session},
     },
     reexports::{
         drm::{
-            control::{connector, crtc, encoder, Device, Mode},
+            control::{connector, crtc, encoder, Device, Fourcc, Mode},
             Device as DrmDeviceTrait,
         },
         rustix::fs::OFlags,
@@ -69,12 +69,31 @@ impl SelectedDrmDevice {
 /// Constructing this object claims Smithay's primary plane but does not commit
 /// a modeset. The surface is dropped before GBM and DRM during generation teardown.
 #[derive(Debug)]
+enum ManagedOutputSurface {
+    Unbuffered(DrmSurface),
+    Buffered(GbmBufferedSurface<GbmAllocator<DrmDeviceFd>, ()>),
+}
+
+impl ManagedOutputSurface {
+    fn drm_surface(&self) -> &DrmSurface {
+        match self {
+            Self::Unbuffered(surface) => surface,
+            Self::Buffered(surface) => surface.surface(),
+        }
+    }
+
+    fn is_buffered(&self) -> bool {
+        matches!(self, Self::Buffered(_))
+    }
+}
+
+#[derive(Debug)]
 pub struct ManagedDrmOutput {
     connector: connector::Handle,
     encoder: encoder::Handle,
     crtc: crtc::Handle,
     mode: Mode,
-    surface: DrmSurface,
+    surface: ManagedOutputSurface,
 }
 
 impl ManagedDrmOutput {
@@ -95,7 +114,11 @@ impl ManagedDrmOutput {
     }
 
     pub fn surface(&self) -> &DrmSurface {
-        &self.surface
+        self.surface.drm_surface()
+    }
+
+    pub fn is_buffered(&self) -> bool {
+        self.surface.is_buffered()
     }
 }
 
@@ -264,6 +287,33 @@ impl DrmResourceOwner {
         }
 
         let surface = self.drm.create_surface(crtc, mode, &[connector])?;
+        let surface = if let Some(renderer) = self.renderer.as_ref() {
+            // Keep the initial format policy deliberately conservative and
+            // deterministic. Smithay tests candidates in order against both
+            // the primary plane and EGL renderer modifier sets.
+            let renderer_formats = renderer
+                .egl_context()
+                .dmabuf_render_formats()
+                .iter()
+                .collect::<Vec<_>>();
+            let allocator = GbmAllocator::new(
+                self.gbm.clone(),
+                GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
+            );
+            ManagedOutputSurface::Buffered(GbmBufferedSurface::new(
+                surface,
+                allocator,
+                &[
+                    Fourcc::Abgr2101010,
+                    Fourcc::Argb2101010,
+                    Fourcc::Abgr8888,
+                    Fourcc::Argb8888,
+                ],
+                renderer_formats,
+            )?)
+        } else {
+            ManagedOutputSurface::Unbuffered(surface)
+        };
         self.outputs.push(ManagedDrmOutput {
             connector,
             encoder,
