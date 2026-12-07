@@ -134,3 +134,20 @@ Compare OpenVDB against a BVH/R-tree and simpler point/grid baselines. Promote d
 - Real-time fluid simulation as a prerequisite for first usable ORRERY.
 - Synchronous spatial queries in compositor input/frame paths.
 - Unbounded volume assets or implicit global voxel resolution.
+
+## Composed-scene extraction boundary
+
+The current scene snapshot contract is not yet sufficient to populate a correct spatial index. It carries parent-local transforms and visibility for Workspace and Window presentation nodes, but it does not carry conservative geometry bounds or Window surface dimensions. The isolated Python stage adapter currently emits an empty `frameMappings` array, and its Window prims are transform-bearing Xforms rather than boundable geometry. Therefore, an extractor that simply indexes node origins or invents a fixed Window size would be incorrect.
+
+The extraction implementation must resolve these distinct geometry sources:
+
+1. **Authored USD geometry:** use composed world-space bounds from OpenUSD's boundable geometry/bounds machinery (for example, `UsdGeomBBoxCache`) at an explicitly selected time code and purpose set. Respect authored extent hints only under a documented validity policy. Convert the resulting range to the canonical ORRERY metre frame.
+2. **Wayland Window surfaces:** obtain the current logical surface dimensions from the compositor's live surface state and combine them with the owner-specific `SceneFrameMapping` calibration. A surface plane's conservative world AABB is derived from its four calibrated corners. Do not infer physical size from global DPI, output scale or an arbitrary default.
+3. **Workspace regions:** until a Workspace region/bounds contract exists, index the Workspace frame as a point or transform anchor only; do not fabricate a work-area AABB from its camera clipping range.
+4. **Non-geometric semantic nodes:** keep them out of the bounds index unless they explicitly declare point/anchor semantics.
+
+The scene adapter must publish the scene revision, composed world transforms and relevant geometry/calibration inputs as one coherent snapshot. Surface dimensions are runtime observations and must be revisioned or otherwise versioned with the surface-binding lifecycle so that a resize cannot be paired with stale calibration. A missing or invalid bound is an explicit omission/status, never a guessed extent.
+
+The first extractor should be a correctness-focused evaluation adapter, not a frame-loop feature. It must test parent/child transform composition, rotated and non-uniformly transformed geometry, negative scale policy, nested Workspace transforms, surface resize, per-output calibration, invisible prims, authored extent hints, and stale scene/surface revisions. It should produce immutable records off the compositor hot path. Only after parity is demonstrated should a background builder publish a complete index generation atomically.
+
+**Gate:** do not wire the spatial index into hit testing, culling or renderer scheduling until the extractor can prove stable identity, canonical world-space bounds and coherent revision pairing for both native USD geometry and Wayland surfaces.
