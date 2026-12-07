@@ -51,10 +51,7 @@ impl CompositorHandler for WaylandState {
         &mut self.compositor
     }
 
-    fn client_compositor_state<'a>(
-        &self,
-        client: &'a Client,
-    ) -> &'a CompositorClientState {
+    fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
         &client
             .get_data::<WaylandClientState>()
             .expect("Wayland client data installed at insertion")
@@ -143,6 +140,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         return Err(error.into());
     }
 
-    println!("Wayland core server stopped: clients={}", state.clients.len());
+    println!(
+        "Wayland core server stopped: clients={}",
+        state.clients.len()
+    );
     Ok(())
 }
