@@ -7,8 +7,8 @@ fn usdgeom_xformable_authors_and_composes_standard_transform_ops() {
         .schema_registry(openusd_schemas::schema_registry())
         .in_memory("orrery-geom-evaluation.usda")
         .expect("schema-aware stage should be created");
-    let workspace = geom::Xform::define(&stage, "/ORRERY/Workspace")
-        .expect("UsdGeom Xform should be defined");
+    let workspace =
+        geom::Xform::define(&stage, "/ORRERY/Workspace").expect("UsdGeom Xform should be defined");
 
     workspace
         .set_translate(gf::vec3d(2.0, 3.0, 4.0), None)
