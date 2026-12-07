@@ -194,13 +194,14 @@ class OpenUsdStage:
         workspace_id: str,
         presentation_id: str,
         surface_binding_id: str,
-        context_id: str,
+        context_id: str | None,
     ) -> Usd.Prim:
         window_id = _require_id(window_id, "window ID")
         workspace_id = _require_id(workspace_id, "Workspace ID")
         presentation_id = _require_id(presentation_id, "presentation ID")
         surface_binding_id = _require_id(surface_binding_id, "surface binding ID")
-        context_id = _require_id(context_id, "Context ID")
+        if context_id is not None:
+            context_id = _require_id(context_id, "Context ID")
         workspace = self.find_workspace(workspace_id)
         if workspace is None:
             raise ValueError("window references an unknown Workspace")
@@ -218,7 +219,7 @@ class OpenUsdStage:
             "workspaceId": workspace_id,
             "presentationId": presentation_id,
             "surfaceBindingId": surface_binding_id,
-            "contextId": context_id,
+            **({} if context_id is None else {"contextId": context_id}),
         })
         UsdGeom.Xformable(prim).AddTransformOp().Set(Gf.Matrix4d(1.0))
         self._presentation_paths[presentation_id] = prim.GetPath()
@@ -266,7 +267,8 @@ class OpenUsdStage:
             elif kind == "window":
                 window_id = _require_id(data.get("windowId"), "window ID")
                 workspace_id = _require_id(data.get("workspaceId"), "Workspace ID")
-                _require_id(data.get("contextId"), "Context ID")
+                if data.get("contextId") is not None:
+                    _require_id(data.get("contextId"), "Context ID")
                 presentation_id = _require_id(data.get("presentationId"), "presentation ID")
                 surface_binding_id = _require_id(
                     data.get("surfaceBindingId"), "surface binding ID"
@@ -412,7 +414,6 @@ class OpenUsdStage:
             else (
                 "windowId",
                 "workspaceId",
-                "contextId",
                 "presentationId",
                 "surfaceBindingId",
             )
@@ -420,6 +421,8 @@ class OpenUsdStage:
         try:
             for field in required_ids:
                 _require_id(node.get(field), field)
+            if node.get("contextId") is not None:
+                _require_id(node.get("contextId"), "contextId")
             transform = node.get("transform")
             if not isinstance(transform, dict) or transform.get("space") != "parent-local":
                 return False
@@ -468,7 +471,7 @@ class OpenUsdStage:
         window_id = node["windowId"]
         workspace_id = node["workspaceId"]
         presentation_id = node["presentationId"]
-        context_id = node["contextId"]
+        context_id = node.get("contextId")
         surface_binding_id = node["surfaceBindingId"]
         existing = self.find_by_presentation_id(presentation_id)
         if existing is None:
@@ -493,9 +496,13 @@ class OpenUsdStage:
             prim.SetCustomDataByKey("orrery", {
                 **metadata,
                 "workspaceId": workspace_id,
-                "contextId": context_id,
                 "surfaceBindingId": surface_binding_id,
+                **({} if context_id is None else {"contextId": context_id}),
             })
+            if context_id is None:
+                updated_metadata = _metadata(prim)
+                updated_metadata.pop("contextId", None)
+                prim.SetCustomDataByKey("orrery", updated_metadata)
         self._set_prim_presentation(prim, node)
 
     def _remove_window_projection(self, presentation_id: str) -> None:
@@ -714,7 +721,7 @@ class OpenUsdStage:
                     "kind": "window",
                     "windowId": data["windowId"],
                     "workspaceId": data["workspaceId"],
-                    "contextId": data["contextId"],
+                    **({} if data.get("contextId") is None else {"contextId": data["contextId"]}),
                     "presentationId": data["presentationId"],
                     "surfaceBindingId": data["surfaceBindingId"],
                     "transform": transform,
