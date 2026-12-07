@@ -18,6 +18,20 @@ def translation_matrix(x: float, y: float, z: float) -> tuple[float, ...]:
     )
 
 
+def default_workspace_view() -> dict:
+    return {
+        "transform": {
+            "space": "parent-local",
+            "matrix": list(translation_matrix(0, 0, 5)),
+        },
+        "projection": "perspective",
+        "focalLengthMm": 50,
+        "horizontalApertureMm": 36,
+        "verticalApertureMm": 24,
+        "clippingRangeMeters": [0.1, 10000],
+    }
+
+
 class OpenUsdStageTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -617,6 +631,7 @@ class OpenUsdStageTests(unittest.TestCase):
             "kind": "workspace",
             "workspaceId": "workspace-mutable",
             "presentationId": "presentation-workspace-mutable",
+            "defaultView": default_workspace_view(),
             "transform": {
                 "space": "parent-local",
                 "matrix": list(translation_matrix(1, 2, 3)),
@@ -705,6 +720,7 @@ class OpenUsdStageTests(unittest.TestCase):
                 "kind": "workspace",
                 "workspaceId": "workspace-unattributed",
                 "presentationId": "presentation-workspace-unattributed",
+                "defaultView": default_workspace_view(),
                 "transform": {
                     "space": "parent-local",
                     "matrix": list(translation_matrix(0, 0, 0)),
