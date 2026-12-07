@@ -40,11 +40,18 @@ export interface SceneCoordinateConvention {
   readonly viewportFrame: "presentation-viewport";
 }
 
+export type SceneMatrix4x4 = readonly [
+  number, number, number, number,
+  number, number, number, number,
+  number, number, number, number,
+  number, number, number, number,
+];
+
 export interface SceneTransform {
   /** USD xformOp transform relative to the parent prim. */
   readonly space: "parent-local";
   /** OpenUSD Gf-compatible row-major 4x4 affine transform; translation occupies the final row. */
-  readonly matrix: readonly number[];
+  readonly matrix: SceneMatrix4x4;
 }
 
 export interface SceneWorkspaceNode {
