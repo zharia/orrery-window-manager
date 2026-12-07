@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "spikes/openusd-python/**"
+      - "apps/runtime/**"
+      - "packages/contracts/**"
       - ".github/workflows/openusd-stage-spike.yml"
   pull_request:
     paths:
