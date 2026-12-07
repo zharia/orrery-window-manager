@@ -402,3 +402,12 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The wgpu GLES test now compiles WGSL, builds a render pipeline, draws a triangle to a 64×64 RGBA texture, maps a readback buffer and checks the centre pixel output. Mesa adapter: llvmpipe (LLVM 20.1.2), backend `Gl`.
 - Rust OpenUSD CI [47850740230](https://github.com/zharia/orrery-window-manager/actions/runs/47850740230) passed fmt, Clippy, GLES draw/readback and all tests. Core CI [47850740020](https://github.com/zharia/orrery-window-manager/actions/runs/47850740020) passed TypeScript and compositor Rust.
 - Hardware execution, OpenUSD reference-suite parity, DMA-BUF/EGL interoperability, explicit synchronization and Smithay presentation remain unverified.
+
+
+### S004-01 — wgpu/Smithay native interop audit
+
+- Audited wgpu 31 GLES HAL source. It exposes single-plane DMA-BUF import through `texture_from_dmabuf_fd`; the imported HAL texture can be wrapped by the high-level wgpu device. The helper requires EGL DMA-BUF import support and exact DRM allocation metadata; producer/consumer synchronization is external.
+- Audited the external-current-context path. `Adapter::new_external` can wrap a current GLES context, but its adapter has no owned EGL display, while the stock DMA-BUF import helper requires one. This is not a drop-in shared-context solution.
+- Identified device-selection as the key integration risk: stock wgpu EGL initialisation uses Wayland/X11 or surfaceless/default display selection, not ORRERY's selected GBM device. Same-device identity must be established before importing Smithay buffers.
+- Added `docs/architecture/WGPU_SMITHAY_INTEROP_AUDIT.md`; ADR-0018 and architecture docs now link to it and reflect Rust OpenUSD + wgpu as the selected direction, with Bevy excluded from the production architecture.
+- Next acceptance test: allocate one GBM BO from the Smithay-owned DRM generation, import and render to that exact allocation via wgpu, then consume/queue it through Smithay with explicit synchronization and lifetime verification. Hardware-only; current llvmpipe tests do not satisfy it.
