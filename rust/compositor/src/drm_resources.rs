@@ -483,7 +483,7 @@ impl DrmResourceOwner {
         let context = EGLContext::new(&display)
             .map_err(|error| format!("EGL context initialisation failed: {error}"))?;
         println!("DRM acquisition stage: Smithay GLES renderer initialisation");
-        let renderer = unsafe { GlesRenderer::new(context) }
+        let mut renderer = unsafe { GlesRenderer::new(context) }
             .map_err(|error| format!("Smithay GLES renderer initialisation failed: {error}"))?;
         let cursor_sprite = load_cursor_sprite(&mut renderer)?;
         let formats = renderer.egl_context().dmabuf_render_formats();
