@@ -42,6 +42,7 @@ const snapshot = {
   sceneId: "scene-main",
   revision: 4,
   coordinateConvention,
+  frameMappings: [],
   layers,
   nodes: [workspace, windowNode],
 };
@@ -213,4 +214,45 @@ test("rejects Workspace move projections with missing stable identity", () => {
     presentationId: windowNode.presentationId,
     workspaceId: "",
   }), false);
+});
+
+
+test("accepts explicit per-output pixel-to-world frame calibration", () => {
+  const mapping = {
+    mappingId: "output-DP-1",
+    sourceFrame: "wayland-output-logical",
+    targetFrame: "orrery-world-v1",
+    sourceUnitsPerMeter: 1000,
+    matrix: [
+      0.001, 0, 0, 0,
+      0, -0.001, 0, 0,
+      0, 0, 1, 0,
+      2, 3, 0, 1,
+    ],
+  };
+  assert.equal(isSceneSnapshot({ ...snapshot, frameMappings: [mapping] }), true);
+});
+
+test("rejects missing, non-finite or non-positive frame calibration", () => {
+  const mapping = {
+    mappingId: "output-DP-1",
+    sourceFrame: "wayland-output-logical",
+    targetFrame: "orrery-world-v1",
+    sourceUnitsPerMeter: 0,
+    matrix: transform.matrix,
+  };
+  assert.equal(isSceneSnapshot({ ...snapshot, frameMappings: [mapping] }), false);
+  assert.equal(isSceneSnapshot({ ...snapshot, frameMappings: [{ ...mapping, sourceUnitsPerMeter: Number.NaN }] }), false);
+  assert.equal(isSceneSnapshot({ ...snapshot, frameMappings: [{ ...mapping, sourceUnitsPerMeter: 1000, matrix: [1, 2] }] }), false);
+});
+
+test("rejects duplicate frame mapping identities", () => {
+  const mapping = {
+    mappingId: "output-DP-1",
+    sourceFrame: "wayland-output-logical",
+    targetFrame: "orrery-world-v1",
+    sourceUnitsPerMeter: 1000,
+    matrix: transform.matrix,
+  };
+  assert.equal(isSceneSnapshot({ ...snapshot, frameMappings: [mapping, mapping] }), false);
 });
