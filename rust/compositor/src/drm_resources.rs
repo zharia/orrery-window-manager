@@ -13,8 +13,7 @@ use smithay::{
     },
     reexports::{
         drm::{
-            control::{connector, crtc, encoder, Device as DrmControlDevice, Mode},
-            Device as DrmDeviceTrait,
+            control::{connector, crtc, encoder, Device, Mode},
         },
         rustix::fs::OFlags,
     },
