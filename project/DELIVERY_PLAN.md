@@ -462,3 +462,8 @@ Limitations are explicit: all roots are currently placed at (0, 0) and therefore
 
 
 S001-03 client render CI reconciliation: [run 47804091667](https://github.com/zharia/orrery-window-manager/actions/runs/47804091667) **passed** on `a94391b8f915068718111630cd5dda1a0a89c2db`—Rust formatting, Clippy (`-D warnings`), all workspace tests, compositor build, native Wayland client smoke, and TypeScript build/typecheck/tests. Run `47803849110` was formatting-only failure, corrected in `a94391b`. Physical GPU output and actual visible client presentation remain unverified.
+
+
+### S001-03 — Frame callbacks tied to presentation
+
+Frame callbacks are now collected from the surface trees included in a queued client frame, stored by that exact frame ID, and completed only when the DRM vblank retires that frame. Timestamp source is CLOCK_MONOTONIC. Standalone diagnostic frames do not consume Wayland callbacks. CI for this increment is pending; no hardware proof is claimed.
