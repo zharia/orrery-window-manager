@@ -104,6 +104,12 @@ export type SceneMutation =
   | (SceneMutationBase & {
       readonly operation: "remove-presentation";
       readonly presentationId: PresentationId;
+    })
+  | (SceneMutationBase & {
+      /** Projection of a Workspace move already accepted by the Node domain runtime. */
+      readonly operation: "move-window-workspace";
+      readonly presentationId: PresentationId;
+      readonly workspaceId: WorkspaceId;
     });
 
 export interface SceneMutationResult {
@@ -220,6 +226,9 @@ export function isSceneMutation(value: unknown): value is SceneMutation {
   }
   if (value.operation === "remove-presentation") {
     return isId(value.presentationId);
+  }
+  if (value.operation === "move-window-workspace") {
+    return isId(value.presentationId) && isId(value.workspaceId);
   }
   return false;
 }
