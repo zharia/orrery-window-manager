@@ -42,9 +42,9 @@
 
 - The persistent DRM monitor now consumes relative and absolute pointer-motion events from the same libseat-managed libinput backend used for VT keyboard shutdown.
 - Relative deltas are normalised against the selected output mode; absolute device coordinates are transformed into that output's coordinate space. Cursor state is clamped to the output bounds.
-- Every diagnostic GBM frame now includes a high-contrast white arrow with a dark outline, composited after the frame counter and orientation markers. The cursor begins at the output centre.
+- Every diagnostic GBM frame now includes the ORRERY cursor treatment: a swept arrow silhouette with a porcelain-white face, graphite keyline, offset shadow and restrained cyan inlay. It is scanline-composited after the frame counter and orientation markers, and scales with output resolution. The cursor begins at the output centre.
 - Hardware acceptance: run `bash show.sh`, move the physical mouse across the display, and confirm that the arrow follows it without disturbing frame completion. This is a software cursor in the diagnostic monitor, not yet the production Smithay seat pointer path.
-- **Not yet verified:** CI for the pointer implementation is pending; physical pointer motion and visible cursor tracking on the target machine remain to be confirmed. Pointer buttons, focus, grabs, hit-testing and Wayland client delivery remain out of scope.
+- **Not yet verified:** CI for the refined cursor renderer is pending; physical pointer motion and visible cursor tracking on the target machine remain to be confirmed. Pointer buttons, focus, grabs, hit-testing and Wayland client delivery remain out of scope.
 
 
 ### S001-03 — Initial Wayland core server scaffold (2026-12-07)
