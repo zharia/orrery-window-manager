@@ -142,3 +142,10 @@ Implementation commits: `98a3089` (preserve frame identifiers through the resour
 ## Visible diagnostic pattern (2026-12-07)
 
 The first diagnostic image is no longer a uniform colour. Commit `712d5f0` adds a centred 3x5 bitmap frame identifier, four corner markers and a central reticle using GLES rectangle clears. The displayed identifier matches the `u64` attached to `queue_buffer` and later logged when Smithay returns it from `frame_submitted`. This supports visual comparison with event logs and exposes orientation/clipping defects without introducing a font or texture subsystem. The pattern is static after submission; no animation loop is present. CI is pending for this code at the time of this entry. Physical-device testing remains outstanding.
+
+
+## Vblank-paced diagnostic page-flip loop (2026-12-07)
+
+The monitor now continues the diagnostic pattern only after the corresponding output's vblank retires its prior frame. The callback renders and queues one next frame for that same CRTC; unrelated outputs are not touched. This drives Smithay's steady-state page-flip path after the initial modeset commit and does not use a free-running timer. A vblank without a completed ORRERY frame does not trigger another submission. Follow-up render/queue failure marks the generation Failed and requests shutdown. Final monitor diagnostics distinguish submitted from completed frame totals.
+
+Implementation commits: `0454ddb` (per-CRTC rendering), `37e0969` (vblank-paced submission), and `65f804a` (submitted-frame shutdown accounting). CI remains pending for this code. The prior geometry implementation had a formatting-only failure in run [47736044679](https://github.com/zharia/orrery-window-manager/actions/runs/47736044679); the rustfmt correction is `d71c515`. This status will be reconciled after the latest workflow completes. No physical GPU validation is claimed.
