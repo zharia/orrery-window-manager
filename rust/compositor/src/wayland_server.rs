@@ -52,6 +52,50 @@ impl ClientData for WaylandClientState {
     }
 }
 
+fn initial_toplevel_size(
+    mode: Mode,
+    scale: Scale,
+    transform: Transform,
+) -> Option<(i32, i32)> {
+    let scale = match scale {
+        Scale::Integer(value) => f64::from(value),
+        Scale::Fractional(value) => value,
+        Scale::Custom { fractional, .. } => fractional,
+    };
+    if !scale.is_finite() || scale <= 0.0 {
+        return None;
+    }
+
+    let (width, height) = if matches!(
+        transform,
+        Transform::Rot90 | Transform::Rot270 | Transform::Flipped90 | Transform::Flipped270
+    ) {
+        (mode.size.h, mode.size.w)
+    } else {
+        (mode.size.w, mode.size.h)
+    };
+    let logical_width = (f64::from(width) / scale).floor();
+    let logical_height = (f64::from(height) / scale).floor();
+    if !logical_width.is_finite()
+        || !logical_height.is_finite()
+        || logical_width < 1.0
+        || logical_height < 1.0
+        || logical_width > f64::from(i32::MAX)
+        || logical_height > f64::from(i32::MAX)
+    {
+        return None;
+    }
+
+    // The initial suggestion occupies 80% of the output's logical extent,
+    // leaving room for the provisional cascade and visible output margins.
+    let width = logical_width as i32;
+    let height = logical_height as i32;
+    Some((
+        ((i64::from(width) * 4) / 5) as i32,
+        ((i64::from(height) * 4) / 5) as i32,
+    ))
+}
+
 fn initial_toplevel_location(index: usize) -> (i32, i32) {
     let column = (index % 5) as i32;
     let row = i32::try_from(index / 5).unwrap_or(i32::MAX / 48);
@@ -181,8 +225,24 @@ impl XdgShellHandler for WaylandState {
             wl_surface.id()
         );
 
-        // Send the initial configure. Mapping is driven by the first non-null
-        // buffer commit; placement and rendering remain separate responsibilities.
+        // Suggest a logical client size derived from the active output mode,
+        // transform and scale. The client remains free to choose its actual
+        // buffer size; mapping is still driven by its first non-null commit.
+        if let Some(output) = self.outputs.first() {
+            if let Some(mode) = output.current_mode() {
+                if let Some((width, height)) =
+                    initial_toplevel_size(mode, output.current_scale(), output.current_transform())
+                {
+                    surface.with_pending_state(|pending| {
+                        pending.size = Some((width, height).into());
+                    });
+                    println!(
+                        "Scene toplevel configure size: {:?} logical",
+                        (width, height)
+                    );
+                }
+            }
+        }
         surface.send_configure();
     }
 
@@ -491,6 +551,42 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::initial_toplevel_location;
+
+    #[test]
+    fn initial_size_respects_scale_and_rotation() {
+        let mode = Mode {
+            size: (1920, 1080).into(),
+            refresh: 60_000,
+        };
+        assert_eq!(
+            initial_toplevel_size(mode, Scale::Integer(1), Transform::Normal),
+            Some((1536, 864))
+        );
+        assert_eq!(
+            initial_toplevel_size(mode, Scale::Integer(2), Transform::Rot90),
+            Some((432, 768))
+        );
+        assert_eq!(
+            initial_toplevel_size(mode, Scale::Fractional(1.5), Transform::Normal),
+            Some((1024, 576))
+        );
+    }
+
+    #[test]
+    fn initial_size_rejects_invalid_scale() {
+        let mode = Mode {
+            size: (1920, 1080).into(),
+            refresh: 60_000,
+        };
+        assert_eq!(
+            initial_toplevel_size(mode, Scale::Fractional(f64::NAN), Transform::Normal),
+            None
+        );
+        assert_eq!(
+            initial_toplevel_size(mode, Scale::Integer(0), Transform::Normal),
+            None
+        );
+    }
 
     #[test]
     fn cascade_positions_are_deterministic_and_wrap_columns() {
