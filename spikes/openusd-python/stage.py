@@ -306,6 +306,8 @@ class OpenUsdStage:
             or not isinstance(operation, str)
         ):
             return self._rejected_mutation("invalid-mutation")
+        if expected_revision != self.revision:
+            return self._rejected_mutation("revision-conflict")
         if operation != "move-window-workspace":
             return self._rejected_mutation("invalid-mutation")
         if layer_id != "layer-runtime":
