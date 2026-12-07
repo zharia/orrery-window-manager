@@ -11,10 +11,10 @@ const EPSILON: f64 = 1.0e-6;
 /// A normalised quaternion mapping a camera-local orientation into its parent frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct UnitQuaternion {
-    pub x: f64,
-    pub y: f64,
-    pub z: f64,
-    pub w: f64,
+    x: f64,
+    y: f64,
+    z: f64,
+    w: f64,
 }
 
 impl UnitQuaternion {
@@ -39,6 +39,10 @@ impl UnitQuaternion {
             z: z / length,
             w: w / length,
         })
+    }
+
+    pub const fn components(self) -> [f64; 4] {
+        [self.x, self.y, self.z, self.w]
     }
 
     fn dot(self, other: Self) -> f64 {
@@ -189,8 +193,8 @@ impl UnitQuaternion {
 /// A rigid camera pose in canonical ORRERY world coordinates.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CameraPose {
-    pub position: Vec3,
-    pub orientation: UnitQuaternion,
+    position: Vec3,
+    orientation: UnitQuaternion,
 }
 
 impl CameraPose {
@@ -210,6 +214,14 @@ impl CameraPose {
         })
     }
 
+    pub const fn position(self) -> Vec3 {
+        self.position
+    }
+
+    pub const fn orientation(self) -> UnitQuaternion {
+        self.orientation
+    }
+
     /// Decode a rigid OpenUSD Gf row-vector transform into a camera pose.
     pub fn from_openusd_matrix(matrix: [f64; 16]) -> Option<Self> {
         let orientation = UnitQuaternion::from_openusd_matrix(matrix)?;
@@ -219,10 +231,11 @@ impl CameraPose {
 
     /// Compose this child-local pose with its Workspace-to-world parent pose.
     pub fn compose_with_parent(self, parent: Self) -> Self {
-        Self {
-            position: parent.position + parent.orientation.rotate_vector(self.position),
-            orientation: parent.orientation.multiply(self.orientation),
-        }
+        Self::new(
+            parent.position + parent.orientation.rotate_vector(self.position),
+            parent.orientation.multiply(self.orientation),
+        )
+        .expect("composition of finite rigid camera poses remains finite")
     }
 
     pub fn interpolate(self, target: Self, amount: f64) -> Self {
@@ -313,7 +326,7 @@ mod tests {
 
         assert_eq!(transition.sample(), start);
         let middle = transition.advance(1.0).expect("valid frame delta");
-        close(middle.position.x, 5.0);
+        close(middle.position().x, 5.0);
         assert!(!transition.is_complete());
 
         let end = transition.advance(1.0).expect("valid frame delta");
@@ -333,7 +346,7 @@ mod tests {
 
         let second = first.retarget(second_target, 3.0).expect("valid retarget");
         assert_eq!(second.sample(), current);
-        close(second.sample().position.x, 5.0);
+        close(second.sample().position().x, 5.0);
     }
 
     #[test]
@@ -360,7 +373,7 @@ mod tests {
         let target = pose(10.0, quarter_turn);
         let halfway = start.interpolate(target, 0.5);
         let forward = halfway
-            .orientation
+            .orientation()
             .rotate_vector(Vec3::new(0.0, 0.0, -1.0));
         close(forward.x, -std::f64::consts::FRAC_1_SQRT_2);
         close(forward.y, 0.0);
@@ -396,10 +409,12 @@ mod tests {
             .expect("workspace rotation");
         let workspace = CameraPose::new(Vec3::new(10.0, 0.0, 0.0), quarter_turn)
             .expect("workspace pose");
-        let world = local_view.compose_with_parent(workspace);
-        close(world.position.x, 15.0);
-        close(world.position.y, 0.0);
-        close(world.position.z, 0.0);
+        let world = local_view
+            .compose_with_parent(workspace)
+            .expect("composed world pose");
+        close(world.position().x, 15.0);
+        close(world.position().y, 0.0);
+        close(world.position().z, 0.0);
     }
 
     #[test]
