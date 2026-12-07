@@ -565,6 +565,47 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
             Ok(submitted) => {
                 event_state.borrow_mut().submitted_frames += submitted as u64;
                 println!("Initial diagnostic frames queued: {submitted}");
+
+                // Advertise only outputs whose generation-owned GBM surfaces
+                // accepted their initial frame submission. A retained KMS
+                // surface or test-only validation alone is not an active output.
+                if let Some(server) = wayland_server.as_ref() {
+                    let descriptors = resources
+                        .borrow()
+                        .as_ref()
+                        .map(|owner| {
+                            owner
+                                .output_surfaces()
+                                .iter()
+                                .filter(|output| output.is_buffered())
+                                .map(|output| {
+                                    (
+                                        format!("ORRERY-{}", u32::from(output.connector())),
+                                        smithay::output::Mode::from(output.mode()),
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default();
+
+                    if submitted != descriptors.len() {
+                        let error = format!(
+                            "refusing to advertise Wayland outputs: queued initial frames={submitted}, buffered outputs={}",
+                            descriptors.len()
+                        );
+                        eprintln!("{error}");
+                        let mut state = event_state.borrow_mut();
+                        state.drm_callback_error = Some(error);
+                        state.lifecycle.fail();
+                        state.shutdown_requested = true;
+                    } else if let Err(error) = server.publish_outputs(&descriptors) {
+                        eprintln!("Wayland output publication failed: {error}");
+                        let mut state = event_state.borrow_mut();
+                        state.drm_callback_error = Some(error);
+                        state.lifecycle.fail();
+                        state.shutdown_requested = true;
+                    }
+                }
             }
             Err(error) => {
                 let mut state = event_state.borrow_mut();
