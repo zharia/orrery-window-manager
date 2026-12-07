@@ -36,12 +36,9 @@ fn main() {
         let mut bounds_records = Vec::with_capacity(count);
         let mut point_records = Vec::with_capacity(count);
         for index in 0..count {
-            let x = (index % side) as f64 - center_offset;
-            let y = (index / side) as f64 - center_offset;
-            let x = x * spacing;
-            let y = y * spacing;
-            let z = 0.0;
-            let position = Vec3::new(x, y, z);
+            let x = ((index % side) as f64 - center_offset) * spacing;
+            let y = ((index / side) as f64 - center_offset) * spacing;
+            let position = Vec3::new(x, y, 0.0);
             bounds_records.push(SpatialBoundsRecord {
                 entity_id: format!("entity-{index:08}"),
                 bounds: bounds(
@@ -73,7 +70,7 @@ fn main() {
             Vec3::new(center_coordinate, center_coordinate, 100.0),
             Vec3::new(0.0, 0.0, -1.0),
         )
-            .expect("valid benchmark ray");
+        .expect("valid benchmark ray");
         let (nanos, hits) = measure(|| {
             bounds_index
                 .query_ray(1, ray, 200.0)
