@@ -559,7 +559,7 @@ mod tests {
             Some((1536, 864))
         );
         assert_eq!(
-            initial_toplevel_size(mode, Scale::Integer(2), Transform::Rot90),
+            initial_toplevel_size(mode, Scale::Integer(2), Transform::_90),
             Some((432, 768))
         );
         assert_eq!(
