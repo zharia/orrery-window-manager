@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Collect a reproducible, non-destructive DRM/libseat acquisition report.
+# Run from the repository root; do not run this script with sudo.
+set -uo pipefail
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+cd "$ROOT"
+
+DEVICE="${ORRERY_DRM_DEVICE:-/dev/dri/by-path/pci-0000:26:00.0-card}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT="${1:-$ROOT/drm-diagnostic-$STAMP}"
+mkdir -p "$OUT"
+
+exec > >(tee "$OUT/collection.log") 2>&1
+
+section() { printf '\n\n===== %s =====\n' "$*"; }
+capture() {
+  local name="$1"; shift
+  section "$name"
+  printf 'COMMAND:'
+  printf ' %q' "$@"
+  printf '\n'
+  "$@" 2>&1 | tee "$OUT/$name.txt"
+  local status=${PIPESTATUS[0]}
+  printf 'EXIT_STATUS=%s\n' "$status" | tee -a "$OUT/$name.txt"
+  return 0
+}
+
+cat > "$OUT/REPORT.md" <<EOF
+# ORRERY DRM acquisition diagnostic report
+
+- Collected (UTC): $STAMP
+- Repository revision: $(git rev-parse HEAD 2>/dev/null || echo unknown)
+- Selected DRM node: $DEVICE
+- Operator: $(id -un 2>/dev/null || echo unknown)
+
+## Result summary
+
+| Check | Result |
+|---|---|
+| Device/session inventory | See `inventory.txt` |
+| `--probe-drm` | See `probe-drm.txt` |
+| `--probe-gbm-export` | See `probe-gbm-export.txt` |
+
+## Interpretation
+
+Do not infer success from an earlier stage. The compositor emits explicit acquisition-stage markers. Record the last marker and the exact error line. A successful `--probe-drm` does not imply GBM allocation/export succeeded.
+
+## Attachments
+
+All raw command output is retained in this directory. Please return the complete directory (or archive it) so reports can be compared without transcription.
+EOF
+
+section "Collection metadata"
+printf 'Output directory: %s\n' "$OUT"
+printf 'Repository: %s\n' "$ROOT"
+printf 'Device selector: %s\n' "$DEVICE"
+printf 'Do not run as root: '
+if [ "$(id -u)" -eq 0 ]; then echo "WARNING: currently root"; else echo "yes, unprivileged UID $(id -u)"; fi
+
+{
+  echo "UTC: $STAMP"
+  echo "UID: $(id -u)"
+  echo "GID: $(id -g)"
+  echo "User: $(id -un)"
+  echo "Groups: $(id -Gn)"
+  echo "Kernel: $(uname -a)"
+  echo "Git revision: $(git rev-parse HEAD 2>/dev/null || echo unknown)"
+  echo "ORRERY_DRM_DEVICE: $DEVICE"
+  for key in XDG_SESSION_ID XDG_SESSION_TYPE XDG_SEAT XDG_VTNR XDG_RUNTIME_DIR WAYLAND_DISPLAY DISPLAY LIBSEAT_BACKEND LIBSEAT_LOGLEVEL; do
+    eval 'value=${'"$key"'-}'
+    printf '%s=%s\n' "$key" "${value:-<unset>}"
+  done
+} > "$OUT/inventory.txt"
+cat "$OUT/inventory.txt"
+
+capture "device-stat" stat -c 'owner=%U group=%G mode=%a major=%t minor=%T path=%n' "$DEVICE"
+if command -v getfacl >/dev/null 2>&1; then
+  capture "device-acl" getfacl -p "$DEVICE"
+else
+  echo "getfacl unavailable" | tee "$OUT/device-acl.txt"
+fi
+if command -v readlink >/dev/null 2>&1; then
+  capture "device-realpath" readlink -f "$DEVICE"
+fi
+if command -v udevadm >/dev/null 2>&1; then
+  capture "udev-device" udevadm info --query=property --name="$DEVICE"
+fi
+if command -v loginctl >/dev/null 2>&1; then
+  capture "login-sessions" loginctl list-sessions
+  while read -r sid uid user seat tty rest; do
+    if [ "${uid:-}" = "$(id -u)" ]; then
+      capture "session-$sid" loginctl session-status "$sid"
+    fi
+  done < <(loginctl list-sessions --no-legend 2>/dev/null)
+else
+  echo "loginctl unavailable" | tee "$OUT/login-sessions.txt"
+fi
+if command -v fgconsole >/dev/null 2>&1; then
+  capture "foreground-vt" fgconsole
+fi
+if command -v fuser >/dev/null 2>&1; then
+  capture "device-users" fuser -v "$DEVICE"
+fi
+if command -v drm_info >/dev/null 2>&1; then
+  capture "drm-info" drm_info "$DEVICE"
+else
+  echo "drm_info unavailable (optional)" | tee "$OUT/drm-info.txt"
+fi
+
+run_probe() {
+  local mode="$1"
+  local log="$OUT/$mode.txt"
+  section "ORRERY $mode"
+  echo "COMMAND: LIBSEAT_LOGLEVEL=debug RUST_BACKTRACE=1 ORRERY_DRM_DEVICE=$DEVICE cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --$mode"
+  LIBSEAT_LOGLEVEL=debug RUST_BACKTRACE=1 ORRERY_DRM_DEVICE="$DEVICE" \
+    cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- "--$mode" 2>&1 | tee "$log"
+  local status=${PIPESTATUS[0]}
+  echo "EXIT_STATUS=$status" | tee -a "$log"
+  echo "$mode exit status: $status"
+}
+
+run_probe probe-drm
+run_probe probe-gbm-export
+
+section "Completion"
+echo "Report directory: $OUT"
+echo "Share the complete directory; it contains no deliberate credential collection."
