@@ -230,27 +230,46 @@ impl DrmResourceOwner {
             return Err("libseat session became inactive before DRM acquisition".into());
         }
 
-        let fd = session.open(
-            &identity.resolved_node_path,
-            OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
-        )?;
+        println!(
+            "DRM acquisition stage: libseat open path={}",
+            identity.resolved_node_path.display()
+        );
+        let fd = session
+            .open(
+                &identity.resolved_node_path,
+                OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
+            )
+            .map_err(|error| {
+                format!(
+                    "DRM acquisition stage 'libseat session.open' failed for {}: {error}",
+                    identity.resolved_node_path.display()
+                )
+            })?;
         let drm_fd = DrmDeviceFd::new(DeviceFd::from(fd));
+
         // Do not disable connectors in the diagnostic path.
-        let (drm, notifier) = DrmDevice::new(drm_fd.clone(), false)?;
+        println!("DRM acquisition stage: Smithay DrmDevice::new");
+        let (drm, notifier) = DrmDevice::new(drm_fd.clone(), false).map_err(|error| {
+            format!("DRM acquisition stage 'Smithay DrmDevice::new' failed: {error}")
+        })?;
 
         // Smithay 0.4.4's DrmDeviceFd::new records whether its initial
         // SET_MASTER attempt succeeded, but keeps that classification private.
         // Repeating the public drm-rs operation is safe: the kernel treats
         // SET_MASTER on the current master as success. An error therefore
         // prevents this resource generation from being considered ready.
+        println!("DRM acquisition stage: DRM master acquisition/verification");
         drm.acquire_master_lock().map_err(|error| {
             std::io::Error::new(
                 error.kind(),
-                format!("DRM master acquisition/verification failed: {error}"),
+                format!("DRM acquisition stage 'DRM master acquisition/verification' failed: {error}"),
             )
         })?;
 
-        let gbm = GbmDevice::new(drm_fd)?;
+        println!("DRM acquisition stage: GBM device initialisation");
+        let gbm = GbmDevice::new(drm_fd).map_err(|error| {
+            format!("DRM acquisition stage 'GBM device initialisation' failed: {error}")
+        })?;
 
         Ok((
             Self {
