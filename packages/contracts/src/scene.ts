@@ -236,9 +236,36 @@ function isFrameMapping(value: unknown): value is SceneFrameMapping {
     && Math.abs(matrix[15] - 1) <= 1e-12;
 }
 
+function isRigidTransform(value: unknown): value is SceneTransform {
+  if (!isTransform(value)) return false;
+  const matrix = value.matrix;
+  const epsilon = 1e-5;
+  if (Math.abs(matrix[3]!) > epsilon
+    || Math.abs(matrix[7]!) > epsilon
+    || Math.abs(matrix[11]!) > epsilon
+    || Math.abs(matrix[15]! - 1) > epsilon) return false;
+  const axes = [
+    [matrix[0]!, matrix[1]!, matrix[2]!],
+    [matrix[4]!, matrix[5]!, matrix[6]!],
+    [matrix[8]!, matrix[9]!, matrix[10]!],
+  ] as const;
+  const dot = (a: readonly number[], b: readonly number[]) =>
+    a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  if (axes.some((axis) => Math.abs(dot(axis, axis) - 1) > epsilon)) return false;
+  if (Math.abs(dot(axes[0], axes[1])) > epsilon
+    || Math.abs(dot(axes[0], axes[2])) > epsilon
+    || Math.abs(dot(axes[1], axes[2])) > epsilon) return false;
+  const [x, y, z] = axes;
+  const determinant =
+    x[0] * (y[1] * z[2] - y[2] * z[1])
+    - x[1] * (y[0] * z[2] - y[2] * z[0])
+    + x[2] * (y[0] * z[1] - y[1] * z[0]);
+  return Math.abs(determinant - 1) <= epsilon;
+}
+
 function isWorkspaceView(value: unknown): value is SceneWorkspaceView {
   if (!isRecord(value)
-    || !isTransform(value.transform)
+    || !isRigidTransform(value.transform)
     || !["perspective", "orthographic"].includes(String(value.projection))
     || typeof value.focalLengthMm !== "number"
     || !Number.isFinite(value.focalLengthMm)
