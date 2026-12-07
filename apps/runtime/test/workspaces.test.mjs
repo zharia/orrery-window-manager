@@ -63,6 +63,9 @@ test("a Window has one canonical Workspace and moving it preserves Context and s
   assert.equal(workspaceCreated.layerId, "layer-workspace");
   assert.equal(workspaceCreated.expectedRevision, 12);
   assert.equal(workspaceCreated.node.transform.matrix[15], 1);
+  assert.equal(workspaceCreated.node.defaultView.projection, "perspective");
+  assert.equal(workspaceCreated.node.defaultView.transform.matrix[14], 5);
+  assert.deepEqual(workspaceCreated.node.defaultView.clippingRangeMeters, [0.1, 10000]);
 
   const windowRegistered = createSceneProjectionMutation({
     type: "window-registered",
