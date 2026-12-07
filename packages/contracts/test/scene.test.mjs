@@ -30,6 +30,7 @@ const windowNode = {
   kind: "window",
   windowId: "window-1",
   workspaceId: "workspace-1",
+  contextId: "context-python",
   presentationId: "presentation-window-1",
   surfaceBindingId: "surface-binding-opaque-1",
   transform,
