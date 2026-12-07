@@ -612,6 +612,39 @@ mod tests {
     }
 
     #[test]
+    fn reduced_motion_request_supersedes_an_in_flight_transition_immediately() {
+        let initial = pose(0.0, UnitQuaternion::IDENTITY);
+        let first_target = pose(10.0, UnitQuaternion::IDENTITY);
+        let reduced_motion_target = pose(-2.0, UnitQuaternion::IDENTITY);
+        let mut navigation = WorkspaceNavigationController::new(initial);
+
+        navigation.request("workspace-b", 1, first_target, 4.0).unwrap();
+        navigation.advance(1.0).unwrap();
+        let result = navigation
+            .request("workspace-c", 2, reduced_motion_target, 0.0)
+            .unwrap();
+
+        assert_eq!(result.camera_pose, reduced_motion_target);
+        assert_eq!(result.active_workspace_id.as_deref(), Some("workspace-c"));
+        assert!(!result.transitioning);
+    }
+
+    #[test]
+    fn invalid_frame_delta_does_not_advance_workspace_navigation() {
+        let initial = pose(0.0, UnitQuaternion::IDENTITY);
+        let target = pose(10.0, UnitQuaternion::IDENTITY);
+        let mut navigation = WorkspaceNavigationController::new(initial);
+        navigation.request("workspace-b", 1, target, 2.0).unwrap();
+        let before = navigation.snapshot();
+
+        assert_eq!(
+            navigation.advance(f64::NAN),
+            Err(WorkspaceNavigationError::InvalidDuration),
+        );
+        assert_eq!(navigation.snapshot(), before);
+    }
+
+    #[test]
     fn invalid_navigation_request_does_not_mutate_presentation_state() {
         let initial = pose(0.0, UnitQuaternion::IDENTITY);
         let target = pose(3.0, UnitQuaternion::IDENTITY);
