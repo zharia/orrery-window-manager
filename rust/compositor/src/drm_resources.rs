@@ -230,10 +230,6 @@ impl DrmResourceOwner {
         Ok(())
     }
 
-    pub fn renderer(&self) -> Option<&GlesRenderer> {
-        self.renderer.as_ref()
-    }
-
     pub fn output_surfaces(&self) -> &[ManagedDrmOutput] {
         &self.outputs
     }
