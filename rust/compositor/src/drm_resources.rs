@@ -92,7 +92,7 @@ impl DrmResourceOwner {
         // prevents this resource generation from being considered ready.
         drm.acquire_master_lock().map_err(|error| {
             std::io::Error::new(
-                std::io::ErrorKind::PermissionDenied,
+                error.kind(),
                 format!("DRM master acquisition/verification failed: {error}"),
             )
         })?;
