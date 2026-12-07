@@ -26,11 +26,17 @@ const DRM_FRAME_COMPLETION_TIMEOUT: Duration = Duration::from_secs(3);
 const DRM_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
 fn monotonic_millis() -> Result<u32, String> {
-    let mut time = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    let mut time = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
     // SAFETY: clock_gettime writes one timespec to the valid pointer provided.
     let result = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut time) };
     if result != 0 {
-        return Err(format!("CLOCK_MONOTONIC read failed: {}", std::io::Error::last_os_error()));
+        return Err(format!(
+            "CLOCK_MONOTONIC read failed: {}",
+            std::io::Error::last_os_error()
+        ));
     }
     let milliseconds = (time.tv_sec as u64)
         .saturating_mul(1000)
