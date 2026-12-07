@@ -35,16 +35,6 @@ impl BackendLifecycle {
         }
     }
 
-    fn activate(&mut self, succeeded: bool) {
-        if matches!(self, Self::Paused) {
-            *self = if succeeded {
-                Self::Active
-            } else {
-                Self::Failed
-            };
-        }
-    }
-
     fn stop(&mut self) {
         if !matches!(self, Self::Failed) {
             *self = Self::Stopping;
@@ -133,7 +123,6 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         ..ProbeEventState::default()
     }));
 
-    let session_drm = Rc::clone(&drm);
     let session_state = Rc::clone(&event_state);
     event_loop
         .handle()
@@ -147,14 +136,19 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
                     state.lifecycle.pause();
                 }
                 SessionEvent::ActivateSession => {
-                    println!("libseat event: session activated; attempting DRM reactivation");
-                    if let Err(error) = session_drm.borrow_mut().activate(false) {
-                        state.session_callback_error = Some(error.to_string());
-                        state.lifecycle.fail();
-                        state.shutdown_requested = true;
-                    } else {
-                        state.lifecycle.activate(true);
-                    }
+                    println!(
+                        "libseat event: session activated; stopping because DRM/GBM resources require reacquisition"
+                    );
+                    // Smithay 0.4.4's DrmDevice::activate(false) logs and suppresses
+                    // DRM-master reacquisition errors, then marks the device active.
+                    // Reusing this DrmDevice/GBM pair would therefore claim readiness
+                    // without proving access. Rebuild the complete device resource graph
+                    // from a fresh libseat-opened FD before resuming compositor work.
+                    state.session_callback_error = Some(
+                        "session resumed; DRM/GBM reacquisition is not implemented".to_owned(),
+                    );
+                    state.lifecycle.fail();
+                    state.shutdown_requested = true;
                 }
             }
         })?;
@@ -276,22 +270,18 @@ mod tests {
     use super::BackendLifecycle;
 
     #[test]
-    fn lifecycle_tracks_pause_and_successful_reactivation() {
+    fn session_resume_requires_resource_reacquisition() {
         let mut lifecycle = BackendLifecycle::Active;
         lifecycle.pause();
         assert_eq!(lifecycle, BackendLifecycle::Paused);
 
-        lifecycle.activate(true);
-        assert_eq!(lifecycle, BackendLifecycle::Active);
+        // A resumed seat is not proof that the old DRM FD, DRM master state,
+        // GBM device or renderer are usable. Until reacquisition exists, fail closed.
+        lifecycle.fail();
+        assert_eq!(lifecycle, BackendLifecycle::Failed);
     }
 
     #[test]
-    fn activation_during_acquisition_does_not_skip_device_initialisation() {
-        let mut lifecycle = BackendLifecycle::Acquiring;
-        lifecycle.activate(true);
-        assert_eq!(lifecycle, BackendLifecycle::Acquiring);
-    }
-
     #[test]
     fn failed_reactivation_is_terminal() {
         let mut lifecycle = BackendLifecycle::Active;
