@@ -31,13 +31,29 @@ impl SelectedDrmDevice {
         discovered_device_id: libc::dev_t,
         generation: u64,
     ) -> Self {
-        Self { configured_path, resolved_node_path, discovered_device_id, generation }
+        Self {
+            configured_path,
+            resolved_node_path,
+            discovered_device_id,
+            generation,
+        }
     }
 
-    pub fn configured_path(&self) -> &std::path::Path { &self.configured_path }
-    pub fn resolved_node_path(&self) -> &std::path::Path { &self.resolved_node_path }
-    pub fn discovered_device_id(&self) -> libc::dev_t { self.discovered_device_id }
-    pub fn generation(&self) -> u64 { self.generation }
+    pub fn configured_path(&self) -> &std::path::Path {
+        &self.configured_path
+    }
+
+    pub fn resolved_node_path(&self) -> &std::path::Path {
+        &self.resolved_node_path
+    }
+
+    pub fn discovered_device_id(&self) -> libc::dev_t {
+        self.discovered_device_id
+    }
+
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
 }
 
 /// Owns one initialised DRM/GBM resource generation.
@@ -71,16 +87,35 @@ impl DrmResourceOwner {
         let gbm = GbmDevice::new(drm_fd)?;
 
         Ok((
-            Self { gbm, drm, session, identity },
+            Self {
+                gbm,
+                drm,
+                session,
+                identity,
+            },
             notifier,
         ))
     }
 
-    pub fn drm(&self) -> &DrmDevice { &self.drm }
-    pub fn identity(&self) -> &SelectedDrmDevice { &self.identity }
-    pub fn pause(&mut self) { self.drm.pause(); }
-    pub fn session_is_active(&self) -> bool { self.session.is_active() }
-    pub fn gbm_device(&self) -> &GbmDevice<DrmDeviceFd> { &self.gbm }
+    pub fn drm(&self) -> &DrmDevice {
+        &self.drm
+    }
+
+    pub fn identity(&self) -> &SelectedDrmDevice {
+        &self.identity
+    }
+
+    pub fn pause(&mut self) {
+        self.drm.pause();
+    }
+
+    pub fn session_is_active(&self) -> bool {
+        self.session.is_active()
+    }
+
+    pub fn gbm_device(&self) -> &GbmDevice<DrmDeviceFd> {
+        &self.gbm
+    }
 }
 
 #[cfg(test)]
