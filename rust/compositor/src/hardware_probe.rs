@@ -198,7 +198,9 @@ fn replace_drm_generation(
                     format!("DRM resource generation {generation} acquisition failed: {error}")
                 })?;
             replacement.initialize_renderer().map_err(|error| {
-                format!("DRM resource generation {generation} EGL/GLES initialisation failed: {error}")
+                format!(
+                    "DRM resource generation {generation} EGL/GLES initialisation failed: {error}"
+                )
             })?;
             crate::kms_discovery::report_connector_inventory(&mut replacement).map_err(|error| {
                 format!("DRM resource generation {generation} output reconstruction failed: {error}")
