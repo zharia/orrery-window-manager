@@ -393,11 +393,9 @@ impl WorkspaceNavigationController {
             )
         };
 
-        self.settled_pose = if duration_seconds == 0.0 {
-            target_pose
-        } else {
-            self.settled_pose
-        };
+        if duration_seconds == 0.0 {
+            self.settled_pose = target_pose;
+        }
         self.transition = next_transition;
         self.active_workspace_id = Some(workspace_id.to_owned());
         self.navigation_revision = navigation_revision;
