@@ -170,3 +170,8 @@ The first watchdog CI attempt, [47736793511](https://github.com/zharia/orrery-wi
 
 
 Watchdog verification reconciliation: [CI run 47736885749](https://github.com/zharia/orrery-window-manager/actions/runs/47736885749) **passed** on code commit `997b714`: Rust formatting, Clippy with warnings denied, all Rust workspace tests, TypeScript build, typecheck and tests. The preceding run [47736793511](https://github.com/zharia/orrery-window-manager/actions/runs/47736793511) failed only because rustfmt wanted the timeout assignment on one line; `997b714` corrected that exact formatting difference. The Pages deployment for the bounded-probe/persistent-monitor distinction passed in [47736808595](https://github.com/zharia/orrery-window-manager/actions/runs/47736808595). This closes CI verification for the current software increment; physical DRM fault injection and sustained presentation remain unverified.
+
+
+## Pending-frame identity test coverage (2026-12-07)
+
+Commit `2c1d31a` extracts completion reconciliation into a deterministic helper and adds five tests: matching ID clears pending; unrelated vblank preserves pending; mismatched ID is rejected; completion without an owned pending frame is rejected; and empty vblank with no pending frame is a no-op. These complement the monotonic deadline tests. CI for this new test increment is pending. It validates software invariants only, not actual kernel event delivery.
