@@ -371,3 +371,12 @@ The persistent monitor now has an explicit diagnostic submission path. For each 
 The initial diagnostic frame is queued only after the DRM notifier has been registered, so the event source exists before Smithay's first commit. On session resume, the replacement notifier is registered and the new generation published before its first diagnostic frame is queued. Smithay's `GbmBufferedSurface::submit` performs the initial pending commit (modeset) and subsequent page flips; ORRERY does not call a competing low-level commit path.
 
 This implementation is hardware-dependent and CI only validates compilation/tests. No physical GPU run has confirmed EGL DMA-BUF binding, rendering, atomic commit, page-flip completion or VT resume. The current frame is a deterministic solid-colour diagnostic field; geometric overlays and an on-screen frame counter remain future refinements.
+
+
+## Exact diagnostic frame completion correlation (2026-12-07)
+
+The GBM completion path now preserves the user data attached to each queued frame. `ManagedOutputSurface::frame_submitted` returns the `Option<u64>` produced by Smithay 0.4.4's `GbmBufferedSurface::frame_submitted`, rather than reducing it to a boolean. `DrmResourceOwner::handle_vblank` returns the completed frame identifiers for the matching CRTC. The notifier logs those identifiers alongside the kernel vblank sequence and resource generation; the cumulative completed-frame counter advances by the number of identifiers returned.
+
+This uses Smithay's documented queue/retirement contract: `queue_buffer(..., user_data)` stores user data with the queued framebuffer, and `frame_submitted` returns that data when the corresponding pending framebuffer becomes current. A vblank with no pending framebuffer yields an empty identifier list and is not counted as a completed ORRERY frame. This is stronger than counting arbitrary vblanks or inferring completion from the existence of a callback.
+
+The frame identifier is diagnostic correlation metadata, not a globally persistent presentation timestamp. The counter is generation-local because the resource owner is reconstructed on session resume. No physical GPU validation has yet established actual kernel event timing or display scanout.
