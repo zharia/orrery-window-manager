@@ -100,3 +100,6 @@ Client rendering software verification is complete: [CI run 47804091667](https:/
 ## Current Wayland frame scheduling
 
 Frame callbacks are associated with exact queued client frame IDs and are completed only when the matching DRM completion event is observed; callback timestamps come from CLOCK_MONOTONIC. The software change is in CI run [47804559187](https://github.com/zharia/orrery-window-manager/actions/runs/47804559187), currently pending. Actual hardware delivery is not verified.
+
+
+Frame callback status: frame-ID uniqueness is now checked before callback objects are taken from Smithay surface state, preventing a duplicate-registration error from losing callbacks. Previous CI [47804559187](https://github.com/zharia/orrery-window-manager/actions/runs/47804559187) failed only formatting; corrections are committed. Current verification run [47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) is pending. No hardware validation has been performed.
