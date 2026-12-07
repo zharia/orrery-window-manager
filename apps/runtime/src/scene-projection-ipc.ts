@@ -147,7 +147,7 @@ export class UnixSceneMutationPort implements SceneMutationPort {
       return;
     }
     if (pending.kind === "snapshot" && message.kind === "snapshot"
-      && message.snapshotVersion === 1) {
+      && message.snapshotVersion === 2) {
       this.#settle(message.correlationId, pending, message.payload);
       return;
     }
