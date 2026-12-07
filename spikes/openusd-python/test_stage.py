@@ -459,6 +459,7 @@ class OpenUsdStageTests(unittest.TestCase):
         workspace_b_before = UsdGeom.XformCache().GetLocalToWorldTransform(workspace_b)
 
         snapshot = self.scene.reconcile_domain_projection({
+            "contractVersion": 1,
             "sceneId": "scene-main",
             "domainRevision": 12,
             "workspaces": [
@@ -503,6 +504,7 @@ class OpenUsdStageTests(unittest.TestCase):
             "surface-stale", "context-old",
         )
         self.scene.reconcile_domain_projection({
+            "contractVersion": 1,
             "sceneId": "scene-main",
             "domainRevision": 5,
             "workspaces": [{
@@ -531,6 +533,7 @@ class OpenUsdStageTests(unittest.TestCase):
         runtime_before = self.scene.runtime_layer.ExportToString()
         with self.assertRaisesRegex(RuntimeError, "stronger-layer opinions"):
             self.scene.reconcile_domain_projection({
+                "contractVersion": 1,
                 "sceneId": "scene-main",
                 "domainRevision": 2,
                 "workspaces": [{
