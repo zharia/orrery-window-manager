@@ -348,8 +348,18 @@ impl DrmResourceOwner {
                 (marker * 3, marker * 3, marker * 8, marker),
                 (marker * 3, size.h - marker * 4, marker * 8, marker),
                 (size.w - marker * 11, marker * 3, marker * 8, marker),
-                (size.w - marker * 11, size.h - marker * 4, marker * 8, marker),
-                (centre_x - marker * 8, centre_y + pixel * 4, marker * 16, marker),
+                (
+                    size.w - marker * 11,
+                    size.h - marker * 4,
+                    marker * 8,
+                    marker,
+                ),
+                (
+                    centre_x - marker * 8,
+                    centre_y + pixel * 4,
+                    marker * 16,
+                    marker,
+                ),
             ] {
                 let rect = Rectangle::new((x, y).into(), (width, height).into());
                 frame.clear(Color32F::new(0.08, 0.42, 0.58, 1.0), &[rect])?;
