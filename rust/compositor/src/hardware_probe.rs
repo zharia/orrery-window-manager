@@ -1,9 +1,9 @@
 //! Opt-in native DRM/GBM hardware preflight.
 //!
-//! This deliberately stops before modesetting or changing connector state. It verifies
-//! that libseat grants access to the selected DRM node and that Smithay can initialise
-//! its DRM and GBM device abstractions. The bounded dispatch exercises real session,
-//! udev and DRM event callbacks, but is not the long-running compositor backend.
+//! These diagnostics deliberately stop before modesetting or changing connector state.
+//! They verify libseat access and Smithay DRM/GBM initialisation. The bounded probe
+//! dispatches briefly; the persistent monitor runs until shutdown or a fatal device event.
+//! Neither mode is an interactive compositor or presents Wayland client buffers.
 
 use std::{cell::RefCell, error::Error, path::PathBuf, rc::Rc, time::Duration};
 
@@ -84,8 +84,8 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     println!("Smithay GBM device initialised successfully");
 
     // Event-source callbacks outlive the insertion call. Shared, narrowly scoped
-    // state makes their observations available after the bounded dispatch without
-    // moving the device out of the probe's ownership.
+    // state makes their observations available after dispatch without moving the
+    // device out of the monitor's ownership.
     let drm = Rc::new(RefCell::new(drm));
     let event_state = Rc::new(RefCell::new(ProbeEventState::default()));
 
@@ -151,7 +151,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         })?;
 
     if persistent {
-        use smithay::reexports::calloop::sources::signals::{Signal, Signals};
+        use calloop::signals::{Signal, Signals};
 
         // calloop's signalfd source integrates shutdown into the same event loop.
         // Signals are blocked on this thread and unblocked when the source is dropped.
