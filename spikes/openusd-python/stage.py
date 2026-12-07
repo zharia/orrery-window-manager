@@ -476,6 +476,9 @@ class OpenUsdStage:
                 "outputFrame": "wayland-output-logical",
                 "viewportFrame": "presentation-viewport",
             },
+            # No output topology/calibration is available in this isolated
+            # stage spike. Empty means "not yet supplied", never "assume DPI".
+            "frameMappings": [],
             "layers": [
                 {
                     "layerId": "layer-workspace",
