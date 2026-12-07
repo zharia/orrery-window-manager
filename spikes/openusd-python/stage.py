@@ -294,6 +294,8 @@ class OpenUsdStage:
                 view_prim = self.stage.GetPrimAtPath(view_path)
                 if not view_prim or not UsdGeom.Camera(view_prim):
                     raise ValueError("Workspace default view camera is missing or invalid")
+                if not self._valid_workspace_view(self._workspace_view_snapshot(prim)):
+                    raise ValueError("Workspace default view has invalid composed camera properties")
             elif kind == "window":
                 window_id = _require_id(data.get("windowId"), "window ID")
                 workspace_id = _require_id(data.get("workspaceId"), "Workspace ID")
@@ -467,6 +469,46 @@ class OpenUsdStage:
         return abs(determinant - 1.0) <= epsilon
 
     @staticmethod
+    def _valid_workspace_view(view: object) -> bool:
+        if not isinstance(view, dict):
+            return False
+        transform = view.get("transform")
+        if not isinstance(transform, dict) or transform.get("space") != "parent-local":
+            return False
+        matrix = transform.get("matrix")
+        if (
+            not isinstance(matrix, list)
+            or len(matrix) != 16
+            or any(
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                for value in matrix
+            )
+            or not OpenUsdStage._is_rigid_matrix(matrix)
+        ):
+            return False
+        if view.get("projection") not in {"perspective", "orthographic"}:
+            return False
+        for field in ("focalLengthMm", "horizontalApertureMm", "verticalApertureMm"):
+            value = view.get(field)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+                return False
+        clipping = view.get("clippingRangeMeters")
+        return (
+            isinstance(clipping, list)
+            and len(clipping) == 2
+            and all(
+                not isinstance(value, bool)
+                and isinstance(value, (int, float))
+                and math.isfinite(value)
+                for value in clipping
+            )
+            and clipping[0] > 0
+            and clipping[1] > clipping[0]
+        )
+
+    @staticmethod
     def _valid_node(node: object, kind: str) -> bool:
         if not isinstance(node, dict) or node.get("kind") != kind:
             return False
@@ -485,41 +527,8 @@ class OpenUsdStage:
                 _require_id(node.get(field), field)
             if node.get("contextId") is not None:
                 _require_id(node.get("contextId"), "contextId")
-            if kind == "workspace":
-                view = node.get("defaultView")
-                if not isinstance(view, dict):
-                    return False
-                view_transform = view.get("transform")
-                if not isinstance(view_transform, dict) or view_transform.get("space") != "parent-local":
-                    return False
-                view_matrix = view_transform.get("matrix")
-                if (
-                    not isinstance(view_matrix, list)
-                    or len(view_matrix) != 16
-                    or any(
-                        isinstance(value, bool)
-                        or not isinstance(value, (int, float))
-                        or not math.isfinite(value)
-                        for value in view_matrix
-                    )
-                    or not OpenUsdStage._is_rigid_matrix(view_matrix)
-                ):
-                    return False
-                if view.get("projection") not in {"perspective", "orthographic"}:
-                    return False
-                for field in ("focalLengthMm", "horizontalApertureMm", "verticalApertureMm"):
-                    value = view.get(field)
-                    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
-                        return False
-                clipping = view.get("clippingRangeMeters")
-                if (
-                    not isinstance(clipping, list)
-                    or len(clipping) != 2
-                    or any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in clipping)
-                    or clipping[0] <= 0
-                    or clipping[1] <= clipping[0]
-                ):
-                    return False
+            if kind == "workspace" and not OpenUsdStage._valid_workspace_view(node.get("defaultView")):
+                return False
             transform = node.get("transform")
             if not isinstance(transform, dict) or transform.get("space") != "parent-local":
                 return False
