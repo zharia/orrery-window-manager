@@ -468,4 +468,5 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The imported texture is retained by the DRM resource generation and composited by both diagnostic and mapped-client frame paths.
 - If the theme is absent, a warning is logged and the procedural pointer remains as a temporary fallback. A successful theme load must be explicit in the runtime log.
 - Procedure and licensing boundary: [Simp1e Nord cursor integration](../../docs/testing/SIMP1E_NORD_CURSOR.md).
+- Added `scripts/install-simp1e-nord-cursor.sh`: downloads the pinned upstream GitLab archive, validates the Nord Xcursor assets and installs them user-locally under `~/.local/share/icons/Simp1e Nord/` without sudo. Existing installations are preserved as timestamped backups.
 - CI is running for the implementation. Physical display visibility and pointer tracking remain unconfirmed. Animated frames, semantic cursor roles, client cursor-surface requests and pointer focus/button delivery remain out of scope.
