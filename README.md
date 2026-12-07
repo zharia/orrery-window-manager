@@ -23,7 +23,7 @@ The Dev Container specification and devcontainer.json are the definitive base sp
 
 | Concept | Meaning | Owns |
 |---|---|---|
-| Workspace | Spatial presentation and navigation domain | Window placement, layout and presentation state |
+| Workspace | Spatial work area in the shared 3D world, with a defined default view | Work-area frame, Window placement/layout and durable view definition |
 | Context | Persistent owner of a containerised execution environment | Container lifecycle, isolation policy, process population and persistent data |
 | Environment profile | Reusable reference to standard Dev Container configuration | Configuration source/revision; may be shared without sharing Context identity or lifecycle |
 | Dev Container configuration | Standard base specification for Context | Standard devcontainer.json semantics |
@@ -31,7 +31,7 @@ The Dev Container specification and devcontainer.json are the definitive base sp
 | LaunchAttempt | Record of an invocation request | Selected target, Context configuration revision and observable outcome |
 | ApplicationInstance | Confirmed application invocation | Identity and immutable Context association |
 
-Every managed native top-level window belongs to exactly one Workspace at a time. It may be moved explicitly, but is not cloned across Workspaces. An ApplicationInstance may own multiple windows; each window has one Workspace assignment.
+Every managed native top-level window belongs to exactly one Workspace at a time. A Workspace is a work area positioned in the shared 3D world, with its own spatial frame and defined default camera view. Windows are arranged within that area. A Workspace switch is continuous spatial navigation: the camera moves smoothly from the current view to the destination Workspace's view. The scene is not replaced, Windows are not hidden merely because another Workspace is active, and running applications are unaffected. A Window may be moved explicitly between work areas, but is not cloned across Workspaces. An ApplicationInstance may own multiple windows; each window has one Workspace assignment.
 
 An ApplicationInstance is created only when process membership inside the selected Context container is confirmed. A delegated single-instance or D-Bus activation whose process cannot be attributed remains an unattributed LaunchAttempt.
 
@@ -72,7 +72,7 @@ ORRERY's interface is not merely a collection of rectangles on a monitor. It is 
 
 | Use-case | OpenUSD's contribution |
 |---|---|
-| Persistent Workspace layouts | Durable spatial anchors and transforms in Workspace-owned layers |
+| Persistent Workspace layouts and views | Durable work-area frames, Window arrangements and default camera views in Workspace-owned layers |
 | Live application/window map | Replaceable runtime projection of currently mapped windows, keyed by stable ORRERY IDs |
 | User-customised arrangements | Stronger user-override opinions without rewriting generated runtime projections |
 | Navigation, selection and previews | Transient session-layer opinions that can be discarded cleanly |
