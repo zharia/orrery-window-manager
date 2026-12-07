@@ -381,16 +381,8 @@ pub fn report_connector_inventory(owner: &mut DrmResourceOwner) -> Result<(), Bo
 
     // All DRM snapshot reads are complete. The owner can now be mutably
     // borrowed to claim Smithay primary planes and retain the surfaces.
-    for (
-        connector,
-        encoder,
-        crtc,
-        mode,
-        connector_id,
-        encoder_id,
-        crtc_id,
-        mode_name,
-    ) in planned_surfaces
+    for (connector, encoder, crtc, mode, connector_id, encoder_id, crtc_id, mode_name) in
+        planned_surfaces
     {
         owner.create_output_surface(connector, encoder, crtc, mode)?;
         println!(
