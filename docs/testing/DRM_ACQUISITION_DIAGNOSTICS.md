@@ -52,6 +52,19 @@ Smithay 0.4.4 attempts `SET_MASTER` inside `DrmDeviceFd::new`. ORRERY deliberate
 
 The GBM export probe then adds EGL/GLES, GBM allocation and DMA-BUF export stages. Preserve the complete output; do not report only “permission denied”. The failing operation determines whether the remedy belongs to session management, DRM master ownership, GBM or EGL.
 
+## Verified hardware probe: 2026-12-07
+
+Report: `reports/diagnostics/drm-acquisition/20261207T165916Z/`
+
+On the reported CachyOS 7.2.6 system, using `/dev/dri/card1` from active libseat session `seat0` on VT4:
+
+- `--probe-drm`: passed. Smithay DRM device and GBM device initialised; atomic modesetting was reported available; connector/encoder/CRTC/primary-plane inventory completed.
+- `--probe-gbm-export`: passed. EGL display/context and Smithay GLES renderer initialised; a 64×64 ARGB8888 GBM buffer was allocated and exported as a valid one-plane DMA-BUF (stride 256, offset 0).
+- DRM debugfs client table was successfully collected using non-interactive, read-only `sudo -n`; all listed clients reported `master=n`.
+- No KMS modeset or page-flip was committed by either probe. This report verifies device access, GBM allocation/export and EGL/GLES initialisation, but does **not** verify KMS master authority, a real modeset, presentation, wgpu import, cross-API synchronization, or Smithay buffer consumption.
+
+The report's build emitted an unused-import warning for `DrmDeviceTrait`. That import was removed in the subsequent source commit; the cleanup's CI result is tracked separately.
+
 ## Interpreting common outcomes
 
 - **Session creation fails:** investigate the active seat/session manager and libseat backend selection.
