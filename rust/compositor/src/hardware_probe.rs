@@ -164,13 +164,21 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
             },
         )?;
 
+        let mut dispatch_error = None;
         while !event_state.borrow().shutdown_requested {
-            event_loop.dispatch(None, &mut ())?;
+            if let Err(error) = event_loop.dispatch(None, &mut ()) {
+                dispatch_error = Some(error.to_string());
+                break;
+            }
         }
+        dispatch_error
     } else {
         // Bounded source-registration smoke; not a persistent lifecycle test.
-        event_loop.dispatch(Some(Duration::from_millis(100)), &mut ())?;
-    }
+        event_loop
+            .dispatch(Some(Duration::from_millis(100)), &mut ())
+            .err()
+            .map(|error| error.to_string())
+    };
 
     let state = event_state.borrow();
     let session_callback_error = state.session_callback_error.clone();
@@ -191,6 +199,9 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     drop(drm);
     drop(session);
 
+    if let Some(error) = dispatch_error {
+        return Err(format!("calloop dispatch failed: {error}").into());
+    }
     if let Some(error) = session_callback_error {
         return Err(format!("DRM reactivation failed during session callback: {error}").into());
     }
