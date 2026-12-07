@@ -25,6 +25,19 @@ use crate::{
 const DRM_FRAME_COMPLETION_TIMEOUT: Duration = Duration::from_secs(3);
 const DRM_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
+fn update_relative_cursor_position(
+    position: (f64, f64),
+    delta: (f64, f64),
+    extent: (i32, i32),
+) -> (f64, f64) {
+    let width = f64::from(extent.0.max(1));
+    let height = f64::from(extent.1.max(1));
+    (
+        (position.0 + delta.0 / width).clamp(0.0, 1.0),
+        (position.1 + delta.1 / height).clamp(0.0, 1.0),
+    )
+}
+
 fn monotonic_millis() -> Result<u32, String> {
     let mut time = libc::timespec {
         tv_sec: 0,
@@ -47,7 +60,10 @@ fn monotonic_millis() -> Result<u32, String> {
 use smithay::{
     backend::{
         drm::{DrmDeviceNotifier, DrmEvent, DrmNode},
-        input::{Device as InputDevice, DeviceCapability, InputEvent},
+        input::{
+            AbsolutePositionEvent, Device as InputDevice, DeviceCapability, InputEvent,
+            PointerMotionEvent,
+        },
         libinput::{LibinputInputBackend, LibinputSessionInterface},
         session::{libseat::LibSeatSession, Event as SessionEvent, Session},
         udev::{UdevBackend, UdevEvent},
@@ -152,6 +168,7 @@ fn register_drm_notifier(
     resources: Rc<RefCell<Option<DrmResourceOwner>>>,
     generation: u64,
     wayland_server: Option<crate::wayland_server::WaylandServer>,
+    cursor_position: Rc<std::cell::Cell<(f64, f64)>>,
 ) -> Result<RegistrationToken, String> {
     handle
         .insert_source(notifier, move |event, metadata, _| {
@@ -218,7 +235,7 @@ fn register_drm_notifier(
                                             }
                                             result
                                         }
-                                        None => owner.render_diagnostic_frame_for_crtc(crtc),
+                                        None => owner.render_diagnostic_frame_for_crtc(crtc, cursor_position.get()),
                                     },
                                     None => Err("DRM resource owner absent while queuing next frame".into()),
                                 };
@@ -308,6 +325,7 @@ fn replace_drm_generation(
     drm_registration: &Rc<RefCell<Option<RegistrationToken>>>,
     state: &Rc<RefCell<ProbeEventState>>,
     wayland_server: Option<crate::wayland_server::WaylandServer>,
+    cursor_position: Rc<std::cell::Cell<(f64, f64)>>,
 ) -> Result<(), String> {
     let (session, previous_identity) = {
         let owner = resources.borrow();
@@ -372,6 +390,7 @@ fn replace_drm_generation(
                 Rc::clone(&pending_owner),
                 generation,
                 wayland_server.clone(),
+                Rc::clone(&cursor_position),
             )?;
             *pending_registration.borrow_mut() = Some(token);
             Ok(())
@@ -464,6 +483,8 @@ fn run_internal(
     let input_registry = Rc::new(RefCell::new(InputDeviceRegistry::default()));
     let input_events_seen = Rc::new(std::cell::Cell::new(0_u64));
     let shutdown_key_requested = Rc::new(std::cell::Cell::new(false));
+    let cursor_position = Rc::new(std::cell::Cell::new((0.5_f64, 0.5_f64)));
+    let cursor_extent = Rc::new(std::cell::Cell::new((1_i32, 1_i32)));
     let input_context = if with_wayland || persistent {
         let mut context = Libinput::new_with_udev::<LibinputSessionInterface<LibSeatSession>>(
             session.clone().into(),
@@ -476,6 +497,8 @@ fn run_internal(
         let registry = Rc::clone(&input_registry);
         let event_counter = Rc::clone(&input_events_seen);
         let shutdown_requested = Rc::clone(&shutdown_key_requested);
+        let pointer_position = Rc::clone(&cursor_position);
+        let pointer_extent = Rc::clone(&cursor_extent);
         let left_ctrl_pressed = Rc::new(std::cell::Cell::new(false));
         let right_ctrl_pressed = Rc::new(std::cell::Cell::new(false));
         let left_ctrl = Rc::clone(&left_ctrl_pressed);
@@ -503,6 +526,21 @@ fn run_internal(
                     let id = device.id();
                     let removed = registry.borrow_mut().remove(&id);
                     println!("libinput device removed: id={id} tracked={removed}");
+                }
+                InputEvent::PointerMotion { event } => {
+                    let (width, height) = pointer_extent.get();
+                    let (x, y) = pointer_position.get();
+                    let (next_x, next_y) = update_relative_cursor_position(
+                        (x, y),
+                        (event.delta_x(), event.delta_y()),
+                        (width, height),
+                    );
+                    pointer_position.set((next_x, next_y));
+                    event_counter.set(event_counter.get().saturating_add(1));
+                }
+                InputEvent::PointerMotionAbsolute { event } => {
+                    pointer_position.set((event.x().clamp(0.0, 1.0), event.y().clamp(0.0, 1.0)));
+                    event_counter.set(event_counter.get().saturating_add(1));
                 }
                 InputEvent::Keyboard { event } => {
                     // Linux evdev keycodes: KEY_LEFTCTRL=29, KEY_RIGHTCTRL=97, KEY_C=46.
@@ -563,6 +601,11 @@ fn run_internal(
         resources.identity().discovered_device_id()
     );
     crate::kms_discovery::report_connector_inventory(&mut resources)?;
+    if let Some(output) = resources.output_surfaces().first() {
+        let mode_size = output.mode().size();
+        cursor_extent.set((mode_size.0 as i32, mode_size.1 as i32));
+        println!("Software cursor enabled: output_extent={}x{} initial_position=50%,50%", mode_size.0, mode_size.1);
+    }
     if kms_test_only_probe {
         crate::kms_discovery::probe_atomic_test_only(&resources)?;
         println!("KMS TEST_ONLY probe complete: no display-state changes were applied.");
@@ -652,6 +695,7 @@ fn run_internal(
                     &callback_drm_registration,
                     &callback_state,
                     callback_wayland_server.clone(),
+                    Rc::clone(&cursor_position),
                 ) {
                     Ok(()) => {
                         let generation = session_resources
@@ -667,7 +711,7 @@ fn run_internal(
                             .as_mut()
                             .ok_or_else(|| "replacement resource owner disappeared".to_owned())
                             .and_then(|owner| {
-                                owner.render_diagnostic_frames().map_err(|error| {
+                                owner.render_diagnostic_frames(cursor_position.get()).map_err(|error| {
                                     format!("diagnostic frame submission failed: {error}")
                                 })
                             });
@@ -728,6 +772,7 @@ fn run_internal(
         Rc::clone(&resources),
         resource_generation,
         wayland_server.clone(),
+        Rc::clone(&cursor_position),
     )
     .map_err(std::io::Error::other)?;
     *drm_registration.borrow_mut() = Some(initial_drm_token);
@@ -754,7 +799,7 @@ fn run_internal(
             .borrow_mut()
             .as_mut()
             .ok_or("DRM resource owner disappeared before initial rendering")?
-            .render_diagnostic_frames();
+            .render_diagnostic_frames(cursor_position.get());
         match initial_render {
             Ok(submitted) => {
                 event_state.borrow_mut().submitted_frames += submitted as u64;
