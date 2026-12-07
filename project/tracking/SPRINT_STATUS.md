@@ -7,7 +7,7 @@
 | M001 | 5 | S001-01 In progress; S001-02 In progress; S001-03 In progress (core server scaffold); S001-04/05 Planned |
 | M002 | 4 | S002-01 In progress; S002-02 In progress; S002-03/04 Planned |
 | M003 | 3 | S003-01 Complete; S003-02 Complete; S003-03 Planned |
-| M004 | 3 | S004-01 In progress; S004-02/03 Planned |
+| M004 | 3 | S004-01 In progress; S004-02 in progress (view contract/evaluation); S004-03 in progress (navigation primitive) |
 | M005 | 3 | Planned |
 | M006 | 5 | Planned |
 | M007 | 3 | Planned |
