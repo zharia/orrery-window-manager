@@ -36,7 +36,7 @@ impl BackendLifecycle {
     }
 
     fn activate(&mut self, succeeded: bool) {
-        if matches!(self, Self::Paused | Self::Acquiring) {
+        if matches!(self, Self::Paused) {
             *self = if succeeded {
                 Self::Active
             } else {
@@ -81,10 +81,11 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
 
     let (mut session, session_notifier) = LibSeatSession::new()?;
     let seat = session.seat();
-    println!(
-        "libseat session acquired: {seat}; active={}",
-        session.is_active()
-    );
+    let session_active = session.is_active();
+    println!("libseat session acquired: {seat}; active={session_active}");
+    if !session_active {
+        return Err("libseat session is not active; refusing DRM device acquisition".into());
+    }
 
     // UdevBackend supplies only subsequent changes after registration. Its initial
     // device snapshot must be inspected before insertion into calloop.
@@ -274,6 +275,13 @@ mod tests {
 
         lifecycle.activate(true);
         assert_eq!(lifecycle, BackendLifecycle::Active);
+    }
+
+    #[test]
+    fn activation_during_acquisition_does_not_skip_device_initialisation() {
+        let mut lifecycle = BackendLifecycle::Acquiring;
+        lifecycle.activate(true);
+        assert_eq!(lifecycle, BackendLifecycle::Acquiring);
     }
 
     #[test]
