@@ -337,3 +337,10 @@ A source/API audit is not an implementation test. M001 is not complete until the
 ---
 
 **Audit conclusion:** Smithay 0.4.4 is a suitable protocol/compositor foundation for ORRERY's selected Wayland baseline. The current ORRERY dependency configuration is only a Wayland frontend scaffold. The immediate architectural gap is not a missing protocol framework; it is the absence of a selected and enabled backend/renderer path, plus ORRERY's compositor state, handler wiring and spatial/window policy.
+
+
+## Planner-to-surface integration (2026-12-07)
+
+The deterministic independent-output plan now feeds `DrmResourceOwner::create_output_surface`. Each planned connector/encoder/CRTC assignment resolves its selected advertised mode to the kernel mode object and creates a retained `DrmSurface`. This claims Smithay primary-plane ownership but does not commit a KMS modeset or present buffers. The retained surface registry enforces unique connector and CRTC ownership and is dropped before GBM/DRM resources.
+
+The same discovery/planning/surface-construction path runs when a replacement DRM/GBM generation is acquired after libseat session activation. Replacement output surfaces are reconstructed before the new owner and notifier registration are published. Any output reconstruction failure aborts replacement and the monitor fails closed. This remains diagnostic scaffolding: no hardware modeset, renderer, buffer allocation or presentation is performed.
