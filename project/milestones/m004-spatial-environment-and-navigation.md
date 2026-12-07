@@ -1,12 +1,19 @@
 # M004 — Workspace, Spatial Model and Navigation
 
-- Status: Planned
+- Status: In progress — S004-01 OpenUSD foundation
 - Dependencies: M001, M002, M003
 - Objective: Implement canonical Workspace/window assignment and deterministic spatial navigation independently of Context execution.
 - Sprint count: 3
 
 Detailed sprint goals, work items and exit criteria: [Canonical M004 plan](../DELIVERY_PLAN.md#m004--workspace-spatial-model-and-navigation).
 
-Scope: Workspace/window state; coordinate frames; regions/anchors; deterministic layout; navigation/focus/history/bookmarks.
+Scope: Workspace/window state; canonical OpenUSD stage and layer composition; stable ID correspondence; explicit coordinate frames; regions/anchors; deterministic layout; navigation/focus/history/bookmarks; revisioned scene projections.
 
 Non-goals: hyperbolic/conformal prerequisite; scene hierarchy as semantic containment; multi-Workspace window cloning.
+
+
+## Current implementation
+
+S004-01 has a transport-neutral TypeScript contract and an evaluation-only OpenUSD Python stage adapter. The spike verifies stage metadata, layer strength, stable identity across prim reparenting, durable Workspace persistence, transient runtime/session exclusion, revisioned edits and a shared Python/TypeScript snapshot fixture. A revisioned projection method now reflects an already-authorised Node Workspace move into the runtime layer while preserving stable Window, Context and surface-binding identities.
+
+This does not complete S004-01. Node remains the authority for the actual Workspace move; the production scene-service process/binding, Node event integration, full coordinate conversion policy and end-to-end tests remain outstanding. See [OpenUSD service architecture](../../docs/architecture/OPENUSD_SCENE_SERVICE.md), [prim schema](../../docs/architecture/OPENUSD_PRIM_SCHEMA.md) and [sprint evidence](../tracking/SPRINT_STATUS.md).
