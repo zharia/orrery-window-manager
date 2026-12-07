@@ -27,6 +27,7 @@ export type SceneProjectionCoordinatorResult =
     })
   | (SceneProjectionCursor & {
       readonly kind: "reconciliation-required";
+      readonly mutationCount: number;
       readonly reason:
         | "history-gap"
         | "event-gap"
