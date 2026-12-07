@@ -333,7 +333,10 @@ mod tests {
         let mut first = super::SurfaceBindingRegistry::new(41);
         let first_id = first.register("surface-a").expect("first binding");
         assert_eq!(first.get(first_id), Some(&"surface-a"));
-        assert_eq!(first_id.to_string(), format!("surface-{:032x}-{:032x}", 41, 1));
+        assert_eq!(
+            first_id.to_string(),
+            format!("surface-{:032x}-{:032x}", 41, 1)
+        );
 
         assert_eq!(first.remove(first_id), Some("surface-a"));
         assert!(first.get(first_id).is_none());
@@ -348,14 +351,9 @@ mod tests {
 
     #[test]
     fn ray_hits_surface_and_maps_to_top_left_logical_coordinates() {
-        let ray = SpatialRay::new(
-            Vec3::new(1.0, -0.5, 3.0),
-            Vec3::new(0.0, 0.0, -4.0),
-        )
-        .expect("valid ray");
-        let hit = front_facing_plane()
-            .intersect(ray)
-            .expect("ray should hit");
+        let ray = SpatialRay::new(Vec3::new(1.0, -0.5, 3.0), Vec3::new(0.0, 0.0, -4.0))
+            .expect("valid ray");
+        let hit = front_facing_plane().intersect(ray).expect("ray should hit");
         assert!((hit.distance - 3.0).abs() < 1.0e-9);
         assert!((hit.logical_x - 600.0).abs() < 1.0e-9);
         assert!((hit.logical_y - 300.0).abs() < 1.0e-9);
@@ -365,11 +363,8 @@ mod tests {
 
     #[test]
     fn surface_edges_are_inclusive_and_clamped() {
-        let ray = SpatialRay::new(
-            Vec3::new(2.0, -1.0, 1.0),
-            Vec3::new(0.0, 0.0, -1.0),
-        )
-        .expect("valid ray");
+        let ray = SpatialRay::new(Vec3::new(2.0, -1.0, 1.0), Vec3::new(0.0, 0.0, -1.0))
+            .expect("valid ray");
         let hit = front_facing_plane()
             .intersect(ray)
             .expect("bottom-right edge should hit");
@@ -379,21 +374,12 @@ mod tests {
     #[test]
     fn parallel_behind_and_out_of_bounds_rays_do_not_hit() {
         let plane = front_facing_plane();
-        let parallel = SpatialRay::new(
-            Vec3::new(1.0, -0.5, 1.0),
-            Vec3::new(1.0, 0.0, 0.0),
-        )
-        .expect("valid ray");
-        let behind = SpatialRay::new(
-            Vec3::new(1.0, -0.5, -1.0),
-            Vec3::new(0.0, 0.0, -1.0),
-        )
-        .expect("valid ray");
-        let outside = SpatialRay::new(
-            Vec3::new(2.01, -0.5, 1.0),
-            Vec3::new(0.0, 0.0, -1.0),
-        )
-        .expect("valid ray");
+        let parallel = SpatialRay::new(Vec3::new(1.0, -0.5, 1.0), Vec3::new(1.0, 0.0, 0.0))
+            .expect("valid ray");
+        let behind = SpatialRay::new(Vec3::new(1.0, -0.5, -1.0), Vec3::new(0.0, 0.0, -1.0))
+            .expect("valid ray");
+        let outside = SpatialRay::new(Vec3::new(2.01, -0.5, 1.0), Vec3::new(0.0, 0.0, -1.0))
+            .expect("valid ray");
 
         assert!(plane.intersect(parallel).is_none());
         assert!(plane.intersect(behind).is_none());
@@ -412,11 +398,8 @@ mod tests {
             400,
         )
         .expect("valid rotated plane");
-        let ray = SpatialRay::new(
-            Vec3::new(3.0, 1.5, 0.0),
-            Vec3::new(0.0, 0.0, 1.0),
-        )
-        .expect("valid ray");
+        let ray =
+            SpatialRay::new(Vec3::new(3.0, 1.5, 0.0), Vec3::new(0.0, 0.0, 1.0)).expect("valid ray");
         let hit = plane.intersect(ray).expect("ray should hit rotated plane");
         assert!((hit.logical_x - 400.0).abs() < 1.0e-9);
         assert!((hit.logical_y - 200.0).abs() < 1.0e-9);
@@ -425,36 +408,26 @@ mod tests {
     #[test]
     fn constructors_reject_non_finite_degenerate_and_non_orthogonal_geometry() {
         assert!(SpatialRay::new(Vec3::ZERO, Vec3::ZERO).is_none());
-        assert!(
-            SpatialRay::new(
-                Vec3::new(f64::NAN, 0.0, 0.0),
-                Vec3::new(0.0, 0.0, 1.0)
-            )
-            .is_none()
-        );
-        assert!(
-            SurfacePlane::new(
-                Vec3::ZERO,
-                Vec3::new(1.0, 0.0, 0.0),
-                Vec3::new(1.0, 1.0, 0.0),
-                1.0,
-                1.0,
-                100,
-                100,
-            )
-            .is_none()
-        );
-        assert!(
-            SurfacePlane::new(
-                Vec3::ZERO,
-                Vec3::new(1.0, 0.0, 0.0),
-                Vec3::new(0.0, 1.0, 0.0),
-                f64::INFINITY,
-                1.0,
-                100,
-                100,
-            )
-            .is_none()
-        );
+        assert!(SpatialRay::new(Vec3::new(f64::NAN, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0)).is_none());
+        assert!(SurfacePlane::new(
+            Vec3::ZERO,
+            Vec3::new(1.0, 0.0, 0.0),
+            Vec3::new(1.0, 1.0, 0.0),
+            1.0,
+            1.0,
+            100,
+            100,
+        )
+        .is_none());
+        assert!(SurfacePlane::new(
+            Vec3::ZERO,
+            Vec3::new(1.0, 0.0, 0.0),
+            Vec3::new(0.0, 1.0, 0.0),
+            f64::INFINITY,
+            1.0,
+            100,
+            100,
+        )
+        .is_none());
     }
 }
