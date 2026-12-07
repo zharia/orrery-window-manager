@@ -126,6 +126,7 @@ fn register_drm_notifier(
     state: Rc<RefCell<ProbeEventState>>,
     resources: Rc<RefCell<Option<DrmResourceOwner>>>,
     generation: u64,
+    wayland_server: Option<crate::wayland_server::WaylandServer>,
 ) -> Result<RegistrationToken, String> {
     handle
         .insert_source(notifier, move |event, metadata, _| {
@@ -163,14 +164,20 @@ fn register_drm_notifier(
                             // page-flip path without queuing against other CRTCs.
                             if !completed.is_empty() {
                                 let next_frame = match resources.borrow_mut().as_mut() {
-                                    Some(owner) => owner.render_diagnostic_frame_for_crtc(crtc),
+                                    Some(owner) => match wayland_server.as_ref() {
+                                        Some(server) => {
+                                            let surfaces = server.mapped_toplevels();
+                                            owner.render_client_frame_for_crtc(crtc, &surfaces)
+                                        }
+                                        None => owner.render_diagnostic_frame_for_crtc(crtc),
+                                    },
                                     None => Err("DRM resource owner absent while queuing next frame".into()),
                                 };
                                 match next_frame {
                                     Ok(Some(frame_id)) => {
                                         state.borrow_mut().submitted_frames += 1;
                                         println!(
-                                            "DRM: queued diagnostic frame={frame_id} after vblank crtc={crtc:?} generation={generation}"
+                                            "DRM: queued compositor frame={frame_id} after vblank crtc={crtc:?} generation={generation}"
                                         );
                                     }
                                     Ok(None) => {}
@@ -235,6 +242,7 @@ fn replace_drm_generation(
     resources: &Rc<RefCell<Option<DrmResourceOwner>>>,
     drm_registration: &Rc<RefCell<Option<RegistrationToken>>>,
     state: &Rc<RefCell<ProbeEventState>>,
+    wayland_server: Option<crate::wayland_server::WaylandServer>,
 ) -> Result<(), String> {
     let (session, previous_identity) = {
         let owner = resources.borrow();
@@ -298,6 +306,7 @@ fn replace_drm_generation(
                 Rc::clone(state),
                 Rc::clone(&pending_owner),
                 generation,
+                wayland_server.clone(),
             )?;
             *pending_registration.borrow_mut() = Some(token);
             Ok(())
@@ -472,6 +481,7 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
     }));
 
     let session_state = Rc::clone(&event_state);
+    let callback_wayland_server = wayland_server.clone();
     let session_resources = Rc::clone(&resources);
     let session_handle = event_loop.handle().clone();
     let drm_registration = Rc::new(RefCell::new(None));
@@ -524,6 +534,7 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
                     &session_resources,
                     &callback_drm_registration,
                     &callback_state,
+                    callback_wayland_server.clone(),
                 ) {
                     Ok(()) => {
                         let generation = session_resources
@@ -599,6 +610,7 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
         Rc::clone(&event_state),
         Rc::clone(&resources),
         resource_generation,
+        wayland_server.clone(),
     )
     .map_err(std::io::Error::other)?;
     *drm_registration.borrow_mut() = Some(initial_drm_token);
