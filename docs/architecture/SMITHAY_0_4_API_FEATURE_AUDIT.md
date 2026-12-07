@@ -209,6 +209,22 @@ The pinned libseat API provides the required reacquisition seam: `LibSeatSession
 
 Future replacement must remove the old DRM notifier registration using its calloop `RegistrationToken` before retiring the old device graph, open a fresh FD through the still-live libseat session, construct the replacement DRM/GBM graph and notifier, register the replacement notifier with its new generation, and publish that generation only after the replacement resources and event source are ready. A partial replacement must remain failed/paused and must never report Active. **Unresolved gate:** Smithay's `DrmDeviceFd` keeps its master-acquisition classification private. The resource-owner work must establish a trustworthy DRM-master readiness check before a replacement can be promoted to Active; `DrmDevice::is_active()` is not that check.
 
+### 4.4 DRM-master readiness probe investigation
+
+The readiness check must distinguish three outcomes: **Master**, **NotMaster** and **Indeterminate**. Only an affirmative, well-understood result may permit a resource generation to become Active. A boolean wrapper that treats every error other than one expected denial as success is not acceptable.
+
+The source review establishes the following:
+
+- libdrm's `drmIsMaster(fd)` is implemented by attempting `DRM_IOCTL_AUTH_MAGIC` with magic value zero. Its source comment explains that the ioctl requires master; a non-master descriptor is rejected with `EACCES`, while a master descriptor reaches the handler and zero is rejected as an invalid magic value. The helper returns true for every result other than `-EACCES`. That final boolean conversion is too permissive for ORRERY because unrelated failures can be reported as “master”.
+- Linux registers `DRM_IOCTL_AUTH_MAGIC` with the `DRM_MASTER` permission flag. The DRM ioctl permission check rejects a non-current-master file with `EACCES` before invoking the handler. This gives a plausible strict classifier for the Linux DRM core: `EACCES` means NotMaster; the expected invalid-zero-token response (`EINVAL`) means Master; all other errors mean Indeterminate.
+- This probe relies on an implementation detail documented in libdrm's source rather than a dedicated stable “is master” UAPI. It also requires constructing the architecture-correct ioctl request number. Hard-coding the common Linux request constant would silently assume one ioctl encoding across every supported architecture.
+- `drm::Device::authenticated()` is not a general master query: authentication and current-master status are distinct DRM concepts. ORRERY must not promote a generation merely because a descriptor is authenticated.
+- `DrmDevice::is_active()` remains an internal Smithay lifecycle flag, not kernel confirmation of DRM master.
+
+**Decision:** do not add a libdrm FFI dependency or hard-code an ioctl number yet. The strict AUTH_MAGIC probe is a candidate for a Linux-specific adapter, but its exact error mapping, architecture-specific request construction, kernel compatibility and interaction with the pinned Smithay 0.4.4 descriptor must first be covered by source-level tests and a real-device test. Until then, session activation remains fail-closed and no resource replacement may publish Active.
+
+A future adapter should expose a tri-state result and preserve the raw OS error for diagnostics. Its pure classifier must map only the explicitly verified outcomes to Master or NotMaster; unknown errno values, unsupported ioctls, invalid descriptors and unexpected kernel behaviour must map to Indeterminate. Unit tests for the classifier are necessary but do not substitute for a real DRM device test.
+
 ## 5. Specific findings and corrections to the protocol reference
 
 1. **XDG Output is supported by a first-party Smithay helper** in `wayland::output::xdg`; it should be classified as helper-present, not as an unknown external integration.
