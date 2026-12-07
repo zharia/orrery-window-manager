@@ -6,6 +6,7 @@ is selected.
 """
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 from typing import Callable, Iterable
@@ -284,11 +285,11 @@ class OpenUsdStage:
                     raise ValueError(f"window references missing Workspace: {workspace_id}")
 
     def apply_scene_mutation(self, mutation: dict) -> dict:
-        """Apply the supported transport-neutral scene mutation subset.
+        """Apply the transport-neutral scene mutation contract subset.
 
-        Node must authorise the domain operation before submitting it. This
-        evaluation adapter currently implements only Workspace-move projection;
-        other contract variants are rejected rather than silently ignored.
+        Node must authorise domain operations before submitting them. Each
+        operation is constrained to its owning layer and committed through one
+        revisioned edit. Unsupported or malformed variants fail explicitly.
         """
         if not isinstance(mutation, dict):
             return self._rejected_mutation("invalid-mutation")
@@ -308,20 +309,183 @@ class OpenUsdStage:
             return self._rejected_mutation("invalid-mutation")
         if expected_revision != self.revision:
             return self._rejected_mutation("revision-conflict")
-        if operation != "move-window-workspace":
+
+        if operation == "upsert-workspace":
+            if layer_id != "layer-workspace":
+                return self._rejected_mutation("unauthorised-layer")
+            node = mutation.get("node")
+            if not self._valid_node(node, "workspace"):
+                return self._rejected_mutation("invalid-mutation")
+            return self.apply_revisioned_edit(
+                expected_revision, "workspace", lambda: self._upsert_workspace(node)
+            )
+
+        if operation == "upsert-window":
+            if layer_id != "layer-runtime":
+                return self._rejected_mutation("unauthorised-layer")
+            node = mutation.get("node")
+            if not self._valid_node(node, "window"):
+                return self._rejected_mutation("invalid-mutation")
+            return self.apply_revisioned_edit(
+                expected_revision, "runtime", lambda: self._upsert_window(node)
+            )
+
+        if operation == "move-window-workspace":
+            if layer_id != "layer-runtime":
+                return self._rejected_mutation("unauthorised-layer")
+            try:
+                presentation_id = _require_id(
+                    mutation.get("presentationId"), "presentation ID"
+                )
+                workspace_id = _require_id(
+                    mutation.get("workspaceId"), "Workspace ID"
+                )
+            except ValueError:
+                return self._rejected_mutation("invalid-mutation")
+            return self.project_window_workspace_move(
+                expected_revision, presentation_id, workspace_id
+            )
+
+        if operation == "remove-presentation":
+            try:
+                presentation_id = _require_id(
+                    mutation.get("presentationId"), "presentation ID"
+                )
+            except ValueError:
+                return self._rejected_mutation("invalid-mutation")
+            prim = self.find_by_presentation_id(presentation_id)
+            if prim is None:
+                return self._rejected_mutation("invalid-mutation")
+            kind = _metadata(prim).get("kind")
+            if kind == "window":
+                if layer_id != "layer-runtime":
+                    return self._rejected_mutation("unauthorised-layer")
+                return self.apply_revisioned_edit(
+                    expected_revision,
+                    "runtime",
+                    lambda: self._remove_window_projection(presentation_id),
+                )
+            if kind == "workspace":
+                if layer_id != "layer-workspace":
+                    return self._rejected_mutation("unauthorised-layer")
+                workspace_path = prim.GetPath()
+                runtime_scope_path = workspace_path.AppendChild("Windows")
+                if self.runtime_layer.GetPrimAtPath(runtime_scope_path):
+                    return self._rejected_mutation("invalid-mutation")
+                return self.apply_revisioned_edit(
+                    expected_revision,
+                    "workspace",
+                    lambda: self.stage.RemovePrim(workspace_path),
+                )
             return self._rejected_mutation("invalid-mutation")
-        if layer_id != "layer-runtime":
-            return self._rejected_mutation("unauthorised-layer")
-        presentation_id = mutation.get("presentationId")
-        workspace_id = mutation.get("workspaceId")
-        try:
-            _require_id(presentation_id, "presentation ID")
-            _require_id(workspace_id, "Workspace ID")
-        except ValueError:
-            return self._rejected_mutation("invalid-mutation")
-        return self.project_window_workspace_move(
-            expected_revision, presentation_id, workspace_id
+
+        return self._rejected_mutation("invalid-mutation")
+
+    @staticmethod
+    def _valid_node(node: object, kind: str) -> bool:
+        if not isinstance(node, dict) or node.get("kind") != kind:
+            return False
+        required_ids = (
+            ("workspaceId", "presentationId")
+            if kind == "workspace"
+            else (
+                "windowId",
+                "workspaceId",
+                "contextId",
+                "presentationId",
+                "surfaceBindingId",
+            )
         )
+        try:
+            for field in required_ids:
+                _require_id(node.get(field), field)
+            transform = node.get("transform")
+            if not isinstance(transform, dict) or transform.get("space") != "parent-local":
+                return False
+            matrix = transform.get("matrix")
+            if (
+                not isinstance(matrix, list)
+                or len(matrix) != 16
+                or any(
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or not math.isfinite(value)
+                    for value in matrix
+                )
+            ):
+                return False
+        except (TypeError, ValueError):
+            return False
+        return isinstance(node.get("visible"), bool)
+
+    def _set_prim_presentation(self, prim: Usd.Prim, node: dict) -> None:
+        matrix = Gf.Matrix4d(*(float(value) for value in node["transform"]["matrix"]))
+        attribute = prim.GetAttribute("xformOp:transform")
+        if not attribute:
+            attribute = UsdGeom.Xformable(prim).AddTransformOp().GetAttr()
+        attribute.Set(matrix)
+        visibility = (
+            UsdGeom.Tokens.inherited if node["visible"] else UsdGeom.Tokens.invisible
+        )
+        UsdGeom.Imageable(prim).CreateVisibilityAttr().Set(visibility)
+
+    def _upsert_workspace(self, node: dict) -> None:
+        workspace_id = node["workspaceId"]
+        presentation_id = node["presentationId"]
+        workspace = self.find_workspace(workspace_id)
+        if workspace is not None:
+            if _metadata(workspace).get("presentationId") != presentation_id:
+                raise ValueError("Workspace presentation identity is immutable")
+            prim = workspace
+        else:
+            if self.find_by_presentation_id(presentation_id):
+                raise ValueError("presentation identity already exists")
+            prim = self.define_workspace(workspace_id, presentation_id)
+        self._set_prim_presentation(prim, node)
+
+    def _upsert_window(self, node: dict) -> None:
+        window_id = node["windowId"]
+        workspace_id = node["workspaceId"]
+        presentation_id = node["presentationId"]
+        context_id = node["contextId"]
+        surface_binding_id = node["surfaceBindingId"]
+        existing = self.find_by_presentation_id(presentation_id)
+        if existing is None:
+            prim = self.define_window(
+                window_id,
+                workspace_id,
+                presentation_id,
+                surface_binding_id,
+                context_id,
+            )
+        else:
+            metadata = _metadata(existing)
+            if metadata.get("kind") != "window" or metadata.get("windowId") != window_id:
+                raise ValueError("presentation identity belongs to another entity")
+            target_workspace = self.find_workspace(workspace_id)
+            if target_workspace is None:
+                raise ValueError("window references an unknown Workspace")
+            if metadata.get("workspaceId") != workspace_id:
+                self._reparent_window_preserving_world(existing, target_workspace)
+                existing = self.find_by_presentation_id(presentation_id)
+            prim = existing
+            prim.SetCustomDataByKey("orrery", {
+                **metadata,
+                "workspaceId": workspace_id,
+                "contextId": context_id,
+                "surfaceBindingId": surface_binding_id,
+            })
+        self._set_prim_presentation(prim, node)
+
+    def _remove_window_projection(self, presentation_id: str) -> None:
+        prim = self.find_by_presentation_id(presentation_id)
+        if prim is None or _metadata(prim).get("kind") != "window":
+            raise ValueError("presentation does not identify a projected window")
+        parent_path = prim.GetPath().GetParentPath()
+        self.stage.RemovePrim(prim.GetPath())
+        parent = self.stage.GetPrimAtPath(parent_path)
+        if parent and parent.IsValid() and not parent.GetChildren():
+            self.stage.RemovePrim(parent_path)
 
     def _rejected_mutation(self, reason: str) -> dict:
         revision = self.revision
