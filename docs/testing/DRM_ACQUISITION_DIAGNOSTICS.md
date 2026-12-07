@@ -7,9 +7,8 @@
 From the repository root:
 
 ```sh
-chmod +x scripts/diagnostics/drm-acquisition.sh
 ORRERY_DRM_DEVICE=/dev/dri/by-path/pci-0000:26:00.0-card \
-  ./scripts/diagnostics/drm-acquisition.sh
+  bash scripts/diagnostics/drm-acquisition.sh
 ```
 
 If the PCI path differs, use the correct primary node. For example:
