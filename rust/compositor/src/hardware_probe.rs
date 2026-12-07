@@ -579,8 +579,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
                     "DRM page-flip completion deadline exceeded ({DRM_FRAME_COMPLETION_TIMEOUT:?}): {detail}"
                 );
                 let mut state = event_state.borrow_mut();
-                state.drm_callback_error =
-                    Some(format!("page-flip completion timeout: {detail}"));
+                state.drm_callback_error = Some(format!("page-flip completion timeout: {detail}"));
                 state.lifecycle.fail();
                 state.shutdown_requested = true;
             }
