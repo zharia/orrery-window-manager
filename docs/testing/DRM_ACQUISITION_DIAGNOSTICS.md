@@ -14,10 +14,10 @@ ORRERY_DRM_DEVICE=/dev/dri/by-path/pci-0000:26:00.0-card \
 If the PCI path differs, use the correct primary node. For example:
 
 ```sh
-ORRERY_DRM_DEVICE=/dev/dri/card1 ./scripts/diagnostics/drm-acquisition.sh
+ORRERY_DRM_DEVICE=/dev/dri/card1 bash scripts/diagnostics/drm-acquisition.sh
 ```
 
-The script creates a timestamped `drm-diagnostic-<UTC timestamp>/` directory. Pass a destination directory as its first argument if desired. It records:
+By default, the script creates `reports/diagnostics/drm-acquisition/<UTC timestamp>/` inside the repository. The report is therefore already in the working tree and ready to commit after inspection. Pass a destination directory as its first argument to override this location; relative destinations are resolved from the repository root. It records:
 
 - user identity, supplementary groups, kernel, repository revision and relevant session environment;
 - device metadata, ACL, resolved path and udev properties;
@@ -75,4 +75,4 @@ For a comparison, record:
 - last acquisition-stage marker;
 - exact error and exit status for each probe.
 
-The generated `REPORT.md` is a short index; the raw logs are the evidence. Reports should be compared by failing stage, not by the generic final error string.
+The generated `REPORT.md` is a short index; the raw logs are the evidence. The default report path is not ignored by Git. Commit the entire timestamped run directory under `reports/diagnostics/drm-acquisition/`; the collector transcript is named `collection.txt` so it is not excluded by the repository-wide `*.log` ignore rule. Reports should be compared by failing stage, not by the generic final error string.
