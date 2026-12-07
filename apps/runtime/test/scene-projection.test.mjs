@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { SceneProjectionCoordinator } from "../dist/scene-projection.js";
+import { WorkspaceRegistry } from "../dist/workspaces.js";
+
+function createLifecycle(registry) {
+  registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
+  registry.createWorkspace("workspace-b", "presentation-workspace-b", "B", 1);
+  registry.registerWindow({
+    windowId: "window-editor",
+    presentationId: "presentation-window-editor",
+    workspaceId: "workspace-a",
+    contextId: "context-rust",
+    surfaceBindingId: "surface-editor",
+  }, 2);
+  registry.moveWindow("window-editor", "workspace-b", 3);
+  registry.unregisterWindow("window-editor", 4);
+  registry.removeWorkspace("workspace-a", 5);
+}
+
+function acceptingPort(sceneId = "scene-test") {
+  let revision = 0;
+  const mutations = [];
+  return {
+    mutations,
+    async applyMutation(mutation) {
+      mutations.push(mutation);
+      const previousRevision = revision;
+      revision += 1;
+      return { accepted: true, sceneId, previousRevision, revision };
+    },
+  };
+}
+
+test("coordinator applies ordered domain events and advances independent cursors only on acknowledgement", async () => {
+  const registry = new WorkspaceRegistry();
+  createLifecycle(registry);
+  const port = acceptingPort();
+  const coordinator = new SceneProjectionCoordinator({
+    registry,
+    port,
+    sceneId: "scene-test",
+    domainRevision: 0,
+    sceneRevision: 40,
+  });
+
+  const result = await coordinator.drain();
+  assert.equal(result.kind, "applied");
+  assert.equal(result.mutationCount, 6);
+  assert.equal(result.domainRevision, 6);
+  assert.equal(result.sceneRevision, 46);
+  assert.deepEqual(port.mutations.map((mutation) => mutation.operation), [
+    "upsert-workspace",
+    "upsert-workspace",
+    "upsert-window",
+    "move-window-workspace",
+    "remove-presentation",
+    "remove-presentation",
+  ]);
+  assert.deepEqual(port.mutations.map((mutation) => mutation.expectedRevision), [
+    40, 41, 42, 43, 44, 45,
+  ]);
+  assert.equal((await coordinator.drain()).kind, "idle");
+});
+
+test("coordinator stops at explicit scene rejection and requires snapshot reconciliation", async () => {
+  const registry = new WorkspaceRegistry();
+  registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
+  registry.createWorkspace("workspace-b", "presentation-workspace-b", "B", 1);
+  let revision = 0;
+  let calls = 0;
+  const port = {
+    async applyMutation() {
+      calls += 1;
+      const previousRevision = revision;
+      if (calls === 2) {
+        return {
+          accepted: false,
+          sceneId: "scene-test",
+          previousRevision,
+          revision,
+          reason: "composition-failed",
+        };
+      }
+      revision += 1;
+      return { accepted: true, sceneId: "scene-test", previousRevision, revision };
+    },
+  };
+  const coordinator = new SceneProjectionCoordinator({
+    registry,
+    port,
+    sceneId: "scene-test",
+    domainRevision: 0,
+    sceneRevision: 0,
+  });
+
+  const rejected = await coordinator.drain();
+  assert.equal(rejected.kind, "reconciliation-required");
+  assert.equal(rejected.reason, "scene-rejected");
+  assert.equal(rejected.rejectedReason, "composition-failed");
+  assert.equal(rejected.mutationCount, 1);
+  assert.equal(rejected.domainRevision, 1);
+  assert.equal(rejected.sceneRevision, 1);
+  assert.equal((await coordinator.drain()).kind, "blocked");
+  assert.equal(calls, 2);
+
+  coordinator.reconcileAfterSnapshot(2, 9);
+  const idle = await coordinator.drain();
+  assert.equal(idle.kind, "idle");
+  assert.equal(idle.domainRevision, 2);
+  assert.equal(idle.sceneRevision, 9);
+});
+
+test("ambiguous transport outcome blocks replay until an external snapshot is reconciled", async () => {
+  const registry = new WorkspaceRegistry();
+  registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
+  let calls = 0;
+  const port = {
+    async applyMutation() {
+      calls += 1;
+      throw new Error("connection lost after write");
+    },
+  };
+  const coordinator = new SceneProjectionCoordinator({
+    registry,
+    port,
+    sceneId: "scene-test",
+    domainRevision: 0,
+    sceneRevision: 7,
+  });
+
+  const uncertain = await coordinator.drain();
+  assert.equal(uncertain.kind, "reconciliation-required");
+  assert.equal(uncertain.reason, "transport-outcome-unknown");
+  assert.equal(uncertain.domainRevision, 0);
+  assert.equal(uncertain.sceneRevision, 7);
+  assert.equal((await coordinator.drain()).kind, "blocked");
+  assert.equal(calls, 1);
+
+  coordinator.reconcileAfterSnapshot(1, 8);
+  assert.equal((await coordinator.drain()).kind, "idle");
+});
+
+test("coordinator refuses to incrementally project a truncated domain journal", async () => {
+  const registry = new WorkspaceRegistry();
+  let revision = 0;
+  for (let index = 0; index < 2049; index += 1) {
+    const created = registry.createWorkspace(
+      "workspace-reused",
+      "presentation-reused",
+      "Reusable",
+      revision,
+    );
+    revision = created.revision;
+    const removed = registry.removeWorkspace("workspace-reused", revision);
+    revision = removed.revision;
+  }
+  const port = acceptingPort();
+  const coordinator = new SceneProjectionCoordinator({
+    registry,
+    port,
+    sceneId: "scene-test",
+    domainRevision: 0,
+    sceneRevision: 0,
+  });
+
+  const result = await coordinator.drain();
+  assert.equal(result.kind, "reconciliation-required");
+  assert.equal(result.reason, "history-gap");
+  assert.equal(port.mutations.length, 0);
+});
