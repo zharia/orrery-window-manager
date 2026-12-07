@@ -248,3 +248,6 @@ Added a frame-ID keyed callback queue to WaylandServer. The compositor extracts 
 
 
 Frame callback correction: the initial CI run [47804559187](https://github.com/zharia/orrery-window-manager/actions/runs/47804559187) failed only rustfmt. Formatting corrections were applied in `abd0ff9` and `84b3fa8`. A further correctness guard in `1a8665e` checks frame-ID uniqueness before draining callback objects from Smithay surface state, preventing callbacks being consumed on duplicate registration. Latest CI [47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) is pending; do not mark callback work verified yet.
+
+
+Frame callback increment verified: [CI run 47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) passed on `1a8665e02b11b9cab57de01c1f8a0f7f9df9be59`—formatting, Clippy, Rust workspace tests, compositor build, live Wayland smoke and TypeScript build/typecheck/tests. Frame-ID uniqueness is checked before callbacks are taken from surface state. No physical GPU validation.
