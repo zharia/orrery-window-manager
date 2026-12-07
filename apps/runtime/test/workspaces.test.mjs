@@ -49,12 +49,60 @@ test("a Window has one canonical Workspace and moving it preserves Context and s
     presentationId: "presentation-window-editor",
     workspaceId: "workspace-b",
   });
+  const workspaceCreated = createSceneProjectionMutation({
+    type: "workspace-created",
+    revision: 5,
+    workspaceId: "workspace-a",
+    presentationId: "presentation-workspace-a",
+  }, 12, "scene-workspace-create");
+  assert.equal(workspaceCreated.operation, "upsert-workspace");
+  assert.equal(workspaceCreated.layerId, "layer-workspace");
+  assert.equal(workspaceCreated.expectedRevision, 12);
+  assert.equal(workspaceCreated.node.transform.matrix[15], 1);
+
+  const windowRegistered = createSceneProjectionMutation({
+    type: "window-registered",
+    revision: 6,
+    windowId: "window-editor",
+    workspaceId: "workspace-a",
+    presentationId: "presentation-window-editor",
+    contextId: "context-rust",
+    surfaceBindingId: "surface-editor",
+  }, 13, "scene-window-create");
+  assert.equal(windowRegistered.operation, "upsert-window");
+  assert.equal(windowRegistered.node.contextId, "context-rust");
+  assert.equal(windowRegistered.node.surfaceBindingId, "surface-editor");
+
+  const windowRemoved = createSceneProjectionMutation({
+    type: "window-unregistered",
+    revision: 7,
+    windowId: "window-editor",
+    presentationId: "presentation-window-editor",
+  }, 14, "scene-window-remove");
+  assert.equal(windowRemoved.operation, "remove-presentation");
+  assert.equal(windowRemoved.layerId, "layer-runtime");
+
+  const workspaceRemoved = createSceneProjectionMutation({
+    type: "workspace-removed",
+    revision: 8,
+    workspaceId: "workspace-a",
+    presentationId: "presentation-workspace-a",
+  }, 15, "scene-workspace-remove");
+  assert.equal(workspaceRemoved.operation, "remove-presentation");
+  assert.equal(workspaceRemoved.layerId, "layer-workspace");
+
   assert.equal(createSceneProjectionMutation({
     type: "workspace-created",
     revision: 5,
     workspaceId: "workspace-a",
     presentationId: "presentation-workspace-a",
-  }, 12, "not-a-move"), undefined);
+  }, -1, "invalid-revision"), undefined);
+  assert.equal(createSceneProjectionMutation({
+    type: "workspace-created",
+    revision: 5,
+    workspaceId: "workspace-a",
+    presentationId: "presentation-workspace-a",
+  }, 12, "invalid mutation id"), undefined);
 
   const snapshot = registry.snapshot();
   assert.equal(snapshot.windows.length, 1);
@@ -95,6 +143,7 @@ test("stale revisions, missing Workspaces and duplicate identities are rejected"
   assert.equal(registry.createWorkspace("workspace-b", "presentation-workspace-b", "B", 0).reason, "revision-conflict");
   assert.equal(registry.registerWindow({
     windowId: "window-orphan",
+    contextId: "context-orphan",
     presentationId: "presentation-window-orphan",
     workspaceId: "workspace-missing",
     surfaceBindingId: "surface-orphan",
@@ -102,6 +151,7 @@ test("stale revisions, missing Workspaces and duplicate identities are rejected"
 
   const first = registry.registerWindow({
     windowId: "window-one",
+    contextId: "context-one",
     presentationId: "presentation-window-one",
     workspaceId: "workspace-a",
     surfaceBindingId: "surface-one",
@@ -109,6 +159,7 @@ test("stale revisions, missing Workspaces and duplicate identities are rejected"
   assert.equal(first.accepted, true);
   assert.equal(registry.registerWindow({
     windowId: "window-two",
+    contextId: "context-two",
     presentationId: "presentation-window-two",
     workspaceId: "workspace-a",
     surfaceBindingId: "surface-one",
@@ -121,6 +172,7 @@ test("Workspace removal is blocked while assigned Windows remain", () => {
   assert.equal(registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0).accepted, true);
   registry.registerWindow({
     windowId: "window-one",
+    contextId: "context-one",
     presentationId: "presentation-window-one",
     workspaceId: "workspace-a",
     surfaceBindingId: "surface-one",
