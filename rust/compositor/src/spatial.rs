@@ -431,9 +431,278 @@ pub struct SurfaceHit {
     pub v: f64,
 }
 
+
+/// Axis-aligned bounds in canonical ORRERY world space (metres).
+///
+/// Bounds are deliberately independent of OpenUSD and OpenVDB types so they
+/// can be used as a stable query contract and as the reference implementation
+/// for later acceleration-structure benchmarks.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpatialAabb {
+    pub min: Vec3,
+    pub max: Vec3,
+}
+
+impl SpatialAabb {
+    pub fn new(min: Vec3, max: Vec3) -> Option<Self> {
+        if !min.is_finite()
+            || !max.is_finite()
+            || min.x > max.x
+            || min.y > max.y
+            || min.z > max.z
+        {
+            return None;
+        }
+        Some(Self { min, max })
+    }
+
+    pub fn intersects(self, other: Self) -> bool {
+        self.min.x <= other.max.x
+            && self.max.x >= other.min.x
+            && self.min.y <= other.max.y
+            && self.max.y >= other.min.y
+            && self.min.z <= other.max.z
+            && self.max.z >= other.min.z
+    }
+
+    pub fn contains(self, point: Vec3) -> bool {
+        point.is_finite()
+            && point.x >= self.min.x
+            && point.x <= self.max.x
+            && point.y >= self.min.y
+            && point.y <= self.max.y
+            && point.z >= self.min.z
+            && point.z <= self.max.z
+    }
+}
+
+/// Stable ORRERY entity identity paired with its derived world-space bounds.
+///
+/// This is a derived index record, not an entity registry or ownership claim.
+/// The ID is intentionally opaque to this compositor primitive.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpatialBoundsRecord {
+    pub entity_id: String,
+    pub bounds: SpatialAabb,
+}
+
+/// Failure while validating a derived spatial-index snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpatialIndexError {
+    InvalidSceneRevision,
+    InvalidIndexGeneration,
+    EmptyEntityId,
+    EntityIdTooLong,
+    DuplicateEntityId,
+}
+
+/// Immutable, revisioned CPU reference snapshot for discrete object bounds.
+///
+/// This initial implementation uses a linear scan. It establishes the query
+/// contract and correctness oracle against which BVH/R-tree/OpenVDB candidates
+/// can be benchmarked. It is not advertised as an acceleration structure.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpatialIndexSnapshot {
+    scene_revision: u64,
+    index_generation: u64,
+    records: Vec<SpatialBoundsRecord>,
+}
+
+impl SpatialIndexSnapshot {
+    pub fn new(
+        scene_revision: u64,
+        index_generation: u64,
+        mut records: Vec<SpatialBoundsRecord>,
+    ) -> Result<Self, SpatialIndexError> {
+        if scene_revision == 0 {
+            return Err(SpatialIndexError::InvalidSceneRevision);
+        }
+        if index_generation == 0 {
+            return Err(SpatialIndexError::InvalidIndexGeneration);
+        }
+
+        for record in &records {
+            if record.entity_id.trim().is_empty() {
+                return Err(SpatialIndexError::EmptyEntityId);
+            }
+            if record.entity_id.len() > 256 {
+                return Err(SpatialIndexError::EntityIdTooLong);
+            }
+        }
+
+        records.sort_by(|left, right| left.entity_id.cmp(&right.entity_id));
+        if records
+            .windows(2)
+            .any(|pair| pair[0].entity_id == pair[1].entity_id)
+        {
+            return Err(SpatialIndexError::DuplicateEntityId);
+        }
+
+        Ok(Self {
+            scene_revision,
+            index_generation,
+            records,
+        })
+    }
+
+    pub const fn scene_revision(&self) -> u64 {
+        self.scene_revision
+    }
+
+    pub const fn index_generation(&self) -> u64 {
+        self.index_generation
+    }
+
+    pub fn len(&self) -> usize {
+        self.records.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.records.is_empty()
+    }
+
+    /// Return intersecting entities only when the caller's expected scene
+    /// revision matches this snapshot. Results are deterministic by entity ID.
+    pub fn query_aabb(
+        &self,
+        expected_scene_revision: u64,
+        query: SpatialAabb,
+    ) -> Option<Vec<&SpatialBoundsRecord>> {
+        if expected_scene_revision != self.scene_revision {
+            return None;
+        }
+        Some(
+            self.records
+                .iter()
+                .filter(|record| record.bounds.intersects(query))
+                .collect(),
+        )
+    }
+
+    /// Resolve one stable entity ID in this snapshot.
+    pub fn get(&self, entity_id: &str) -> Option<&SpatialBoundsRecord> {
+        self.records
+            .binary_search_by(|record| record.entity_id.as_str().cmp(entity_id))
+            .ok()
+            .map(|index| &self.records[index])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{SpatialRay, SurfacePlane, Vec3};
+
+
+    fn bounds(min: Vec3, max: Vec3) -> super::SpatialAabb {
+        super::SpatialAabb::new(min, max).expect("valid bounds")
+    }
+
+    #[test]
+    fn aabb_intersection_is_inclusive_and_rejects_disjoint_bounds() {
+        let left = bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0));
+        let touching = bounds(Vec3::new(1.0, 0.0, 0.0), Vec3::new(2.0, 1.0, 1.0));
+        let separate = bounds(Vec3::new(1.01, 0.0, 0.0), Vec3::new(2.0, 1.0, 1.0));
+        assert!(left.intersects(touching));
+        assert!(!left.intersects(separate));
+    }
+
+    #[test]
+    fn aabb_rejects_non_finite_or_inverted_bounds() {
+        assert!(super::SpatialAabb::new(
+            Vec3::ZERO,
+            Vec3::new(f64::INFINITY, 1.0, 1.0)
+        )
+        .is_none());
+        assert!(super::SpatialAabb::new(
+            Vec3::new(2.0, 0.0, 0.0),
+            Vec3::new(1.0, 1.0, 1.0)
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn spatial_snapshot_queries_are_revision_checked_and_deterministic() {
+        let snapshot = super::SpatialIndexSnapshot::new(
+            7,
+            3,
+            vec![
+                super::SpatialBoundsRecord {
+                    entity_id: "window-b".into(),
+                    bounds: bounds(Vec3::ZERO, Vec3::new(2.0, 2.0, 2.0)),
+                },
+                super::SpatialBoundsRecord {
+                    entity_id: "window-a".into(),
+                    bounds: bounds(Vec3::new(1.0, 1.0, 1.0), Vec3::new(3.0, 3.0, 3.0)),
+                },
+                super::SpatialBoundsRecord {
+                    entity_id: "window-c".into(),
+                    bounds: bounds(Vec3::new(5.0, 5.0, 5.0), Vec3::new(6.0, 6.0, 6.0)),
+                },
+            ],
+        )
+        .expect("valid snapshot");
+        let query = bounds(Vec3::new(1.5, 1.5, 1.5), Vec3::new(2.5, 2.5, 2.5));
+        let hits = snapshot.query_aabb(7, query).expect("matching revision");
+        assert_eq!(
+            hits.iter().map(|record| record.entity_id.as_str()).collect::<Vec<_>>(),
+            vec!["window-a", "window-b"]
+        );
+        assert!(snapshot.query_aabb(8, query).is_none());
+        assert_eq!(snapshot.scene_revision(), 7);
+        assert_eq!(snapshot.index_generation(), 3);
+    }
+
+    #[test]
+    fn spatial_snapshot_rejects_invalid_identity_and_duplicate_ids() {
+        use super::SpatialIndexError as Error;
+        use super::{SpatialBoundsRecord, SpatialIndexSnapshot};
+        let unit = bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0));
+        let record = |entity_id: &str| SpatialBoundsRecord {
+            entity_id: entity_id.into(),
+            bounds: unit,
+        };
+        assert_eq!(
+            SpatialIndexSnapshot::new(0, 1, vec![]).unwrap_err(),
+            Error::InvalidSceneRevision
+        );
+        assert_eq!(
+            SpatialIndexSnapshot::new(1, 0, vec![]).unwrap_err(),
+            Error::InvalidIndexGeneration
+        );
+        assert_eq!(
+            SpatialIndexSnapshot::new(1, 1, vec![record("  ")]).unwrap_err(),
+            Error::EmptyEntityId
+        );
+        assert_eq!(
+            SpatialIndexSnapshot::new(1, 1, vec![record("same"), record("same")]).unwrap_err(),
+            Error::DuplicateEntityId
+        );
+        assert_eq!(
+            SpatialIndexSnapshot::new(1, 1, vec![record(&"x".repeat(257))]).unwrap_err(),
+            Error::EntityIdTooLong
+        );
+    }
+
+    #[test]
+    fn snapshot_lookup_uses_stable_ids_not_insertion_order() {
+        let snapshot = super::SpatialIndexSnapshot::new(
+            1,
+            1,
+            vec![
+                super::SpatialBoundsRecord {
+                    entity_id: "b".into(),
+                    bounds: bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
+                },
+                super::SpatialBoundsRecord {
+                    entity_id: "a".into(),
+                    bounds: bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
+                },
+            ],
+        )
+        .expect("valid snapshot");
+        assert_eq!(snapshot.get("a").unwrap().entity_id, "a");
+        assert!(snapshot.get("missing").is_none());
+    }
 
     fn front_facing_plane() -> SurfacePlane {
         SurfacePlane::new(
