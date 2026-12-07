@@ -71,3 +71,8 @@ Update active sprint changes with date, commit, evidence, blockers and review no
 - Verification: CI run [132](https://github.com/zharia/orrery-window-manager/actions/runs/47718278894) passed Rust formatting, Clippy and tests plus TypeScript build, typecheck and tests.
 - Still outstanding: calloop listener/connection integration into the compositor-owned event loop; runtime process supervision and peer identity refresh; snapshot reconciliation; real Rust/Node endpoint tests; command idempotency/deduplication. S002-02 remains in progress.
 - CI run 103 passed the TypeScript build/typecheck/tests and Rust format/Clippy/tests, including the shared Rust/TypeScript wire fixtures. CI run 105 passed on the runtime logging-hardening changes; TypeScript build/typecheck/tests and Rust format/Clippy/tests all succeeded.
+
+
+## S001-03 — Live Wayland client integration progress
+
+Added an external `wayland-info` client smoke test driven by `scripts/test-wayland-smoke.sh`. The harness creates a private runtime directory, starts the protocol server, discovers its socket, verifies all four advertised globals, and requires clean SIGTERM shutdown. CI installs `wayland-utils` and builds/runs the compositor for this test. Server-side cloned client handles are no longer retained in a growing vector. This verifies registry discovery and basic client transport only; it does not yet exercise SHM or XDG request/event lifecycles, attach a buffer, or prove resource cleanup. Await the new CI run before claiming software verification.
