@@ -521,6 +521,178 @@ class OpenUsdStage:
         if parent and parent.IsValid() and not parent.GetChildren():
             self.stage.RemovePrim(parent_path)
 
+    def reconcile_domain_projection(self, projection: dict) -> dict:
+        """Merge Node-owned identities and assignments without replacing USD opinions."""
+        if not isinstance(projection, dict):
+            raise ValueError("domain projection must be an object")
+        if projection.get("sceneId") != self.scene_id:
+            raise ValueError("domain projection targets another scene")
+        domain_revision = projection.get("domainRevision")
+        if (
+            isinstance(domain_revision, bool)
+            or not isinstance(domain_revision, int)
+            or domain_revision < 0
+        ):
+            raise ValueError("domain projection revision is invalid")
+
+        workspaces = projection.get("workspaces")
+        windows = projection.get("windows")
+        if not isinstance(workspaces, list) or not isinstance(windows, list):
+            raise ValueError("domain projection collections must be arrays")
+
+        desired_workspaces: dict[str, dict] = {}
+        desired_windows: dict[str, dict] = {}
+        presentation_ids: set[str] = set()
+        window_ids: set[str] = set()
+        surface_binding_ids: set[str] = set()
+        for workspace in workspaces:
+            if not isinstance(workspace, dict):
+                raise ValueError("Workspace projection must be an object")
+            workspace_id = _require_id(workspace.get("workspaceId"), "Workspace ID")
+            presentation_id = _require_id(
+                workspace.get("presentationId"), "presentation ID"
+            )
+            if workspace_id in desired_workspaces or presentation_id in presentation_ids:
+                raise ValueError("duplicate Workspace or presentation identity")
+            desired_workspaces[workspace_id] = {
+                "workspaceId": workspace_id,
+                "presentationId": presentation_id,
+            }
+            presentation_ids.add(presentation_id)
+
+        for window in windows:
+            if not isinstance(window, dict):
+                raise ValueError("Window projection must be an object")
+            window_id = _require_id(window.get("windowId"), "Window ID")
+            workspace_id = _require_id(window.get("workspaceId"), "Workspace ID")
+            context_id = _require_id(window.get("contextId"), "Context ID")
+            presentation_id = _require_id(
+                window.get("presentationId"), "presentation ID"
+            )
+            surface_binding_id = _require_id(
+                window.get("surfaceBindingId"), "surface binding ID"
+            )
+            if (
+                window_id in window_ids
+                or presentation_id in presentation_ids
+                or surface_binding_id in surface_binding_ids
+            ):
+                raise ValueError("duplicate Window, presentation or surface-binding identity")
+            if workspace_id not in desired_workspaces:
+                raise ValueError("Window projection references an absent Workspace")
+            desired_windows[presentation_id] = {
+                "windowId": window_id,
+                "workspaceId": workspace_id,
+                "contextId": context_id,
+                "presentationId": presentation_id,
+                "surfaceBindingId": surface_binding_id,
+            }
+            window_ids.add(window_id)
+            presentation_ids.add(presentation_id)
+            surface_binding_ids.add(surface_binding_id)
+
+        current_revision = self.revision
+
+        def edit() -> None:
+            # Establish target Workspaces before creating or reparenting Windows.
+            for workspace_id, node in desired_workspaces.items():
+                existing = self.find_workspace(workspace_id)
+                if existing is None:
+                    self.define_workspace(workspace_id, node["presentationId"])
+                elif _metadata(existing).get("presentationId") != node["presentationId"]:
+                    raise ValueError("Workspace presentation identity is immutable")
+
+            # Remove stale runtime projections first so stale Workspaces can be
+            # retired without leaving dangling child scopes.
+            existing_windows = [
+                prim for prim in self.stage.Traverse()
+                if _metadata(prim).get("kind") == "window"
+            ]
+            for prim in existing_windows:
+                presentation_id = _metadata(prim).get("presentationId")
+                if presentation_id not in desired_windows:
+                    self.stage.SetEditTarget(self.runtime_layer)
+                    self._remove_window_projection(presentation_id)
+
+            # Reconcile managed Window identity/assignment while preserving the
+            # composed transform and visibility of existing prims.
+            for presentation_id, node in desired_windows.items():
+                existing = self.find_by_presentation_id(presentation_id)
+                target_workspace = self.find_workspace(node["workspaceId"])
+                if target_workspace is None:
+                    raise ValueError("target Workspace disappeared during reconciliation")
+                if existing is None:
+                    self.define_window(
+                        node["windowId"],
+                        node["workspaceId"],
+                        presentation_id,
+                        node["surfaceBindingId"],
+                        node["contextId"],
+                    )
+                    continue
+
+                metadata = _metadata(existing)
+                if (
+                    metadata.get("kind") != "window"
+                    or metadata.get("windowId") != node["windowId"]
+                ):
+                    raise ValueError("presentation identity belongs to another entity")
+                if metadata.get("workspaceId") != node["workspaceId"]:
+                    self.stage.SetEditTarget(self.runtime_layer)
+                    existing = self._reparent_window_preserving_world(
+                        existing, target_workspace
+                    )
+                    self.rebuild_identity_index()
+                    metadata = _metadata(existing)
+
+                existing.SetCustomDataByKey("orrery", {
+                    **metadata,
+                    "workspaceId": node["workspaceId"],
+                    "contextId": node["contextId"],
+                    "surfaceBindingId": node["surfaceBindingId"],
+                })
+
+            # Retire stale durable Workspaces and any empty runtime parent-over
+            # in the same multi-layer transaction.
+            existing_workspaces = [
+                prim for prim in self.stage.Traverse()
+                if _metadata(prim).get("kind") == "workspace"
+            ]
+            for prim in existing_workspaces:
+                metadata = _metadata(prim)
+                if metadata.get("workspaceId") in desired_workspaces:
+                    continue
+                workspace_path = prim.GetPath()
+                runtime_scope_path = workspace_path.AppendChild("Windows")
+                runtime_scope = self.stage.GetPrimAtPath(runtime_scope_path)
+                if runtime_scope and runtime_scope.GetChildren():
+                    raise ValueError("cannot remove a Workspace with remaining child projections")
+                if (
+                    self.user_layer.GetPrimAtPath(workspace_path)
+                    or self.stage.GetSessionLayer().GetPrimAtPath(workspace_path)
+                    or self.user_layer.GetPrimAtPath(runtime_scope_path)
+                    or self.stage.GetSessionLayer().GetPrimAtPath(runtime_scope_path)
+                ):
+                    raise ValueError("cannot remove a Workspace with stronger-layer opinions")
+
+                self.stage.SetEditTarget(self.runtime_layer)
+                if self.runtime_layer.GetPrimAtPath(runtime_scope_path):
+                    self.stage.RemovePrim(runtime_scope_path)
+                if self.runtime_layer.GetPrimAtPath(workspace_path):
+                    self.stage.RemovePrim(workspace_path)
+                self.stage.SetEditTarget(self.workspace_layer)
+                self.stage.RemovePrim(workspace_path)
+
+        result = self.apply_revisioned_edit(
+            current_revision,
+            "workspace",
+            edit,
+            additional_layers=("runtime",),
+        )
+        if not result["accepted"]:
+            raise RuntimeError(result.get("diagnostic", result["reason"]))
+        return self.snapshot()
+
     def _rejected_mutation(self, reason: str) -> dict:
         revision = self.revision
         return {
