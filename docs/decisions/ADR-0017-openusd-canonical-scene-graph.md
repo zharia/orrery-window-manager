@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Related:** ADR-0004, ADR-0005, ADR-0008, ADR-0011
+- **Related:** ADR-0004, ADR-0005, ADR-0008, ADR-0011, ADR-0018
 
 ## Context
 
@@ -20,7 +20,7 @@ Adopt **OpenUSD as ORRERY's standard and canonical scene-description/scene-graph
 4. The Node runtime remains canonical for Workspace identity, window-to-Workspace assignment, Context/ApplicationInstance identity, lifecycle, authorisation and durable domain facts. It publishes validated domain projections and mediates authorised scene mutations. OpenUSD owns composed spatial scene description, including authored spatial arrangements and view-specific presentation state. The mapping is explicit and revisioned in both directions.
 5. The scene graph is never the canonical ontology or semantic relationship graph. Scene parenting, references, visibility, purpose, variants, payload loading and spatial proximity do not imply domain membership, truth, relevance or authorisation.
 6. Smithay remains authoritative for native Wayland surface lifecycle, output/input, focus, keyboard/pointer routing, buffer ownership, frame scheduling and actual compositor presentation. A Wayland surface is represented in USD only by a stable ORRERY presentation prim carrying a runtime-issued opaque identity; the USD prim does not own or prolong the native resource.
-7. The Presentation Engine consumes composed USD state and produces bounded, revisioned render/presentation work. Renderer backends remain replaceable. Three.js, Hydra and native renderers are implementation candidates, not competing scene graphs or sources of truth.
+7. The Presentation Engine consumes composed USD state and produces bounded, revisioned render/presentation work. The preferred rendering direction is the Rust OpenUSD + wgpu architecture in ADR-0018. wgpu remains behind the Presentation Engine contract; Smithay owns native presentation. Bevy is not an architectural dependency. Hydra and other renderer paths remain possible only if evidence justifies revisiting the decision.
 8. USD stage access is isolated behind a versioned scene service/adapter. No OpenUSD C++/Python object, pointer, Sdf path or USD-specific type crosses public TypeScript IPC/Hyrx contracts. The adapter exposes stable IDs, revisions, typed scene operations and immutable snapshots. Do not add a Python runtime dependency or select a language binding until the integration spike demonstrates deployment, threading, memory and latency characteristics.
 9. Scene mutations are transactional at the ORRERY service boundary: validate authorisation and expected revision, apply to an owned edit layer, compose/validate, then publish a new revision. Failed or stale edits do not publish partial state. Frame and input paths never synchronously query or mutate USD.
 10. Use payloads and bounded working sets for large or optional subtrees; avoid flattening composed scenes as a normal persistence or runtime operation. Define asset resolver policy, path sandboxing, resource budgets and layer provenance before loading untrusted or external USD assets.
@@ -73,7 +73,7 @@ OpenUSD supplies a mature scene-description and composition model and enables in
 2. Prototype a minimal stage service and layer stack with synthetic Workspace/window records; measure startup, composition, edit, traversal, memory and incremental update costs.
 3. Validate reparenting, layer strength, session-layer isolation, stale revision rejection, asset sandboxing, payload loading and round-trip persistence.
 4. Integrate a Wayland surface projection using opaque runtime identity and generation-bound native handles; verify unmap/destroy invalidation.
-5. Connect the strategic renderer through an adapter and compare a Three.js USD consumer path with Hydra/native alternatives against actual ORRERY workloads.
+5. Connect the strategic renderer through the renderer-neutral Presentation Engine contract. Implement and validate the Rust OpenUSD adapter and wgpu path under ADR-0018, including the GLES-to-Smithay resource hand-off.
 
 ## Supersession
 
