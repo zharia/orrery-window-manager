@@ -3,7 +3,6 @@
 mod drm_resources;
 mod hardware_probe;
 mod input;
-mod spatial;
 mod kms_discovery;
 mod wayland_server;
 
