@@ -344,14 +344,14 @@ pub fn report_connector_inventory(owner: &mut DrmResourceOwner) -> Result<(), Bo
                     width,
                     height,
                     refresh_hz: mode.vrefresh(),
-                    preferred: mode.mode_type().contains(
-                        smithay::reexports::drm::control::ModeTypeFlags::PREFERRED,
-                    ),
+                    preferred: mode
+                        .mode_type()
+                        .contains(smithay::reexports::drm::control::ModeTypeFlags::PREFERRED),
                 }
             })
             .collect();
-        let selected = select_mode(&candidates)
-            .ok_or("planned connector has no selectable mode")?;
+        let selected =
+            select_mode(&candidates).ok_or("planned connector has no selectable mode")?;
         let mode = connector
             .modes()
             .iter()
