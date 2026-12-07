@@ -26,7 +26,7 @@
 - The Dev Container specification and `devcontainer.json` are the definitive base configuration; ORRERY extensions are additive, namespaced and versioned.
 - Smithay owns native Wayland surface lifecycle, focus, output/input and compositor presentation. React is optional UI technology, not the compositor component model.
 - Hyrx is communication infrastructure, not canonical domain state. Context brokers are isolated and connect to global services only through host-controlled gateways.
-- Scene graph is a derived presentation projection, never the canonical ontology or semantic graph.
+- OpenUSD is the canonical scene-description/scene-graph technology for spatial presentation. Its hierarchy is presentational, never the canonical ontology or semantic graph; Node remains authoritative for domain identity and Workspace assignment, while Smithay remains authoritative for native Wayland resources and compositor presentation. See ADR-0017.
 - Required container isolation fails closed; no direct-host-process fallback.
 - Host integrations are explicit and mediated; no unrestricted host filesystem/session/device exposure by default.
 - ORRERY adopts an existing terminal emulator; it does not implement terminal emulation.
