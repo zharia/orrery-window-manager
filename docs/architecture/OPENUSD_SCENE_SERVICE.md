@@ -129,3 +129,10 @@ The evaluation adapter now implements the initial mutation set: Workspace upsert
 
 
 The complete initial mutation set, including atomic multi-layer Workspace removal and rollback, passed OpenUSD CI [47831496795](https://github.com/zharia/orrery-window-manager/actions/runs/47831496795) with 24 tests. Core CI [47831496885](https://github.com/zharia/orrery-window-manager/actions/runs/47831496885) passed Rust and TypeScript jobs.
+
+
+## Node projection delivery and recovery
+
+The Node runtime maintains the authoritative Workspace domain revision. The scene service maintains its own independent USD scene revision. `createSceneProjectionBatch` converts a contiguous retained domain-event batch into ordered scene mutations whose `expectedRevision` values advance from the caller-supplied USD revision; the two clocks must never be equated. `SceneProjectionCoordinator` delivers those mutations sequentially through a `SceneMutationPort` and advances the domain cursor only after validating an accepted acknowledgement with the expected scene ID and previous scene revision.
+
+A journal-retention gap, missing event, explicit scene rejection, malformed acknowledgement or ambiguous transport outcome stops incremental delivery. An ambiguous outcome is not automatically replayed: the mutation may already have committed. The caller must obtain/rebuild an authoritative Workspace snapshot and scene snapshot, reconcile them, then reset both cursors through `reconcileAfterSnapshot`. This coordinator is currently transport-neutral and fake-port tested; it is not yet registered in the Runtime composition root and does not establish a production IPC protocol, durable outbox or crash recovery.
