@@ -44,3 +44,6 @@ The GLES test now submits an actual offscreen render pass that clears the textur
 
 
 The wgpu GLES probe now compiles a WGSL shader, draws a triangle into a 64×64 offscreen RGBA texture, copies it to a mapped buffer and verifies the centre pixel. CI run [47849138909](https://github.com/zharia/orrery-window-manager/actions/runs/47849138909) passed on llvmpipe. This validates the native GLES backend's shader/render/readback path in software, not physical GPU behaviour or Smithay resource interoperability.
+
+
+The Rust adapter also enables `openusd-schemas/geom` and tests standard `UsdGeomXform` authoring plus nested local-to-world composition with `XformCache`. The wgpu probe now compiles WGSL, draws a triangle, copies the 64×64 target into a mapped buffer and checks the centre pixel. CI [47850740230](https://github.com/zharia/orrery-window-manager/actions/runs/47850740230) passed on Mesa llvmpipe; core CI [47850740020](https://github.com/zharia/orrery-window-manager/actions/runs/47850740020) passed. Neither is target-GPU or Smithay interop validation.
