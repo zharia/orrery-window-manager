@@ -57,6 +57,8 @@ export interface SceneWindowNode {
   readonly kind: "window";
   readonly windowId: WindowId;
   readonly workspaceId: WorkspaceId;
+  /** Non-authoritative reference to the owning Context; Node runtime remains canonical. */
+  readonly contextId: ContextId;
   readonly presentationId: PresentationId;
   /** Opaque runtime-issued binding; never a native Wayland object or file descriptor. */
   readonly surfaceBindingId: string;
@@ -153,6 +155,7 @@ function isNode(value: unknown): value is SceneNode {
   if (value.kind === "window") {
     return isId(value.windowId)
       && isId(value.workspaceId)
+      && isId(value.contextId)
       && isId(value.surfaceBindingId);
   }
   return false;
