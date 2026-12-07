@@ -25,7 +25,8 @@ fn main() {
             println!("without modesetting or changing connector state.");
             println!("--monitor-drm runs a persistent event monitor until SIGINT/SIGTERM,");
             println!("but is not yet an interactive Wayland compositor.");
-            println!("--wayland-smoke exposes only wl_compositor/wl_subcompositor for protocol bootstrap testing.");
+            println!("--wayland-smoke exposes wl_compositor, wl_subcompositor, wl_shm and xdg_wm_base.");
+            println!("It is a protocol bootstrap only; no seat, output, scene or client presentation is enabled.");
             return;
         }
         Some(other) => {
@@ -37,7 +38,7 @@ fn main() {
             eprintln!(
                 "ORRERY compositor backend is not yet wired for interactive Wayland operation."
             );
-            eprintln!("Run with --help for the opt-in DRM/GBM hardware preflight.");
+            eprintln!("Run with --help for the opt-in DRM/GBM hardware preflight or Wayland protocol smoke server.");
             return;
         }
     };
