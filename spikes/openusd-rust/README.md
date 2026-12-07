@@ -28,7 +28,7 @@ minimum. The compositor toolchain is unchanged.
 ## Next gates
 
 1. Compare Rust-composed snapshots against
-   `packages/contracts/test/fixtures/openusd-scene-v1.json`.
+   `packages/contracts/test/fixtures/openusd-scene-v2.json`.
 2. Exercise layer strength, edit targets, references, variants, payload load
    policy, reparenting and transactional edits.
 3. Test representative USDA/USDC/USDZ assets against reference OpenUSD.
