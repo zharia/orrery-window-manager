@@ -7,7 +7,10 @@ use std::{error::Error, path::PathBuf};
 
 use smithay::{
     backend::{
-        allocator::{gbm::{GbmAllocator, GbmBufferFlags, GbmDevice}, Fourcc},
+        allocator::{
+            gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
+            Fourcc,
+        },
         drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmSurface, GbmBufferedSurface},
         egl::{context::EGLContext, EGLDisplay},
         renderer::gles::GlesRenderer,
