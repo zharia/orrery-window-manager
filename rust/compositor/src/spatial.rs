@@ -469,6 +469,42 @@ impl SpatialAabb {
             && self.max.z >= other.min.z
     }
 
+    /// Return the first non-negative ray distance within the supplied limit.
+    /// The ray direction is expected to be normalised by SpatialRay::new.
+    pub fn ray_entry_distance(self, ray: SpatialRay, max_distance: f64) -> Option<f64> {
+        if !max_distance.is_finite() || max_distance < 0.0 {
+            return None;
+        }
+
+        let mut near = 0.0_f64;
+        let mut far = max_distance;
+        for (origin, direction, min, max) in [
+            (ray.origin.x, ray.direction.x, self.min.x, self.max.x),
+            (ray.origin.y, ray.direction.y, self.min.y, self.max.y),
+            (ray.origin.z, ray.direction.z, self.min.z, self.max.z),
+        ] {
+            if direction.abs() <= EPSILON {
+                if origin < min || origin > max {
+                    return None;
+                }
+                continue;
+            }
+
+            let inverse = 1.0 / direction;
+            let mut first = (min - origin) * inverse;
+            let mut second = (max - origin) * inverse;
+            if first > second {
+                std::mem::swap(&mut first, &mut second);
+            }
+            near = near.max(first);
+            far = far.min(second);
+            if near > far {
+                return None;
+            }
+        }
+        (far >= 0.0 && near <= max_distance).then_some(near.max(0.0))
+    }
+
     pub fn contains(self, point: Vec3) -> bool {
         point.is_finite()
             && point.x >= self.min.x
@@ -579,6 +615,37 @@ impl SpatialIndexSnapshot {
         )
     }
 
+    /// Return ray-intersected bounds, ordered by entry distance then stable ID.
+    pub fn query_ray(
+        &self,
+        expected_scene_revision: u64,
+        ray: SpatialRay,
+        max_distance: f64,
+    ) -> Option<Vec<(&SpatialBoundsRecord, f64)>> {
+        if expected_scene_revision != self.scene_revision
+            || !max_distance.is_finite()
+            || max_distance < 0.0
+        {
+            return None;
+        }
+        let mut hits: Vec<_> = self
+            .records
+            .iter()
+            .filter_map(|record| {
+                record
+                    .bounds
+                    .ray_entry_distance(ray, max_distance)
+                    .map(|distance| (record, distance))
+            })
+            .collect();
+        hits.sort_by(|left, right| {
+            left.1
+                .total_cmp(&right.1)
+                .then_with(|| left.0.entity_id.cmp(&right.0.entity_id))
+        });
+        Some(hits)
+    }
+
     /// Resolve one stable entity ID in this snapshot.
     pub fn get(&self, entity_id: &str) -> Option<&SpatialBoundsRecord> {
         self.records
@@ -681,6 +748,49 @@ mod tests {
             SpatialIndexSnapshot::new(1, 1, vec![record(&"x".repeat(257))]).unwrap_err(),
             Error::EntityIdTooLong
         );
+    }
+
+    #[test]
+    fn ray_query_returns_nearest_bounds_in_deterministic_order() {
+        let snapshot = super::SpatialIndexSnapshot::new(
+            4,
+            2,
+            vec![
+                super::SpatialBoundsRecord {
+                    entity_id: "far".into(),
+                    bounds: bounds(Vec3::new(-1.0, -1.0, -6.0), Vec3::new(1.0, 1.0, -5.0)),
+                },
+                super::SpatialBoundsRecord {
+                    entity_id: "near-b".into(),
+                    bounds: bounds(Vec3::new(-1.0, -1.0, -3.0), Vec3::new(1.0, 1.0, -2.0)),
+                },
+                super::SpatialBoundsRecord {
+                    entity_id: "near-a".into(),
+                    bounds: bounds(Vec3::new(-1.0, -1.0, -3.0), Vec3::new(1.0, 1.0, -2.0)),
+                },
+            ],
+        )
+        .expect("valid snapshot");
+        let ray = SpatialRay::new(Vec3::ZERO, Vec3::new(0.0, 0.0, -1.0)).unwrap();
+        let hits = snapshot.query_ray(4, ray, 10.0).unwrap();
+        assert_eq!(
+            hits.iter().map(|(record, _)| record.entity_id.as_str()).collect::<Vec<_>>(),
+            vec!["near-a", "near-b", "far"]
+        );
+        assert!((hits[0].1 - 2.0).abs() < 1.0e-9);
+        assert!(snapshot.query_ray(5, ray, 10.0).is_none());
+        assert!(snapshot.query_ray(4, ray, f64::INFINITY).is_none());
+    }
+
+    #[test]
+    fn ray_aabb_query_handles_parallel_axes_and_inside_origins() {
+        let box_bounds = bounds(Vec3::new(-1.0, -1.0, -3.0), Vec3::new(1.0, 1.0, -2.0));
+        let parallel_outside =
+            SpatialRay::new(Vec3::new(2.0, 0.0, 0.0), Vec3::new(0.0, 0.0, -1.0)).unwrap();
+        let inside =
+            SpatialRay::new(Vec3::new(0.0, 0.0, -2.5), Vec3::new(1.0, 0.0, 0.0)).unwrap();
+        assert!(box_bounds.ray_entry_distance(parallel_outside, 10.0).is_none());
+        assert_eq!(box_bounds.ray_entry_distance(inside, 10.0), Some(0.0));
     }
 
     #[test]
