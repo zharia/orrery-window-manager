@@ -45,9 +45,19 @@ static void toplevel_close(void *data, struct xdg_toplevel *toplevel) {
     (void)toplevel;
     ((struct state *)data)->closed = 1;
 }
+static void toplevel_configure_bounds(void *data, struct xdg_toplevel *toplevel,
+                                      int32_t width, int32_t height) {
+    (void)data; (void)toplevel; (void)width; (void)height;
+}
+static void toplevel_wm_capabilities(void *data, struct xdg_toplevel *toplevel,
+                                     struct wl_array *capabilities) {
+    (void)data; (void)toplevel; (void)capabilities;
+}
 static const struct xdg_toplevel_listener toplevel_events = {
     .configure = toplevel_configure,
     .close = toplevel_close,
+    .configure_bounds = toplevel_configure_bounds,
+    .wm_capabilities = toplevel_wm_capabilities,
 };
 
 static void global(void *data, struct wl_registry *registry, uint32_t name,
