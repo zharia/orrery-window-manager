@@ -407,3 +407,8 @@ This is the first actual modeset/page-flip submission code path, but it is not h
 ## Exact frame-completion correlation (2026-12-07)
 
 The DRM vblank path now returns the exact frame identifier attached to each queued GBM buffer. The output owner preserves Smithay's `frame_submitted() -> Option<u64>` result and returns completed identifiers for the event's CRTC. The monitor logs those identifiers alongside vblank sequence and resource generation; the completed-frame counter increments only for identifiers returned, not for arbitrary vblank events. Empty completion lists are valid ordinary vblanks. This closes the software correlation gap between queue and retirement; it does not prove physical scanout without device testing.
+
+
+## Diagnostic geometry and visible frame counter (2026-12-07)
+
+The diagnostic frame now includes a centred 3x5 bitmap numeral for the queued frame identifier, four corner orientation markers and a central reticle. These are drawn as bounded rectangles using the existing GLES frame clear operation, avoiding new font/texture/shader dependencies. The numeral uses the same identifier attached to the GBM queue and returned by the matching vblank retirement callback. This makes stale/repeated frames, gross clipping and orientation errors easier to inspect during first-light testing. It is still a single diagnostic frame per initialisation/resume; continuous animation and a compositor scene graph are not part of this increment.
