@@ -132,3 +132,10 @@ The canonical scene does not absorb domain or compositor authority:
 A prim path is a mutable address, not an ORRERY identifier. Hierarchy is presentational rather than semantic containment. Visibility is not existence or authorisation. OpenUSD work is isolated behind a versioned scene-service boundary and kept off input/frame-critical paths. The native binding and process arrangement remain an evaluation gate.
 
 See [ADR-0017](../decisions/ADR-0017-openusd-canonical-scene-graph.md), [the normative prim schema](OPENUSD_PRIM_SCHEMA.md) and [the scene-service boundary](OPENUSD_SCENE_SERVICE.md).
+
+
+## Spatial indexing and volumetric presentation
+
+OpenUSD remains the canonical composed scene description; it is not treated as the universal spatial acceleration structure or as a volume renderer. ORRERY's derived Spatial Index and Field Engine may use a BVH/R-tree for discrete object broad phase, OpenVDB point grids for point/landmark queries where benchmarks justify them, and OpenVDB sparse grids for volumetric density/occupancy/level-set data. OpenUSD owns scene placement, transforms and asset composition; OpenVDB owns sparse sampled field data; the Presentation Engine owns sampling, compositing and rendering. NanoVDB is an optional GPU-side evaluation candidate, not an unconditional dependency.
+
+This enables optional clouds, smoke, fog, dust and mist as scene content. The initial target is bounded precomputed volume playback, not real-time fluid simulation. Derived indexes are revisioned and rebuildable, keyed by stable ORRERY IDs rather than USD paths or voxel coordinates. All index building, volume loading and expensive queries remain asynchronous and outside compositor input/frame-critical paths. See [ADR-0020](../decisions/ADR-0020-spatial-indexing-and-volumetric-fields.md) and [Spatial Index and Volumetric Fields](SPATIAL_INDEX_AND_VOLUMETRIC_FIELDS.md).
