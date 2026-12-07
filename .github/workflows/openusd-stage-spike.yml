@@ -33,13 +33,13 @@ jobs:
         run: python -m unittest discover -s spikes/openusd-python -p 'test_*.py' -v
       - name: Smoke-test stage benchmark
         run: python spikes/openusd-python/benchmark.py --windows 64 --workspaces 4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
       - uses: actions/setup-node@v4
         with:
           node-version: "22.12.0"
           cache: pnpm
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9.15.9
       - name: Install Node workspace
         run: pnpm install --frozen-lockfile
       - name: Build Node runtime and contracts
