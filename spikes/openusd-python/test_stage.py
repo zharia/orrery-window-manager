@@ -495,6 +495,49 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertTrue(window["visible"])
         self.assertEqual(window["transform"]["matrix"], list(translation_matrix(7, 8, 9)))
 
+    def test_window_projection_allows_unknown_context_attribution(self) -> None:
+        workspace = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-workspace-unattributed",
+            "expectedRevision": 0,
+            "layerId": "layer-workspace",
+            "operation": "upsert-workspace",
+            "node": {
+                "kind": "workspace",
+                "workspaceId": "workspace-unattributed",
+                "presentationId": "presentation-workspace-unattributed",
+                "transform": {
+                    "space": "parent-local",
+                    "matrix": list(Gf.Matrix4d(1.0)),
+                },
+                "visible": True,
+            },
+        })
+        self.assertTrue(workspace["accepted"])
+        result = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-window-unattributed",
+            "expectedRevision": 1,
+            "layerId": "layer-runtime",
+            "operation": "upsert-window",
+            "node": {
+                "kind": "window",
+                "windowId": "window-unattributed",
+                "workspaceId": "workspace-unattributed",
+                "presentationId": "presentation-window-unattributed",
+                "surfaceBindingId": "surface-binding-unattributed",
+                "transform": {
+                    "space": "parent-local",
+                    "matrix": list(Gf.Matrix4d(1.0)),
+                },
+                "visible": True,
+            },
+        })
+        self.assertTrue(result["accepted"])
+        window = next(
+            node for node in self.scene.snapshot()["nodes"]
+            if node["presentationId"] == "presentation-window-unattributed"
+        )
+        self.assertNotIn("contextId", window)
+
     def test_scene_mutations_remove_window_then_empty_workspace(self) -> None:
         self.scene.define_workspace("workspace-removable", "presentation-workspace-removable")
         self.scene.define_window(
