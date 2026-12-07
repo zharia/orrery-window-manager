@@ -360,6 +360,14 @@ impl WaylandServer {
         frame_id: u64,
         surfaces: &[WlSurface],
     ) -> Result<usize, String> {
+        // Check before taking callbacks out of Smithay's committed surface
+        // state. A duplicate frame ID must not consume callbacks and then fail.
+        if self.state.borrow().frame_callbacks.contains_key(&frame_id) {
+            return Err(format!(
+                "frame callbacks already registered for frame {frame_id}"
+            ));
+        }
+
         let mut captured = Vec::new();
         for surface in surfaces {
             with_surface_tree_downward(
@@ -374,13 +382,10 @@ impl WaylandServer {
             );
         }
         let count = captured.len();
-        let mut state = self.state.borrow_mut();
-        if state.frame_callbacks.contains_key(&frame_id) {
-            return Err(format!(
-                "frame callbacks already registered for frame {frame_id}"
-            ));
-        }
-        state.frame_callbacks.insert(frame_id, captured);
+        self.state
+            .borrow_mut()
+            .frame_callbacks
+            .insert(frame_id, captured);
         Ok(count)
     }
 
