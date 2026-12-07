@@ -4,17 +4,16 @@
 
 ## Run locally
 
-From the repository root:
+From the repository root, the one-command entry point is:
 
 ```sh
-ORRERY_DRM_DEVICE=/dev/dri/by-path/pci-0000:26:00.0-card \
-  bash scripts/diagnostics/drm-acquisition.sh
+bash diag.sh
 ```
 
-If the PCI path differs, use the correct primary node. For example:
+It fast-forwards the checkout, selects `/dev/dri/card1` by default, and runs the full collector. If the DRM node differs, the override is optional:
 
 ```sh
-ORRERY_DRM_DEVICE=/dev/dri/card1 bash scripts/diagnostics/drm-acquisition.sh
+ORRERY_DRM_DEVICE=/dev/dri/card0 bash diag.sh
 ```
 
 By default, the script creates `reports/diagnostics/drm-acquisition/<UTC timestamp>/` inside the repository. The report is therefore already in the working tree and ready to commit after inspection. Pass a destination directory as its first argument to override this location; relative destinations are resolved from the repository root. It records:
