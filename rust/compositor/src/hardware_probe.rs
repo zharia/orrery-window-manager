@@ -72,6 +72,8 @@ struct ProbeEventState {
     session_events: u64,
     udev_events: u64,
     drm_events: u64,
+    drm_vblanks: u64,
+    completed_frames: u64,
     selected_device_removed: bool,
     session_callback_error: Option<String>,
     drm_callback_error: Option<String>,
@@ -105,20 +107,50 @@ fn register_drm_notifier(
     handle: &LoopHandle<'_, ()>,
     notifier: DrmDeviceNotifier,
     state: Rc<RefCell<ProbeEventState>>,
+    resources: Rc<RefCell<Option<DrmResourceOwner>>>,
     generation: u64,
 ) -> Result<RegistrationToken, String> {
     handle
-        .insert_source(notifier, move |event, _, _| {
-            let mut state = state.borrow_mut();
-            if !state.accepts_generation(generation) {
+        .insert_source(notifier, move |event, metadata, _| {
+            if !state.borrow().accepts_generation(generation) {
                 return;
             }
-            state.drm_events += 1;
+
             match event {
                 DrmEvent::VBlank(crtc) => {
-                    println!("DRM: vblank observed for CRTC {crtc:?}");
+                    let completed = match resources.borrow_mut().as_mut() {
+                        Some(owner) => owner.handle_vblank(crtc),
+                        None => Err("DRM resource owner absent while processing vblank".into()),
+                    };
+                    match completed {
+                        Ok(completed) => {
+                            let mut state = state.borrow_mut();
+                            state.drm_events += 1;
+                            state.drm_vblanks += 1;
+                            state.completed_frames += completed as u64;
+                            if let Some(metadata) = metadata.as_ref() {
+                                println!(
+                                    "DRM: vblank crtc={crtc:?} sequence={} completed_buffers={completed} generation={generation}",
+                                    metadata.sequence
+                                );
+                            } else {
+                                println!(
+                                    "DRM: vblank crtc={crtc:?} completed_buffers={completed} generation={generation}"
+                                );
+                            }
+                        }
+                        Err(error) => {
+                            let mut state = state.borrow_mut();
+                            eprintln!("DRM buffer retirement failed for CRTC {crtc:?}: {error}");
+                            state.drm_callback_error = Some(error.to_string());
+                            state.lifecycle.fail();
+                            state.shutdown_requested = true;
+                        }
+                    }
                 }
                 DrmEvent::Error(error) => {
+                    let mut state = state.borrow_mut();
+                    state.drm_events += 1;
                     eprintln!("DRM notifier reported a fatal event-processing error: {error}");
                     state.drm_callback_error = Some(error.to_string());
                     state.lifecycle.fail();
@@ -128,7 +160,6 @@ fn register_drm_notifier(
         })
         .map_err(|error| format!("could not register DRM notifier: {error:?}"))
 }
-
 /// Replace a paused resource generation transactionally.
 ///
 /// The old notifier is removed before its owner is dropped, releasing its DRM
@@ -214,7 +245,13 @@ fn replace_drm_generation(
                 .borrow_mut()
                 .take()
                 .ok_or_else(|| "replacement notifier was not acquired".to_owned())?;
-            let token = register_drm_notifier(handle, notifier, Rc::clone(state), generation)?;
+            let token = register_drm_notifier(
+                handle,
+                notifier,
+                Rc::clone(state),
+                Rc::clone(&pending_owner),
+                generation,
+            )?;
             *pending_registration.borrow_mut() = Some(token);
             Ok(())
         },
@@ -412,6 +449,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         &session_handle,
         drm_notifier,
         Rc::clone(&event_state),
+        Rc::clone(&resources),
         resource_generation,
     )
     .map_err(std::io::Error::other)?;
@@ -454,11 +492,13 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     let drm_callback_error = state.drm_callback_error.clone();
     let selected_device_removed = state.selected_device_removed;
     println!(
-        "DRM/GBM monitor stopped: lifecycle={:?}, session_events={}, udev_events={}, drm_events={}, selected_device_removed={}, drm_active={}",
+        "DRM/GBM monitor stopped: lifecycle={:?}, session_events={}, udev_events={}, drm_events={}, drm_vblanks={}, completed_frames={}, selected_device_removed={}, drm_active={}",
         state.lifecycle,
         state.session_events,
         state.udev_events,
         state.drm_events,
+        state.drm_vblanks,
+        state.completed_frames,
         selected_device_removed,
         resources
             .borrow()
