@@ -63,7 +63,7 @@ flowchart TD
 | M011 | Persistence and Recovery | M002, M003, M008 | 4 | Planned |
 | M012 | Production Hardening and Release | M001–M011 | 4 | Planned |
 
-Total: **45 bounded sprints**. IDs are retained from the existing repository; dependency order is explicit and is not required to follow numeric milestone order.
+Total: **47 bounded sprints**. IDs are retained from the existing repository; dependency order is explicit and is not required to follow numeric milestone order.
 
 ## 3. Milestones and sprint breakdown
 
