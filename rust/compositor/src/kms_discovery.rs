@@ -136,7 +136,7 @@ pub fn plan_independent_outputs(
                             && !used.contains(crtc)
                             && reserved_current_crtcs
                                 .get(crtc)
-                                .map_or(true, |owner| *owner == candidate.connector_id)
+                                .is_none_or(|owner| *owner == candidate.connector_id)
                     })
                     .min()
                     .map(|crtc_id| (encoder.encoder_id, crtc_id))
