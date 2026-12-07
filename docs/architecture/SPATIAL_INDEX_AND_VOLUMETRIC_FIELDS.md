@@ -47,11 +47,12 @@ The compositor's `spatial` module now contains a technology-neutral discrete-bou
 - `SpatialAabb` validates finite, ordered bounds in ORRERY world metres and supports inclusive intersection and containment.
 - `SpatialBoundsRecord` associates bounds with an opaque stable ORRERY entity ID.
 - `SpatialIndexSnapshot` is immutable and carries a source `scene_revision` plus `index_generation`.
+- `SpatialPointSnapshot` provides the corresponding stable-ID point/landmark baseline and bounded nearest-​N-within-radius query, also revision-checked.
 - Construction validates non-empty bounded IDs and rejects duplicates; records are sorted by stable ID for deterministic lookup/results.
 - AABB-range, ray and six-plane frustum broad-phase queries require the caller's expected scene revision. A mismatch returns no result rather than silently serving stale spatial data.
 - Ray queries use a bounded slab intersection and order hits by entry distance, then stable ID. Frustum queries use the positive-vertex AABB/plane test.
 
-This is deliberately a **linear-scan reference implementation**, not a production acceleration structure. It supplies a correctness oracle and establishes the revision/identity/query contract before BVH, R-tree or OpenVDB candidates are introduced. Its immutable ownership makes it suitable for off-thread construction and atomic publication by a future index service; publication/concurrency orchestration is not yet implemented. The API does not yet provide nearest-neighbour point queries, a scene extractor, a benchmark harness or OpenVDB bindings.
+This is deliberately a **linear-scan reference implementation**, not a production acceleration structure. It supplies a correctness oracle and establishes the revision/identity/query contract before BVH, R-tree or OpenVDB candidates are introduced. Its immutable ownership makes it suitable for off-thread construction and atomic publication by a future index service; publication/concurrency orchestration is not yet implemented. A dependency-free benchmark harness now measures AABB, ray, frustum and nearest-point query costs at 100, 1,000 and 10,000 records. The API still lacks a composed-scene extractor, off-thread/atomic snapshot publisher and OpenVDB bindings.
 
 ## Query classes
 
