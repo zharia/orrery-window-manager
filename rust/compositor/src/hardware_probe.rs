@@ -85,6 +85,16 @@ impl ProbeEventState {
     }
 }
 
+fn validate_resource_generation(owner: u64, monitor: u64) -> Result<(), String> {
+    if owner == monitor {
+        Ok(())
+    } else {
+        Err(format!(
+            "DRM resource generation invariant violated: owner={owner}, monitor={monitor}"
+        ))
+    }
+}
+
 fn next_resource_generation(current: u64) -> Result<u64, String> {
     current
         .checked_add(1)
@@ -138,12 +148,7 @@ fn replace_drm_generation(
         (owner.session_handle(), owner.identity().clone())
     };
     let state_generation = state.borrow().resource_generation;
-    if state_generation != previous_identity.generation() {
-        return Err(format!(
-            "DRM resource generation invariant violated: owner={}, monitor={state_generation}",
-            previous_identity.generation()
-        ));
-    }
+    validate_resource_generation(previous_identity.generation(), state_generation)?;
     let generation = next_resource_generation(state_generation)?;
 
     if let Some(token) = drm_registration.borrow_mut().take() {
@@ -450,9 +455,8 @@ mod tests {
 
     #[test]
     fn session_resume_rejects_inconsistent_generation_state() {
-        let owner_generation = 4;
-        let monitor_generation = 3;
-        assert_ne!(owner_generation, monitor_generation);
+        assert!(super::validate_resource_generation(4, 4).is_ok());
+        assert!(super::validate_resource_generation(4, 3).is_err());
     }
 
     #[test]
