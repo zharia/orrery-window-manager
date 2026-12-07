@@ -48,17 +48,17 @@ cat > "$OUT/REPORT.md" <<EOF
 
 | Check | Result |
 |---|---|
-| Device/session inventory | See `inventory.txt` |
-| `--probe-drm` | See `probe-drm.txt` |
-| `--probe-gbm-export` | See `probe-gbm-export.txt` |
+| Device/session inventory | See \`inventory.txt\` |
+| \`--probe-drm\` | See \`probe-drm.txt\` |
+| \`--probe-gbm-export\` | See \`probe-gbm-export.txt\` |
 
 ## Interpretation
 
-Do not infer success from an earlier stage. The compositor emits explicit acquisition-stage markers. Record the last marker and the exact error line. A successful `--probe-drm` does not imply GBM allocation/export succeeded.
+Do not infer success from an earlier stage. The compositor emits explicit acquisition-stage markers. Record the last marker and the exact error line. A successful \`--probe-drm\` does not imply GBM allocation/export succeeded.
 
 ## Attachments
 
-All raw command output is retained in this directory. This report is stored under `reports/diagnostics/drm-acquisition/` by default. Commit the complete run directory so reports can be compared without transcription.
+All raw command output is retained in this directory. This report is stored under \`reports/diagnostics/drm-acquisition/\` by default. Commit the complete run directory so reports can be compared without transcription.
 EOF
 
 section "Collection metadata"
