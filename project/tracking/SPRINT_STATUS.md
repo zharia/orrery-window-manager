@@ -345,9 +345,9 @@ Initial XDG roots now derive an output logical extent from the active output mod
 The in-memory `WorkspaceRegistry` now retains the latest 4,096 domain events and exposes `readEvents(afterRevision)`. Reads preserve revision order, reject invalid/future cursors, and signal `gap: true` when the requested cursor predates retained history; consumers must rebuild from `snapshot()` rather than silently applying an incomplete event stream. Workspace navigation changes remain outside the domain event journal. CI [47833189982](https://github.com/zharia/orrery-window-manager/actions/runs/47833189982) passed the journal and retention tests (27 runtime tests).
 
 
-### S004-01 — Full Workspace event projection mapping
+### S004-01 — Ordered event projection and acknowledgement coordinator
 
-The pure `createSceneProjectionMutation` mapper now covers Workspace creation/removal, Window registration/unregistration and accepted Window moves. The scene revision is supplied independently from the Node domain event revision. Managed Window registration now requires Context identity, and the registration event carries both Context and opaque surface-binding IDs. This prepares a complete typed projection seam but does not perform IPC delivery or acknowledgement. Verification is pending in the current core CI run.
+`createSceneProjectionBatch` validates that retained Workspace events are contiguous and maps Workspace creation/removal plus Window registration/unregistration/movement into ordered scene mutations using an independent USD revision. `SceneProjectionCoordinator` delivers through a `SceneMutationPort`, advances the domain cursor only after a valid acknowledgement, and stops on history gaps, scene rejection, invalid acknowledgements or ambiguous transport outcomes. It requires explicit authoritative snapshot reconciliation before resuming. The port remains abstract and fake-tested; production IPC and Runtime composition-root registration are not implemented. The coordinator tests are in the current CI run.
 
 
 ### S004-01 — Context attribution remains optional
@@ -357,3 +357,5 @@ The pure `createSceneProjectionMutation` mapper now covers Workspace creation/re
 - The Node event journal now records full Window registration projection data (presentation ID, surface binding and optional Context). `createSceneProjectionBatch` maps contiguous Workspace/Window domain events to ordered scene mutations using an independent scene revision; history gaps require full snapshot reconciliation. Core CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049) has TypeScript success; Rust is still running.
 
 - The ordered scene projection batch planner passed core CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049): 30 runtime tests, 30 contract tests, 22 ontology tests, Rust format/Clippy/tests and compositor build. It maps contiguous Workspace/Window event batches to sequential scene mutations and requires snapshot reconciliation on gaps.
+
+- CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049) passed TypeScript and Rust for the ordered event-batch planner and Context ownership change. The new coordinator implementation is under subsequent CI.
