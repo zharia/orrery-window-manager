@@ -277,7 +277,7 @@ class OpenUsdStageTests(unittest.TestCase):
             **mutation,
             "mutationId": "mutation-unsupported",
             "expectedRevision": 1,
-            "operation": "remove-presentation",
+            "operation": "unsupported-operation",
         })
         self.assertFalse(unsupported["accepted"])
         self.assertEqual(unsupported["reason"], "invalid-mutation")
