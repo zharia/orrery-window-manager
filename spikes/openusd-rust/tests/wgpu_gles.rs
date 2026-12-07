@@ -1,13 +1,13 @@
 #[test]
 fn wgpu_selects_gles_backend_and_creates_device_resources() {
-    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::GL,
-        ..Default::default()
-    });
+    let mut instance_descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    instance_descriptor.backends = wgpu::Backends::GL;
+    let instance = wgpu::Instance::new(instance_descriptor);
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::LowPower,
         compatible_surface: None,
         force_fallback_adapter: true,
+        ..Default::default()
     }))
     .expect("Mesa software GLES adapter should be available in CI");
 
@@ -32,6 +32,7 @@ fn wgpu_selects_gles_backend_and_creates_device_resources() {
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let _view = texture.create_view(&wgpu::TextureViewDescriptor::default());
 }
