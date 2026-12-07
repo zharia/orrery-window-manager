@@ -148,8 +148,14 @@ fn wgpu_selects_gles_backend_and_creates_device_resources() {
         .expect("offscreen render target should be readable");
     let pixels = buffer_slice.get_mapped_range();
     let center_pixel = (32 * 256 + 32 * 4) as usize;
-    assert!(pixels[center_pixel] > 200, "center pixel should contain red triangle output");
-    assert!(pixels[center_pixel + 1] < 100, "center pixel should not be green");
+    assert!(
+        pixels[center_pixel] > 200,
+        "center pixel should contain red triangle output"
+    );
+    assert!(
+        pixels[center_pixel + 1] < 100,
+        "center pixel should not be green"
+    );
     drop(pixels);
     readback.unmap();
 }
