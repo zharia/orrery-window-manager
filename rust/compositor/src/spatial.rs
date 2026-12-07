@@ -266,6 +266,53 @@ impl SurfacePlane {
     }
 }
 
+/// Geometric intersection shared by rectangular surfaces and native 3D targets.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpatialIntersection {
+    pub world_position: Vec3,
+    pub local_position: Vec3,
+    pub distance: f64,
+}
+
+/// One geometric target considered by spatial input arbitration.
+///
+/// Visible non-interactive geometry may still occlude targets behind it.
+/// Invisible or non-occluding, non-interactive candidates are ignored.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpatialTargetCandidate<T> {
+    pub target: T,
+    pub intersection: SpatialIntersection,
+    pub stacking_order: i64,
+    pub visible: bool,
+    pub interactive: bool,
+    pub occludes_input: bool,
+}
+
+/// Resolve the nearest visible target, using stacking order and target identity
+/// as deterministic tie-breakers. A non-interactive occluder deliberately
+/// returns None rather than allowing input to pass through it.
+pub fn resolve_spatial_target<T: Ord>(
+    candidates: &[SpatialTargetCandidate<T>],
+) -> Option<&SpatialTargetCandidate<T>> {
+    let nearest = candidates
+        .iter()
+        .filter(|candidate| {
+            candidate.visible
+                && (candidate.interactive || candidate.occludes_input)
+                && candidate.intersection.distance.is_finite()
+                && candidate.intersection.distance >= 0.0
+        })
+        .min_by(|left, right| {
+            left.intersection
+                .distance
+                .total_cmp(&right.intersection.distance)
+                .then_with(|| right.stacking_order.cmp(&left.stacking_order))
+                .then_with(|| left.target.cmp(&right.target))
+        })?;
+
+    nearest.interactive.then_some(nearest)
+}
+
 /// Opaque identity for one live Wayland surface binding.
 ///
 /// The generation scopes the token to one compositor-server lifetime. The
@@ -446,6 +493,77 @@ mod tests {
             500
         )
         .is_none());
+    }
+
+    fn candidate(
+        target: u8,
+        distance: f64,
+        stacking_order: i64,
+        visible: bool,
+        interactive: bool,
+        occludes_input: bool,
+    ) -> super::SpatialTargetCandidate<u8> {
+        super::SpatialTargetCandidate {
+            target,
+            intersection: super::SpatialIntersection {
+                world_position: Vec3::ZERO,
+                local_position: Vec3::ZERO,
+                distance,
+            },
+            stacking_order,
+            visible,
+            interactive,
+            occludes_input,
+        }
+    }
+
+    #[test]
+    fn spatial_arbitration_selects_nearest_visible_interactive_target() {
+        let candidates = [
+            candidate(1, 4.0, 0, true, true, true),
+            candidate(2, 2.0, 0, true, true, true),
+            candidate(3, 1.0, 0, false, true, true),
+        ];
+        assert_eq!(
+            super::resolve_spatial_target(&candidates).map(|hit| hit.target),
+            Some(2)
+        );
+    }
+
+    #[test]
+    fn non_interactive_occluder_blocks_targets_behind_it() {
+        let candidates = [
+            candidate(1, 1.0, 0, true, false, true),
+            candidate(2, 2.0, 0, true, true, true),
+        ];
+        assert!(super::resolve_spatial_target(&candidates).is_none());
+    }
+
+    #[test]
+    fn equal_distance_uses_stacking_order_then_stable_target_id() {
+        let candidates = [
+            candidate(9, 1.0, 2, true, true, true),
+            candidate(7, 1.0, 3, true, true, true),
+            candidate(5, 1.0, 3, true, true, true),
+        ];
+        assert_eq!(
+            super::resolve_spatial_target(&candidates).map(|hit| hit.target),
+            Some(5)
+        );
+    }
+
+    #[test]
+    fn invalid_distances_and_non_occluding_non_interactive_targets_are_ignored() {
+        let candidates = [
+            candidate(1, f64::NAN, 10, true, true, true),
+            candidate(2, -1.0, 10, true, true, true),
+            candidate(3, 1.0, 10, true, false, false),
+            candidate(4, 2.0, 0, true, true, true),
+        ];
+        assert_eq!(
+            super::resolve_spatial_target(&candidates).map(|hit| hit.target),
+            Some(4)
+        );
     }
 
     #[test]
