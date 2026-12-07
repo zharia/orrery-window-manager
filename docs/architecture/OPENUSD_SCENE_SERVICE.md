@@ -93,7 +93,7 @@ No OpenUSD C++/Python object, pointer, Sdf path or binding-specific type may cro
 
 ## Current implementation status
 
-The TypeScript contract baseline and structural tests are committed. This is not an OpenUSD stage implementation: no `UsdStage`, schema plugin, resolver, native adapter, stage persistence or live Wayland-surface projection exists yet. Those are subsequent S004-01 implementation gates.
+The TypeScript contract baseline and structural tests are committed. An evaluation-only Python adapter now creates and composes real `UsdStage` instances, exercises durable Workspace-layer persistence and emits the shared snapshot contract. This remains a spike rather than a production stage service: no production resolver, native C++/Rust adapter, supervised service process, or live Wayland-surface projection exists yet.
 
 
 ## Evaluation spike — Python binding and stage semantics
