@@ -11,12 +11,11 @@ use crate::drm_resources::{DrmResourceOwner, SelectedDrmDevice};
 
 use smithay::{
     backend::{
-        allocator::gbm::GbmDevice,
         drm::{DrmEvent, DrmNode},
         session::{libseat::LibSeatSession, Event as SessionEvent, Session},
         udev::{UdevBackend, UdevEvent},
     },
-    reexports::{calloop::EventLoop, rustix::fs::OFlags},
+    reexports::calloop::EventLoop,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -102,11 +101,14 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         SelectedDrmDevice::new(configured_path, device_path, selected_device, 1),
     )?;
     println!(
-        "Smithay DRM device initialised: atomic_modesetting={}, crtcs={}, generation={}",
+        "Smithay DRM device initialised: atomic_modesetting={}, crtcs={}, generation={}, selector={}, dev_t={}",
         resources.drm().is_atomic(),
         resources.drm().crtcs().len(),
-        resources.identity().generation()
+        resources.identity().generation(),
+        resources.identity().configured_path().display(),
+        resources.identity().discovered_device_id()
     );
+    let resources = Rc::new(RefCell::new(resources));
     println!("Smithay GBM device initialised successfully");
 
     // Event-source callbacks outlive the insertion call. Shared, narrowly scoped
@@ -119,6 +121,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     }));
 
     let session_state = Rc::clone(&event_state);
+    let session_resources = Rc::clone(&resources);
     event_loop
         .handle()
         .insert_source(session_notifier, move |event, _, _| {
@@ -127,6 +130,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
             match event {
                 SessionEvent::PauseSession => {
                     println!("libseat event: session paused; suspending DRM device access");
+                    session_resources.borrow_mut().pause();
                     state.lifecycle.pause();
                 }
                 SessionEvent::ActivateSession => {
@@ -233,7 +237,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         state.udev_events,
         state.drm_events,
         selected_device_removed,
-        resources.drm().is_active()
+        resources.borrow().drm().is_active()
     );
     drop(state);
 
