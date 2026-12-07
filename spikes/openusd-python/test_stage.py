@@ -573,6 +573,45 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertEqual(self.scene.revision, 0)
         self.assertIsNotNone(self.scene.find_workspace("workspace-overridden"))
 
+    def test_cross_layer_workspace_removal_rolls_back_both_layers(self) -> None:
+        workspace = self.scene.define_workspace(
+            "workspace-rollback", "presentation-workspace-rollback"
+        )
+        self.scene.define_window(
+            "window-rollback", "workspace-rollback", "presentation-window-rollback",
+            "surface-binding-rollback", "context-python",
+        )
+        removed = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-remove-window-for-rollback",
+            "expectedRevision": 0,
+            "layerId": "layer-runtime",
+            "operation": "remove-presentation",
+            "presentationId": "presentation-window-rollback",
+        })
+        self.assertTrue(removed["accepted"])
+        workspace_before = self.scene.workspace_layer.ExportToString()
+        runtime_before = self.scene.runtime_layer.ExportToString()
+        workspace_path = workspace.GetPath()
+
+        def partially_remove_then_fail() -> None:
+            self.scene.SetEditTarget(self.scene.runtime_layer)
+            self.scene.RemovePrim(workspace_path)
+            self.scene.SetEditTarget(self.scene.workspace_layer)
+            self.scene.RemovePrim(workspace_path)
+            raise RuntimeError("injected failure after cross-layer cleanup")
+
+        result = self.scene.apply_revisioned_edit(
+            1,
+            "workspace",
+            partially_remove_then_fail,
+            additional_layers=("runtime",),
+        )
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["revision"], 1)
+        self.assertIsNotNone(self.scene.find_workspace("workspace-rollback"))
+        self.assertEqual(self.scene.workspace_layer.ExportToString(), workspace_before)
+        self.assertEqual(self.scene.runtime_layer.ExportToString(), runtime_before)
+
     def test_scene_mutation_cannot_remove_workspace_with_live_windows(self) -> None:
         self.scene.define_workspace("workspace-in-use", "presentation-workspace-in-use")
         self.scene.define_window(
