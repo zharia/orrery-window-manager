@@ -380,3 +380,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The first test run caught an invalid USD prim identifier: hyphens are not permitted in prim names. The test fixture now uses `Window_1`; the stable ORRERY identity remains a separate custom attribute.
 - Rust OpenUSD workflow [47845022990](https://github.com/zharia/orrery-window-manager/actions/runs/47845022990) passed fmt, Clippy (`-D warnings`) and both tests. Core CI [47845023104](https://github.com/zharia/orrery-window-manager/actions/runs/47845023104) passed TypeScript and compositor Rust jobs.
 - This is an API/serialization smoke test, not Rust/OpenUSD conformance. Next: snapshot fixture parity, composition/layer/edit-target/reparenting cases and reference-asset compatibility.
+
+
+### S004-01 — wgpu native GLES backend evaluation
+
+- Added wgpu 31 with the native `gles` backend only (plus `std` and `wgsl`) to the isolated Rust evaluation crate; Bevy is not introduced.
+- CI installs Mesa EGL/GLES and runs with `LIBGL_ALWAYS_SOFTWARE=1` and `EGL_PLATFORM=surfaceless`. The probe selects `Backends::GL`, requests a fallback adapter, asserts `Backend::Gl`, creates a device and allocates a 32×32 RGBA render-target texture.
+- OpenUSD/wgpu CI [47846820319](https://github.com/zharia/orrery-window-manager/actions/runs/47846820319) passed. Adapter reported: **llvmpipe (LLVM 20.1.2, 256 bits)**. The run also passed fmt, Clippy, and all three OpenUSD stage tests. Core CI [47846820149](https://github.com/zharia/orrery-window-manager/actions/runs/47846820149) passed TypeScript and compositor Rust.
+- This is headless Mesa software-backend evidence only. It does not establish target-GPU behaviour, Smithay EGL context/device sharing, DMA-BUF interoperability, synchronisation, visible presentation or performance. An offscreen render-pass submission is the next test increment.
