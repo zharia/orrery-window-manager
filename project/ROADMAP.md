@@ -17,7 +17,7 @@ The roadmap is sequenced around a first usable and secure desktop. See the [cano
 
 | ID | Milestone | Sprints | Dependencies | Status |
 |---|---|---:|---|---|
-| M001 | Native Compositor Foundation | 5 | Repository bootstrap | In progress — S001-01 |
+| M001 | Native Compositor Foundation | 5 | Repository bootstrap | In progress — S001-02/03 (Wayland client rendering and spatial-input foundation) |
 | M002 | Runtime and Messaging Foundation | 4 | M001 assumptions; contracts in parallel | In progress — S002-01 scaffold |
 | M003 | Ontology and Semantic Record Foundation | 3 | M002 contract conventions | Partially complete — S003-01/02 |
 | M004 | Workspace, Spatial Model and Navigation | 3 | M001, M002, M003 | In progress — S004-01 OpenUSD foundation |
@@ -29,6 +29,8 @@ The roadmap is sequenced around a first usable and secure desktop. See the [cano
 | M010 | Temporal and Dynamic Information | 3 | M003, M005, M008, M011 | Planned |
 | M011 | Persistence and Recovery | 4 | M002, M003, M008 | Planned |
 | M012 | Production Hardening and Release | 4 | M001–M011 | Planned |
+
+Spatial interaction is a first-order compositor capability, not a later immersive mode. The first code increment now defines world-space rays, finite transformed Wayland surface planes and conversion from geometric hits to surface-local logical coordinates. Device-to-world calibration, scene-derived plane extraction, multi-target arbitration, semantic dispatch and live Wayland input delivery remain open.
 
 **Critical path to first usable ORRERY:** M001 → M002 → M003 → M008 → M004 → M006. M004 can proceed in parallel with M008 after M003 contracts stabilise. Advanced milestones must not block this path.
 
