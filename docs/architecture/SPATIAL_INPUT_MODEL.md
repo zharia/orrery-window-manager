@@ -45,6 +45,8 @@ rust/compositor/src/spatial.rs provides:
 
 The query rejects non-finite or degenerate input, parallel rays, intersections behind the ray origin and hits outside the finite rectangle. Rectangle edges are inclusive. A hit is converted to logical coordinates by scaling normalized U/V by the current logical surface extent; V is already top-to-bottom, so no implicit vertical inversion is applied.
 
+`SurfacePlane::from_frame_mapping` consumes an explicit OpenUSD Gf row-vector affine mapping from one surface-local logical-pixel frame to the canonical world. It checks the mapping owner, affine final column, finite values, declared source-units-per-metre, equal X/Y basis scale and orthogonality before deriving the plane origin, axes and physical extent. The mapping must already represent the composed source-to-world transform; this function does not compose USD hierarchy transforms or query the stage. Missing calibration is a hard miss, not a licence to infer DPI.
+
 The result is geometric evidence only. It does not itself establish that a surface is mapped, visible, eligible, topmost, authorized or interactive.
 
 ## Live surface identity
@@ -93,6 +95,6 @@ A conventional 2D desktop policy may coordinate these relationships, but the und
 
 ## Verification boundary
 
-Unit tests cover normalized ray construction, front-facing intersection, surface-local coordinate mapping, inclusive edges, rotated plane basis, parallel rays, behind-origin rays, out-of-bounds hits, invalid geometry and generation-scoped surface-binding lifecycle.
+Unit tests cover normalized ray construction, front-facing intersection, surface-local coordinate mapping, inclusive edges, rotated plane basis, parallel rays, behind-origin rays, out-of-bounds hits, invalid geometry, explicit frame-mapping calibration/owner validation and generation-scoped surface-binding lifecycle.
 
 These tests do not yet prove USD transform extraction, output calibration, multi-target arbitration, occlusion, input device delivery, Wayland focus/capture semantics, physical hardware behaviour or Hyrx performance.
