@@ -64,6 +64,8 @@
 - Exit evidence: deterministic lifecycle tests and package build/typecheck/test; no undocumented public `any`.
 
 ### S002-02 — Compositor/Runtime IPC and Peer Identity
+- **Architecture decision (ADR-0001, 2026-12-07):** Hyrx is the sole ORRERY-owned IPC/messaging substrate, including compositor/runtime communication. The previously implemented bespoke UDS framing/client/server primitives are migration material only; do not extend them. Migrate to typed Hyrx contracts, prove equivalent identity, authorization, bounds, backpressure and recovery, then remove the UDS implementation and fixtures. Wayland remains the standard client-facing protocol.
+- **Spatial interaction decision:** 3D input semantics are foundational. Device samples are normalized into spatial rays/poses, resolved against shared scene targets, then dispatched as modality-independent semantic actions. 2D Wayland surfaces are textured planes in the same 3D scene as native objects.
 - Status: In progress — client and bounded peer-transport primitives implemented; end-to-end endpoint not yet wired.
 - TypeScript: bounded 4-byte big-endian frame codec, strict UTF-8/JSON/envelope validation, persistent Unix-socket client, correlated acknowledgements/errors, deadlines, bounded outstanding requests/bytes, stream backpressure and no automatic command replay. Added version-independent hello/welcome validation and highest-common-version negotiation.
 - Rust: matching incremental frame codec, 1 MiB frame bound, private socket binder (0700 parent/0600 socket), Linux SO_PEERCRED extraction and exact PID/UID/GID verification against trusted supervisor identity. Added non-blocking per-peer reads/writes with a 256 KiB per-dispatch I/O budget and 4 MiB bounded output queue.
