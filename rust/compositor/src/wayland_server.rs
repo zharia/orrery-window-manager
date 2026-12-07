@@ -24,7 +24,10 @@ use smithay::{
     utils::{Serial, Transform},
     wayland::{
         buffer::BufferHandler,
-        compositor::{CompositorClientState, CompositorHandler, CompositorState},
+        compositor::{
+            with_states, BufferAssignment, CompositorClientState, CompositorHandler,
+            CompositorState, SurfaceAttributes,
+        },
         output::OutputHandler,
         shell::xdg::{
             PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
@@ -49,11 +52,17 @@ impl ClientData for WaylandClientState {
     }
 }
 
+struct SceneToplevel {
+    surface: WlSurface,
+    mapped: bool,
+}
+
 struct WaylandState {
     compositor: CompositorState,
     xdg_shell: XdgShellState,
     shm: ShmState,
     outputs: Vec<Output>,
+    scene_toplevels: Vec<SceneToplevel>,
     seat_state: SeatState<Self>,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
@@ -72,9 +81,37 @@ impl CompositorHandler for WaylandState {
     }
 
     fn commit(&mut self, surface: &WlSurface) {
+        // Read the buffer transition before Smithay's renderer helper consumes
+        // it. Only registered XDG toplevel roots participate in scene mapping.
+        let buffer_update = with_states(surface, |states| {
+            let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+            match attributes.current().buffer.as_ref() {
+                Some(BufferAssignment::NewBuffer(_)) => Some(true),
+                Some(BufferAssignment::Removed) => Some(false),
+                None => None,
+            }
+        });
+
         // Let Smithay validate and track attached wl_buffer objects. Actual
-        // rendering/import remains the responsibility of the compositor backend.
+        // renderer import remains the responsibility of the compositor backend.
         on_commit_buffer_handler::<Self>(surface);
+
+        if let Some(mapped) = buffer_update {
+            if let Some(toplevel) = self
+                .scene_toplevels
+                .iter_mut()
+                .find(|toplevel| toplevel.surface == *surface)
+            {
+                if toplevel.mapped != mapped {
+                    toplevel.mapped = mapped;
+                    println!(
+                        "Scene toplevel {}: {:?}",
+                        if mapped { "mapped" } else { "unmapped" },
+                        surface.id()
+                    );
+                }
+            }
+        }
     }
 }
 
@@ -112,9 +149,32 @@ impl XdgShellHandler for WaylandState {
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
-        // Send the initial configure. Mapping, placement, activation and
-        // lifecycle ownership are intentionally deferred to the scene layer.
+        let wl_surface = surface.wl_surface().clone();
+        self.scene_toplevels.push(SceneToplevel {
+            surface: wl_surface.clone(),
+            mapped: false,
+        });
+        println!("Scene toplevel created: {:?}", wl_surface.id());
+
+        // Send the initial configure. Mapping is driven by the first non-null
+        // buffer commit; placement and rendering remain separate responsibilities.
         surface.send_configure();
+    }
+
+    fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
+        let wl_surface = surface.wl_surface().clone();
+        if let Some(index) = self
+            .scene_toplevels
+            .iter()
+            .position(|toplevel| toplevel.surface == wl_surface)
+        {
+            let toplevel = self.scene_toplevels.remove(index);
+            println!(
+                "Scene toplevel destroyed: {:?}, was_mapped={}",
+                wl_surface.id(),
+                toplevel.mapped
+            );
+        }
     }
 
     fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {
@@ -173,6 +233,7 @@ impl WaylandServer {
             xdg_shell,
             shm,
             outputs: Vec::new(),
+            scene_toplevels: Vec::new(),
             seat_state,
             shutdown_requested: false,
             dispatch_error: None,
