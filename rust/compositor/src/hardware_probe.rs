@@ -122,7 +122,10 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     // state makes their observations available after dispatch without moving the
     // device out of the monitor's ownership.
     let drm = Rc::new(RefCell::new(drm));
-    let event_state = Rc::new(RefCell::new(ProbeEventState {\n        lifecycle: BackendLifecycle::Active,\n        ..ProbeEventState::default()\n    }));
+    let event_state = Rc::new(RefCell::new(ProbeEventState {
+        lifecycle: BackendLifecycle::Active,
+        ..ProbeEventState::default()
+    }));
 
     let session_drm = Rc::clone(&drm);
     let session_state = Rc::clone(&event_state);
