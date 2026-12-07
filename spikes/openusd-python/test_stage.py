@@ -229,6 +229,50 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertEqual(projected["surfaceBindingId"], "surface-binding-terminal")
         self.assertEqual(snapshot["revision"], 1)
 
+    def test_typed_scene_mutation_dispatch_requires_runtime_layer(self) -> None:
+        self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        self.scene.define_workspace("workspace-b", "presentation-workspace-b")
+        self.scene.define_window(
+            "window-terminal", "workspace-a", "presentation-window-terminal",
+            "surface-binding-terminal", "context-python",
+        )
+        mutation = {
+            "mutationId": "mutation-move-window",
+            "expectedRevision": 0,
+            "layerId": "layer-runtime",
+            "operation": "move-window-workspace",
+            "presentationId": "presentation-window-terminal",
+            "workspaceId": "workspace-b",
+        }
+        result = self.scene.apply_scene_mutation(mutation)
+        self.assertTrue(result["accepted"])
+        self.assertEqual(result["revision"], 1)
+        self.assertEqual(
+            self.scene.find_by_presentation_id("presentation-window-terminal")
+            .GetCustomDataByKey("orrery")["workspaceId"],
+            "workspace-b",
+        )
+
+        denied = self.scene.apply_scene_mutation({
+            **mutation,
+            "mutationId": "mutation-move-denied",
+            "expectedRevision": 1,
+            "layerId": "layer-workspace",
+        })
+        self.assertFalse(denied["accepted"])
+        self.assertEqual(denied["reason"], "unauthorised-layer")
+        self.assertEqual(self.scene.revision, 1)
+
+        unsupported = self.scene.apply_scene_mutation({
+            **mutation,
+            "mutationId": "mutation-unsupported",
+            "expectedRevision": 1,
+            "operation": "remove-presentation",
+        })
+        self.assertFalse(unsupported["accepted"])
+        self.assertEqual(unsupported["reason"], "invalid-mutation")
+        self.assertEqual(self.scene.revision, 1)
+
     def test_workspace_move_rejects_stale_revision_and_unknown_target(self) -> None:
         self.scene.define_workspace("workspace-a", "presentation-workspace-a")
         self.scene.define_workspace("workspace-b", "presentation-workspace-b")
