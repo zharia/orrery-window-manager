@@ -81,7 +81,6 @@ class OpenUsdStageTests(unittest.TestCase):
                     ],
                 },
                 "defaultView": {
-                    **_DEFAULT_WORKSPACE_VIEW,
                     "transform": {
                         "space": "parent-local",
                         "matrix": [
@@ -91,6 +90,11 @@ class OpenUsdStageTests(unittest.TestCase):
                             0, 0, 5, 1,
                         ],
                     },
+                    "projection": "perspective",
+                    "focalLengthMm": 50,
+                    "horizontalApertureMm": 36,
+                    "verticalApertureMm": 24,
+                    "clippingRangeMeters": [0.1, 10000],
                 },
                 "visible": True,
             },
