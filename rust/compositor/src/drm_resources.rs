@@ -102,9 +102,15 @@ fn output_surface_conflict(
     connector_id: u32,
     crtc_id: u32,
 ) -> Option<&'static str> {
-    if existing.iter().any(|(existing_connector, _)| *existing_connector == connector_id) {
+    if existing
+        .iter()
+        .any(|(existing_connector, _)| *existing_connector == connector_id)
+    {
         Some("connector already has an owned output surface")
-    } else if existing.iter().any(|(_, existing_crtc)| *existing_crtc == crtc_id) {
+    } else if existing
+        .iter()
+        .any(|(_, existing_crtc)| *existing_crtc == crtc_id)
+    {
         Some("CRTC already has an owned output surface")
     } else {
         None
@@ -197,11 +203,9 @@ impl DrmResourceOwner {
             .iter()
             .map(|output| (u32::from(output.connector), u32::from(output.crtc)))
             .collect();
-        if let Some(reason) = output_surface_conflict(
-            &existing,
-            u32::from(connector),
-            u32::from(crtc),
-        ) {
+        if let Some(reason) =
+            output_surface_conflict(&existing, u32::from(connector), u32::from(crtc))
+        {
             return Err(reason.into());
         }
 
@@ -211,9 +215,7 @@ impl DrmResourceOwner {
         }
 
         let connector_info = self.drm.get_connector(connector, false)?;
-        if connector_info.state()
-            != smithay::reexports::drm::control::connector::State::Connected
-        {
+        if connector_info.state() != smithay::reexports::drm::control::connector::State::Connected {
             return Err("selected connector is not connected".into());
         }
         if !connector_info.encoders().contains(&encoder) {
