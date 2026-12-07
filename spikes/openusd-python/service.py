@@ -229,7 +229,7 @@ def _handle_connection(
                 _send_frame(connection, {
                     **_response_base(request, response_sequence),
                     "kind": "snapshot",
-                    "snapshotVersion": 1,
+                    "snapshotVersion": 2,
                     "payload": snapshot,
                 })
                 response_sequence += 1
