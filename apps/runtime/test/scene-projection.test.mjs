@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SceneProjectionCoordinator } from "../dist/scene-projection.js";
+import { isSceneSnapshot } from "@orrery/contracts";
+import {
+  createWorkspaceSceneSnapshot,
+  SceneProjectionCoordinator,
+} from "../dist/scene-projection.js";
 import { WorkspaceRegistry } from "../dist/workspaces.js";
 
 function createLifecycle(registry) {
@@ -168,4 +172,43 @@ test("coordinator refuses to incrementally project a truncated domain journal", 
   assert.equal(result.kind, "reconciliation-required");
   assert.equal(result.reason, "history-gap");
   assert.equal(port.mutations.length, 0);
+});
+
+
+test("authoritative Workspace snapshots become contract-valid USD scene snapshots", () => {
+  const registry = new WorkspaceRegistry();
+  registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
+  registry.createWorkspace("workspace-b", "presentation-workspace-b", "B", 1);
+  registry.registerWindow({
+    windowId: "window-editor",
+    presentationId: "presentation-window-editor",
+    workspaceId: "workspace-b",
+    contextId: "context-rust",
+    surfaceBindingId: "surface-editor",
+  }, 2);
+  const domainSnapshot = registry.snapshot();
+  const sceneSnapshot = createWorkspaceSceneSnapshot(
+    domainSnapshot,
+    "scene-test",
+    71,
+  );
+
+  assert.equal(sceneSnapshot.revision, 71);
+  assert.equal(domainSnapshot.revision, 3);
+  assert.equal(isSceneSnapshot(sceneSnapshot), true);
+  assert.deepEqual(sceneSnapshot.nodes.map((node) => node.kind), [
+    "workspace",
+    "workspace",
+    "window",
+  ]);
+  assert.equal(sceneSnapshot.nodes[2].workspaceId, "workspace-b");
+  assert.equal(sceneSnapshot.nodes[2].contextId, "context-rust");
+  assert.equal(sceneSnapshot.nodes[2].surfaceBindingId, "surface-editor");
+  assert.equal(sceneSnapshot.layers.length, 4);
+  assert.equal(Object.isFrozen(sceneSnapshot), true);
+  assert.equal(Object.isFrozen(sceneSnapshot.nodes), true);
+  assert.throws(
+    () => createWorkspaceSceneSnapshot(domainSnapshot, "scene-test", -1),
+    /non-negative safe integer/,
+  );
 });
