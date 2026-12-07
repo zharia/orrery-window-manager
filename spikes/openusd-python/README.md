@@ -50,3 +50,8 @@ Workspace deletion may require cleanup in both the transient runtime layer and d
 
 
 The evaluation stage now accepts a Node domain projection as a reconciliation operation. It creates missing Workspace/Window prims, removes stale managed projections, updates canonical Workspace/Context/surface-binding identity, and preserves existing USD-owned transforms and visibility. Window reparenting preserves composed world placement. Durable Workspace and transient runtime layers are snapshotted together; a stronger user/session opinion or invalid identity causes rollback. The returned scene snapshot is the acknowledgement consumed by the Node projection coordinator. This is still an evaluation process boundary, not a production deployment choice.
+
+
+## Isolated process evaluation
+
+`service.py` runs the stage adapter behind a Unix-domain socket using ORRERY's 4-byte big-endian length-prefixed protocol, protocol-v1 hello/welcome handshake, bounded 1 MiB frames, duplicate-key rejection and bounded JSON nesting. The service checks `SO_PEERCRED` against the exact launching Node PID/UID/GID, requires a mode-0700 owned socket directory and creates a mode-0600 socket. It exposes `scene.apply-mutation`, `scene.reconcile-domain-projection` and `scene.get-snapshot`. `apps/runtime/src/scene-projection-ipc.ts` is the Node port implementation. The OpenUSD evaluation workflow builds the Node workspace and runs `test_node_service.mjs` against the real Python process. This validates the process boundary only; it does not select Python as the production binding or supply a production supervisor, durable outbox or crash-recovery policy.
