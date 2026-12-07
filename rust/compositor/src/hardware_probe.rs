@@ -156,12 +156,13 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         // calloop's signalfd source integrates shutdown into the same event loop.
         // Signals are blocked on this thread and unblocked when the source is dropped.
         let signal_state = Rc::clone(&event_state);
-        event_loop
-            .handle()
-            .insert_source(Signals::new(&[Signal::SIGINT, Signal::SIGTERM])?, move |event, _, _| {
+        event_loop.handle().insert_source(
+            Signals::new(&[Signal::SIGINT, Signal::SIGTERM])?,
+            move |event, _, _| {
                 println!("Shutdown signal received: {:?}", event.signal());
                 signal_state.borrow_mut().shutdown_requested = true;
-            })?;
+            },
+        )?;
 
         while !event_state.borrow().shutdown_requested {
             event_loop.dispatch(None, &mut ())?;
