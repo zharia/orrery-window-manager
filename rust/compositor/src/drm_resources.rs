@@ -25,8 +25,8 @@ use smithay::{
                 surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
                 Kind,
             },
-            utils::draw_render_elements,
             gles::GlesRenderer,
+            utils::draw_render_elements,
             Bind, Color32F, Frame, Renderer, Unbind,
         },
         session::{libseat::LibSeatSession, Session},
@@ -341,7 +341,8 @@ impl DrmResourceOwner {
             }
 
             let frame_id = self.next_frame_id;
-            self.next_frame_id = self.next_frame_id
+            self.next_frame_id = self
+                .next_frame_id
                 .checked_add(1)
                 .ok_or("client frame identifier exhausted")?;
             // Import and construct surface elements before creating the frame,
