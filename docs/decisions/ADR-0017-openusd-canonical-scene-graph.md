@@ -41,7 +41,7 @@ The exact file layout, layer stack order, edit-target policy, asset resolver and
 - Stable ORRERY IDs are stored as explicit custom data/attributes and mapped through a validated index; USD paths may change during reparenting or composition.
 - Every managed window has exactly one canonical Workspace assignment in Node. A USD representation cannot create a second assignment.
 - Each scene snapshot and pick result carries stage/scene revision and stable presentation ID. Stale picks and mutations are rejected or re-resolved.
-- Coordinate systems, units, up-axis, handedness, time codes and transform conventions are explicitly declared at stage boundaries. Wayland surface-local, output-logical and USD world coordinates are never implicitly interchangeable.
+- Coordinate systems, units, up-axis, handedness, time codes and transform conventions are explicitly declared at stage boundaries. Per-output source-to-world affine mappings carry explicit logical-units-per-metre calibration and are validated against their matrix scale. Wayland surface-local, output-logical and USD world coordinates are never implicitly interchangeable.
 - Scene hierarchy is presentational. Semantic relationships remain in the ontology/runtime graph.
 - Native surface destruction invalidates its presentation binding; a stale USD prim cannot resurrect or retain a Wayland resource.
 - Loading, composing, traversing, rendering and editing are budgeted and cancellable. No unbounded composition or asset resolution on compositor-critical paths.
