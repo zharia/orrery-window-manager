@@ -111,3 +111,20 @@ Canonical domain and architectural terms, relationship cardinalities and authori
 ## Related documents
 
 [Wayland Protocol Reference](WAYLAND_PROTOCOL_REFERENCE.md), [Smithay API and Feature Audit](SMITHAY_0_4_API_FEATURE_AUDIT.md), [ADR-0013: Native DRM/KMS Backend](../decisions/ADR-0013-native-drm-kms-compositor-backend.md), [Context Execution Model](CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [System Specification](SYSTEM_SPECIFICATION.md), [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md), [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [Messaging Architecture](MESSAGING_ARCHITECTURE.md), [ADR-0014: Hyrx Standard Application Messaging](../decisions/ADR-0014-hyrx-standard-application-messaging.md), [ADR-0015: Hierarchical Context Messaging](../decisions/ADR-0015-hierarchical-context-messaging.md).
+
+
+## OpenUSD scene architecture
+
+OpenUSD is ORRERY's canonical scene-description and composed spatial scene graph. A `UsdStage` provides the common representation for persistent Workspace arrangements, generated live-window projections, user-authored presentation overrides and transient session state. OpenUSD's layer composition keeps these contributions independently owned and applies explicit precedence; references, variants and payloads support reusable spatial templates and bounded optional scene branches. Standard `UsdGeom` schemas provide the initial transform, hierarchy, bounds and geometry vocabulary.
+
+This is strategically important because ORRERY intends to support more than one visual representation of its desktop. A 2D overview, optional 3D spatial renderer, inspection tooling and future spatial-information services should consume the same composed scene rather than each maintaining a private graph. USD also creates an interoperability path to the wider visualisation, animation, design and simulation ecosystem.
+
+The canonical scene does not absorb domain or compositor authority:
+- Node owns entity identity, Context lifecycle, authorisation and the canonical Workspace assignment.
+- OpenUSD owns spatial composition and presentation-authored state.
+- Smithay owns native Wayland surface lifecycle, input, focus, buffers, output and actual presentation.
+- Renderer adapters consume composed scene data; they do not own or redefine it.
+
+A prim path is a mutable address, not an ORRERY identifier. Hierarchy is presentational rather than semantic containment. Visibility is not existence or authorisation. OpenUSD work is isolated behind a versioned scene-service boundary and kept off input/frame-critical paths. The native binding and process arrangement remain an evaluation gate.
+
+See [ADR-0017](../decisions/ADR-0017-openusd-canonical-scene-graph.md), [the normative prim schema](OPENUSD_PRIM_SCHEMA.md) and [the scene-service boundary](OPENUSD_SCENE_SERVICE.md).
