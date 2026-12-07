@@ -274,3 +274,12 @@ test("requires explicit frameMappings instead of inferring a global pixel scale"
   const { frameMappings: _frameMappings, ...withoutMappings } = snapshot;
   assert.equal(isSceneSnapshot(withoutMappings), false);
 });
+
+
+test("accepts a Window projection whose Context attribution is not yet reliable", () => {
+  const { contextId: _contextId, ...unattributedWindow } = windowNode;
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    nodes: [workspace, unattributedWindow],
+  }), true);
+});
