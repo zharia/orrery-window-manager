@@ -38,6 +38,15 @@
 - **Not verified:** no physical GPU/driver run has yet confirmed modeset, visible output, sustained page flips, VT pause/resume or failure behaviour. CI is not hardware evidence.
 - **Still outstanding:** Wayland `Display`/socket and core globals, XDG Shell lifecycle, libinput dispatch, client-buffer import/presentation, compositor scene/focus/frame scheduling, hotplug re-resolution and hardware validation. S001-02 remains in progress; diagnostic monitor completion does not satisfy its interactive-compositor exit criterion.
 
+#### S001-02a — Visible diagnostic pointer (2026-12-07)
+
+- The persistent DRM monitor now consumes relative and absolute pointer-motion events from the same libseat-managed libinput backend used for VT keyboard shutdown.
+- Relative deltas are normalised against the selected output mode; absolute device coordinates are transformed into that output's coordinate space. Cursor state is clamped to the output bounds.
+- Every diagnostic GBM frame now includes a high-contrast white arrow with a dark outline, composited after the frame counter and orientation markers. The cursor begins at the output centre.
+- Hardware acceptance: run `bash show.sh`, move the physical mouse across the display, and confirm that the arrow follows it without disturbing frame completion. This is a software cursor in the diagnostic monitor, not yet the production Smithay seat pointer path.
+- **Not yet verified:** CI for the pointer implementation is pending; physical pointer motion and visible cursor tracking on the target machine remain to be confirmed. Pointer buttons, focus, grabs, hit-testing and Wayland client delivery remain out of scope.
+
+
 ### S001-03 — Initial Wayland core server scaffold (2026-12-07)
 
 - Added `rust/compositor/src/wayland_server.rs` using the pinned Smithay 0.4.4 APIs: `Display`, `ListeningSocketSource`, `CompositorState`, `XdgShellState`, `ShmState` and the compositor/XDG/SHM delegates.
