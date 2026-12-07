@@ -76,11 +76,7 @@ fn draw_mouse_cursor<F: Frame>(
                 continue;
             }
             let rect = Rectangle::new(
-                (
-                    x + column * scale - scale,
-                    y + row as i32 * scale - scale,
-                )
-                    .into(),
+                (x + column * scale - scale, y + row as i32 * scale - scale).into(),
                 (scale * 3, scale * 3).into(),
             );
             frame.draw_solid(rect, &[rect], Color32F::new(0.005, 0.008, 0.015, 1.0))?;
