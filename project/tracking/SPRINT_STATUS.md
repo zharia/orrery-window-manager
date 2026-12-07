@@ -297,5 +297,5 @@ Initial XDG roots now derive an output logical extent from the active output mod
 - Added `docs/architecture/OPENUSD_SCENE_SERVICE.md` specifying service responsibilities, transactional mutation protocol, layer policy, coordinate boundary, native binding invalidation, resolver/resource security and binding/deployment gate.
 - This is deliberately a TypeScript contract baseline, not an OpenUSD runtime. No `UsdStage`, native adapter, resolver, persistence or live surface projection has been implemented.
 - Commits: `e2c5070` scene contract types/guards; `b110d18` public exports; `e8e323d` contract tests; `ffedbc6` scene-service boundary specification.
-- CI run [47822703050](https://github.com/zharia/orrery-window-manager/actions/runs/47822703050) was queued when this entry was written; no pass is claimed.
+- CI run [47822703050](https://github.com/zharia/orrery-window-manager/actions/runs/47822703050) passed both jobs: TypeScript install/build/typecheck/tests and Rust format/Clippy/workspace tests/compositor build/live Wayland SHM/XDG client smoke. This validates the contract package and guards; it does not validate an OpenUSD runtime.
 - Next: verify the TypeScript/Rust CI run, then implement a minimal native OpenUSD stage-service spike behind this contract. Keep binding choice evidence-driven and do not add USD to the compositor hot path.
