@@ -108,11 +108,12 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         SelectedDrmDevice::new(configured_path, device_path, selected_device, 1),
     )?;
     println!(
-        "Smithay DRM device initialised: atomic_modesetting={}, crtcs={}, generation={}, selector={}, dev_t={}",
+        "Smithay DRM device initialised: atomic_modesetting={}, crtcs={}, generation={}, selector={}, resolved_node={}, dev_t={}",
         resources.drm().is_atomic(),
         resources.drm().crtcs().len(),
         resources.identity().generation(),
         resources.identity().configured_path().display(),
+        resources.identity().resolved_node_path().display(),
         resources.identity().discovered_device_id()
     );
     let resource_generation = resources.identity().generation();
