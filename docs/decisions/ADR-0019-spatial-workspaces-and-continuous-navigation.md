@@ -76,7 +76,7 @@ OpenUSD's Workspace prim uses a `UsdGeomXform` for the work-area frame, a child 
 - The Presentation Engine needs a camera/view model and a deterministic, interruptible transition system.
 - Scene composition and picking must distinguish Workspace-local placement from world-space geometry and view/output projection.
 - Existing hide/show-on-switch assumptions and tests must be removed.
-- The initial scene contract and OpenUSD adapter must expose a default Workspace camera view; this is not yet implemented by the existing Workspace registry or evaluation adapter.
+- The SceneSnapshot v2 contract now exposes the Workspace-local default camera view, and the Python OpenUSD evaluation adapter authors/snapshots a durable `UsdGeomCamera`. The production OpenUSD adapter and Presentation Engine consumption remain outstanding.
 - Reduced-motion and transition interruption policies require explicit design and tests.
 
 ## Required validation
