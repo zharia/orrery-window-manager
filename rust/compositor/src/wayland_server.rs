@@ -92,6 +92,13 @@ fn initial_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Opti
     ))
 }
 
+fn bounded_toplevel_location(index: usize, output_size: (i32, i32), window_size: (i32, i32)) -> (i32, i32) {
+    let cascade = initial_toplevel_location(index);
+    let max_x = output_size.0.saturating_sub(window_size.0).saturating_sub(48).max(48);
+    let max_y = output_size.1.saturating_sub(window_size.1).saturating_sub(48).max(48);
+    (cascade.0.min(max_x), cascade.1.min(max_y))
+}
+
 fn initial_toplevel_location(index: usize) -> (i32, i32) {
     let column = (index % 5) as i32;
     let row = i32::try_from(index / 5).unwrap_or(i32::MAX / 48);
@@ -210,7 +217,18 @@ impl XdgShellHandler for WaylandState {
         // until workspace layout and interactive placement are implemented.
         let index = self.next_toplevel_index;
         self.next_toplevel_index = self.next_toplevel_index.saturating_add(1);
-        let location = initial_toplevel_location(index);
+        let output_geometry = self.outputs.first().and_then(|output| {
+            let mode = output.current_mode()?;
+            let scale = output.current_scale();
+            let transform = output.current_transform();
+            let logical_size = logical_output_size(mode, scale, transform)?;
+            let suggested_size = initial_toplevel_size(mode, scale, transform)?;
+            Some((logical_size, suggested_size))
+        });
+        let location = output_geometry.map_or_else(
+            || initial_toplevel_location(index),
+            |(output_size, window_size)| bounded_toplevel_location(index, output_size, window_size),
+        );
         self.scene_toplevels.push(SceneToplevel {
             surface: wl_surface.clone(),
             location,
