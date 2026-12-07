@@ -1,0 +1,42 @@
+   Compiling xcursor v0.3.11
+   Compiling orrery-compositor v0.1.0 (/home/zharia/Projects/orrery-window-manager/rust/compositor)
+error[E0432]: unresolved import `smithay::utils::BufferCoord`
+  --> compositor/src/drm_resources.rs:40:13
+   |
+40 |     utils::{BufferCoord, DeviceFd, Physical, Rectangle, Size, Transform},
+   |             ^^^^^^^^^^^ no `BufferCoord` in `utils`
+
+error[E0061]: this function takes 4 arguments but 3 arguments were supplied
+   --> compositor/src/drm_resources.rs:723:13
+    |
+723 |             draw_mouse_cursor(&mut frame, size, cursor_position)?;
+    |             ^^^^^^^^^^^^^^^^^----------------------------------- argument #4 of type `Option<&CursorSprite>` is missing
+    |
+note: function defined here
+   --> compositor/src/drm_resources.rs:115:4
+    |
+115 | fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
+    |    ^^^^^^^^^^^^^^^^^
+...
+119 |     sprite: Option<&CursorSprite>,
+    |     -----------------------------
+help: provide the argument
+    |
+723 |             draw_mouse_cursor(&mut frame, size, cursor_position, /* Option<&CursorSprite> */)?;
+    |                                                                +++++++++++++++++++++++++++++
+
+error[E0596]: cannot borrow `renderer` as mutable, as it is not declared as mutable
+   --> compositor/src/drm_resources.rs:488:48
+    |
+488 |         let cursor_sprite = load_cursor_sprite(&mut renderer)?;
+    |                                                ^^^^^^^^^^^^^ cannot borrow as mutable
+    |
+help: consider changing this to be mutable
+    |
+486 |         let mut renderer = unsafe { GlesRenderer::new(context) }
+    |             +++
+
+Some errors have detailed explanations: E0061, E0432, E0596.
+For more information about an error, try `rustc --explain E0061`.
+error: could not compile `orrery-compositor` (bin "orrery-compositor") due to 3 previous errors
+EXIT_STATUS=101

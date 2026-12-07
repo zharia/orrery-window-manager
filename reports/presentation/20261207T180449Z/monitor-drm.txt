@@ -1,0 +1,15 @@
+   Compiling orrery-compositor v0.1.0 (/home/zharia/Projects/orrery-window-manager/rust/compositor)
+error[E0596]: cannot borrow `renderer` as mutable, as it is not declared as mutable
+   --> compositor/src/drm_resources.rs:488:48
+    |
+488 |         let cursor_sprite = load_cursor_sprite(&mut renderer)?;
+    |                                                ^^^^^^^^^^^^^ cannot borrow as mutable
+    |
+help: consider changing this to be mutable
+    |
+486 |         let mut renderer = unsafe { GlesRenderer::new(context) }
+    |             +++
+
+For more information about this error, try `rustc --explain E0596`.
+error: could not compile `orrery-compositor` (bin "orrery-compositor") due to 1 previous error
+EXIT_STATUS=101
