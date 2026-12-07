@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createSceneProjectionMutation, WorkspaceRegistry } from "../dist/workspaces.js";
+import {
+  createSceneProjectionBatch,
+  createSceneProjectionMutation,
+  WorkspaceRegistry,
+} from "../dist/workspaces.js";
 
 function createTwoWorkspaces(registry) {
   assert.equal(registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0).accepted, true);
@@ -247,4 +251,81 @@ test("event cursors reject negative, unsafe and future revisions", () => {
   assert.throws(() => registry.readEvents(-1), /non-negative safe integer/);
   assert.throws(() => registry.readEvents(Number.MAX_SAFE_INTEGER + 1), /non-negative safe integer/);
   assert.throws(() => registry.readEvents(1), /ahead of the domain revision/);
+});
+
+
+test("contiguous domain events become ordered scene mutations on an independent revision", () => {
+  const registry = new WorkspaceRegistry();
+  registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
+  registry.createWorkspace("workspace-b", "presentation-workspace-b", "B", 1);
+  registry.registerWindow({
+    windowId: "window-editor",
+    presentationId: "presentation-window-editor",
+    workspaceId: "workspace-a",
+    contextId: "context-rust",
+    surfaceBindingId: "surface-editor",
+  }, 2);
+  registry.moveWindow("window-editor", "workspace-b", 3);
+  registry.unregisterWindow("window-editor", 4);
+  registry.removeWorkspace("workspace-a", 5);
+
+  const batch = registry.readEvents(0);
+  const plan = createSceneProjectionBatch(batch, 20);
+  assert.equal(plan.kind, "mutations");
+  if (plan.kind !== "mutations") return;
+  assert.equal(plan.domainRevision, 6);
+  assert.equal(plan.sceneRevision, 20);
+  assert.deepEqual(plan.mutations.map((mutation) => mutation.expectedRevision), [
+    20, 21, 22, 23, 24, 25,
+  ]);
+  assert.deepEqual(plan.mutations.map((mutation) => mutation.operation), [
+    "upsert-workspace",
+    "upsert-workspace",
+    "upsert-window",
+    "move-window-workspace",
+    "remove-presentation",
+    "remove-presentation",
+  ]);
+  assert.equal(plan.mutations[2].node.contextId, "context-rust");
+  assert.equal(plan.mutations[3].workspaceId, "workspace-b");
+  assert.equal(plan.mutations[5].presentationId, "presentation-workspace-a");
+});
+
+test("projection batch requires a full snapshot after a history gap or missing event", () => {
+  const registry = new WorkspaceRegistry();
+  let revision = 0;
+  for (let index = 0; index < 2049; index += 1) {
+    const created = registry.createWorkspace(
+      "workspace-reused",
+      "presentation-reused",
+      "Reusable",
+      revision,
+    );
+    revision = created.revision;
+    const removed = registry.removeWorkspace("workspace-reused", revision);
+    revision = removed.revision;
+  }
+  const stale = createSceneProjectionBatch(registry.readEvents(0), 100);
+  assert.equal(stale.kind, "snapshot-required");
+  if (stale.kind === "snapshot-required") assert.equal(stale.reason, "history-gap");
+
+  const retained = registry.readEvents(3);
+  const missingEvent = {
+    ...retained,
+    events: retained.events.slice(1),
+  };
+  const gap = createSceneProjectionBatch(missingEvent, 100);
+  assert.equal(gap.kind, "snapshot-required");
+  if (gap.kind === "snapshot-required") assert.equal(gap.reason, "event-gap");
+});
+
+test("projection batch rejects unsafe scene revisions", () => {
+  const registry = new WorkspaceRegistry();
+  registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
+  const plan = createSceneProjectionBatch(
+    registry.readEvents(0),
+    Number.MAX_SAFE_INTEGER,
+  );
+  assert.equal(plan.kind, "snapshot-required");
+  if (plan.kind === "snapshot-required") assert.equal(plan.reason, "invalid-scene-revision");
 });
