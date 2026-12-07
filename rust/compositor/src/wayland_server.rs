@@ -229,7 +229,9 @@ impl WaylandServer {
         println!(
             "KMS-backed wl_output globals are published only after initial DRM frame submission."
         );
-        println!("wl_seat global published with no capabilities until input devices are enumerated.");
+        println!(
+            "wl_seat global published with no capabilities until input devices are enumerated."
+        );
         println!("Input event routing, scene placement, renderer import and client presentation remain disabled.");
 
         Ok(Self {
