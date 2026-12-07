@@ -12,6 +12,8 @@ use std::{
 
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 
+use crate::wayland_server::MappedToplevel;
+
 use smithay::{
     backend::{
         allocator::{
@@ -320,7 +322,7 @@ impl DrmResourceOwner {
     pub fn render_client_frame_for_crtc(
         &mut self,
         crtc: crtc::Handle,
-        surfaces: &[WlSurface],
+        surfaces: &[MappedToplevel],
     ) -> Result<Option<u64>, Box<dyn Error>> {
         let renderer = self
             .renderer
@@ -348,11 +350,11 @@ impl DrmResourceOwner {
             // Import and construct surface elements before creating the frame,
             // because the frame borrows the GLES renderer mutably.
             let mut elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> = Vec::new();
-            for surface in surfaces {
+            for toplevel in surfaces {
                 elements.extend(render_elements_from_surface_tree(
                     renderer,
-                    surface,
-                    (0, 0),
+                    &toplevel.surface,
+                    toplevel.location,
                     1.0,
                     1.0,
                     Kind::Unspecified,
