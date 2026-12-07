@@ -21,6 +21,7 @@ It defines:
 - monotonically revisioned scene snapshots;
 - four distinct layer kinds: Workspace, runtime projection, user override and session;
 - explicit coordinate convention, parent-local 4×4 transforms and per-owner `frameMappings` with source-units-per-metre calibration;
+- Workspace work-area frames and durable default camera views, with transient navigation state separated into the session layer (target contract under ADR-0019; not yet represented by the current TypeScript scene snapshot);
 - opaque runtime-issued surface binding IDs;
 - expected-revision scene mutations and typed mutation outcomes, including Workspace-move projections that Node has already authorised.
 
