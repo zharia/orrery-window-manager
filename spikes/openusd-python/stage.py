@@ -19,6 +19,22 @@ _LAYER_SUFFIXES = {
     "runtime": ".runtime.usda",
     "user": ".user.usda",
 }
+_DEFAULT_WORKSPACE_VIEW = {
+    "transform": {
+        "space": "parent-local",
+        "matrix": [
+            1, 0, 0, 0,
+            0, 1, 0, 0,
+            0, 0, 1, 0,
+            0, 0, 5, 1,
+        ],
+    },
+    "projection": "perspective",
+    "focalLengthMm": 50.0,
+    "horizontalApertureMm": 36.0,
+    "verticalApertureMm": 24.0,
+    "clippingRangeMeters": [0.1, 10000.0],
+}
 
 
 def _require_id(value: str, field: str) -> str:
@@ -184,6 +200,14 @@ class OpenUsdStage:
             "workspaceId": workspace_id,
             "presentationId": presentation_id,
         })
+        views_path = prim.GetPath().AppendChild("Views")
+        UsdGeom.Scope.Define(self.stage, views_path)
+        default_view_path = views_path.AppendChild("Default")
+        self._set_workspace_view(prim, _DEFAULT_WORKSPACE_VIEW)
+        prim.SetCustomDataByKey("orrery", {
+            **_metadata(prim),
+            "defaultViewPath": str(default_view_path),
+        })
         self._presentation_paths[presentation_id] = prim.GetPath()
         self._workspace_paths[workspace_id] = prim.GetPath()
         return prim
@@ -264,6 +288,12 @@ class OpenUsdStage:
             if kind == "workspace":
                 _require_id(data.get("workspaceId"), "Workspace ID")
                 _require_id(data.get("presentationId"), "presentation ID")
+                view_path = data.get("defaultViewPath")
+                if not isinstance(view_path, str) or not view_path:
+                    raise ValueError("Workspace default view address is missing")
+                view_prim = self.stage.GetPrimAtPath(view_path)
+                if not view_prim or not UsdGeom.Camera(view_prim):
+                    raise ValueError("Workspace default view camera is missing or invalid")
             elif kind == "window":
                 window_id = _require_id(data.get("windowId"), "window ID")
                 workspace_id = _require_id(data.get("workspaceId"), "Workspace ID")
@@ -423,6 +453,40 @@ class OpenUsdStage:
                 _require_id(node.get(field), field)
             if node.get("contextId") is not None:
                 _require_id(node.get("contextId"), "contextId")
+            if kind == "workspace":
+                view = node.get("defaultView")
+                if not isinstance(view, dict):
+                    return False
+                view_transform = view.get("transform")
+                if not isinstance(view_transform, dict) or view_transform.get("space") != "parent-local":
+                    return False
+                view_matrix = view_transform.get("matrix")
+                if (
+                    not isinstance(view_matrix, list)
+                    or len(view_matrix) != 16
+                    or any(
+                        isinstance(value, bool)
+                        or not isinstance(value, (int, float))
+                        or not math.isfinite(value)
+                        for value in view_matrix
+                    )
+                ):
+                    return False
+                if view.get("projection") not in {"perspective", "orthographic"}:
+                    return False
+                for field in ("focalLengthMm", "horizontalApertureMm", "verticalApertureMm"):
+                    value = view.get(field)
+                    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+                        return False
+                clipping = view.get("clippingRangeMeters")
+                if (
+                    not isinstance(clipping, list)
+                    or len(clipping) != 2
+                    or any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in clipping)
+                    or clipping[0] <= 0
+                    or clipping[1] <= clipping[0]
+                ):
+                    return False
             transform = node.get("transform")
             if not isinstance(transform, dict) or transform.get("space") != "parent-local":
                 return False
@@ -466,6 +530,60 @@ class OpenUsdStage:
                 raise ValueError("presentation identity already exists")
             prim = self.define_workspace(workspace_id, presentation_id)
         self._set_prim_presentation(prim, node)
+        self._set_workspace_view(prim, node["defaultView"])
+        view_path = prim.GetPath().AppendChild("Views").AppendChild("Default")
+        prim.SetCustomDataByKey("orrery", {
+            **_metadata(prim),
+            "defaultViewPath": str(view_path),
+        })
+
+    def _set_workspace_view(self, workspace: Usd.Prim, view: dict) -> None:
+        self.stage.SetEditTarget(self.workspace_layer)
+        view_path = workspace.GetPath().AppendChild("Views").AppendChild("Default")
+        UsdGeom.Scope.Define(self.stage, workspace.GetPath().AppendChild("Views"))
+        camera = UsdGeom.Camera.Define(self.stage, view_path)
+        camera_prim = camera.GetPrim()
+        matrix = Gf.Matrix4d(*(float(value) for value in view["transform"]["matrix"]))
+        transform_attr = camera_prim.GetAttribute("xformOp:transform")
+        if not transform_attr:
+            transform_attr = UsdGeom.Xformable(camera_prim).AddTransformOp().GetAttr()
+        transform_attr.Set(matrix)
+        camera.CreateProjectionAttr(
+            UsdGeom.Tokens.perspective
+            if view["projection"] == "perspective"
+            else UsdGeom.Tokens.orthographic
+        )
+        camera.CreateFocalLengthAttr(float(view["focalLengthMm"]))
+        camera.CreateHorizontalApertureAttr(float(view["horizontalApertureMm"]))
+        camera.CreateVerticalApertureAttr(float(view["verticalApertureMm"]))
+        near, far = view["clippingRangeMeters"]
+        camera.CreateClippingRangeAttr(Gf.Vec2f(float(near), float(far)))
+
+    def _workspace_view_snapshot(self, workspace: Usd.Prim) -> dict:
+        data = _metadata(workspace)
+        view_path = data.get("defaultViewPath")
+        camera = UsdGeom.Camera.Get(self.stage, Sdf.Path(view_path))
+        if not camera:
+            raise ValueError("Workspace default view camera is missing")
+        prim = camera.GetPrim()
+        transform_attr = prim.GetAttribute("xformOp:transform")
+        matrix = transform_attr.Get() if transform_attr else Gf.Matrix4d(1.0)
+        clipping = camera.GetClippingRangeAttr().Get()
+        return {
+            "transform": {
+                "space": "parent-local",
+                "matrix": [
+                    float(matrix[row][column])
+                    for row in range(4)
+                    for column in range(4)
+                ],
+            },
+            "projection": str(camera.GetProjectionAttr().Get()),
+            "focalLengthMm": float(camera.GetFocalLengthAttr().Get()),
+            "horizontalApertureMm": float(camera.GetHorizontalApertureAttr().Get()),
+            "verticalApertureMm": float(camera.GetVerticalApertureAttr().Get()),
+            "clippingRangeMeters": [float(clipping[0]), float(clipping[1])],
+        }
 
     def _upsert_window(self, node: dict) -> None:
         window_id = node["windowId"]
@@ -891,6 +1009,7 @@ class OpenUsdStage:
                     "workspaceId": data["workspaceId"],
                     "presentationId": data["presentationId"],
                     "transform": transform,
+                    "defaultView": self._workspace_view_snapshot(prim),
                     "visible": visible,
                 })
             else:
@@ -918,6 +1037,7 @@ class OpenUsdStage:
                 "surfaceFrame": "wayland-surface-local",
                 "outputFrame": "wayland-output-logical",
                 "viewportFrame": "presentation-viewport",
+                "workspaceFrame": "workspace-local",
             },
             # No output topology/calibration is available in this isolated
             # stage spike. Empty means "not yet supplied", never "assume DPI".
