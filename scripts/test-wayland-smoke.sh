@@ -49,7 +49,7 @@ if ! wayland-info >"$runtime_dir/wayland-info.txt" 2>"$runtime_dir/wayland-info.
   echo "Wayland client registry discovery failed" >&2
   exit 1
 fi
-for global in wl_compositor wl_subcompositor wl_shm xdg_wm_base; do
+for global in wl_compositor wl_subcompositor wl_shm wl_seat xdg_wm_base; do
   if ! grep -Fq "interface: '$global'" "$runtime_dir/wayland-info.txt"; then
     cat "$runtime_dir/wayland-info.txt" >&2
     echo "Expected Wayland global was not advertised: $global" >&2
