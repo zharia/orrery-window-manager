@@ -385,9 +385,9 @@ impl WaylandServer {
         }
 
         let mut captured = Vec::new();
-        for surface in surfaces {
+        for toplevel in surfaces {
             with_surface_tree_downward(
-                surface,
+                &toplevel.surface,
                 (),
                 |_, _, _| TraversalAction::DoChildren(()),
                 |_, states, _| {
