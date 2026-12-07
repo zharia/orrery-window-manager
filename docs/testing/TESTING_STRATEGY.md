@@ -70,7 +70,7 @@ Test Wayland connection mediation, XWayland where supported, clipboard, portals/
 
 ## Workspace and presentation
 
-Test single Workspace assignment per native top-level window, explicit move semantics, hide/show on Workspace switching, multi-window ApplicationInstances, mixed-Context Workspaces and absence of duplicate surfaces. Verify Workspace operations do not mutate Context membership or process/container lifecycle.
+Test single Workspace assignment per native top-level window, explicit move semantics, Workspace-local frames and default camera views, multi-window ApplicationInstances, mixed-Context Workspaces and absence of duplicate surfaces. Verify Workspace switching produces a continuous camera transition to the destination view without hiding/showing Workspace members, teleporting, mutating Window assignment, or changing Context membership/process/container lifecycle. Verify out-of-frustum Windows remain in the composed scene and can be reached by navigating back. Test transition interruption/supersession from the current interpolated pose, camera orientation interpolation, scene-revision consistency and persistence separation: active navigation and in-flight camera state are transient, while Workspace default views and spatial arrangements remain durable.
 
 ## Recovery
 
