@@ -61,7 +61,9 @@ pub fn round_trip_scene(path: &std::path::Path) -> Result<(String, String)> {
         .prim("/ORRERY/Workspace")?
         .attribute("orrery:stableId")
         .get::<String>()?
-        .ok_or_else(|| openusd::Error::from(std::io::Error::other("missing Workspace stable ID")))?;
+        .ok_or_else(|| {
+            openusd::Error::from(std::io::Error::other("missing Workspace stable ID"))
+        })?;
     let window_id = reopened
         .prim("/ORRERY/Window")?
         .attribute("orrery:stableId")
