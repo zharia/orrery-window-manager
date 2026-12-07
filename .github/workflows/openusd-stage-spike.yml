@@ -31,3 +31,5 @@ jobs:
           python -m pip install --disable-pip-version-check --only-binary=:all: -r spikes/openusd-python/requirements.txt
       - name: Verify OpenUSD stage, layers and persistence
         run: python -m unittest discover -s spikes/openusd-python -p 'test_*.py' -v
+      - name: Smoke-test stage benchmark
+        run: python spikes/openusd-python/benchmark.py --windows 64 --workspaces 4
