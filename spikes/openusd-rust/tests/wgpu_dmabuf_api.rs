@@ -68,7 +68,6 @@ fn import_gbm_render_target(
 fn native_gles_hal_exposes_dma_buf_texture_import() {
     // Compile-time coverage of the backend marker and the import/wrapping
     // signature. No synthetic FD is passed to the driver.
-    let _: fn(&wgpu::Device) -> bool = |device| unsafe {
-        device.as_hal::<wgpu::hal::api::Gles>().is_some()
-    };
+    let _: fn(&wgpu::Device) -> bool =
+        |device| unsafe { device.as_hal::<wgpu::hal::api::Gles>().is_some() };
 }
