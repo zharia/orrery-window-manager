@@ -207,6 +207,79 @@ fn report_primary_plane_compatibility(
     Ok(())
 }
 
+/// Submit a DRM_MODE_ATOMIC_TEST_ONLY request that replays the current
+/// mutable atomic properties of one discovered connector, its planned CRTC,
+/// and a compatible primary plane. The kernel validates the request without
+/// applying it; this tests the atomic ioctl/authority path, not a new mode or
+/// framebuffer configuration.
+pub fn probe_atomic_test_only(owner: &DrmResourceOwner) -> Result<(), Box<dyn Error>> {
+    use smithay::reexports::drm::control::{
+        atomic::AtomicModeReq, AtomicCommitFlags, ResourceHandle,
+    };
+
+    fn append_current_properties<H: ResourceHandle>(
+        drm: &DrmDevice,
+        request: &mut AtomicModeReq,
+        object: H,
+    ) -> Result<usize, Box<dyn Error>> {
+        let properties = drm.get_properties(object)?;
+        let mut added = 0usize;
+        for (property, value) in properties.iter() {
+            let info = drm.get_property(*property)?;
+            if info.mutable() && info.atomic() {
+                request.add_raw_property(object.into(), *property, *value);
+                added += 1;
+            }
+        }
+        Ok(added)
+    }
+
+    let output = owner
+        .output_surfaces()
+        .into_iter()
+        .next()
+        .ok_or("KMS TEST_ONLY probe requires at least one retained output surface")?;
+    let drm = owner.drm();
+    let crtc = output.crtc();
+    let connector = output.connector();
+    let planes = drm.planes(&crtc)?;
+    let primary = planes
+        .primary
+        .first()
+        .ok_or("KMS TEST_ONLY probe found no compatible primary plane")?
+        .handle;
+
+    let mut request = AtomicModeReq::new();
+    let connector_properties = append_current_properties(drm, &mut request, connector)?;
+    let crtc_properties = append_current_properties(drm, &mut request, crtc)?;
+    let plane_properties = append_current_properties(drm, &mut request, primary)?;
+    let property_count = connector_properties + crtc_properties + plane_properties;
+    if property_count == 0 {
+        return Err("KMS TEST_ONLY probe found no mutable atomic properties to validate".into());
+    }
+
+    println!(
+        "KMS atomic TEST_ONLY: connector={} crtc={} primary_plane={} properties={} (current-state replay; no framebuffer or mode change)",
+        u32::from(connector),
+        u32::from(crtc),
+        u32::from(primary),
+        property_count
+    );
+    drm.atomic_commit(
+        AtomicCommitFlags::TEST_ONLY | AtomicCommitFlags::ALLOW_MODESET,
+        request,
+    )
+    .map_err(|error| format!("DRM_MODE_ATOMIC_TEST_ONLY rejected: {error}"))?;
+    println!(
+        "KMS atomic TEST_ONLY passed: connector={} crtc={} primary_plane={} properties={}; kernel applied no display-state changes",
+        u32::from(connector),
+        u32::from(crtc),
+        u32::from(primary),
+        property_count
+    );
+    Ok(())
+}
+
 /// Report connector inventory and a proposed independent-output assignment.
 ///
 /// Connector queries use force_probe=false. This is a read-only snapshot and
