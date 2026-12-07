@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isSceneMutation, isSceneMutationResult, isSceneSnapshot } from "../dist/scene.js";
+import {
+  isSceneDomainProjection,
+  isSceneMutation,
+  isSceneMutationResult,
+  isSceneSnapshot,
+} from "../dist/scene.js";
 
 const transform = { space: "parent-local", matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
 const coordinateConvention = {
@@ -282,4 +287,41 @@ test("accepts a Window projection whose Context attribution is not yet reliable"
     ...snapshot,
     nodes: [workspace, unattributedWindow],
   }), true);
+});
+
+
+const sceneDomainProjectionFixture = JSON.parse(
+  readFileSync(new URL("./fixtures/scene-domain-projection-v1.json", import.meta.url), "utf8"),
+);
+
+test("accepts the shared Node-to-OpenUSD domain projection fixture", () => {
+  assert.equal(isSceneDomainProjection(sceneDomainProjectionFixture), true);
+});
+
+test("rejects incomplete or inconsistent domain projections", () => {
+  assert.equal(isSceneDomainProjection({
+    ...sceneDomainProjectionFixture,
+    windows: [{
+      ...sceneDomainProjectionFixture.windows[0],
+      workspaceId: "workspace-missing",
+    }],
+  }), false);
+  assert.equal(isSceneDomainProjection({
+    ...sceneDomainProjectionFixture,
+    windows: [{
+      ...sceneDomainProjectionFixture.windows[0],
+      contextId: undefined,
+    }],
+  }), false);
+  assert.equal(isSceneDomainProjection({
+    ...sceneDomainProjectionFixture,
+    windows: [
+      sceneDomainProjectionFixture.windows[0],
+      { ...sceneDomainProjectionFixture.windows[0], windowId: "window-2" },
+    ],
+  }), false);
+  assert.equal(isSceneDomainProjection({
+    ...sceneDomainProjectionFixture,
+    domainRevision: Number.MAX_SAFE_INTEGER + 1,
+  }), false);
 });
