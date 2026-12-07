@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
 from pxr import Gf, Sdf, Usd, UsdGeom
 
@@ -108,6 +108,7 @@ class OpenUsdStage:
                 "linearUnit": "meters",
                 "upAxis": "Y",
                 "matrixConvention": "openusd-gf-row-major-row-vector",
+                "revision": 0,
             }
         }
         stage.SetEditTarget(workspace_layer)
@@ -134,6 +135,10 @@ class OpenUsdStage:
     @property
     def scene_id(self) -> str:
         return str(self.root_layer.customLayerData["orrery"]["sceneId"])
+
+    @property
+    def revision(self) -> int:
+        return int(self.root_layer.customLayerData["orrery"].get("revision", 0))
 
     def rebuild_identity_index(self) -> None:
         """Rebuild stable-ID correspondence after composition or namespace edits."""
@@ -245,6 +250,90 @@ class OpenUsdStage:
         if not attribute:
             attribute = UsdGeom.Xformable(prim).AddTransformOp().GetAttr()
         attribute.Set(Gf.Matrix4d(*matrix_values))
+
+
+    def _validate_composed_scene(self) -> None:
+        self.rebuild_identity_index()
+        for prim in self.stage.Traverse():
+            data = _metadata(prim)
+            if data.get("kind") == "window":
+                workspace_id = _require_id(data.get("workspaceId"), "Workspace ID")
+                if workspace_id not in self._workspace_paths:
+                    raise ValueError(f"window references missing Workspace: {workspace_id}")
+
+    def apply_revisioned_edit(
+        self,
+        expected_revision: int,
+        layer: str,
+        edit: Callable[[], None],
+    ) -> dict:
+        """Apply one isolated layer edit and publish exactly one new revision.
+
+        The service is single-owner: callers must serialize stage access. A
+        Sdf.ChangeBlock batches notices while the target layer is edited and,
+        on failure, restored from its pre-edit serialization.
+        """
+        current_revision = self.revision
+        if expected_revision != current_revision:
+            return {
+                "accepted": False,
+                "sceneId": self.scene_id,
+                "previousRevision": current_revision,
+                "revision": current_revision,
+                "reason": "revision-conflict",
+            }
+
+        targets = {
+            "workspace": self.workspace_layer,
+            "runtime": self.runtime_layer,
+            "user": self.user_layer,
+            "session": self.stage.GetSessionLayer(),
+        }
+        target = targets.get(layer)
+        if target is None:
+            return {
+                "accepted": False,
+                "sceneId": self.scene_id,
+                "previousRevision": current_revision,
+                "revision": current_revision,
+                "reason": "unauthorised-layer",
+            }
+
+        layer_before = target.ExportToString()
+        metadata_before = dict(self.root_layer.customLayerData)
+        try:
+            with Sdf.ChangeBlock():
+                try:
+                    self.stage.SetEditTarget(target)
+                    edit()
+                    self._validate_composed_scene()
+                    scene_metadata = dict(metadata_before.get("orrery", {}))
+                    scene_metadata["revision"] = current_revision + 1
+                    self.root_layer.customLayerData = {
+                        **metadata_before,
+                        "orrery": scene_metadata,
+                    }
+                except Exception:
+                    if not target.ImportFromString(layer_before):
+                        raise RuntimeError("failed to roll back OpenUSD edit layer")
+                    self.root_layer.customLayerData = metadata_before
+                    self.rebuild_identity_index()
+                    raise
+        except Exception:
+            return {
+                "accepted": False,
+                "sceneId": self.scene_id,
+                "previousRevision": current_revision,
+                "revision": current_revision,
+                "reason": "composition-failed",
+            }
+
+        return {
+            "accepted": True,
+            "sceneId": self.scene_id,
+            "previousRevision": current_revision,
+            "revision": current_revision + 1,
+        }
 
     def save(self) -> None:
         # Persist only durable authored layers and the composition root.
