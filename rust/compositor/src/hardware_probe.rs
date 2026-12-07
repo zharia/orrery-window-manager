@@ -539,7 +539,13 @@ fn run_internal(
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
                 InputEvent::PointerMotionAbsolute { event } => {
-                    pointer_position.set((event.x().clamp(0.0, 1.0), event.y().clamp(0.0, 1.0)));
+                    let (width, height) = pointer_extent.get();
+                    let width = width.max(1);
+                    let height = height.max(1);
+                    pointer_position.set((
+                        (event.x_transformed(width) / f64::from(width)).clamp(0.0, 1.0),
+                        (event.y_transformed(height) / f64::from(height)).clamp(0.0, 1.0),
+                    ));
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
                 InputEvent::Keyboard { event } => {
