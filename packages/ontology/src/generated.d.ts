@@ -1,5 +1,5 @@
 /* This file is generated from packages/ontology/ontology.json. Do not edit by hand. */
-export declare const ORRERY_ONTOLOGY_VERSION: "1.0.0";
+export declare const ORRERY_ONTOLOGY_VERSION: "1.0.1";
 export type OntologyTermKind = "entity" | "infrastructure" | "presentation-role" | "protocol-object" | "relationship";
 export type OntologyTermStatus = "accepted" | "proposed" | "deprecated" | "superseded";
 export type OntologyTermId =
