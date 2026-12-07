@@ -13,7 +13,7 @@ use calloop::{
 };
 use smithay::{
     backend::renderer::utils::on_commit_buffer_handler,
-    delegate_compositor, delegate_shm, delegate_xdg_shell,
+    delegate_compositor, delegate_seat, delegate_shm, delegate_xdg_shell,
     input::{pointer::CursorImageStatus, Seat, SeatHandler, SeatState},
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::wayland_server::{
@@ -144,6 +144,7 @@ impl AsMut<CompositorState> for WaylandState {
 }
 
 delegate_compositor!(WaylandState);
+delegate_seat!(WaylandState);
 smithay::delegate_output!(WaylandState);
 delegate_shm!(WaylandState);
 delegate_xdg_shell!(WaylandState);
@@ -176,6 +177,13 @@ impl WaylandServer {
             shutdown_requested: false,
             dispatch_error: None,
         }));
+
+        // Publish a seat global, but leave its capabilities empty until real
+        // libinput devices are discovered and input routing is implemented.
+        let _seat = state
+            .borrow_mut()
+            .seat_state
+            .new_wl_seat(&display_handle, "seat0");
 
         let socket = ListeningSocketSource::new_auto()?;
         let socket_name = socket.socket_name().to_string_lossy().into_owned();
@@ -221,9 +229,8 @@ impl WaylandServer {
         println!(
             "KMS-backed wl_output globals are published only after initial DRM frame submission."
         );
-        println!(
-            "No seat, scene placement, renderer import or client presentation are enabled yet."
-        );
+        println!("wl_seat global published with no capabilities until input devices are enumerated.");
+        println!("Input event routing, scene placement, renderer import and client presentation remain disabled.");
 
         Ok(Self {
             state,
