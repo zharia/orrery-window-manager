@@ -236,7 +236,7 @@ pub fn probe_atomic_test_only(owner: &DrmResourceOwner) -> Result<(), Box<dyn Er
 
     let output = owner
         .output_surfaces()
-        .into_iter()
+        .iter()
         .next()
         .ok_or("KMS TEST_ONLY probe requires at least one retained output surface")?;
     let drm = owner.drm();
