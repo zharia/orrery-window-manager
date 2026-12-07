@@ -15,8 +15,9 @@ fn wgpu_selects_gles_backend_and_creates_device_resources() {
     println!("wgpu adapter: {} ({:?})", info.name, info.backend);
     assert_eq!(info.backend, wgpu::Backend::Gl);
 
-    let (device, _queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-        .expect("wgpu should create a GLES device");
+    let (device, _queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("wgpu should create a GLES device");
 
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("orrery-gles-offscreen-probe"),
