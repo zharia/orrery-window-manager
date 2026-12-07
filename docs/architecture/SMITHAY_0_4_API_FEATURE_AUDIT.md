@@ -1,8 +1,8 @@
 # Smithay 0.4.4 API and Feature Audit
 
-**Status:** Source-level dependency audit complete; compositor implementation and runtime protocol validation remain pending.  
+**Status:** Source-level dependency audit complete; DRM/GBM/EGL/GLES diagnostic presentation is implemented; interactive Wayland compositor integration and target-hardware validation remain pending.  
 **Audited dependency:** `smithay = 0.4.4` (resolved by `rust/Cargo.lock`).  
-**Selected feature set:** `wayland_frontend`, `backend_drm`, `backend_gbm`, `backend_udev`, `backend_session_libseat`, `backend_libinput`, `renderer_gl` in `rust/compositor/Cargo.toml` (default features remain disabled).  
+**Selected feature set:** `wayland_frontend`, `backend_drm`, `backend_egl`, `backend_gbm`, `backend_udev`, `backend_session_libseat`, `backend_libinput`, `renderer_gl` in `rust/compositor/Cargo.toml` (default features remain disabled).  
 **Source authority:** Smithay tag [v0.4.4](https://github.com/Smithay/smithay/tree/v0.4.4), especially its [Cargo feature declarations](https://github.com/Smithay/smithay/blob/v0.4.4/Cargo.toml), [Wayland modules](https://github.com/Smithay/smithay/tree/v0.4.4/src/wayland), and [backend modules](https://github.com/Smithay/smithay/tree/v0.4.4/src/backend).
 
 This audit answers two separate questions:
@@ -10,7 +10,20 @@ This audit answers two separate questions:
 1. Does Smithay 0.4.4 contain a helper/API for the protocol or subsystem?
 2. Does the current ORRERY crate enable and wire that helper, backend, policy and runtime behaviour?
 
-A positive answer to the first is not evidence of the second. The Rust compositor currently remains a bootstrap placeholder; there are no protocol globals, handlers, delegates, backend setup or renderer wired in ORRERY.
+A positive answer to the first is not evidence of the second. The distinction remains important, but the implementation status below supersedes older statements in this audit that describe the compositor as a bootstrap placeholder.
+
+## Current implementation status (2026-12-07)
+
+The current code has a persistent **diagnostic DRM presentation path**, not an interactive Wayland compositor:
+
+- `--probe-drm` is a bounded 100 ms source-registration smoke and does not modeset or present.
+- `--monitor-drm` owns a persistent calloop loop, libseat/udev/DRM event sources, generation-scoped DRM/GBM/EGL/GLES resources, KMS output assignments, buffered GBM scanout surfaces and atomic test-only buffer validation.
+- It queues an initial diagnostic frame per output, then uses per-CRTC vblank events to retire the exact pending frame and queue one successor. Pending frames have monotonic three-second deadlines checked at 250 ms intervals; identity mismatch, timeout, render/submission failure, DRM notifier error, selected-device removal and failed session reacquisition are fatal.
+- Session resume drops the old notifier/resource graph, opens and master-verifies a fresh libseat-managed DRM descriptor, rebuilds renderer/output state, registers the replacement notifier and publishes the next generation only after the staged transaction succeeds.
+- This implementation does **not** yet create a Wayland `Display` or listening socket, expose compositor/XDG Shell globals, accept clients, register or dispatch libinput, attach client buffers, implement focus or render a compositor scene.
+- CI verifies formatting, Clippy, Rust tests, TypeScript build/typecheck/tests. It does not prove that a physical GPU successfully modesets, page-flips continuously, survives VT switching or behaves correctly under driver failure. Those remain explicit hardware-validation gates.
+
+The following historical audit sections remain useful for exact Smithay 0.4.4 API semantics. Where their earlier implementation-status wording conflicts with this current-status section, this section is authoritative.
 
 ## 1. Executive findings
 
@@ -18,9 +31,9 @@ A positive answer to the first is not evidence of the second. The Rust composito
 - The initial feature selection is now explicitly **DRM/KMS + GBM + EGL/GLES + udev + libseat + libinput + Wayland frontend**. Winit, X11, Vulkan, Pixman, XWayland and multi-GPU rendering remain excluded.
 - Smithay 0.4.4 has first-party helpers for the principal M001 protocols: compositor surfaces, SHM, XDG Shell, WLR Layer Shell, seats, data-device/clipboard, outputs including XDG Output, linux-dmabuf, presentation-time, viewporter, fractional scaling, XDG decoration, XDG activation and primary selection.
 - Smithay's API is deliberately compositional. ORRERY must own a compositor state type, store each helper state, implement required handler traits, invoke the matching `delegate_*` macros, and supply policy callbacks. Helpers are not a turnkey desktop shell.
-- Smithay's DRM/GBM/libinput/udev/session/EGL/GLES modules are now selected explicitly in the compositor manifest; runtime initialisation remains unimplemented.
+- Smithay's DRM/GBM/libinput/udev/session/EGL/GLES modules are selected explicitly. ORRERY initialises a generation-owned EGL/GLES renderer and GBM buffered output path in the persistent diagnostic monitor; Wayland client and input integration remain unimplemented.
 - No Smithay helper was identified in the 0.4.4 source tree for the WLR output-management protocol. It is not needed for compositor-driven output configuration; defer it until a concrete settings client requires it.
-- The source-level audit does not establish that ORRERY has a working compositor. The DRM/KMS feature selection is now committed, but the lockfile still needs regeneration with the expanded optional dependency graph, followed by a build and real-hardware validation.
+- The source-level audit does not establish that ORRERY has a working interactive compositor. The current diagnostic output path is CI-verified at the software level; real-hardware validation and the Wayland client lifecycle remain outstanding.
 
 ## 2. Dependency and feature resolution
 
