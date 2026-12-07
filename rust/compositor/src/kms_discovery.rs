@@ -403,6 +403,10 @@ pub fn report_connector_inventory(owner: &mut DrmResourceOwner) -> Result<(), Bo
             output.surface().is_legacy(),
             output.surface().plane()
         );
+        println!(
+            "    output buffer pipeline: gbm_buffered_surface={}",
+            output.is_buffered()
+        );
     }
 
     println!(
