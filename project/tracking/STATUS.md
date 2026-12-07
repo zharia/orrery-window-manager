@@ -111,3 +111,6 @@ Frame callback software verification is complete: [run 47805425967](https://gith
 ## Initial window placement increment
 
 New XDG toplevels receive deterministic cascade positions retained in the scene registry; mapped snapshots include those positions, and GLES surface elements are rendered there instead of all at `(0, 0)`. This is provisional placement only. Workspace/context integration, move/resize, configure sizing, stacking and output assignment remain open. Current CI is pending.
+
+
+Initial cascade placement is software-verified by [CI run 47806282965](https://github.com/zharia/orrery-window-manager/actions/runs/47806282965) on `84a0e28b5e62e8f450ebc1200423b413e6291dd1`: format, Clippy, Rust tests, compositor build, Wayland smoke and TypeScript checks passed. A prior compile error in callback traversal was corrected. No physical GPU visual test has been performed.
