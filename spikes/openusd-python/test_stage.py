@@ -35,7 +35,7 @@ class OpenUsdStageTests(unittest.TestCase):
         )
         fixture_path = (
             Path(__file__).resolve().parents[2]
-            / "packages/contracts/test/fixtures/openusd-scene-v1.json"
+            / "packages/contracts/test/fixtures/openusd-scene-v2.json"
         )
         expected = json.loads(fixture_path.read_text(encoding="utf-8"))
         self.assertEqual(self.scene.snapshot(), expected)
