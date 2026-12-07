@@ -428,6 +428,7 @@ export function createSceneProjectionMutation(
           workspaceId: event.workspaceId,
           presentationId: event.presentationId,
           transform: IDENTITY_SCENE_TRANSFORM,
+          defaultView: DEFAULT_WORKSPACE_VIEW,
           visible: true,
         },
       };
@@ -471,6 +472,23 @@ export function createSceneProjectionMutation(
       };
   }
 }
+
+const DEFAULT_WORKSPACE_VIEW = Object.freeze({
+  transform: Object.freeze({
+    space: "parent-local",
+    matrix: Object.freeze([
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 5, 1,
+    ]),
+  }),
+  projection: "perspective",
+  focalLengthMm: 50,
+  horizontalApertureMm: 36,
+  verticalApertureMm: 24,
+  clippingRangeMeters: Object.freeze([0.1, 10000]) as readonly [number, number],
+} as const);
 
 const IDENTITY_SCENE_TRANSFORM = Object.freeze({
   space: "parent-local",
@@ -579,6 +597,7 @@ export function createSceneProjectionBatch(
             workspaceId: event.workspaceId,
             presentationId: event.presentationId,
             transform: { space: "parent-local", matrix: IDENTITY_SCENE_MATRIX },
+            defaultView: DEFAULT_WORKSPACE_VIEW,
             visible: true,
           },
         });
