@@ -20,9 +20,9 @@ It defines:
 - stable scene, presentation, Workspace and window identifiers;
 - monotonically revisioned scene snapshots;
 - four distinct layer kinds: Workspace, runtime projection, user override and session;
-- explicit coordinate convention and 4×4 transform payloads;
+- explicit coordinate convention, parent-local 4×4 transforms and per-owner `frameMappings` with source-units-per-metre calibration;
 - opaque runtime-issued surface binding IDs;
-- expected-revision scene mutations and typed mutation outcomes.
+- expected-revision scene mutations and typed mutation outcomes, including Workspace-move projections that Node has already authorised.
 
 The TypeScript validators are intentionally structural. They now enforce unique layer, presentation, Workspace, window and opaque surface-binding identities; require each projected window to reference a Workspace in the same snapshot; enforce the persistence constraints of generated/session versus durable layers; and validate mutation-result revision transitions (one-step advance on success, unchanged revision on rejection). The service must additionally enforce caller identity, canonical Workspace authority, layer ownership, USD composition validity, path/asset policy, native binding liveness and transactional publication. Structural validation is not authorisation.
 
@@ -41,7 +41,7 @@ The native implementation must define exact layer-stack strength and edit-target
 
 The initial contract fixes linear units to metres, right-handed coordinates and **Y-up** for `orrery-world-v1`. Transforms use OpenUSD Gf's row-major matrix layout and row-vector convention; translation occupies the final row, and local transforms are composed before parent/world transforms. This is encoded as `openusd-gf-row-major-row-vector` in the contract rather than left to each renderer adapter to guess. Wayland surface-local, Wayland output-logical and presentation-viewport frames remain explicitly distinct. See the [OpenUSD Gf matrix convention](https://openusd.org/release/api/class_gf_matrix4d.html) and [UsdGeom linear algebra conventions](https://openusd.org/release/api/usd_geom_page_front.html).
 
-The adapter must document matrix storage/order, transform composition order, pixel/logical scaling, output transform handling and conversion boundaries. Never infer a conversion from numeric values alone. Stage metadata must record the chosen up-axis and unit metadata consistently with the public convention.
+The adapter must document matrix storage/order, transform composition order, pixel/logical scaling, output transform handling and conversion boundaries. Each output/surface/viewport mapping declares its source frame, target world frame, source-units-per-metre calibration and affine transform. The contract validates the affine matrix and requires the X/Y basis lengths to agree with the reciprocal calibration. Calibrations are per frame owner: different outputs may have different logical scales. An empty mapping list means no authoritative calibration has been supplied; consumers must not infer one or invent a global DPI. Stage metadata must record the chosen up-axis and unit metadata consistently with the public convention.
 
 ## Mutation protocol
 
@@ -60,7 +60,7 @@ Every ORRERY presentation prim carries an explicit stable presentation ID in nam
 
 Window IDs and Workspace IDs remain runtime-issued identifiers. A surface binding ID is opaque and generation-bound; it is not a Wayland pointer, file descriptor, object ID or serialisation of a Smithay resource. Unmap/destroy invalidates the binding. Stale USD data cannot resurrect it.
 
-Every managed window has exactly one canonical Workspace assignment in Node. A scene snapshot may project that assignment, but cannot authoritatively alter it. Moving a window changes canonical assignment through a runtime command; switching Workspace is navigation and has no process or Context execution side effect.
+Every managed window has exactly one canonical Workspace assignment in Node. A scene snapshot may project that assignment, but cannot authoritatively alter it. Moving a window changes canonical assignment through a Node runtime command; only after Node accepts that command does the scene service apply the typed `move-window-workspace` projection mutation. The projection updates the explicit Workspace reference and presentation hierarchy in one revisioned runtime-layer transaction, preserving the window's world-space transform and stable identities. Switching Workspace is navigation and has no process or Context execution side effect.
 
 ## Security and resource policy
 
