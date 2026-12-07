@@ -396,3 +396,12 @@ The monitor now uses each output's own completion event to queue its next diagno
 This creates a refresh-paced diagnostic loop: the initial `queue_buffer` exercises the pending initial modeset commit; subsequent vblank-triggered `queue_buffer` calls exercise Smithay's steady-state page-flip path. The loop has no independent timer and does not queue ahead of the matching output's completion, so it naturally follows that output's event cadence and keeps at most one new frame queued per completion. A failed follow-up render/queue marks the monitor generation Failed and requests shutdown. The monitor's final summary reports submitted and completed frame totals separately.
 
 The loop is opt-in under the persistent diagnostic monitor and intentionally renders a simple pattern continuously. It is not the future compositor scheduler or damage-driven repaint policy. No physical GPU test has yet confirmed sustained page-flip delivery or driver behaviour.
+
+
+## Pending-frame ownership and completion watchdog (2026-12-07)
+
+Each managed output now records the single frame identifier and monotonic queue instant currently awaiting completion. A second frame cannot be queued for that output until Smithay returns the previous identifier from `frame_submitted`. The owner verifies the returned identifier against its own pending record; an unexpected completion or identifier mismatch is a fatal presentation invariant violation. The pending record is cleared only when the expected identifier is returned.
+
+The persistent monitor dispatches with a 250 ms maximum wait and checks pending-frame age after each dispatch. A frame that has not completed within three seconds causes a fatal page-flip completion timeout, transitions the backend lifecycle to Failed and requests shutdown. This closes the previous silent-stall case in which the event loop could wait indefinitely after a successful queue operation but never receive a completion event. The timeout uses monotonic `Instant`, not wall-clock time. These bounds are diagnostic defaults, not a user-configurable presentation policy.
+
+Unit tests cover the deadline boundary and a clock value earlier than the queue instant. CI compilation/tests cannot prove the timeout behaves correctly against a wedged real DRM driver; hardware fault injection remains outstanding.
