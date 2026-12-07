@@ -52,3 +52,6 @@ The Rust adapter also enables `openusd-schemas/geom` and tests standard `UsdGeom
 ## Smithay EGL/GBM interoperability gate
 
 The wgpu 31 source audit is documented in [WGPU ↔ Smithay Interoperability Audit](../../docs/architecture/WGPU_SMITHAY_INTEROP_AUDIT.md). The GLES HAL has a native EGL DMA-BUF import path, but the stock wgpu-owned EGL display is not explicitly pinned to ORRERY's selected GBM device. Its external-current-context adapter path does not carry an EGL display and therefore cannot use that stock DMA-BUF import helper. The next integration prototype must prove same-device identity, import and rendering into the same GBM allocation, synchronization, and subsequent Smithay/KMS consumption. The existing llvmpipe shader test is not a substitute.
+
+
+A compile-time bridge check in `tests/wgpu_dmabuf_api.rs` verifies that the GLES HAL import API can be called through `Device::as_hal::<Gles>()` and wrapped with `Device::create_texture_from_hal::<Gles>()`. It does not invoke the import against a real allocation. CI [47853281937](https://github.com/zharia/orrery-window-manager/actions/runs/47853281937) passed the compile check, Clippy, existing OpenUSD tests and llvmpipe shader draw/readback; core CI [47853282044](https://github.com/zharia/orrery-window-manager/actions/runs/47853282044) passed. Hardware interop remains open.
