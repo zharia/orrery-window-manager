@@ -1,0 +1,111 @@
+# ADR-0020: Spatial Indexing and Volumetric Fields
+
+- **Status:** Accepted architectural direction; native dependency and production integration gated
+- **Date:** 2026-12-07
+- **Related:** ADR-0017, ADR-0018, ADR-0019
+
+## Context
+
+ORRERY is a persistent spatial environment, not merely a collection of windows arranged on a plane. Its shared world is expected to contain Workspace regions, Wayland presentation planes, native 3D objects, anchors, navigational landmarks and eventually volumetric phenomena such as clouds, smoke, fog and other atmospheric or visual effects.
+
+OpenUSD is already the canonical composed scene-description system. It provides hierarchy, composition, transforms, geometry schemas, authored bounds and durable asset references. It is not, by itself, a specialised acceleration structure for every spatial query, nor is it a volumetric simulation or rendering engine.
+
+OpenVDB provides sparse hierarchical volumetric grids, point-indexing structures and algorithms for volumetric data. It is highly relevant to sparse fields and volumetric effects, but it should not be mistaken for a universal index of discrete scene objects or a complete renderer.
+
+## Decision
+
+Adopt a **Spatial Index and Field Engine** as a derived subsystem alongside OpenUSD, with OpenVDB as the preferred candidate for sparse volumetric fields and point-oriented spatial indexing, subject to a benchmark and integration gate.
+
+### 1. Authority and representation
+
+- OpenUSD remains the canonical composed scene description and the durable source for authored spatial arrangements, geometry descriptions, transforms, asset references and scene composition.
+- Node remains authoritative for ORRERY entity identity, domain relationships, Workspace assignment, lifecycle and authorisation.
+- Spatial indexes and field grids are derived, revisioned, rebuildable representations. They never create entity identity, membership, ownership or authorisation.
+- Stable ORRERY IDs—not USD prim paths, voxel coordinates or OpenVDB tree addresses—identify indexed entities.
+- Every derived spatial snapshot identifies its source scene revision, coordinate frame, index generation and relevant transform/calibration metadata. Stale results are rejected or recomputed.
+- No OpenUSD object, OpenVDB object, native pointer, prim path or grid implementation type crosses TypeScript/Hyrx contracts. Public contracts use stable IDs, revisions, explicit coordinates and bounded typed query/result records.
+
+### 2. Separate query structures by workload
+
+Do not force all spatial queries through OpenVDB.
+
+- **Discrete object bounds and broad phase:** evaluate a BVH or R-tree for AABB, frustum and ray broad-phase queries.
+- **Point and landmark queries:** evaluate OpenVDB PointIndexGrid / PointDataGrid against simpler alternatives.
+- **Sparse volumetric fields:** use OpenVDB grids for occupancy, density, signed-distance and other sampled scalar/vector fields where sparse hierarchical storage is advantageous.
+- **Exact geometry and narrow phase:** use the owning geometry/query implementation after broad-phase candidates have been identified.
+
+The chosen implementation may use more than one acceleration structure. A single universal spatial database is not a goal.
+
+### 3. Volumetric content and effects
+
+ORRERY should support authored and procedural volumetric content including clouds, smoke, fog, dust, mist and similar effects.
+
+- OpenUSD owns the scene-level description: volume placement, transforms, bounds, material/visual parameters, asset references, ownership and composition.
+- OpenVDB is the preferred candidate for sparse voxel data, density fields, level sets and simulation/cache interchange.
+- The Presentation Engine owns volume sampling, view-dependent evaluation, compositing and rendering. OpenVDB does not itself provide ORRERY's final renderer.
+- NanoVDB may be evaluated as a compact GPU-friendly representation for shader-side sampling. Its use depends on the selected wgpu/device path, upload costs, memory pressure and target hardware.
+- The first implementation target is playback/rendering of bounded, precomputed volume assets. Real-time fluid simulation, weather simulation and physically based participating-media transport are not prerequisites.
+- Volumetric effects are optional scene content. Their absence or failure must not impair the 2D desktop, native Wayland lifecycle, input routing or Workspace navigation.
+
+OpenUSD volume schema/plugin interoperability and the asset pipeline must be tested rather than assumed. If a target OpenUSD build cannot compose the required OpenVDB volume assets natively, an explicit versioned ORRERY asset adapter may bridge the formats without making OpenVDB objects part of public scene contracts.
+
+### 4. Coordinate and revision invariants
+
+- ORRERY world space remains right-handed, Y-up and metre-based as declared by the scene contract.
+- Every OpenVDB grid has an explicit index-to-world transform compatible with the declared ORRERY coordinate frame. Grid voxel size is not inferred from array dimensions or renderer scale.
+- Stage-to-world and grid-to-world transforms are explicit, validated and revisioned.
+- Derived data records the exact source scene revision and index generation. Updates publish atomically; partial rebuilds are not visible as current state.
+- Queries are bounded, cancellable and asynchronous where they may exceed a small deterministic budget. No grid construction, scene composition, volume loading or expensive spatial query is permitted synchronously in compositor frame/input hot paths.
+- Asset loading has explicit provenance, path/resolver policy, byte/voxel limits, memory budgets, decompression limits and cancellation.
+
+### 5. Rendering and performance
+
+The preferred strategic renderer remains Rust/wgpu under ADR-0018, with Smithay retaining native Wayland presentation authority.
+
+Volume rendering must be evaluated against the actual GPU interop path, not assumed from the existence of a wgpu backend. The prototype should compare CPU sampling, GPU texture/brick upload and NanoVDB-style device-side sampling where supported. It must include transparent compositing order, depth interaction with opaque geometry, temporal updates, camera movement and graceful degradation.
+
+The implementation must preserve demand-driven rendering and bounded resource use. Volume data should be loaded as bounded working sets, with level-of-detail, streaming and eviction policies before large scenes are accepted.
+
+## Consequences
+
+### Positive
+
+- ORRERY can represent and render volumetric atmosphere and effects as native spatial content.
+- Spatial queries gain specialised acceleration without overloading the canonical scene graph.
+- OpenVDB offers a mature sparse-grid and point-indexing foundation rather than requiring an ORRERY-specific voxel tree.
+- Derived indexes can be discarded and rebuilt without changing canonical scene state.
+
+### Costs and risks
+
+- OpenVDB adds a substantial C++ dependency and native build/ABI/packaging burden.
+- CPU sparse grids, GPU representations and OpenUSD asset composition introduce conversion, synchronisation and memory costs.
+- A volume renderer, asset pipeline, streaming policy and compositing model still need to be designed and implemented.
+- OpenVDB may be excessive for ordinary window picking; BVH/R-tree or renderer-native structures may be faster and simpler.
+- OpenVDB integration must not force OpenUSD or OpenVDB into the compositor's critical event loop.
+
+## Implementation and evaluation sequence
+
+1. Specify the transport-neutral spatial query/result and derived-index snapshot contracts.
+2. Benchmark discrete object bounds, point/landmark lookup, range queries, ray broad phase and sparse volume sampling using representative ORRERY scenes. Compare BVH/R-tree, OpenVDB point grids and appropriate simpler baselines.
+3. Prototype OpenUSD-to-derived-index extraction with stable ORRERY IDs, explicit coordinate transforms and scene-revision invalidation.
+4. Prototype OpenVDB volume asset authoring/loading and verify OpenUSD schema/plugin interoperability on supported builds.
+5. Build a small wgpu volume-rendering prototype for precomputed smoke/fog/cloud assets; compare CPU, GPU texture and NanoVDB sampling paths.
+6. Measure startup, update, query, upload, frame-time, memory and streaming costs on software and representative physical GPU targets.
+7. Promote OpenVDB to a production dependency only after correctness, deployment, licensing, ABI, performance and hardware gates pass.
+
+## Non-goals
+
+- Replacing OpenUSD or duplicating its scene graph.
+- Making OpenVDB the universal index for all scene entities.
+- Treating voxel membership or spatial proximity as semantic ownership or Workspace membership.
+- Requiring real-time fluid/weather simulation for the first volumetric release.
+- Introducing a second renderer or synchronous query dependency into Smithay's frame/input paths.
+
+## References
+
+- [OpenVDB](https://github.com/AcademySoftwareFoundation/openvdb)
+- [OpenVDB documentation](https://www.openvdb.org/documentation/doxygen/)
+- [NanoVDB documentation](https://www.openvdb.org/documentation/doxygen/NanoVDB_8h.html)
+- [OpenUSD volume schemas](https://openusd.org/release/api/usd_vol_page_front.html)
+- [ADR-0017: OpenUSD as the Canonical Scene Graph](ADR-0017-openusd-canonical-scene-graph.md)
+- [ADR-0018: Rust OpenUSD and wgpu Rendering Architecture](ADR-0018-rust-openusd-wgpu-rendering.md)
