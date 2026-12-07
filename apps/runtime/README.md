@@ -36,3 +36,6 @@ The runtime still does not create Contexts, invoke the Dev Container CLI, enforc
 - The immutable registry snapshot is a domain projection, not a USD object graph. `createSceneProjectionMutation` maps an accepted `window-moved` domain event to the typed `move-window-workspace` scene mutation. It requires the current scene revision separately from the Node domain revision, because those are independent clocks. Transport delivery and acknowledgement from the OpenUSD service are not wired yet.
 
 This registry is currently in-memory. Durable Workspace/window state and integration into the runtime service graph belong to later S004/M011 work; no persistence is implied.
+
+
+The Workspace registry also retains a bounded in-memory event journal (4,096 domain events). `readEvents(afterRevision)` returns events in revision order and explicitly reports a history gap when a consumer's cursor has fallen behind retention. Navigation-only Workspace switches do not enter the domain journal. A consumer encountering a gap must rebuild from the current registry snapshot before resuming incremental projection. The journal is not durable; crash recovery and the production scene-service transport remain future work.
