@@ -23,7 +23,7 @@ The roadmap is sequenced around a first usable and secure desktop. See the [cano
 | M004 | Workspace, Spatial Model and Navigation | 3 | M001, M002, M003 | In progress — S004-01 OpenUSD foundation; S004-02 Workspace view contract/evaluation; S004-03 camera navigation primitive |
 | M005 | Transformation Engine | 3 | M003 | Planned |
 | M006 | Strategic Interface and Desktop Integration | 5 | M001, M002, M003, M004, M008 | Planned |
-| M007 | Geometric Engine | 3 | M004, M005, M006 | Planned |
+| M007 | Geometric Engine | 5 | M004, M005, M006 | Planned — expanded to include spatial indexing and volumetric presentation |
 | M008 | Context Execution and Dev Container Integration | 6 | M002, M003; minimum durable registry port | Planned |
 | M009 | Multidimensional Representation and Interpolation | 2 | M005, M006, M007 | Planned |
 | M010 | Temporal and Dynamic Information | 3 | M003, M005, M008, M011 | Planned |
@@ -34,7 +34,7 @@ Workspaces are spatial work areas in one persistent shared 3D world, each with a
 
 Spatial interaction is a first-order compositor capability, not a later immersive mode. The first code increment now defines world-space rays, finite transformed Wayland surface planes and conversion from geometric hits to surface-local logical coordinates. Generation-scoped native surface bindings are now assigned to live XDG toplevels and carried in mapped-surface snapshots. Joining these native tokens to Node runtime identities over Hyrx, consuming composed OpenUSD source-to-world transforms as validated SceneFrameMapping data is now supported by the geometry API; production USD snapshot ingestion and transform composition, Workspace-switch/session/renderer integration of the pure camera transition primitive, feeding composed visibility/occlusion/stacking data into the resolver, semantic dispatch and live Wayland input delivery remain open.
 
-**Critical path to first usable ORRERY:** M001 → M002 → M003 → M008 → M004 → M006. M004 can proceed in parallel with M008 after M003 contracts stabilise. Advanced milestones must not block this path.
+**Critical path to first usable ORRERY:** M001 → M002 → M003 → M008 → M004 → M006. M004 can proceed in parallel with M008 after M003 contracts stabilise. Advanced milestones must not block this path. M007 now includes optional spatial acceleration and volumetric content (clouds, smoke and fog); these capabilities are not prerequisites for the first usable desktop. See [ADR-0020](../docs/decisions/ADR-0020-spatial-indexing-and-volumetric-fields.md).
 
 ## Governance
 
