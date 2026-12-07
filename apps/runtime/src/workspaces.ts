@@ -85,6 +85,7 @@ export type WorkspaceCommandResult<T> =
     };
 
 export interface WorkspaceEventBatch {
+  readonly afterRevision: number;
   /** Events are ordered by domain revision and are never partially returned. */
   readonly events: readonly WorkspaceDomainEvent[];
   readonly oldestAvailableRevision: number;
@@ -347,6 +348,7 @@ export class WorkspaceRegistry {
     const oldestAvailableRevision = this.#events[0]?.revision ?? this.#revision + 1;
     const events = this.#events.filter((event) => event.revision > afterRevision);
     return Object.freeze({
+      afterRevision,
       events: Object.freeze(events),
       oldestAvailableRevision,
       latestRevision: this.#revision,
@@ -478,3 +480,161 @@ const IDENTITY_SCENE_TRANSFORM = Object.freeze({
     0, 0, 0, 1,
   ]) as unknown as SceneTransform["matrix"],
 }) satisfies SceneTransform;
+
+
+export type SceneProjectionPlan =
+  | {
+      readonly kind: "mutations";
+      readonly domainRevision: number;
+      readonly sceneRevision: SceneRevision;
+      readonly mutations: readonly SceneMutation[];
+    }
+  | {
+      readonly kind: "snapshot-required";
+      readonly domainRevision: number;
+      readonly sceneRevision: SceneRevision;
+      readonly reason: "history-gap" | "event-gap" | "invalid-scene-revision";
+    };
+
+const IDENTITY_SCENE_MATRIX = [
+  1, 0, 0, 0,
+  0, 1, 0, 0,
+  0, 0, 1, 0,
+  0, 0, 0, 1,
+] as const;
+
+/**
+ * Turn a contiguous retained domain-event batch into ordered scene mutations.
+ * A gap or an unrecognised event sequence requires full snapshot reconciliation.
+ * The caller supplies the independent current USD scene revision.
+ */
+export function createSceneProjectionBatch(
+  batch: WorkspaceEventBatch,
+  sceneRevision: SceneRevision,
+): SceneProjectionPlan {
+  if (!Number.isSafeInteger(sceneRevision) || sceneRevision < 0) {
+    return {
+      kind: "snapshot-required",
+      domainRevision: batch.latestRevision,
+      sceneRevision,
+      reason: "invalid-scene-revision",
+    };
+  }
+  if (batch.gap) {
+    return {
+      kind: "snapshot-required",
+      domainRevision: batch.latestRevision,
+      sceneRevision,
+      reason: "history-gap",
+    };
+  }
+
+  let expectedDomainRevision = batch.afterRevision + 1;
+  for (const event of batch.events) {
+    if (event.revision !== expectedDomainRevision) {
+      return {
+        kind: "snapshot-required",
+        domainRevision: batch.latestRevision,
+        sceneRevision,
+        reason: "event-gap",
+      };
+    }
+    expectedDomainRevision += 1;
+  }
+  if (
+    (batch.events.length === 0 && batch.latestRevision !== batch.afterRevision)
+    || (batch.events.length > 0
+      && batch.events[batch.events.length - 1]?.revision !== batch.latestRevision)
+  ) {
+    return {
+      kind: "snapshot-required",
+      domainRevision: batch.latestRevision,
+      sceneRevision,
+      reason: "event-gap",
+    };
+  }
+  if (!Number.isSafeInteger(sceneRevision + batch.events.length)) {
+    return {
+      kind: "snapshot-required",
+      domainRevision: batch.latestRevision,
+      sceneRevision,
+      reason: "invalid-scene-revision",
+    };
+  }
+
+  const mutations: SceneMutation[] = [];
+  batch.events.forEach((event, index) => {
+    const expectedRevision = (sceneRevision + index) as SceneRevision;
+    const mutationId = `domain-${event.revision}-${event.type}`;
+    switch (event.type) {
+      case "workspace-created":
+        mutations.push({
+          mutationId,
+          expectedRevision,
+          layerId: "layer-workspace",
+          operation: "upsert-workspace",
+          node: {
+            kind: "workspace",
+            workspaceId: event.workspaceId,
+            presentationId: event.presentationId,
+            transform: { space: "parent-local", matrix: IDENTITY_SCENE_MATRIX },
+            visible: true,
+          },
+        });
+        break;
+      case "workspace-removed":
+        mutations.push({
+          mutationId,
+          expectedRevision,
+          layerId: "layer-workspace",
+          operation: "remove-presentation",
+          presentationId: event.presentationId,
+        });
+        break;
+      case "window-registered":
+        mutations.push({
+          mutationId,
+          expectedRevision,
+          layerId: "layer-runtime",
+          operation: "upsert-window",
+          node: {
+            kind: "window",
+            windowId: event.windowId,
+            workspaceId: event.workspaceId,
+            presentationId: event.presentationId,
+            surfaceBindingId: event.surfaceBindingId,
+            ...(event.contextId === undefined ? {} : { contextId: event.contextId }),
+            transform: { space: "parent-local", matrix: IDENTITY_SCENE_MATRIX },
+            visible: true,
+          },
+        });
+        break;
+      case "window-moved":
+        mutations.push({
+          mutationId,
+          expectedRevision,
+          layerId: "layer-runtime",
+          operation: "move-window-workspace",
+          presentationId: event.presentationId,
+          workspaceId: event.workspaceId,
+        });
+        break;
+      case "window-unregistered":
+        mutations.push({
+          mutationId,
+          expectedRevision,
+          layerId: "layer-runtime",
+          operation: "remove-presentation",
+          presentationId: event.presentationId,
+        });
+        break;
+    }
+  });
+
+  return {
+    kind: "mutations",
+    domainRevision: batch.latestRevision,
+    sceneRevision,
+    mutations: Object.freeze(mutations),
+  };
+}
