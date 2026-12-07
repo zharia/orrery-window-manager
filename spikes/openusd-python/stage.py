@@ -435,6 +435,38 @@ class OpenUsdStage:
         return self._rejected_mutation("invalid-mutation")
 
     @staticmethod
+    def _is_rigid_matrix(matrix: list) -> bool:
+        epsilon = 1e-5
+        values = [float(value) for value in matrix]
+        if (
+            abs(values[3]) > epsilon
+            or abs(values[7]) > epsilon
+            or abs(values[11]) > epsilon
+            or abs(values[15] - 1.0) > epsilon
+        ):
+            return False
+        axes = (
+            (values[0], values[1], values[2]),
+            (values[4], values[5], values[6]),
+            (values[8], values[9], values[10]),
+        )
+        dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+        if any(abs(dot(axis, axis) - 1.0) > epsilon for axis in axes):
+            return False
+        if any(
+            abs(dot(axes[left], axes[right])) > epsilon
+            for left, right in ((0, 1), (0, 2), (1, 2))
+        ):
+            return False
+        x, y, z = axes
+        determinant = (
+            x[0] * (y[1] * z[2] - y[2] * z[1])
+            - x[1] * (y[0] * z[2] - y[2] * z[0])
+            + x[2] * (y[0] * z[1] - y[1] * z[0])
+        )
+        return abs(determinant - 1.0) <= epsilon
+
+    @staticmethod
     def _valid_node(node: object, kind: str) -> bool:
         if not isinstance(node, dict) or node.get("kind") != kind:
             return False
@@ -470,6 +502,7 @@ class OpenUsdStage:
                         or not math.isfinite(value)
                         for value in view_matrix
                     )
+                    or not OpenUsdStage._is_rigid_matrix(view_matrix)
                 ):
                     return False
                 if view.get("projection") not in {"perspective", "orthographic"}:
