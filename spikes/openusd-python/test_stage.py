@@ -412,6 +412,26 @@ class OpenUsdStageTests(unittest.TestCase):
             self.scene.find_by_presentation_id("presentation-window-other")
         )
 
+    def test_shared_domain_projection_fixture_reconciles_in_openusd(self) -> None:
+        fixture_path = (
+            Path(__file__).resolve().parents[2]
+            / "packages/contracts/test/fixtures/scene-domain-projection-v1.json"
+        )
+        projection = json.loads(fixture_path.read_text(encoding="utf-8"))
+        snapshot = self.scene.reconcile_domain_projection(projection)
+        self.assertEqual(snapshot["sceneId"], "scene-main")
+        self.assertEqual(snapshot["revision"], 1)
+        self.assertEqual(
+            [(node["kind"], node.get("workspaceId"), node.get("windowId"))
+             for node in snapshot["nodes"]],
+            [
+                ("workspace", "workspace-1", None),
+                ("window", "workspace-1", "window-1"),
+            ],
+        )
+        self.assertEqual(snapshot["nodes"][1]["contextId"], "context-python")
+        self.assertEqual(snapshot["nodes"][1]["surfaceBindingId"], "surface-binding-1")
+
     def test_domain_reconciliation_preserves_existing_spatial_opinions(self) -> None:
         workspace_a = self.scene.define_workspace(
             "workspace-a", "presentation-workspace-a"
