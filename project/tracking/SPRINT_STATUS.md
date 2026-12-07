@@ -325,9 +325,9 @@ Initial XDG roots now derive an output logical extent from the active output mod
 
 - The latest 64-window hosted-runner observation recorded approximately 23.4 ms for stage startup/initial composition and 124,592 KiB peak process RSS. Treat this only as a repeatable Python-spike baseline; it is neither a production target nor a comparative C++/Rust result.
 
-- The adapter dispatcher and duplicate-identity rollback tests passed OpenUSD CI [47829279242](https://github.com/zharia/orrery-window-manager/actions/runs/47829279242) with 18 tests; the follow-up run [47829335982](https://github.com/zharia/orrery-window-manager/actions/runs/47829335982) also passed 18 tests. The expanded Workspace/Window upsert and removal suite currently has one negative-test expectation failure because the test still labels the now-supported `remove-presentation` operation as unsupported. The test is corrected in commit `8c8ba54`; verification is pending.
+- The adapter dispatcher and duplicate-identity rollback tests passed OpenUSD CI [47829279242](https://github.com/zharia/orrery-window-manager/actions/runs/47829279242) with 18 tests; the follow-up run [47829335982](https://github.com/zharia/orrery-window-manager/actions/runs/47829335982) also passed 18 tests. The expanded Workspace/Window upsert and removal suite initially exposed a stale negative-test expectation after `remove-presentation` became implemented; corrected in `8c8ba54` and subsequently verified in [run 47830819054](https://github.com/zharia/orrery-window-manager/actions/runs/47830819054).
 
-- The mutation dispatcher now checks expected revision before operation/layer validation, matching the documented conflict-before-layer decision order. OpenUSD CI [47829917617](https://github.com/zharia/orrery-window-manager/actions/runs/47829917617) passed all 18 Python tests. The TypeScript owner-ID and extreme-calibration guard changes are under core CI [47829999050](https://github.com/zharia/orrery-window-manager/actions/runs/47829999050).
+- The mutation dispatcher now checks expected revision before operation/layer validation, matching the documented conflict-before-layer decision order. OpenUSD CI [47829917617](https://github.com/zharia/orrery-window-manager/actions/runs/47829917617) passed all 18 Python tests. The TypeScript owner-ID and extreme-calibration guard changes were included in subsequent passing core CI.
 
 
 ### S004-01 — Node Workspace registry
@@ -336,3 +336,8 @@ Initial XDG roots now derive an output logical extent from the active output mod
 - `moveWindow` changes only Workspace assignment and emits a typed domain event. `switchWorkspace` changes only the active navigation target and navigation revision; domain revision, assignments, Context membership and process lifecycle remain unchanged.
 - Expected domain revisions reject stale commands. Snapshot projections are immutable. This is not persistence and is not yet registered in the runtime composition root or connected to the OpenUSD service.
 - TypeScript build/typecheck/tests passed in CI [47832331342](https://github.com/zharia/orrery-window-manager/actions/runs/47832331342); the Rust job is still running.
+
+
+### S004-01 — Node Workspace event journal
+
+The in-memory `WorkspaceRegistry` now retains the latest 4,096 domain events and exposes `readEvents(afterRevision)`. Reads preserve revision order, reject invalid/future cursors, and signal `gap: true` when the requested cursor predates retained history; consumers must rebuild from `snapshot()` rather than silently applying an incomplete event stream. Workspace navigation changes remain outside the domain event journal. CI for the journal and retention tests is running in [47833189982](https://github.com/zharia/orrery-window-manager/actions/runs/47833189982).
