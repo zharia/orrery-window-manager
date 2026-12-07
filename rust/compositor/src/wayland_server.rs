@@ -9,7 +9,7 @@ use std::{error::Error, sync::Arc, time::Duration};
 use calloop::{
     generic::Generic,
     signals::{Signal, Signals},
-    EventLoop, Interest, Mode,
+    EventLoop, Interest, Mode, PostAction,
 };
 use smithay::{
     delegate_compositor,
@@ -112,12 +112,14 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             if let Err(error) = display.dispatch_clients(state) {
                 state.dispatch_error = Some(format!("Wayland client dispatch failed: {error}"));
                 state.shutdown_requested = true;
-                return;
+                return Ok(PostAction::Remove);
             }
             if let Err(error) = display.flush_clients() {
                 state.dispatch_error = Some(format!("Wayland client flush failed: {error}"));
                 state.shutdown_requested = true;
+                return Ok(PostAction::Remove);
             }
+            Ok(PostAction::Continue)
         })?;
 
     event_loop.handle().insert_source(
