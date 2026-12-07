@@ -251,3 +251,8 @@ Frame callback correction: the initial CI run [47804559187](https://github.com/z
 
 
 Frame callback increment verified: [CI run 47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) passed on `1a8665e02b11b9cab57de01c1f8a0f7f9df9be59`—formatting, Clippy, Rust workspace tests, compositor build, live Wayland smoke and TypeScript build/typecheck/tests. Frame-ID uniqueness is checked before callbacks are taken from surface state. No physical GPU validation.
+
+
+### S001-03 — Initial toplevel placement
+
+Added a compositor-owned location to each scene toplevel and a deterministic cascade for newly created roots. The renderer now receives `{surface, location}` and builds surface-tree elements at that position rather than forcing all roots to `(0, 0)`. This prevents exact origin overlap but is not final window management: no move/resize, workspace placement, configure-size negotiation, output membership or stacking policy. CI for the current code is pending; hardware validation remains outstanding.
