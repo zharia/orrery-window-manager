@@ -594,3 +594,21 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 - CI run 657: TypeScript build, typecheck and tests passed. Rust formatting and Clippy passed; the Rust unit suite exposed an existing rotated-surface fixture whose ray direction was parallel to the plane normal. Corrected the test ray to point along the rotated plane normal; run 659 is the current full verification.
 - The CI workflow now executes the diagnostic spatial benchmark after Rust tests, so successful runs emit the CPU baseline measurements directly in the Rust job log. No performance threshold is imposed yet.
+
+## S007-04 verification and extraction gate update (2026-12-07)
+
+- Corrected the spatial benchmark's rustfmt indentation after CI run 660 caught the formatting drift. The correction is in commit `33b8dbd`; the benchmark dataset refinement remains intact.
+- CI run [47912776005](https://github.com/zharia/orrery-window-manager/actions/runs/47912776005) passed both jobs: Rust formatting, Clippy (`-D warnings`), all Rust workspace tests, the spatial benchmark, compositor build, and live Wayland globals/XDG/SHM lifecycle smoke; TypeScript build, typecheck and tests also passed.
+- Rust test suites reported 55 and 46 passing tests respectively, with no failures.
+- Diagnostic linear-scan baseline from the CI runner (500 iterations/query; nanoseconds/query):
+
+| Query | 100 records | 1,000 records | 10,000 records |
+|---|---:|---:|---:|
+| AABB range | 110 | 1,030 | 8,884 |
+| Ray | 975 | 9,946 | 97,359 |
+| Frustum | 613 | 5,183 | 45,979 |
+| Nearest points | 2,300 | 25,436 | 430,735 |
+
+- These figures are an initial runner-specific reference, not a performance claim or acceptance threshold. The implementation is a linear scan; nearest-point selection is notably more expensive at 10,000 records. A spatial acceleration candidate must be compared using identical distributions, query selectivity, build/update cost and memory accounting.
+- A further inspection of the OpenUSD v2 snapshot contract found that it does not yet provide sufficient geometry inputs for a correct scene extractor: nodes contain transforms and visibility, not bounds or surface dimensions; the stage spike emits no frame mappings; Window prims are Xforms, not boundable geometry. Documented the required source-specific extraction rules and the gate against guessed extents in [Spatial Index and Volumetric Fields](../../docs/architecture/SPATIAL_INDEX_AND_VOLUMETRIC_FIELDS.md) (commit `24d4386`).
+- Next implementation increment: establish a versioned geometry/calibration input contract and extract composed USD boundable geometry plus calibrated Wayland surface planes. Do not connect this index to input/culling/render hot paths until stable identity, world-space bounds and revision pairing are demonstrated.
