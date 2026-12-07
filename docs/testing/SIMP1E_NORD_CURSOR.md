@@ -45,7 +45,7 @@ The compositor resolves the theme through Xcursor's standard search paths, loads
 
 The texture is owned by the same DRM/GBM/EGL resource generation as the renderer and is released with that generation. Both the diagnostic monitor and mapped-client render paths composite this cursor.
 
-If the theme cannot be found, the compositor logs the missing theme and retains the procedural diagnostic cursor as a temporary fallback. This is deliberately visible in the log; it is not evidence that Simp1e Nord was loaded.
+The imported texture is currently drawn over the clear-based high-contrast pointer. This deliberately preserves a visible pointer even if the target GLES driver accepts the imported texture but fails to composite it. The clear-based pointer is a visibility safety net, not proof that the upstream texture itself is visible. If the theme cannot be found, the compositor logs the missing theme and uses the clear-based pointer alone.
 
 ## Evidence and remaining work
 
