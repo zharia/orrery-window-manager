@@ -38,7 +38,9 @@ fn main() {
             println!("without modesetting or changing connector state.");
             println!("--monitor-drm runs a persistent event monitor until SIGINT/SIGTERM,");
             println!("but is not yet an interactive Wayland compositor.");
-            println!("--probe-kms-test-only validates current connector/CRTC/primary-plane atomic state");
+            println!(
+                "--probe-kms-test-only validates current connector/CRTC/primary-plane atomic state"
+            );
             println!("with DRM_MODE_ATOMIC_TEST_ONLY; it does not apply display changes.");
             println!("--probe-gbm-export allocates and exports a real single-plane GBM BO");
             println!("from the selected device; it does not yet test wgpu or zero-copy.");
