@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
   type CommandEnvelope,
-  type EventEnvelope,
   type ProtocolEnvelope,
   type QueryEnvelope,
   type SceneDomainProjection,
