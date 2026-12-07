@@ -33,3 +33,8 @@ minimum. The compositor toolchain is unchanged.
    policy, reparenting and transactional edits.
 3. Test representative USDA/USDC/USDZ assets against reference OpenUSD.
 4. Only then implement the existing versioned Unix scene-service protocol.
+
+
+## wgpu GLES backend smoke
+
+The evaluation crate also depends on wgpu 31 with the native GLES backend enabled and Vulkan disabled. Its headless CI probe forces Mesa software rendering, selects the `Gl` backend, creates an adapter/device and allocates an offscreen RGBA render target. The successful run selected llvmpipe (LLVM 20.1.2). This is software-backend validation only, not proof of physical GPU support or interoperation with Smithay's EGL/GBM resources.
