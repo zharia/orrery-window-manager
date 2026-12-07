@@ -624,6 +624,10 @@ mod tests {
             Err(WorkspaceNavigationError::InvalidWorkspaceId),
         );
         assert_eq!(
+            navigation.request("!workspace", 1, target, 1.0),
+            Err(WorkspaceNavigationError::InvalidWorkspaceId),
+        );
+        assert_eq!(
             navigation.request("workspace-b", 1, target, f64::NAN),
             Err(WorkspaceNavigationError::InvalidDuration),
         );
