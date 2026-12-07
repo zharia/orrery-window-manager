@@ -6,7 +6,11 @@ set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$ROOT"
 
-DEVICE="${ORRERY_DRM_DEVICE:-/dev/dri/by-path/pci-0000:26:00.0-card}"
+DEVICE="${ORRERY_DRM_DEVICE:-}"
+if [ -z "$DEVICE" ]; then
+  echo "Set ORRERY_DRM_DEVICE to the intended DRM primary node (for example /dev/dri/card1)." >&2
+  exit 2
+fi
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="${1:-$ROOT/drm-diagnostic-$STAMP}"
 mkdir -p "$OUT"
