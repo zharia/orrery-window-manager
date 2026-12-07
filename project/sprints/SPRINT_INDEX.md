@@ -17,4 +17,4 @@ The [Implementation Plan](../DELIVERY_PLAN.md) is the canonical source for sprin
 | M011 | [Persistence and recovery](m011-sprints.md) | 4 | Planned |
 | M012 | [Production hardening and release](m012-sprints.md) | 4 | Planned |
 
-Total: 45 sprints. Counts must agree with the roadmap, milestone pages and tracking.
+Total: 47 sprints. Counts must agree with the roadmap, milestone pages and tracking.
