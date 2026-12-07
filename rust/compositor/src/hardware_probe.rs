@@ -5,11 +5,20 @@
 //! dispatches briefly; the persistent monitor runs until shutdown or a fatal device event.
 //! Neither mode is an interactive compositor or presents Wayland client buffers.
 
-use std::{cell::RefCell, error::Error, path::PathBuf, rc::Rc, time::Duration};
+use std::{
+    cell::RefCell,
+    error::Error,
+    path::PathBuf,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use calloop::{LoopHandle, RegistrationToken};
 
 use crate::drm_resources::{DrmResourceOwner, SelectedDrmDevice};
+
+const DRM_FRAME_COMPLETION_TIMEOUT: Duration = Duration::from_secs(3);
+const DRM_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
 use smithay::{
     backend::{
@@ -546,9 +555,32 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
 
         let mut dispatch_error = None;
         while !event_state.borrow().shutdown_requested {
-            if let Err(error) = event_loop.dispatch(None, &mut ()) {
+            if let Err(error) = event_loop.dispatch(Some(DRM_MONITOR_POLL_INTERVAL), &mut ()) {
                 dispatch_error = Some(error.to_string());
                 break;
+            }
+
+            let expired_frames = resources
+                .borrow()
+                .as_ref()
+                .map(|owner| {
+                    owner.expired_pending_frames(Instant::now(), DRM_FRAME_COMPLETION_TIMEOUT)
+                })
+                .unwrap_or_default();
+            if !expired_frames.is_empty() {
+                let detail = expired_frames
+                    .iter()
+                    .map(|(crtc, frame_id)| format!("CRTC {crtc:?} frame {frame_id}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                eprintln!(
+                    "DRM page-flip completion deadline exceeded ({DRM_FRAME_COMPLETION_TIMEOUT:?}): {detail}"
+                );
+                let mut state = event_state.borrow_mut();
+                state.drm_callback_error =
+                    Some(format!("page-flip completion timeout: {detail}"));
+                state.lifecycle.fail();
+                state.shutdown_requested = true;
             }
         }
         dispatch_error
