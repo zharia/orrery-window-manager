@@ -1,0 +1,14 @@
+Device: /dev/dri/card1
+DRM minor: 1
+Debugfs directory: /sys/kernel/debug/dri/1
+Unprivileged client-table read failed; attempting sudo -n (read-only).
+sudo: a password is required
+CLIENT_TABLE=unavailable
+CLIENT_TABLE_ACCESS=denied
+SUDO_READ_EXIT_STATUS=1
+sudo -n could not read /sys/kernel/debug/dri/1/clients; no interactive prompt was attempted.
+Debugfs mount:
+TARGET            SOURCE  FSTYPE  OPTIONS
+/sys/kernel/debug debugfs debugfs rw,nosuid,nodev,noexec,relatime
+Directory listing (sudo -n):
+sudo: a password is required
