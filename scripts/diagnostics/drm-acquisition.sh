@@ -127,6 +127,32 @@ run_probe() {
 run_probe probe-drm
 run_probe probe-gbm-export
 
+{
+  printf 'probe\\texit_status\\tlast_stage\\tfinal_error\\n'
+  for mode in probe-drm probe-gbm-export; do
+    log="$OUT/$mode.txt"
+    status="$(sed -n 's/^EXIT_STATUS=//p' "$log" | tail -n 1)"
+    stage="$(grep 'DRM acquisition stage:' "$log" | tail -n 1 | sed 's/^[[:space:]]*//')"
+    error="$(grep 'ORRERY DRM backend failed:' "$log" | tail -n 1)"
+    printf '%s\\t%s\\t%s\\t%s\\n' "$mode" "${status:-unknown}" "${stage:-not reached}" "${error:-none}"
+  done
+} > "$OUT/summary.tsv"
+
+{
+  echo
+  echo "## Probe summary"
+  echo
+  echo "| Probe | Exit status | Last acquisition stage | Final error |"
+  echo "|---|---:|---|---|"
+  while IFS="$(printf '\\t')" read -r mode status stage error; do
+    [ "$mode" = "probe" ] && continue
+    printf '| `%s` | %s | %s | %s |\\n' "$mode" "${status:-unknown}" "${stage:-not reached}" "${error:-none}"
+  done < "$OUT/summary.tsv"
+  echo
+  echo "Machine-readable summary: `summary.tsv`."
+} >> "$OUT/REPORT.md"
+
 section "Completion"
 echo "Report directory: $OUT"
+echo "Summary: $OUT/summary.tsv"
 echo "Share the complete directory; it contains no deliberate credential collection."
