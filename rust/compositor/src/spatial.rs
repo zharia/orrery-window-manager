@@ -529,6 +529,124 @@ pub struct SpatialBoundsRecord {
     pub bounds: SpatialAabb,
 }
 
+/// Stable entity identity paired with one point in canonical world metres.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpatialPointRecord {
+    entity_id: String,
+    position: Vec3,
+}
+
+impl SpatialPointRecord {
+    pub fn new(entity_id: impl Into<String>, position: Vec3) -> Option<Self> {
+        let entity_id = entity_id.into();
+        if entity_id.trim().is_empty()
+            || entity_id.trim() != entity_id
+            || entity_id.len() > 256
+            || !position.is_finite()
+        {
+            return None;
+        }
+        Some(Self {
+            entity_id,
+            position,
+        })
+    }
+
+    pub fn entity_id(&self) -> &str {
+        &self.entity_id
+    }
+
+    pub const fn position(&self) -> Vec3 {
+        self.position
+    }
+}
+
+/// Immutable linear-scan point-query baseline for landmarks and spatial anchors.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpatialPointSnapshot {
+    scene_revision: u64,
+    index_generation: u64,
+    records: Vec<SpatialPointRecord>,
+}
+
+impl SpatialPointSnapshot {
+    pub fn new(
+        scene_revision: u64,
+        index_generation: u64,
+        mut records: Vec<SpatialPointRecord>,
+    ) -> Result<Self, SpatialIndexError> {
+        if index_generation == 0 {
+            return Err(SpatialIndexError::InvalidIndexGeneration);
+        }
+        records.sort_by(|left, right| left.entity_id.cmp(&right.entity_id));
+        if records
+            .windows(2)
+            .any(|pair| pair[0].entity_id == pair[1].entity_id)
+        {
+            return Err(SpatialIndexError::DuplicateEntityId);
+        }
+        Ok(Self {
+            scene_revision,
+            index_generation,
+            records,
+        })
+    }
+
+    pub const fn scene_revision(&self) -> u64 {
+        self.scene_revision
+    }
+
+    pub const fn index_generation(&self) -> u64 {
+        self.index_generation
+    }
+
+    /// Return up to limit points within radius, ordered by distance then ID.
+    /// A scene-revision mismatch or invalid query parameters fail closed.
+    pub fn nearest(
+        &self,
+        expected_scene_revision: u64,
+        center: Vec3,
+        radius: f64,
+        limit: usize,
+    ) -> Option<Vec<(&SpatialPointRecord, f64)>> {
+        if expected_scene_revision != self.scene_revision
+            || !center.is_finite()
+            || !radius.is_finite()
+            || radius < 0.0
+        {
+            return None;
+        }
+        if limit == 0 {
+            return Some(Vec::new());
+        }
+
+        let radius_squared = radius * radius;
+        if !radius_squared.is_finite() {
+            return None;
+        }
+        let mut hits: Vec<_> = self
+            .records
+            .iter()
+            .filter_map(|record| {
+                let distance_squared = (record.position - center).dot(record.position - center);
+                (distance_squared <= radius_squared)
+                    .then_some((record, distance_squared))
+            })
+            .collect();
+        hits.sort_by(|left, right| {
+            left.1
+                .total_cmp(&right.1)
+                .then_with(|| left.0.entity_id.cmp(&right.0.entity_id))
+        });
+        hits.truncate(limit);
+        Some(
+            hits.into_iter()
+                .map(|(record, distance_squared)| (record, distance_squared.sqrt()))
+                .collect(),
+        )
+    }
+}
+
 /// Normalised plane for frustum broad-phase tests.
 ///
 /// The inside half-space is dot(normal, point) + distance >= 0.
@@ -827,6 +945,44 @@ mod tests {
             SpatialIndexSnapshot::new(1, 1, vec![record(&"x".repeat(257))]).unwrap_err(),
             Error::EntityIdTooLong
         );
+    }
+
+    #[test]
+    fn point_snapshot_returns_nearest_points_with_stable_ties_and_limit() {
+        use super::{SpatialPointRecord, SpatialPointSnapshot};
+        let snapshot = SpatialPointSnapshot::new(
+            12,
+            4,
+            vec![
+                SpatialPointRecord::new("landmark-b", Vec3::new(1.0, 0.0, 0.0)).unwrap(),
+                SpatialPointRecord::new("landmark-c", Vec3::new(4.0, 0.0, 0.0)).unwrap(),
+                SpatialPointRecord::new("landmark-a", Vec3::new(-1.0, 0.0, 0.0)).unwrap(),
+            ],
+        )
+        .unwrap();
+        let hits = snapshot.nearest(12, Vec3::ZERO, 2.0, 2).unwrap();
+        assert_eq!(
+            hits.iter().map(|(record, _)| record.entity_id()).collect::<Vec<_>>(),
+            vec!["landmark-a", "landmark-b"]
+        );
+        assert_eq!(hits[0].1, 1.0);
+        assert!(snapshot.nearest(13, Vec3::ZERO, 2.0, 2).is_none());
+    }
+
+    #[test]
+    fn point_snapshot_rejects_invalid_points_and_query_parameters() {
+        use super::{SpatialPointRecord, SpatialPointSnapshot};
+        assert!(SpatialPointRecord::new("bad", Vec3::new(f64::NAN, 0.0, 0.0)).is_none());
+        assert!(SpatialPointRecord::new(" padded ", Vec3::ZERO).is_none());
+        let snapshot = SpatialPointSnapshot::new(
+            1,
+            1,
+            vec![SpatialPointRecord::new("origin", Vec3::ZERO).unwrap()],
+        )
+        .unwrap();
+        assert!(snapshot.nearest(1, Vec3::ZERO, -1.0, 1).is_none());
+        assert!(snapshot.nearest(1, Vec3::ZERO, f64::INFINITY, 1).is_none());
+        assert_eq!(snapshot.nearest(1, Vec3::ZERO, 0.0, 0).unwrap().len(), 0);
     }
 
     #[test]
