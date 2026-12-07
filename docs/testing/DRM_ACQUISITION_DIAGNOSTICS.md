@@ -45,7 +45,7 @@ All three probes are non-disruptive: they do not modeset, disable connectors, su
 The compositor prints a marker immediately before each critical operation. The terminal error identifies the failing stage:
 
 1. `libseat session.open`
-2. `Smithay DrmDevice::new`
+2. `Smithay DrmDeviceFd::new` (including Smithay's initial master attempt)
 3. `Smithay DrmDevice::new`
 4. `GBM device initialisation`
 
