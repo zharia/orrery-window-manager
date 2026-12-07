@@ -245,6 +245,14 @@ test("rejects missing, non-finite or non-positive frame calibration", () => {
   assert.equal(isSceneSnapshot({ ...snapshot, frameMappings: [{ ...mapping, sourceUnitsPerMeter: Number.NaN }] }), false);
   assert.equal(isSceneSnapshot({ ...snapshot, frameMappings: [{ ...mapping, sourceUnitsPerMeter: 1000, matrix: [1, 2] }] }), false);
   assert.equal(isSceneSnapshot({ ...snapshot, frameMappings: [{ ...mapping, sourceUnitsPerMeter: 1000, matrix: transform.matrix }] }), false);
+  assert.equal(isSceneSnapshot({ ...snapshot, frameMappings: [{ ...mapping, sourceUnitsPerMeter: Number.MIN_VALUE }] }), false);
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    frameMappings: [{
+      ...mapping,
+      matrix: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    }],
+  }), false);
 });
 
 test("rejects duplicate frame mapping identities", () => {
