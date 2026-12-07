@@ -1,0 +1,35 @@
+# Rust OpenUSD evaluation spike
+
+This isolated crate evaluates the Rust-native OpenUSD implementation. It is
+intentionally **not** a member of `rust/Cargo.toml`: upstream `openusd 0.9.0`
+requires Rust 1.96, whereas the Smithay compositor remains pinned to its own
+toolchain.
+
+## First slice
+
+- Create an in-memory OpenUSD stage.
+- Author a minimal ORRERY prim hierarchy using typed Xform/Scope prims.
+- Store stable ORRERY identities as namespaced custom attributes, not prim paths.
+- Traverse the composed stage.
+- Save a USDA stage, reopen it, and verify stable IDs survive.
+
+This is an API and serialization smoke test only. It does not establish
+composition parity, production resolver safety, complete schema support,
+transactional rollback, or performance.
+
+## Run
+
+From this directory, run `cargo fmt --check`, `cargo clippy --all-targets --
+-D warnings`, and `cargo test`.
+
+The local `rust-toolchain.toml` pins Rust 1.96.0, the upstream crate's declared
+minimum. The compositor toolchain is unchanged.
+
+## Next gates
+
+1. Compare Rust-composed snapshots against
+   `packages/contracts/test/fixtures/openusd-scene-v1.json`.
+2. Exercise layer strength, edit targets, references, variants, payload load
+   policy, reparenting and transactional edits.
+3. Test representative USDA/USDC/USDZ assets against reference OpenUSD.
+4. Only then implement the existing versioned Unix scene-service protocol.
