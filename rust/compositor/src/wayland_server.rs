@@ -25,8 +25,8 @@ use smithay::{
     wayland::{
         buffer::BufferHandler,
         compositor::{
-            with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState, CompositorHandler,
-            CompositorState, SurfaceAttributes, TraversalAction,
+            with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState,
+            CompositorHandler, CompositorState, SurfaceAttributes, TraversalAction,
         },
         output::OutputHandler,
         shell::xdg::{
@@ -368,9 +368,7 @@ impl WaylandServer {
                 |_, _, _| TraversalAction::DoChildren(()),
                 |_, states, _| {
                     let mut attributes = states.cached_state.get::<SurfaceAttributes>();
-                    captured.extend(std::mem::take(
-                        &mut attributes.current().frame_callbacks,
-                    ));
+                    captured.extend(std::mem::take(&mut attributes.current().frame_callbacks));
                 },
                 |_, _, _| true,
             );
@@ -378,7 +376,9 @@ impl WaylandServer {
         let count = captured.len();
         let mut state = self.state.borrow_mut();
         if state.frame_callbacks.contains_key(&frame_id) {
-            return Err(format!("frame callbacks already registered for frame {frame_id}"));
+            return Err(format!(
+                "frame callbacks already registered for frame {frame_id}"
+            ));
         }
         state.frame_callbacks.insert(frame_id, captured);
         Ok(count)
