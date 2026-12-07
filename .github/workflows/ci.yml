@@ -68,6 +68,8 @@ jobs:
       - run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
       - run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
       - run: cargo test --manifest-path rust/Cargo.toml --workspace
+      - name: Run diagnostic spatial query baseline (no performance threshold)
+        run: cargo bench --manifest-path rust/Cargo.toml --package orrery-compositor --bench spatial_baseline
       - name: Build compositor for live Wayland client smoke
         run: cargo build --manifest-path rust/Cargo.toml --package orrery-compositor
       - name: Verify live Wayland globals and SHM/XDG lifecycle
