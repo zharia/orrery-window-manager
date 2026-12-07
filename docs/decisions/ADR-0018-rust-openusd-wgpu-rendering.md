@@ -40,6 +40,10 @@ The S004-01 evaluation increment must establish:
 
 CI may validate software contracts, headless rendering and deterministic tests. It cannot establish target-driver correctness, real DMA-BUF interoperability, visible output or hardware performance; those require execution on representative physical GPUs.
 
+## Interoperability source audit
+
+The detailed wgpu 31 / Smithay EGL-GBM source audit is maintained in [WGPU ↔ Smithay Interoperability Audit](../architecture/WGPU_SMITHAY_INTEROP_AUDIT.md). It identifies the stock GLES DMA-BUF import path, the external-context constraints, the selected-GBM-device issue and the required hardware-gated proof. The source audit does not change the acceptance gate: actual buffer hand-off and synchronization must be demonstrated before production adoption.
+
 ## Consequences
 
 This direction avoids making a game engine the centre of a compositor architecture and keeps OpenUSD, renderer and native presentation responsibilities distinct. Rust can provide a common implementation language for the scene adapter and GPU integration.
