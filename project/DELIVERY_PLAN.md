@@ -417,3 +417,8 @@ The diagnostic frame now includes a centred 3x5 bitmap numeral for the queued fr
 ## Vblank-paced diagnostic page flips (2026-12-07)
 
 After a matching CRTC vblank retires a submitted frame, the monitor now renders and queues the next diagnostic frame for that CRTC only. This exercises both the initial pending modeset commit and the steady-state page-flip path without a separate timer or cross-output scheduling. It queues no next frame when no ORRERY frame was retired. Submission and completion totals are reported separately. A failed follow-up render/queue fails the generation closed. This is an opt-in diagnostic loop, not the compositor's eventual damage-driven frame scheduler; sustained hardware behaviour remains unverified.
+
+
+## Pending-frame invariant and watchdog (2026-12-07)
+
+Each output now owns at most one pending frame record, consisting of the exact queued frame identifier and a monotonic timestamp. A subsequent frame cannot be queued until the matching identifier is returned by Smithay's completion callback. Unexpected/mismatched completion identifiers fail the generation closed. The persistent monitor polls the calloop loop at a 250 ms maximum interval and checks a three-second completion deadline. A queued frame with no matching completion by that deadline fails the backend and requests shutdown instead of leaving the monitor blocked indefinitely. The timeout is diagnostic policy, not the final compositor scheduler's presentation deadline.
