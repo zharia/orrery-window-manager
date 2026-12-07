@@ -4,7 +4,7 @@
 //! deliberately separate from the DRM monitor until both are integrated into
 //! one compositor-owned event loop and backend state.
 
-use std::{error::Error, rc::Rc, sync::Arc, time::Duration};
+use std::{error::Error, sync::Arc, time::Duration};
 
 use calloop::{
     generic::Generic,
