@@ -672,10 +672,7 @@ impl DrmResourceOwner {
     /// the real plane metadata. It does not import the BO into wgpu or establish
     /// producer/consumer synchronization.
     pub fn probe_gbm_export(&self) -> Result<(), Box<dyn Error>> {
-        let mut allocator = GbmAllocator::new(
-            self.gbm.clone(),
-            GbmBufferFlags::RENDERING,
-        );
+        let mut allocator = GbmAllocator::new(self.gbm.clone(), GbmBufferFlags::RENDERING);
         let buffer = allocator.create_buffer_with_flags(
             64,
             64,
@@ -695,8 +692,14 @@ impl DrmResourceOwner {
 
         let size = dmabuf.size();
         let format = dmabuf.format();
-        let stride = dmabuf.strides().next().ok_or("DMA-BUF plane stride missing")?;
-        let offset = dmabuf.offsets().next().ok_or("DMA-BUF plane offset missing")?;
+        let stride = dmabuf
+            .strides()
+            .next()
+            .ok_or("DMA-BUF plane stride missing")?;
+        let offset = dmabuf
+            .offsets()
+            .next()
+            .ok_or("DMA-BUF plane offset missing")?;
         let fd = dmabuf.handles().next().ok_or("DMA-BUF plane FD missing")?;
         // Touch the borrowed FD to ensure the export is live while the BO is
         // retained. The GBM buffer and Dmabuf remain in scope through reporting.
