@@ -15,8 +15,8 @@ const SERVICE = fileURLToPath(new URL("./service.py", import.meta.url));
 async function waitForSocket(child, socketPath, stderr) {
   for (let attempt = 0; attempt < 300; attempt += 1) {
     if (existsSync(socketPath)) return;
-    if (child.exitCode !== null) {
-      throw new Error(`OpenUSD service exited during startup (${child.exitCode}): ${stderr()}`);
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error(`OpenUSD service exited during startup (${child.exitCode ?? child.signalCode}): ${stderr()}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
@@ -138,13 +138,16 @@ test("Node Workspace coordinator integrates with a supervised OpenUSD Python pro
     );
   } finally {
     if (port) await port.close();
-    if (child.exitCode === null) {
+    if (child.exitCode === null && child.signalCode === null) {
       child.kill("SIGTERM");
       await new Promise((resolve) => {
-        child.once("exit", resolve);
-        setTimeout(() => {
-          if (child.exitCode === null) child.kill("SIGKILL");
+        const timer = setTimeout(() => {
+          if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
         }, 2_000);
+        child.once("exit", () => {
+          clearTimeout(timer);
+          resolve();
+        });
       });
     }
     rmSync(directory, { recursive: true, force: true });
