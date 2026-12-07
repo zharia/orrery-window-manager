@@ -452,3 +452,10 @@ The initial libinput/seat increment is verified by [CI run 47757888876](https://
 ## S001-03 — XDG toplevel scene lifecycle
 
 A minimal compositor scene registry now tracks XDG toplevel root surfaces from creation through map/unmap to destruction. Mapping is based on the actual `SurfaceAttributes.buffer` transition: a non-null `NewBuffer` maps, `Removed` unmaps, and commits without a buffer transition leave mapping unchanged. The transition is read before Smithay's renderer helper consumes it. The native C client explicitly attaches and detaches a SHM buffer, and CI asserts all four lifecycle events. This does not yet assign windows to workspaces or contexts, set geometry/position, manage focus/popups, import client buffers into GLES, or present client content. Verification passed in [CI run 47758442328](https://github.com/zharia/orrery-window-manager/actions/runs/47758442328) on `3583d1b`, including Rust formatting, Clippy, all Rust tests, compositor build, live Wayland smoke, and TypeScript checks. Physical hardware and visible client presentation remain outstanding.
+
+
+### S001-03 — First client surface rendering increment (2026-12-07)
+
+Added a mapped-toplevel snapshot API to the Wayland server and a GLES/GBM render path that builds Smithay WaylandSurfaceRenderElements from mapped surface trees, composites them into the active CRTC's output buffer, and submits the result through the existing exact frame-ID/pending-vblank pipeline. The shared DRM notifier now uses client scene rendering when a Wayland server is present; standalone --monitor-drm retains diagnostic frames. The initial monitor frame remains diagnostic; after a client maps, the next matching output completion triggers client-content rendering.
+
+Limitations are explicit: all roots are currently placed at (0, 0) and therefore overlap; workspace/context ownership, stacking, output membership, damage tracking, frame callbacks, keyboard/pointer routing and physical GPU validation remain open. The code CI run is pending at the time of this update; do not mark the increment complete until it passes.
