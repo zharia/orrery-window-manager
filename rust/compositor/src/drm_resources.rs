@@ -301,9 +301,15 @@ impl DrmResourceOwner {
             return Err("EGL/GLES renderer is already initialised for this generation".into());
         }
 
-        let display = unsafe { EGLDisplay::new(self.gbm.clone()) }?;
-        let context = EGLContext::new(&display)?;
-        let renderer = unsafe { GlesRenderer::new(context) }?;
+        println!("DRM acquisition stage: EGL display initialisation");
+        let display = unsafe { EGLDisplay::new(self.gbm.clone()) }
+            .map_err(|error| format!("EGL display initialisation failed: {error}"))?;
+        println!("DRM acquisition stage: EGL context initialisation");
+        let context = EGLContext::new(&display)
+            .map_err(|error| format!("EGL context initialisation failed: {error}"))?;
+        println!("DRM acquisition stage: Smithay GLES renderer initialisation");
+        let renderer = unsafe { GlesRenderer::new(context) }
+            .map_err(|error| format!("Smithay GLES renderer initialisation failed: {error}"))?;
         let formats = renderer.egl_context().dmabuf_render_formats();
         println!(
             "EGL/GLES renderer initialised: dmabuf_render_formats={}",
@@ -693,15 +699,21 @@ impl DrmResourceOwner {
     /// the real plane metadata. It does not import the BO into wgpu or establish
     /// producer/consumer synchronization.
     pub fn probe_gbm_export(&self) -> Result<(), Box<dyn Error>> {
+        println!("DRM acquisition stage: GBM renderable buffer allocation");
         let mut allocator = GbmAllocator::new(self.gbm.clone(), GbmBufferFlags::RENDERING);
-        let buffer = allocator.create_buffer_with_flags(
-            64,
-            64,
-            Fourcc::Argb8888,
-            &[Modifier::Linear, Modifier::Invalid],
-            GbmBufferFlags::RENDERING,
-        )?;
-        let dmabuf = buffer.export()?;
+        let buffer = allocator
+            .create_buffer_with_flags(
+                64,
+                64,
+                Fourcc::Argb8888,
+                &[Modifier::Linear, Modifier::Invalid],
+                GbmBufferFlags::RENDERING,
+            )
+            .map_err(|error| format!("GBM renderable buffer allocation failed: {error}"))?;
+        println!("DRM acquisition stage: GBM DMA-BUF export");
+        let dmabuf = buffer
+            .export()
+            .map_err(|error| format!("GBM DMA-BUF export failed: {error}"))?;
 
         if dmabuf.num_planes() != 1 {
             return Err(format!(
