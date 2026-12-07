@@ -256,3 +256,6 @@ Frame callback increment verified: [CI run 47805425967](https://github.com/zhari
 ### S001-03 — Initial toplevel placement
 
 Added a compositor-owned location to each scene toplevel and a deterministic cascade for newly created roots. The renderer now receives `{surface, location}` and builds surface-tree elements at that position rather than forcing all roots to `(0, 0)`. This prevents exact origin overlap but is not final window management: no move/resize, workspace placement, configure-size negotiation, output membership or stacking policy. CI for the current code is pending; hardware validation remains outstanding.
+
+
+Placement CI correction: run [47806100014](https://github.com/zharia/orrery-window-manager/actions/runs/47806100014) failed during compilation after Rust formatting passed. The error was in the frame-callback collector, which had not been updated to dereference the new `MappedToplevel` wrapper. Corrected in `84a0e28`; current CI [47806282965](https://github.com/zharia/orrery-window-manager/actions/runs/47806282965) is in progress. The placement increment is not verified until this run passes.
