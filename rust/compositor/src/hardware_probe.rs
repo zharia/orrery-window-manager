@@ -151,8 +151,10 @@ fn replace_drm_generation(
         previous_identity.discovered_device_id(),
         generation,
     );
-    let (replacement, notifier) = DrmResourceOwner::acquire(session, identity)
-        .map_err(|error| format!("DRM resource generation {generation} acquisition failed: {error}"))?;
+    let (replacement, notifier) =
+        DrmResourceOwner::acquire(session, identity).map_err(|error| {
+            format!("DRM resource generation {generation} acquisition failed: {error}")
+        })?;
 
     let token = register_drm_notifier(handle, notifier, Rc::clone(state), generation)?;
     *resources.borrow_mut() = Some(replacement);
@@ -222,7 +224,9 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     let resources = Rc::new(RefCell::new(Some(resources)));
     let session_active = {
         let owner = resources.borrow();
-        let owner = owner.as_ref().ok_or("DRM resource owner unexpectedly absent")?;
+        let owner = owner
+            .as_ref()
+            .ok_or("DRM resource owner unexpectedly absent")?;
         let _gbm = owner.gbm_device();
         owner.session_is_active()
     };
@@ -246,53 +250,54 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     let callback_state = Rc::clone(&event_state);
     event_loop
         .handle()
-        .insert_source(session_notifier, move |event, _, _| {
-            match event {
-                SessionEvent::PauseSession => {
-                    println!("libseat event: session paused; suspending DRM device access");
-                    if let Some(owner) = session_resources.borrow_mut().as_mut() {
-                        owner.pause();
-                    }
+        .insert_source(session_notifier, move |event, _, _| match event {
+            SessionEvent::PauseSession => {
+                println!("libseat event: session paused; suspending DRM device access");
+                if let Some(owner) = session_resources.borrow_mut().as_mut() {
+                    owner.pause();
+                }
+                let mut state = session_state.borrow_mut();
+                state.session_events += 1;
+                state.lifecycle.pause();
+            }
+            SessionEvent::ActivateSession => {
+                println!("libseat event: session activated; rebuilding DRM/GBM resources");
+                {
                     let mut state = session_state.borrow_mut();
                     state.session_events += 1;
-                    state.lifecycle.pause();
-                }
-                SessionEvent::ActivateSession => {
-                    println!("libseat event: session activated; rebuilding DRM/GBM resources");
-                    {
-                        let mut state = session_state.borrow_mut();
-                        state.session_events += 1;
-                        if !state.lifecycle.begin_reacquire() {
-                            state.lifecycle.fail();
-                            state.session_callback_error = Some(
-                                "session activation arrived outside the Paused lifecycle state".to_owned(),
-                            );
-                            state.shutdown_requested = true;
-                            return;
-                        }
+                    if !state.lifecycle.begin_reacquire() {
+                        state.lifecycle.fail();
+                        state.session_callback_error = Some(
+                            "session activation arrived outside the Paused lifecycle state"
+                                .to_owned(),
+                        );
+                        state.shutdown_requested = true;
+                        return;
                     }
+                }
 
-                    match replace_drm_generation(
-                        &callback_handle,
-                        &session_resources,
-                        &callback_drm_registration,
-                        &callback_state,
-                    ) {
-                        Ok(()) => {
-                            let generation = session_resources
-                                .borrow()
-                                .as_ref()
-                                .map(|owner| owner.identity().generation())
-                                .unwrap_or_default();
-                            println!("DRM/GBM resource generation {generation} reacquired successfully");
-                        }
-                        Err(error) => {
-                            eprintln!("DRM/GBM resource reacquisition failed: {error}");
-                            let mut state = session_state.borrow_mut();
-                            state.session_callback_error = Some(error);
-                            state.lifecycle.fail();
-                            state.shutdown_requested = true;
-                        }
+                match replace_drm_generation(
+                    &callback_handle,
+                    &session_resources,
+                    &callback_drm_registration,
+                    &callback_state,
+                ) {
+                    Ok(()) => {
+                        let generation = session_resources
+                            .borrow()
+                            .as_ref()
+                            .map(|owner| owner.identity().generation())
+                            .unwrap_or_default();
+                        println!(
+                            "DRM/GBM resource generation {generation} reacquired successfully"
+                        );
+                    }
+                    Err(error) => {
+                        eprintln!("DRM/GBM resource reacquisition failed: {error}");
+                        let mut state = session_state.borrow_mut();
+                        state.session_callback_error = Some(error);
+                        state.lifecycle.fail();
+                        state.shutdown_requested = true;
                     }
                 }
             }
