@@ -15,8 +15,9 @@ use crate::wayland_server::MappedToplevel;
 use smithay::{
     backend::{
         allocator::{
+            dmabuf::AsDmabuf,
             gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
-            Fourcc,
+            Allocator, Buffer, Fourcc, Modifier,
         },
         drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmSurface, GbmBufferedSurface},
         egl::{context::EGLContext, EGLDisplay},
@@ -662,6 +663,63 @@ impl DrmResourceOwner {
 
     pub fn gbm_device(&self) -> &GbmDevice<DrmDeviceFd> {
         &self.gbm
+    }
+
+    /// Allocate and export a small GBM buffer from this exact resource generation.
+    ///
+    /// This is the first hardware step toward wgpu interop: it verifies that
+    /// ORRERY can allocate a renderable BO on its selected GBM device and export
+    /// the real plane metadata. It does not import the BO into wgpu or establish
+    /// producer/consumer synchronization.
+    pub fn probe_gbm_export(&self) -> Result<(), Box<dyn Error>> {
+        let mut allocator = GbmAllocator::new(
+            self.gbm.clone(),
+            GbmBufferFlags::RENDERING,
+        );
+        let buffer = allocator.create_buffer_with_flags(
+            64,
+            64,
+            Fourcc::Argb8888,
+            &[Modifier::Linear, Modifier::Invalid],
+            GbmBufferFlags::RENDERING,
+        )?;
+        let dmabuf = buffer.export()?;
+
+        if dmabuf.num_planes() != 1 {
+            return Err(format!(
+                "wgpu GLES prototype currently requires one DMA-BUF plane; allocation has {}",
+                dmabuf.num_planes()
+            )
+            .into());
+        }
+
+        let size = dmabuf.size();
+        let format = dmabuf.format();
+        let stride = dmabuf.strides().next().ok_or("DMA-BUF plane stride missing")?;
+        let offset = dmabuf.offsets().next().ok_or("DMA-BUF plane offset missing")?;
+        let fd = dmabuf.handles().next().ok_or("DMA-BUF plane FD missing")?;
+        // Touch the borrowed FD to ensure the export is live while the BO is
+        // retained. The GBM buffer and Dmabuf remain in scope through reporting.
+        let raw_fd = std::os::fd::AsRawFd::as_raw_fd(&fd);
+
+        println!(
+            "GBM export probe: generation={} node={} size={}x{} fourcc={:?} modifier={:?} planes={} stride={} offset={} fd_valid={} node_hint={:?}",
+            self.identity.generation(),
+            self.identity.resolved_node_path().display(),
+            size.w,
+            size.h,
+            format.code,
+            format.modifier,
+            dmabuf.num_planes(),
+            stride,
+            offset,
+            raw_fd >= 0,
+            dmabuf.node()
+        );
+        if raw_fd < 0 {
+            return Err("GBM exported an invalid DMA-BUF file descriptor".into());
+        }
+        Ok(())
     }
 }
 
