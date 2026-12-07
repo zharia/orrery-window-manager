@@ -4,7 +4,8 @@ mod hardware_probe;
 
 fn main() {
     let result = match std::env::args().nth(1).as_deref() {
-        Some("--probe-drm") => hardware_probe::run(),
+        Some("--probe-drm") => hardware_probe::run(false),
+        Some("--monitor-drm") => hardware_probe::run(true),
         Some("--help") | Some("-h") => {
             println!("ORRERY compositor");
             println!();
@@ -12,9 +13,14 @@ fn main() {
             println!(
                 "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --probe-drm"
             );
+            println!(
+                "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --monitor-drm"
+            );
             println!();
             println!("The DRM probe acquires a libseat session and initialises Smithay DRM/GBM");
             println!("without modesetting or changing connector state.");
+            println!("--monitor-drm runs a persistent event monitor until SIGINT/SIGTERM,");
+            println!("but is not yet an interactive Wayland compositor.");
             return;
         }
         Some(other) => {
@@ -32,7 +38,7 @@ fn main() {
     };
 
     if let Err(error) = result {
-        eprintln!("ORRERY DRM probe failed: {error}");
+        eprintln!("ORRERY DRM backend failed: {error}");
         std::process::exit(1);
     }
 }
