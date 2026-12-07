@@ -151,8 +151,8 @@ impl CameraTransition {
         started_at: Duration,
         duration: Duration,
     ) -> Option<Self> {
-        CameraPose::new(start.position, start.orientation)?;
-        CameraPose::new(target.position, target.orientation)?;
+        let start = CameraPose::new(start.position, start.orientation)?;
+        let target = CameraPose::new(target.position, target.orientation)?;
         Some(Self {
             start,
             target,
