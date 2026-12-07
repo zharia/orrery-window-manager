@@ -119,7 +119,6 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     // Event-source callbacks outlive the insertion call. Shared, narrowly scoped
     // state makes their observations available after dispatch without moving the
     // device out of the monitor's ownership.
-    let drm = Rc::new(RefCell::new(drm));
     let event_state = Rc::new(RefCell::new(ProbeEventState {
         lifecycle: BackendLifecycle::Active,
         ..ProbeEventState::default()
@@ -182,6 +181,8 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
             }
         })?;
 
+    // This notifier belongs exclusively to resource generation 1. Any future
+    // replacement must remove this source before publishing a newer generation.
     let drm_state = Rc::clone(&event_state);
     event_loop
         .handle()
