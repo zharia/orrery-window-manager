@@ -72,7 +72,7 @@ if [ "$(id -u)" -eq 0 ]; then echo "WARNING: currently root"; else echo "yes, un
   echo "Git revision: $(git rev-parse HEAD 2>/dev/null || echo unknown)"
   echo "ORRERY_DRM_DEVICE: $DEVICE"
   for key in XDG_SESSION_ID XDG_SESSION_TYPE XDG_SEAT XDG_VTNR XDG_RUNTIME_DIR WAYLAND_DISPLAY DISPLAY LIBSEAT_BACKEND LIBSEAT_LOGLEVEL; do
-    eval 'value=${'"$key"'-}'
+    value="${!key-}"
     printf '%s=%s\n' "$key" "${value:-<unset>}"
   done
 } > "$OUT/inventory.txt"
