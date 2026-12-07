@@ -20,8 +20,12 @@ The canonical world frame follows the OpenUSD stage contract:
 - Y-up.
 - Metres as the linear unit.
 - Wayland surface-local coordinates use a top-left origin, positive X right and positive Y down.
-- Output-logical coordinates are a distinct frame; they must not be equated with world metres or surface-local coordinates.
-- Device adapters transform rays into the canonical world frame before geometric queries. The adapter must identify its source frame and calibration; no global DPI assumption is permitted.
+- Workspace-local coordinates describe Window placement relative to a Workspace's work-area frame; they are distinct from world coordinates.
+- Workspace views are camera frames defined relative to their Workspace frame. The active view maps world geometry through camera projection into the presentation viewport.
+- Output-logical coordinates are a distinct frame; they must not be equated with world metres, Workspace-local coordinates or surface-local coordinates.
+- Device adapters transform rays through the active view/viewport mapping into the canonical world frame before geometric queries. The adapter must identify its source frame and calibration; no global DPI assumption is permitted.
+
+The relevant transform chain is surface-local → Window-local → Workspace-local → world → active camera/view → presentation viewport → output-logical. Each transform is explicit and composed in the declared OpenUSD Gf row-vector convention. Hit testing runs in world space after the composed Workspace and Window transforms have been applied; camera projection is used to construct input rays from viewport positions, not to redefine canonical geometry.
 
 A rectangular Wayland presentation plane is described by:
 
@@ -43,7 +47,7 @@ rust/compositor/src/spatial.rs provides:
 - finite ray/rectangle intersection;
 - SurfaceHit, containing world hit position, ray distance, normalized UV and Wayland logical coordinates.
 
-The query rejects non-finite or degenerate input, parallel rays, intersections behind the ray origin and hits outside the finite rectangle. Rectangle edges are inclusive. A hit is converted to logical coordinates by scaling normalized U/V by the current logical surface extent; V is already top-to-bottom, so no implicit vertical inversion is applied.
+The query rejects non-finite or degenerate input, parallel rays, intersections behind the ray origin and hits outside the finite rectangle. Workspace-local placement must be composed into the canonical world before the surface plane is queried; it is not a second competing geometry space. Rectangle edges are inclusive. A hit is converted to logical coordinates by scaling normalized U/V by the current logical surface extent; V is already top-to-bottom, so no implicit vertical inversion is applied.
 
 `SurfacePlane::from_frame_mapping` consumes an explicit OpenUSD Gf row-vector affine mapping from one surface-local logical-pixel frame to the canonical world. It checks the mapping owner, affine final column, finite values, declared source-units-per-metre, equal X/Y basis scale and orthogonality before deriving the plane origin, axes and physical extent. The mapping must already represent the composed source-to-world transform; this function does not compose USD hierarchy transforms or query the stage. Missing calibration is a hard miss, not a licence to infer DPI.
 
@@ -89,6 +93,10 @@ participate in the same arbitration function. The resolver:
 This is geometric arbitration only. The scene adapter must supply composed
 visibility, input eligibility, occlusion policy and stacking order. Those
 values are not inferred from prim existence or from a hit alone.
+
+## Workspace navigation is not input focus
+
+The active Workspace identifies the current spatial navigation destination. It is not a visibility filter and does not determine pointer hover, keyboard focus, pointer capture or activation target. During a Workspace transition, the Presentation Engine moves the view through the shared world; the spatial input layer resolves against the current composed scene generation and active camera pose. A hit or pick produced against a superseded view/scene generation must be rejected or re-resolved.
 
 ## Interaction state is not one focus variable
 
