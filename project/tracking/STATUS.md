@@ -95,3 +95,8 @@ The compositor now has a first client-content render path: mapped XDG surface tr
 
 
 Client rendering software verification is complete: [CI run 47804091667](https://github.com/zharia/orrery-window-manager/actions/runs/47804091667) passed on `a94391b8f915068718111630cd5dda1a0a89c2db`, including Rust formatting, Clippy, Rust tests, compositor build, native Wayland protocol smoke and TypeScript checks. This is not physical GPU validation. The first client-render path is present, but window roots still overlap at the origin and no workspace/stacking/input policy is implemented.
+
+
+## Current Wayland frame scheduling
+
+Frame callbacks are associated with exact queued client frame IDs and are completed only when the matching DRM completion event is observed; callback timestamps come from CLOCK_MONOTONIC. The software change is in CI run [47804559187](https://github.com/zharia/orrery-window-manager/actions/runs/47804559187), currently pending. Actual hardware delivery is not verified.
