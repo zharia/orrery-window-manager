@@ -202,12 +202,8 @@ impl CameraPose {
         if !position.is_finite() {
             return None;
         }
-        let orientation = UnitQuaternion::new(
-            orientation.x,
-            orientation.y,
-            orientation.z,
-            orientation.w,
-        )?;
+        let orientation =
+            UnitQuaternion::new(orientation.x, orientation.y, orientation.z, orientation.w)?;
         Some(Self {
             position,
             orientation,
@@ -286,8 +282,7 @@ impl CameraTransition {
         if !delta_seconds.is_finite() || delta_seconds < 0.0 {
             return None;
         }
-        self.elapsed_seconds =
-            (self.elapsed_seconds + delta_seconds).min(self.duration_seconds);
+        self.elapsed_seconds = (self.elapsed_seconds + delta_seconds).min(self.duration_seconds);
         Some(self.sample())
     }
 
@@ -321,13 +316,9 @@ fn is_workspace_id(value: &str) -> bool {
     let Some(first) = bytes.next() else {
         return false;
     };
-    let is_alphanumeric = |byte: u8| {
-        byte.is_ascii_alphanumeric()
-    };
+    let is_alphanumeric = |byte: u8| byte.is_ascii_alphanumeric();
     is_alphanumeric(first)
-        && bytes.all(|byte| {
-            is_alphanumeric(byte) || matches!(byte, b'.' | b'_' | b':' | b'-')
-        })
+        && bytes.all(|byte| is_alphanumeric(byte) || matches!(byte, b'.' | b'_' | b':' | b'-'))
 }
 
 /// A Workspace navigation request rejected before changing presentation state.
@@ -532,16 +523,15 @@ mod tests {
     #[test]
     fn camera_pose_decodes_openusd_row_vector_transform() {
         let matrix = [
-            0.0, 0.0, -1.0, 0.0,
-            0.0, 1.0, 0.0, 0.0,
-            1.0, 0.0, 0.0, 0.0,
-            3.0, 4.0, 5.0, 1.0,
+            0.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 3.0, 4.0, 5.0, 1.0,
         ];
         let camera = CameraPose::from_openusd_matrix(matrix).expect("rigid camera matrix");
         close(camera.position().x, 3.0);
         close(camera.position().y, 4.0);
         close(camera.position().z, 5.0);
-        let forward = camera.orientation().rotate_vector(Vec3::new(0.0, 0.0, -1.0));
+        let forward = camera
+            .orientation()
+            .rotate_vector(Vec3::new(0.0, 0.0, -1.0));
         close(forward.x, -1.0);
         close(forward.y, 0.0);
         close(forward.z, 0.0);
@@ -549,15 +539,12 @@ mod tests {
 
     #[test]
     fn camera_pose_composes_workspace_local_view_into_world() {
-        let local_view = CameraPose::new(
-            Vec3::new(0.0, 0.0, 5.0),
-            UnitQuaternion::IDENTITY,
-        )
-        .expect("local view");
+        let local_view = CameraPose::new(Vec3::new(0.0, 0.0, 5.0), UnitQuaternion::IDENTITY)
+            .expect("local view");
         let quarter_turn = UnitQuaternion::new(0.0, 0.7071067811865476, 0.0, 0.7071067811865476)
             .expect("workspace rotation");
-        let workspace = CameraPose::new(Vec3::new(10.0, 0.0, 0.0), quarter_turn)
-            .expect("workspace pose");
+        let workspace =
+            CameraPose::new(Vec3::new(10.0, 0.0, 0.0), quarter_turn).expect("workspace pose");
         let world = local_view
             .compose_with_parent(workspace)
             .expect("composed world pose");
@@ -594,13 +581,20 @@ mod tests {
         let second_target = pose(-4.0, UnitQuaternion::IDENTITY);
         let mut navigation = WorkspaceNavigationController::new(initial);
 
-        navigation.request("workspace-b", 1, first_target, 4.0).unwrap();
+        navigation
+            .request("workspace-b", 1, first_target, 4.0)
+            .unwrap();
         navigation.advance(2.0).unwrap();
         let before = navigation.snapshot().camera_pose;
 
-        let retargeted = navigation.request("workspace-c", 2, second_target, 2.0).unwrap();
+        let retargeted = navigation
+            .request("workspace-c", 2, second_target, 2.0)
+            .unwrap();
         assert_eq!(retargeted.camera_pose, before);
-        assert_eq!(retargeted.active_workspace_id.as_deref(), Some("workspace-c"));
+        assert_eq!(
+            retargeted.active_workspace_id.as_deref(),
+            Some("workspace-c")
+        );
         assert_eq!(
             navigation.request("workspace-old", 1, initial, 1.0),
             Err(WorkspaceNavigationError::StaleRevision),
@@ -704,10 +698,7 @@ mod tests {
     #[test]
     fn invalid_camera_matrices_and_transition_durations_are_rejected() {
         let mut scaled = [
-            1.0, 0.0, 0.0, 0.0,
-            0.0, 1.0, 0.0, 0.0,
-            0.0, 0.0, 1.0, 0.0,
-            0.0, 0.0, 5.0, 1.0,
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 5.0, 1.0,
         ];
         scaled[0] = 2.0;
         assert!(CameraPose::from_openusd_matrix(scaled).is_none());
