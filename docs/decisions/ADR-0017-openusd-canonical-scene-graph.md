@@ -99,3 +99,8 @@ The initial prim, custom-data, transform, coordinate, layer and persistence mapp
 ## Evaluation evidence update
 
 A separate Python/OpenUSD process is now exercised end-to-end from the Node Workspace coordinator over the existing authenticated Unix IPC framing and handshake. The evaluation service checks peer credentials and private socket permissions, applies scene mutations, merges Node domain projections without replacing USD spatial opinions, and returns composed snapshots. CI run [47840756847](https://github.com/zharia/orrery-window-manager/actions/runs/47840756847) passed 29 Python stage tests and the Node-to-OpenUSD process integration test; core CI [47840756437](https://github.com/zharia/orrery-window-manager/actions/runs/47840756437) passed TypeScript and Rust. This validates the architectural boundary, not the production binding choice: Python, native C++ and Rust/native adapter options remain to be compared under the planned workload and operational constraints.
+
+
+## Derived spatial indexes and volumetric assets
+
+OpenUSD remains the canonical composed scene description; specialised acceleration structures and sparse volumetric fields are derived, revisioned and rebuildable. OpenVDB is an evaluated candidate for sparse volume data and point indexing, not a replacement scene graph or universal object index. Discrete bounds may use a BVH/R-tree. The Presentation Engine, not OpenVDB, owns volume sampling and rendering. See [ADR-0020](ADR-0020-spatial-indexing-and-volumetric-fields.md) and the [Spatial Index and Volumetric Fields architecture](../architecture/SPATIAL_INDEX_AND_VOLUMETRIC_FIELDS.md).
