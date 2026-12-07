@@ -528,6 +528,51 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertIsNone(self.scene.find_workspace("workspace-removable"))
         self.assertEqual(self.scene.revision, 2)
 
+    def test_presentation_removal_rejects_stronger_layer_opinions(self) -> None:
+        self.scene.define_workspace("workspace-protected", "presentation-workspace-protected")
+        self.scene.define_window(
+            "window-protected", "workspace-protected", "presentation-window-protected",
+            "surface-binding-protected", "context-python",
+        )
+        self.scene.set_transform(
+            "presentation-window-protected", translation_matrix(1, 0, 0), layer="user"
+        )
+        result = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-remove-overridden-window",
+            "expectedRevision": 0,
+            "layerId": "layer-runtime",
+            "operation": "remove-presentation",
+            "presentationId": "presentation-window-protected",
+        })
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["reason"], "composition-failed")
+        self.assertEqual(self.scene.revision, 0)
+        self.assertIsNotNone(
+            self.scene.find_by_presentation_id("presentation-window-protected")
+        )
+
+    def test_workspace_removal_rejects_stronger_layer_opinions(self) -> None:
+        workspace = self.scene.define_workspace(
+            "workspace-overridden", "presentation-workspace-overridden"
+        )
+        self.scene.set_transform(
+            "presentation-workspace-overridden",
+            translation_matrix(1, 0, 0),
+            layer="user",
+        )
+        self.assertIsNotNone(self.scene.user_layer.GetPrimAtPath(workspace.GetPath()))
+        result = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-remove-overridden-workspace",
+            "expectedRevision": 0,
+            "layerId": "layer-workspace",
+            "operation": "remove-presentation",
+            "presentationId": "presentation-workspace-overridden",
+        })
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["reason"], "invalid-mutation")
+        self.assertEqual(self.scene.revision, 0)
+        self.assertIsNotNone(self.scene.find_workspace("workspace-overridden"))
+
     def test_scene_mutation_cannot_remove_workspace_with_live_windows(self) -> None:
         self.scene.define_workspace("workspace-in-use", "presentation-workspace-in-use")
         self.scene.define_window(
