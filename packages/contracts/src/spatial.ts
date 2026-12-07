@@ -138,7 +138,7 @@ function isAabb(value: unknown): value is SpatialAabb {
   if (!isRecord(value) || !isVec3(value.min) || !isVec3(value.max)) return false;
   const min = value.min;
   const max = value.max;
-  return min.every((coordinate, index) => coordinate <= max[index]);
+  return min[0] <= max[0] && min[1] <= max[1] && min[2] <= max[2];
 }
 
 function isFrustumPlane(value: unknown): value is SpatialFrustumPlane {
