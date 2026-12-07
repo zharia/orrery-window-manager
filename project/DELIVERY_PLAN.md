@@ -56,7 +56,7 @@ flowchart TD
 | M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | In progress — S004-01 OpenUSD foundation |
 | M005 | Transformation Engine | M003 | 3 | Planned |
 | M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Planned |
-| M007 | Geometric Engine | M004, M005, M006 | 3 | Planned |
+| M007 | Geometric Engine | M004, M005, M006 | 5 | Planned — spatial indexing and volumetric presentation added |
 | M008 | Context Execution and Dev Container Integration | M002, M003; minimum durable registry port | 6 | Planned |
 | M009 | Multidimensional Representation and Interpolation | M005, M006, M007 | 2 | Planned |
 | M010 | Temporal and Dynamic Information | M003, M005, M008, M011 | 3 | Planned |
