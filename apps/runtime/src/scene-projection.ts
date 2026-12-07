@@ -1,5 +1,6 @@
 import {
   isSceneMutationResult,
+  isSceneSnapshot,
   type SceneId,
   type SceneMutation,
   type SceneRevision,
