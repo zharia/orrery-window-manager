@@ -287,6 +287,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         resources.identity().resolved_node_path().display(),
         resources.identity().discovered_device_id()
     );
+    crate::kms_discovery::report_connector_inventory(resources.drm())?;
     let resource_generation = resources.identity().generation();
     let resources = Rc::new(RefCell::new(Some(resources)));
     let session_active = {
