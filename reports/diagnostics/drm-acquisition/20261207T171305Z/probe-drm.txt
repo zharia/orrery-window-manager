@@ -1,0 +1,28 @@
+   Compiling orrery-compositor v0.1.0 (/home/zharia/Projects/orrery-window-manager/rust/compositor)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.15s
+     Running `rust/target/debug/orrery-compositor --probe-drm`
+libseat session acquired: seat0; active=true
+selected DRM node: card1 (/dev/dri/card1)
+DRM acquisition stage: libseat open path=/dev/dri/card1
+DRM acquisition stage: Smithay DrmDeviceFd::new (includes initial master attempt)
+DRM acquisition stage: Smithay DrmDevice::new
+DRM acquisition stage: GBM device initialisation
+Smithay DRM device initialised: atomic_modesetting=true, crtcs=4, generation=1, selector=/dev/dri/card1, resolved_node=/dev/dri/card1, dev_t=57857
+KMS connector inventory: 3 connector(s)
+  connector=connector::Handle(828) interface=DVID-1 state=Disconnected modes=0 encoders=1 current_encoder=None
+  connector=connector::Handle(830) interface=HDMIA-1 state=Connected modes=34 encoders=1 current_encoder=Some(encoder::Handle(829))
+  proposed mode=3840x2160 3840x2160@60Hz preferred=true
+  connector=connector::Handle(835) interface=DisplayPort-1 state=Disconnected modes=0 encoders=2 current_encoder=None
+KMS independent-output plan: 1 assignment(s); proposal only, no KMS state changed
+  proposed connector=830 encoder=829 crtc=205 advertised_modes=34
+KMS primary-plane compatibility:
+  connector=830 crtc=205 primary_planes=1 cursor_planes=1 overlay_planes=1 usable_primary=true
+    primary_plane=plane::Handle(59) formats=176
+  retained output surface: connector=830 encoder=829 crtc=205 mode=3840x2160 generation=1
+  output registry: connector=830 encoder=829 crtc=205 mode=3840x2160 legacy=false primary_plane=plane::Handle(59)
+    output buffer pipeline: gbm_buffered_surface=false
+KMS connector summary: connected=1, disconnected=2, other=0; output surfaces retained, no KMS modeset committed
+Smithay GBM device initialised successfully; libseat_active=true
+Input monitor stopped: devices=0, keyboards=0, pointers=0, touchscreens=0, non-device_events_observed=0
+DRM/GBM monitor stopped: lifecycle=Active, session_events=0, udev_events=0, drm_events=0, drm_vblanks=0, submitted_frames=0, completed_frames=0, selected_device_removed=false, drm_active=true
+EXIT_STATUS=0

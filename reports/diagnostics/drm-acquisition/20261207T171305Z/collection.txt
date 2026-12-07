@@ -1,0 +1,315 @@
+
+
+===== Collection metadata =====
+Output directory: /home/zharia/Projects/orrery-window-manager/reports/diagnostics/drm-acquisition/20261207T171305Z
+Repository: /home/zharia/Projects/orrery-window-manager
+Device selector: /dev/dri/card1
+Do not run as root: yes, unprivileged UID 1000
+UTC: 20261207T171305Z
+UID: 1000
+GID: 1000
+User: zharia
+Groups: zharia sys network libvirt docker nopasswdlogin rfkill users video storage lp audio wheel
+Kernel: Linux sneaky-bat 7.2.6-1-cachyos #1 SMP PREEMPT_DYNAMIC Thu, 17 Sep 2026 10:26:35 +0000 x86_64 GNU/Linux
+Git revision: ba855f75055b56d5f0a5620d45716c8303cbafbc
+ORRERY_DRM_DEVICE: /dev/dri/card1
+XDG_SESSION_ID=5
+XDG_SESSION_TYPE=tty
+XDG_SEAT=seat0
+XDG_VTNR=4
+XDG_RUNTIME_DIR=/run/user/1000
+WAYLAND_DISPLAY=<unset>
+DISPLAY=<unset>
+LIBSEAT_BACKEND=<unset>
+LIBSEAT_LOGLEVEL=<unset>
+
+
+===== device-stat =====
+COMMAND: stat -c owner=%U\ group=%G\ mode=%a\ major=%t\ minor=%T\ path=%n /dev/dri/card1
+owner=root group=video mode=660 major=e2 minor=1 path=/dev/dri/card1
+EXIT_STATUS=0
+
+
+===== device-acl =====
+COMMAND: getfacl -p /dev/dri/card1
+# file: /dev/dri/card1
+# owner: root
+# group: video
+user::rw-
+user:zharia:rw-
+group::rw-
+mask::rw-
+other::---
+
+EXIT_STATUS=0
+
+
+===== device-realpath =====
+COMMAND: readlink -f /dev/dri/card1
+/dev/dri/card1
+EXIT_STATUS=0
+
+
+===== udev-device =====
+COMMAND: udevadm info --query=property --name=/dev/dri/card1
+DEVPATH=/devices/pci0000:00/0000:00:03.1/0000:26:00.0/drm/card1
+DEVNAME=/dev/dri/card1
+DEVTYPE=drm_minor
+MAJOR=226
+MINOR=1
+SUBSYSTEM=drm
+USEC_INITIALIZED=21893933
+ID_PATH=pci-0000:26:00.0
+ID_PATH_TAG=pci-0000_26_00_0
+ID_FOR_SEAT=drm-pci-0000_26_00_0
+DEVLINKS=/dev/dri/by-path/pci-0000:26:00.0-card
+TAGS=:master-of-seat:switcheroo-discrete-gpu:seat:uaccess:
+CURRENT_TAGS=:master-of-seat:switcheroo-discrete-gpu:seat:uaccess:
+EXIT_STATUS=0
+
+
+===== login-sessions =====
+COMMAND: loginctl list-sessions
+SESSION  UID USER   SEAT  LEADER CLASS   TTY  IDLE SINCE
+      3 1000 zharia seat0 1846   user    tty1 no   -
+      4 1000 zharia -     2205   manager -    no   -
+      5 1000 zharia seat0 821585 user    tty4 no   -
+
+3 sessions listed.
+EXIT_STATUS=0
+
+
+===== session-3 =====
+COMMAND: loginctl session-status 3
+3 - zharia (1000)
+  Since: Thu 2026-12-03 03:36:30 SAST; 4 days ago
+  State: online
+ Leader: 1846 (greetd)
+   Seat: seat0; vc1
+    TTY: tty1
+ Remote: no
+Service: login
+   Type: wayland
+  Class: user
+Desktop: COSMIC
+   Idle: no
+   Unit: session-3.scope
+         ├─  1846 /usr/bin/greetd --session-worker 12
+         ├─  2222 /bin/fish -l -c "'/usr/bin/start-cosmic' --in-login-shell"
+         ├─  2259 /usr/bin/cosmic-session
+         ├─  2320 cosmic-comp
+         ├─  2356 Xwayland :1 -verbose -rootless -terminate -wm 97 -displayfd 104 -listenfd 101 -listenfd 102 -enable-ei-portal
+         ├─  2374 cosmic-settings-daemon
+         ├─  2377 cosmic-notifications
+         ├─  2383 cosmic-panel
+         ├─782067 cosmic-applet-a11y
+         ├─782068 cosmic-applet-audio
+         ├─782069 cosmic-applet-battery
+         ├─782070 cosmic-applet-bluetooth
+         ├─782071 cosmic-applet-input-sources
+         ├─782072 cosmic-applet-network
+         ├─782074 cosmic-applet-notifications
+         ├─782075 cosmic-applet-power
+         ├─782076 cosmic-applet-status-area
+         ├─782077 cosmic-applet-tiling
+         ├─782080 cosmic-applet-time
+         ├─782082 cosmic-panel-button com.system76.CosmicAppLibrary
+         ├─782084 cosmic-panel-button com.system76.CosmicWorkspaces
+         ├─782085 cosmic-app-list
+         ├─782086 cosmic-applet-minimize
+         ├─782087 cosmic-panel-button com.system76.CosmicAppLibrary
+         ├─782088 cosmic-panel-button com.system76.CosmicLauncher
+         └─782089 cosmic-panel-button com.system76.CosmicWorkspaces
+
+Dec 07 19:09:38 sneaky-bat cosmic-launcher[836035]: error loading system dark theme
+Dec 07 19:12:45 sneaky-bat cosmic-comp[2320]: Failed to render texture 0x55eec45a78f0, import for wrong devices DrmNode { dev: 57984, ty: Render }? MultiTextureInternal { textures: {}, size: Size<smithay::utils::geometry::Buffer> { w: 816, h: 344 }, format: Some(DrmFourcc(AR24)), buffer_format: DrmFormat { code: DrmFourcc(AR24), modifier: Unrecognized(216172782120099860) } }
+Dec 07 19:12:58 sneaky-bat cosmic-comp[2320]: Failed to submit rendering: Failed to submit result for display
+                                              
+                                              Caused by:
+                                                  0: The underlying drm surface encountered an error: DRM access error: Page flip commit failed on device `Some("/dev/dri/card1")` (Permission denied (os error 13))
+                                                  1: DRM access error: Page flip commit failed on device `Some("/dev/dri/card1")` (Permission denied (os error 13))
+                                                  2: Permission denied (os error 13)
+Dec 07 19:12:58 sneaky-bat cosmic-comp[2320]: failed to set mode, trying to lower bandwidth usage
+Dec 07 19:12:58 sneaky-bat cosmic-comp[2320]: New screen configuration invalid!:
+                                                      AtomicRequest { mapping: PropMapping { connectors: {connector::Handle(828): {"dithering mode": property::Handle(54), "EDID": property::Handle(1), "CRTC_ID": property::Handle(21), "DPMS": property::Handle(2), "vrr_capable": property::Handle(838), "TILE": property::Handle(4), "link-status": property::Handle(5), "non-desktop": property::Handle(7)}, connector::Handle(835): {"EDID": property::Handle(1), "non-desktop": property::Handle(7), "CRTC_ID": property::Handle(21), "DPMS": property::Handle(2), "link-status": property::Handle(5), "TILE": property::Handle(4), "NV_HDCP_TOPOLOGY": property::Handle(57), "NV_HDCP_LEVEL": property::Handle(38), "Colorspace": property::Handle(836), "HDR_OUTPUT_METADATA": property::Handle(8), "Content Protection": property::Handle(831), "dithering mode": property::Handle(54), "vrr_capable": property::Handle(840), "HDCP Content Type": property::Handle(832)}, connector::Handle(830): {"TILE": property::Handle(4), "HDR_OUTPUT_METADATA": property::Handle(8), "dithering mode": property::Handle(54), "Content Protection": property::Handle(831), "link-status": property::Handle(5), "NV_HDMI_VSIF_METADATA": property::Handle(58), "NV_HDCP_LEVEL": property::Handle(38), "Colorspace": property::Handle(833), "EDID": property::Handle(1), "DPMS": property::Handle(2), "HDCP Content Type": property::Handle(832), "vrr_capable": property::Handle(839), "CRTC_ID": property::Handle(21), "non-desktop": property::Handle(7), "NV_HDCP_TOPOLOGY": property::Handle(57)}}, crtcs: {crtc::Handle(781): {"NV_CRTC_REGAMMA_LUT_SIZE": property::Handle(52), "DEGAMMA_LUT_SIZE": property::Handle(27), "CTM": property::Handle(28), "DEGAMMA_LUT": property::Handle(26), "NV_CRTC_REGAMMA_LUT": property::Handle(51), "VRR_ENABLED": property::Handle(25), "OUT_FENCE_PTR": property::Handle(20), "GAMMA_LUT": property::Handle(29), "NV_CRTC_REGAMMA_DIVISOR": property::Handle(53), "MODE_ID": property::Handle(24), "NV_CRTC_REGAMMA_TF": property::Handle(50), "GAMMA_LUT_SIZE": property::Handle(30), "ACTIVE": property::Handle(23)}, crtc::Handle(589): {"NV_CRTC_REGAMMA_TF": property::Handle(50), "MODE_ID": property::Handle(24), "VRR_ENABLED": property::Handle(25), "GAMMA_LUT_SIZE": property::Handle(30), "OUT_FENCE_PTR": property::Handle(20), "DEGAMMA_LUT": property::Handle(26), "NV_CRTC_REGAMMA_DIVISOR": property::Handle(53), "DEGAMMA_LUT_SIZE": property::Handle(27), "NV_CRTC_REGAMMA_LUT": property::Handle(51), "GAMMA_LUT": property::Handle(29), "ACTIVE": property::Handle(23), "NV_CRTC_REGAMMA_LUT_SIZE": property::Handle(52), "CTM": property::Handle(28)}, crtc::Handle(205): {"NV_CRTC_REGAMMA_LUT_SIZE": property::Handle(52), "DEGAMMA_LUT_SIZE": property::Handle(27), "MODE_ID": property::Handle(24), "GAMMA_LUT_SIZE": property::Handle(30), "CTM": property::Handle(28), "VRR_ENABLED": property::Handle(25), "NV_CRTC_REGAMMA_DIVISOR": property::Handle(53), "NV_CRTC_REGAMMA_TF": property::Handle(50), "NV_CRTC_REGAMMA_LUT": property::Handle(51), "OUT_FENCE_PTR": property::Handle(20), "DEGAMMA_LUT": property::Handle(26), "ACTIVE": property::Handle(23), "GAMMA_LUT": property::Handle(29)}, crtc::Handle(397): {"CTM": property::Handle(28), "VRR_ENABLED": property::Handle(25), "NV_CRTC_REGAMMA_DIVISOR": property::Handle(53), "MODE_ID": property::Handle(24), "NV_CRTC_REGAMMA_LUT_SIZE": property::Handle(52), "NV_CRTC_REGAMMA_LUT": property::Handle(51), "GAMMA_LUT": property::Handle(29), "DEGAMMA_LUT": property::Handle(26), "GAMMA_LUT_SIZE": property::Handle(30), "OUT_FENCE_PTR": property::Handle(20), "ACTIVE": property::Handle(23), "NV_CRTC_REGAMMA_TF": property::Handle(50), "DEGAMMA_LUT_SIZE": property::Handle(27)}}, planes: {plane::Handle(251): {"rotation": property::Handle(390), "NV_PLANE_BLEND_CTM": property::Handle(43), "SRC_H": property::Handle(13), "SRC_Y": property::Handle(11), "FB_ID": property::Handle(18), "CRTC_W": property::Handle(16), "NV_HDR_STATIC_METADATA": property::Handle(39), "NV_PLANE_TMO_LUT": property::Handle(48), "NV_PLANE_TMO_LUT_SIZE": property::Handle(49), "CRTC_H": property::Handle(17), "IN_FORMATS": property::Handle(32), "CRTC_ID": property::Handle(21), "COLOR_ENCODING": property::Handle(253), "IN_FENCE_FD": property::Handle(19), "COLOR_RANGE": property::Handle(254), "SRC_W": property::Handle(12), "CRTC_Y": property::Handle(15), "NV_PLANE_LMS_CTM": property::Handle(40), "NV_PLANE_LMS_TO_ITP_CTM": property::Handle(41), "NV_PLANE_ITP_TO_LMS_CTM": property::Handle(42), "NV_INPUT_COLORSPACE": property::Handle(37), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "type": property::Handle(9), "CRTC_X": property::Handle(14), "SRC_X": property::Handle(10), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46)}, plane::Handle(590): {"IN_FENCE_FD": property::Handle(19), "NV_PLANE_BLEND_CTM": property::Handle(43), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "alpha": property::Handle(632), "CRTC_X": property::Handle(14), "CRTC_H": property::Handle(17), "pixel blend mode": property::Handle(633), "SRC_Y": property::Handle(11), "SRC_H": property::Handle(13), "CRTC_Y": property::Handle(15), "CRTC_ID": property::Handle(21), "SRC_W": property::Handle(12), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "FB_ID": property::Handle(18), "rotation": property::Handle(634), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "SRC_X": property::Handle(10), "type": property::Handle(9), "COLOR_RANGE": property::Handle(593), "CRTC_W": property::Handle(16), "NV_INPUT_COLORSPACE": property::Handle(37), "IN_FORMATS": property::Handle(32), "COLOR_ENCODING": property::Handle(592)}, plane::Handle(199): {"CRTC_Y": property::Handle(15), "FB_ID": property::Handle(18), "SRC_X": property::Handle(10), "SRC_Y": property::Handle(11), "SRC_W": property::Handle(12), "SRC_H": property::Handle(13), "type": property::Handle(9), "CRTC_H": property::Handle(17), "CRTC_W": property::Handle(16), "CRTC_X": property::Handle(14), "IN_FORMATS": property::Handle(32), "COLOR_ENCODING": property::Handle(201), "alpha": property::Handle(203), "IN_FENCE_FD": property::Handle(19), "COLOR_RANGE": property::Handle(202), "pixel blend mode": property::Handle(204), "CRTC_ID": property::Handle(21)}, plane::Handle(635): {"rotation": property::Handle(774), "FB_ID": property::Handle(18), "NV_PLANE_TMO_LUT": property::Handle(48), "CRTC_Y": property::Handle(15), "CRTC_X": property::Handle(14), "type": property::Handle(9), "NV_PLANE_LMS_CTM": property::Handle(40), "NV_INPUT_COLORSPACE": property::Handle(37), "SRC_Y": property::Handle(11), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "COLOR_RANGE": property::Handle(638), "CRTC_H": property::Handle(17), "SRC_W": property::Handle(12), "CRTC_W": property::Handle(16), "IN_FENCE_FD": property::Handle(19), "CRTC_ID": property::Handle(21), "IN_FORMATS": property::Handle(32), "NV_PLANE_LMS_TO_ITP_CTM": property::Handle(41), "SRC_X": property::Handle(10), "SRC_H": property::Handle(13), "NV_HDR_STATIC_METADATA": property::Handle(39), "NV_PLANE_BLEND_CTM": property::Handle(43), "COLOR_ENCODING": property::Handle(637), "NV_PLANE_ITP_TO_LMS_CTM": property::Handle(42), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "NV_PLANE_TMO_LUT_SIZE": property::Handle(49), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "NV_PLANE_DEGAMMA_LUT": property::Handle(45)}, plane::Handle(206): {"SRC_H": property::Handle(13), "CRTC_W": property::Handle(16), "type": property::Handle(9), "NV_PLANE_BLEND_CTM": property::Handle(43), "CRTC_Y": property::Handle(15), "IN_FENCE_FD": property::Handle(19), "CRTC_H": property::Handle(17), "SRC_W": property::Handle(12), "IN_FORMATS": property::Handle(32), "CRTC_ID": property::Handle(21), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "FB_ID": property::Handle(18), "COLOR_ENCODING": property::Handle(208), "COLOR_RANGE": property::Handle(209), "NV_INPUT_COLORSPACE": property::Handle(37), "pixel blend mode": property::Handle(249), "CRTC_X": property::Handle(14), "SRC_Y": property::Handle(11), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "SRC_X": property::Handle(10), "rotation": property::Handle(250), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "alpha": property::Handle(248)}, plane::Handle(59): {"COLOR_RANGE": property::Handle(62), "NV_PLANE_BLEND_CTM": property::Handle(43), "rotation": property::Handle(198), "CRTC_Y": property::Handle(15), "CRTC_H": property::Handle(17), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "FB_ID": property::Handle(18), "NV_INPUT_COLORSPACE": property::Handle(37), "CRTC_X": property::Handle(14), "NV_PLANE_ITP_TO_LMS_CTM": property::Handle(42), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "NV_HDR_STATIC_METADATA": property::Handle(39), "NV_PLANE_TMO_LUT": property::Handle(48), "SRC_X": property::Handle(10), "SRC_H": property::Handle(13), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "NV_PLANE_LMS_CTM": property::Handle(40), "NV_PLANE_LMS_TO_ITP_CTM": property::Handle(41), "type": property::Handle(9), "COLOR_ENCODING": property::Handle(61), "NV_PLANE_TMO_LUT_SIZE": property::Handle(49), "IN_FENCE_FD": property::Handle(19), "SRC_W": property::Handle(12), "IN_FORMATS": property::Handle(32), "CRTC_W": property::Handle(16), "SRC_Y": property::Handle(11), "CRTC_ID": property::Handle(21)}, plane::Handle(775): {"COLOR_ENCODING": property::Handle(777), "IN_FORMATS": property::Handle(32), "SRC_Y": property::Handle(11), "alpha": property::Handle(779), "CRTC_ID": property::Handle(21), "CRTC_W": property::Handle(16), "SRC_W": property::Handle(12), "CRTC_X": property::Handle(14), "CRTC_H": property::Handle(17), "pixel blend mode": property::Handle(780), "IN_FENCE_FD": property::Handle(19), "COLOR_RANGE": property::Handle(778), "SRC_H": property::Handle(13), "type": property::Handle(9), "FB_ID": property::Handle(18), "SRC_X": property::Handle(10), "CRTC_Y": property::Handle(15)}, plane::Handle(782): {"COLOR_ENCODING": property::Handle(784), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "pixel blend mode": property::Handle(825), "CRTC_H": property::Handle(17), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "SRC_X": property::Handle(10), "COLOR_RANGE": property::Handle(785), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "IN_FENCE_FD": property::Handle(19), "SRC_Y": property::Handle(11), "alpha": property::Handle(824), "SRC_W": property::Handle(12), "IN_FORMATS": property::Handle(32), "NV_PLANE_BLEND_CTM": property::Handle(43), "rotation": property::Handle(826), "type": property::Handle(9), "CRTC_X": property::Handle(14), "CRTC_ID": property::Handle(21), "CRTC_Y": property::Handle(15), "CRTC_W": property::Handle(16), "FB_ID": property::Handle(18), "NV_INPUT_COLORSPACE": property::Handle(37), "SRC_H": property::Handle(13)}, plane::Handle(398): {"type": property::Handle(9), "SRC_Y": property::Handle(11), "COLOR_ENCODING": property::Handle(400), "alpha": property::Handle(440), "IN_FORMATS": property::Handle(32), "SRC_H": property::Handle(13), "pixel blend mode": property::Handle(441), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "CRTC_ID": property::Handle(21), "CRTC_Y": property::Handle(15), "CRTC_W": property::Handle(16), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "SRC_W": property::Handle(12), "IN_FENCE_FD": property::Handle(19), "CRTC_X": property::Handle(14), "NV_INPUT_COLORSPACE": property::Handle(37), "CRTC_H": property::Handle(17), "SRC_X": property::Handle(10), "COLOR_RANGE": property::Handle(401), "FB_ID": property::Handle(18), "NV_PLANE_BLEND_CTM": property::Handle(43), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "rotation": property::Handle(442)}, plane::Handle(583): {"SRC_H": property::Handle(13), "IN_FORMATS": property::Handle(32), "COLOR_RANGE": property::Handle(586), "SRC_Y": property::Handle(11), "SRC_W": property::Handle(12), "alpha": property::Handle(587), "CRTC_X": property::Handle(14), "FB_ID": property::Handle(18), "CRTC_ID": property::Handle(21), "IN_FENCE_FD": property::Handle(19), "COLOR_ENCODING": property::Handle(585), "pixel blend mode": property::Handle(588), "CRTC_W": property::Handle(16), "SRC_X": property::Handle(10), "CRTC_H": property::Handle(17), "CRTC_Y": property::Handle(15), "type": property::Handle(9)}, plane::Handle(391): {"COLOR_RANGE": property::Handle(394), "CRTC_H": property::Handle(17), "SRC_Y": property::Handle(11), "CRTC_X": property::Handle(14), "CRTC_W": property::Handle(16), "pixel blend mode": property::Handle(396), "COLOR_ENCODING": property::Handle(393), "CRTC_Y": property::Handle(15), "type": property::Handle(9), "alpha": property::Handle(395), "SRC_H": property::Handle(13), "FB_ID": property::Handle(18), "SRC_W": property::Handle(12), "CRTC_ID": property::Handle(21), "IN_FENCE_FD": property::Handle(19), "IN_FORMATS": property::Handle(32), "SRC_X": property::Handle(10)}, plane::Handle(443): {"rotation": property::Handle(582), "CRTC_W": property::Handle(16), "IN_FENCE_FD": property::Handle(19), "IN_FORMATS": property::Handle(32), "FB_ID": property::Handle(18), "CRTC_H": property::Handle(17), "COLOR_RANGE": property::Handle(446), "NV_PLANE_TMO_LUT": property::Handle(48), "NV_PLANE_TMO_LUT_SIZE": property::Handle(49), "CRTC_X": property::Handle(14), "NV_PLANE_BLEND_CTM": property::Handle(43), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "SRC_X": property::Handle(10), "CRTC_Y": property::Handle(15), "COLOR_ENCODING": property::Handle(445), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "NV_PLANE_ITP_TO_LMS_CTM": property::Handle(42), "SRC_Y": property::Handle(11), "SRC_W": property::Handle(12), "NV_HDR_STATIC_METADATA": property::Handle(39), "SRC_H": property::Handle(13), "type": property::Handle(9), "CRTC_ID": property::Handle(21), "NV_INPUT_COLORSPACE": property::Handle(37), "NV_PLANE_LMS_CTM": property::Handle(40), "NV_PLANE_LMS_TO_ITP_CTM": property::Handle(41), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46)}} }, request: AtomicModeReq { objects: [59, 199, 205, 830], count_props_per_object: [12, 12, 3, 1], props: [property::Handle(10), property::Handle(11), property::Handle(12), property::Handle(13), property::Handle(14), property::Handle(15), property::Handle(16), property::Handle(17), property::Handle(18), property::Handle(19), property::Handle(21), property::Handle(198), property::Handle(10), property::Handle(11), property::Handle(12), property::Handle(13), property::Handle(14), property::Handle(15), property::Handle(16), property::Handle(17), property::Handle(18), property::Handle(19), property::Handle(21), property::Handle(203), property::Handle(23), property::Handle(24), property::Handle(25), property::Handle(21)], values: [0, 0, 251658240, 141557760, 0, 0, 3840, 2160, 1030, 137, 205, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18446744073709551615, 0, 65535, 1, 1035, 0, 205] } }
+                                                      Permission denied (os error 13)
+Dec 07 19:12:58 sneaky-bat cosmic-comp[2320]: Failed to set new config.
+Dec 07 19:12:58 sneaky-bat cosmic-comp[2320]: failed to set mode, trying to lower bandwidth usage
+Dec 07 19:12:58 sneaky-bat cosmic-comp[2320]: New screen configuration invalid!:
+                                                      AtomicRequest { mapping: PropMapping { connectors: {connector::Handle(828): {"dithering mode": property::Handle(54), "EDID": property::Handle(1), "CRTC_ID": property::Handle(21), "DPMS": property::Handle(2), "vrr_capable": property::Handle(838), "TILE": property::Handle(4), "link-status": property::Handle(5), "non-desktop": property::Handle(7)}, connector::Handle(835): {"EDID": property::Handle(1), "non-desktop": property::Handle(7), "CRTC_ID": property::Handle(21), "DPMS": property::Handle(2), "link-status": property::Handle(5), "TILE": property::Handle(4), "NV_HDCP_TOPOLOGY": property::Handle(57), "NV_HDCP_LEVEL": property::Handle(38), "Colorspace": property::Handle(836), "HDR_OUTPUT_METADATA": property::Handle(8), "Content Protection": property::Handle(831), "dithering mode": property::Handle(54), "vrr_capable": property::Handle(840), "HDCP Content Type": property::Handle(832)}, connector::Handle(830): {"TILE": property::Handle(4), "HDR_OUTPUT_METADATA": property::Handle(8), "dithering mode": property::Handle(54), "Content Protection": property::Handle(831), "link-status": property::Handle(5), "NV_HDMI_VSIF_METADATA": property::Handle(58), "NV_HDCP_LEVEL": property::Handle(38), "Colorspace": property::Handle(833), "EDID": property::Handle(1), "DPMS": property::Handle(2), "HDCP Content Type": property::Handle(832), "vrr_capable": property::Handle(839), "CRTC_ID": property::Handle(21), "non-desktop": property::Handle(7), "NV_HDCP_TOPOLOGY": property::Handle(57)}}, crtcs: {crtc::Handle(781): {"NV_CRTC_REGAMMA_LUT_SIZE": property::Handle(52), "DEGAMMA_LUT_SIZE": property::Handle(27), "CTM": property::Handle(28), "DEGAMMA_LUT": property::Handle(26), "NV_CRTC_REGAMMA_LUT": property::Handle(51), "VRR_ENABLED": property::Handle(25), "OUT_FENCE_PTR": property::Handle(20), "GAMMA_LUT": property::Handle(29), "NV_CRTC_REGAMMA_DIVISOR": property::Handle(53), "MODE_ID": property::Handle(24), "NV_CRTC_REGAMMA_TF": property::Handle(50), "GAMMA_LUT_SIZE": property::Handle(30), "ACTIVE": property::Handle(23)}, crtc::Handle(589): {"NV_CRTC_REGAMMA_TF": property::Handle(50), "MODE_ID": property::Handle(24), "VRR_ENABLED": property::Handle(25), "GAMMA_LUT_SIZE": property::Handle(30), "OUT_FENCE_PTR": property::Handle(20), "DEGAMMA_LUT": property::Handle(26), "NV_CRTC_REGAMMA_DIVISOR": property::Handle(53), "DEGAMMA_LUT_SIZE": property::Handle(27), "NV_CRTC_REGAMMA_LUT": property::Handle(51), "GAMMA_LUT": property::Handle(29), "ACTIVE": property::Handle(23), "NV_CRTC_REGAMMA_LUT_SIZE": property::Handle(52), "CTM": property::Handle(28)}, crtc::Handle(205): {"NV_CRTC_REGAMMA_LUT_SIZE": property::Handle(52), "DEGAMMA_LUT_SIZE": property::Handle(27), "MODE_ID": property::Handle(24), "GAMMA_LUT_SIZE": property::Handle(30), "CTM": property::Handle(28), "VRR_ENABLED": property::Handle(25), "NV_CRTC_REGAMMA_DIVISOR": property::Handle(53), "NV_CRTC_REGAMMA_TF": property::Handle(50), "NV_CRTC_REGAMMA_LUT": property::Handle(51), "OUT_FENCE_PTR": property::Handle(20), "DEGAMMA_LUT": property::Handle(26), "ACTIVE": property::Handle(23), "GAMMA_LUT": property::Handle(29)}, crtc::Handle(397): {"CTM": property::Handle(28), "VRR_ENABLED": property::Handle(25), "NV_CRTC_REGAMMA_DIVISOR": property::Handle(53), "MODE_ID": property::Handle(24), "NV_CRTC_REGAMMA_LUT_SIZE": property::Handle(52), "NV_CRTC_REGAMMA_LUT": property::Handle(51), "GAMMA_LUT": property::Handle(29), "DEGAMMA_LUT": property::Handle(26), "GAMMA_LUT_SIZE": property::Handle(30), "OUT_FENCE_PTR": property::Handle(20), "ACTIVE": property::Handle(23), "NV_CRTC_REGAMMA_TF": property::Handle(50), "DEGAMMA_LUT_SIZE": property::Handle(27)}}, planes: {plane::Handle(251): {"rotation": property::Handle(390), "NV_PLANE_BLEND_CTM": property::Handle(43), "SRC_H": property::Handle(13), "SRC_Y": property::Handle(11), "FB_ID": property::Handle(18), "CRTC_W": property::Handle(16), "NV_HDR_STATIC_METADATA": property::Handle(39), "NV_PLANE_TMO_LUT": property::Handle(48), "NV_PLANE_TMO_LUT_SIZE": property::Handle(49), "CRTC_H": property::Handle(17), "IN_FORMATS": property::Handle(32), "CRTC_ID": property::Handle(21), "COLOR_ENCODING": property::Handle(253), "IN_FENCE_FD": property::Handle(19), "COLOR_RANGE": property::Handle(254), "SRC_W": property::Handle(12), "CRTC_Y": property::Handle(15), "NV_PLANE_LMS_CTM": property::Handle(40), "NV_PLANE_LMS_TO_ITP_CTM": property::Handle(41), "NV_PLANE_ITP_TO_LMS_CTM": property::Handle(42), "NV_INPUT_COLORSPACE": property::Handle(37), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "type": property::Handle(9), "CRTC_X": property::Handle(14), "SRC_X": property::Handle(10), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46)}, plane::Handle(590): {"IN_FENCE_FD": property::Handle(19), "NV_PLANE_BLEND_CTM": property::Handle(43), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "alpha": property::Handle(632), "CRTC_X": property::Handle(14), "CRTC_H": property::Handle(17), "pixel blend mode": property::Handle(633), "SRC_Y": property::Handle(11), "SRC_H": property::Handle(13), "CRTC_Y": property::Handle(15), "CRTC_ID": property::Handle(21), "SRC_W": property::Handle(12), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "FB_ID": property::Handle(18), "rotation": property::Handle(634), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "SRC_X": property::Handle(10), "type": property::Handle(9), "COLOR_RANGE": property::Handle(593), "CRTC_W": property::Handle(16), "NV_INPUT_COLORSPACE": property::Handle(37), "IN_FORMATS": property::Handle(32), "COLOR_ENCODING": property::Handle(592)}, plane::Handle(199): {"CRTC_Y": property::Handle(15), "FB_ID": property::Handle(18), "SRC_X": property::Handle(10), "SRC_Y": property::Handle(11), "SRC_W": property::Handle(12), "SRC_H": property::Handle(13), "type": property::Handle(9), "CRTC_H": property::Handle(17), "CRTC_W": property::Handle(16), "CRTC_X": property::Handle(14), "IN_FORMATS": property::Handle(32), "COLOR_ENCODING": property::Handle(201), "alpha": property::Handle(203), "IN_FENCE_FD": property::Handle(19), "COLOR_RANGE": property::Handle(202), "pixel blend mode": property::Handle(204), "CRTC_ID": property::Handle(21)}, plane::Handle(635): {"rotation": property::Handle(774), "FB_ID": property::Handle(18), "NV_PLANE_TMO_LUT": property::Handle(48), "CRTC_Y": property::Handle(15), "CRTC_X": property::Handle(14), "type": property::Handle(9), "NV_PLANE_LMS_CTM": property::Handle(40), "NV_INPUT_COLORSPACE": property::Handle(37), "SRC_Y": property::Handle(11), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "COLOR_RANGE": property::Handle(638), "CRTC_H": property::Handle(17), "SRC_W": property::Handle(12), "CRTC_W": property::Handle(16), "IN_FENCE_FD": property::Handle(19), "CRTC_ID": property::Handle(21), "IN_FORMATS": property::Handle(32), "NV_PLANE_LMS_TO_ITP_CTM": property::Handle(41), "SRC_X": property::Handle(10), "SRC_H": property::Handle(13), "NV_HDR_STATIC_METADATA": property::Handle(39), "NV_PLANE_BLEND_CTM": property::Handle(43), "COLOR_ENCODING": property::Handle(637), "NV_PLANE_ITP_TO_LMS_CTM": property::Handle(42), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "NV_PLANE_TMO_LUT_SIZE": property::Handle(49), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "NV_PLANE_DEGAMMA_LUT": property::Handle(45)}, plane::Handle(206): {"SRC_H": property::Handle(13), "CRTC_W": property::Handle(16), "type": property::Handle(9), "NV_PLANE_BLEND_CTM": property::Handle(43), "CRTC_Y": property::Handle(15), "IN_FENCE_FD": property::Handle(19), "CRTC_H": property::Handle(17), "SRC_W": property::Handle(12), "IN_FORMATS": property::Handle(32), "CRTC_ID": property::Handle(21), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "FB_ID": property::Handle(18), "COLOR_ENCODING": property::Handle(208), "COLOR_RANGE": property::Handle(209), "NV_INPUT_COLORSPACE": property::Handle(37), "pixel blend mode": property::Handle(249), "CRTC_X": property::Handle(14), "SRC_Y": property::Handle(11), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "SRC_X": property::Handle(10), "rotation": property::Handle(250), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "alpha": property::Handle(248)}, plane::Handle(59): {"COLOR_RANGE": property::Handle(62), "NV_PLANE_BLEND_CTM": property::Handle(43), "rotation": property::Handle(198), "CRTC_Y": property::Handle(15), "CRTC_H": property::Handle(17), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "FB_ID": property::Handle(18), "NV_INPUT_COLORSPACE": property::Handle(37), "CRTC_X": property::Handle(14), "NV_PLANE_ITP_TO_LMS_CTM": property::Handle(42), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "NV_HDR_STATIC_METADATA": property::Handle(39), "NV_PLANE_TMO_LUT": property::Handle(48), "SRC_X": property::Handle(10), "SRC_H": property::Handle(13), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "NV_PLANE_LMS_CTM": property::Handle(40), "NV_PLANE_LMS_TO_ITP_CTM": property::Handle(41), "type": property::Handle(9), "COLOR_ENCODING": property::Handle(61), "NV_PLANE_TMO_LUT_SIZE": property::Handle(49), "IN_FENCE_FD": property::Handle(19), "SRC_W": property::Handle(12), "IN_FORMATS": property::Handle(32), "CRTC_W": property::Handle(16), "SRC_Y": property::Handle(11), "CRTC_ID": property::Handle(21)}, plane::Handle(775): {"COLOR_ENCODING": property::Handle(777), "IN_FORMATS": property::Handle(32), "SRC_Y": property::Handle(11), "alpha": property::Handle(779), "CRTC_ID": property::Handle(21), "CRTC_W": property::Handle(16), "SRC_W": property::Handle(12), "CRTC_X": property::Handle(14), "CRTC_H": property::Handle(17), "pixel blend mode": property::Handle(780), "IN_FENCE_FD": property::Handle(19), "COLOR_RANGE": property::Handle(778), "SRC_H": property::Handle(13), "type": property::Handle(9), "FB_ID": property::Handle(18), "SRC_X": property::Handle(10), "CRTC_Y": property::Handle(15)}, plane::Handle(782): {"COLOR_ENCODING": property::Handle(784), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "pixel blend mode": property::Handle(825), "CRTC_H": property::Handle(17), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "SRC_X": property::Handle(10), "COLOR_RANGE": property::Handle(785), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "IN_FENCE_FD": property::Handle(19), "SRC_Y": property::Handle(11), "alpha": property::Handle(824), "SRC_W": property::Handle(12), "IN_FORMATS": property::Handle(32), "NV_PLANE_BLEND_CTM": property::Handle(43), "rotation": property::Handle(826), "type": property::Handle(9), "CRTC_X": property::Handle(14), "CRTC_ID": property::Handle(21), "CRTC_Y": property::Handle(15), "CRTC_W": property::Handle(16), "FB_ID": property::Handle(18), "NV_INPUT_COLORSPACE": property::Handle(37), "SRC_H": property::Handle(13)}, plane::Handle(398): {"type": property::Handle(9), "SRC_Y": property::Handle(11), "COLOR_ENCODING": property::Handle(400), "alpha": property::Handle(440), "IN_FORMATS": property::Handle(32), "SRC_H": property::Handle(13), "pixel blend mode": property::Handle(441), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "CRTC_ID": property::Handle(21), "CRTC_Y": property::Handle(15), "CRTC_W": property::Handle(16), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "SRC_W": property::Handle(12), "IN_FENCE_FD": property::Handle(19), "CRTC_X": property::Handle(14), "NV_INPUT_COLORSPACE": property::Handle(37), "CRTC_H": property::Handle(17), "SRC_X": property::Handle(10), "COLOR_RANGE": property::Handle(401), "FB_ID": property::Handle(18), "NV_PLANE_BLEND_CTM": property::Handle(43), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46), "rotation": property::Handle(442)}, plane::Handle(583): {"SRC_H": property::Handle(13), "IN_FORMATS": property::Handle(32), "COLOR_RANGE": property::Handle(586), "SRC_Y": property::Handle(11), "SRC_W": property::Handle(12), "alpha": property::Handle(587), "CRTC_X": property::Handle(14), "FB_ID": property::Handle(18), "CRTC_ID": property::Handle(21), "IN_FENCE_FD": property::Handle(19), "COLOR_ENCODING": property::Handle(585), "pixel blend mode": property::Handle(588), "CRTC_W": property::Handle(16), "SRC_X": property::Handle(10), "CRTC_H": property::Handle(17), "CRTC_Y": property::Handle(15), "type": property::Handle(9)}, plane::Handle(391): {"COLOR_RANGE": property::Handle(394), "CRTC_H": property::Handle(17), "SRC_Y": property::Handle(11), "CRTC_X": property::Handle(14), "CRTC_W": property::Handle(16), "pixel blend mode": property::Handle(396), "COLOR_ENCODING": property::Handle(393), "CRTC_Y": property::Handle(15), "type": property::Handle(9), "alpha": property::Handle(395), "SRC_H": property::Handle(13), "FB_ID": property::Handle(18), "SRC_W": property::Handle(12), "CRTC_ID": property::Handle(21), "IN_FENCE_FD": property::Handle(19), "IN_FORMATS": property::Handle(32), "SRC_X": property::Handle(10)}, plane::Handle(443): {"rotation": property::Handle(582), "CRTC_W": property::Handle(16), "IN_FENCE_FD": property::Handle(19), "IN_FORMATS": property::Handle(32), "FB_ID": property::Handle(18), "CRTC_H": property::Handle(17), "COLOR_RANGE": property::Handle(446), "NV_PLANE_TMO_LUT": property::Handle(48), "NV_PLANE_TMO_LUT_SIZE": property::Handle(49), "CRTC_X": property::Handle(14), "NV_PLANE_BLEND_CTM": property::Handle(43), "NV_PLANE_DEGAMMA_TF": property::Handle(44), "SRC_X": property::Handle(10), "CRTC_Y": property::Handle(15), "COLOR_ENCODING": property::Handle(445), "NV_PLANE_DEGAMMA_LUT": property::Handle(45), "NV_PLANE_ITP_TO_LMS_CTM": property::Handle(42), "SRC_Y": property::Handle(11), "SRC_W": property::Handle(12), "NV_HDR_STATIC_METADATA": property::Handle(39), "SRC_H": property::Handle(13), "type": property::Handle(9), "CRTC_ID": property::Handle(21), "NV_INPUT_COLORSPACE": property::Handle(37), "NV_PLANE_LMS_CTM": property::Handle(40), "NV_PLANE_LMS_TO_ITP_CTM": property::Handle(41), "NV_PLANE_DEGAMMA_MULTIPLIER": property::Handle(47), "NV_PLANE_DEGAMMA_LUT_SIZE": property::Handle(46)}} }, request: AtomicModeReq { objects: [59, 199, 205, 830], count_props_per_object: [12, 12, 3, 1], props: [property::Handle(10), property::Handle(11), property::Handle(12), property::Handle(13), property::Handle(14), property::Handle(15), property::Handle(16), property::Handle(17), property::Handle(18), property::Handle(19), property::Handle(21), property::Handle(198), property::Handle(10), property::Handle(11), property::Handle(12), property::Handle(13), property::Handle(14), property::Handle(15), property::Handle(16), property::Handle(17), property::Handle(18), property::Handle(19), property::Handle(21), property::Handle(203), property::Handle(23), property::Handle(24), property::Handle(25), property::Handle(21)], values: [0, 0, 251658240, 141557760, 0, 0, 3840, 2160, 1026, 201, 205, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18446744073709551615, 0, 65535, 1, 1035, 0, 205] } }
+                                                      Permission denied (os error 13)
+Dec 07 19:12:58 sneaky-bat cosmic-comp[2320]: Unable to load output config: Failed to reset config
+Dec 07 19:12:58 sneaky-bat cosmic-comp[2320]: Unable to clear state: DRM access error: Failed to commit on clear_state on device `Some("/dev/dri/card1")` (Permission denied (os error 13))
+EXIT_STATUS=0
+
+
+===== session-4 =====
+COMMAND: loginctl session-status 4
+4 - zharia (1000)
+  Since: Thu 2026-12-03 03:36:30 SAST; 4 days ago
+  State: active
+ Leader: 2205 (systemd)
+ Remote: no
+Service: systemd-user
+   Type: unspecified
+  Class: manager
+   Idle: no
+EXIT_STATUS=0
+
+
+===== session-5 =====
+COMMAND: loginctl session-status 5
+5 - zharia (1000)
+  Since: Mon 2026-12-07 18:16:26 SAST; 56min ago
+  State: active
+ Leader: 821585 (login)
+   Seat: seat0; vc4
+    TTY: tty4
+ Remote: no
+Service: login
+   Type: tty
+  Class: user
+   Idle: no
+   Unit: session-5.scope
+         ├─821585 "login -- zharia"
+         ├─821644 -fish
+         ├─836609 bash scripts/diagnostics/drm-acquisition.sh
+         ├─836626 tee /home/zharia/Projects/orrery-window-manager/reports/diagnostics/drm-acquisition/20261207T171305Z/collection.txt
+         ├─836675 loginctl session-status 5
+         └─836676 tee /home/zharia/Projects/orrery-window-manager/reports/diagnostics/drm-acquisition/20261207T171305Z/session-5.txt
+
+Dec 07 18:55:09 sneaky-bat sudo[831799]: pam_unix(sudo:session): session opened for user root(uid=0) by zharia(uid=1000)
+Dec 07 18:55:10 sneaky-bat sudo[831799]: pam_unix(sudo:session): session closed for user root
+Dec 07 18:59:17 sneaky-bat sudo[832718]:   zharia : TTY=tty4 ; PWD=/home/zharia/Projects/orrery-window-manager ; USER=root ; COMMAND=/usr/bin/cat /sys/kernel/debug/dri/1/clients
+Dec 07 18:59:17 sneaky-bat sudo[832718]: pam_unix(sudo:session): session opened for user root(uid=0) by zharia(uid=1000)
+Dec 07 18:59:18 sneaky-bat sudo[832718]: pam_unix(sudo:session): session closed for user root
+Dec 07 19:02:13 sneaky-bat sudo[833799]:   zharia : TTY=tty4 ; PWD=/home/zharia/Projects/orrery-window-manager ; USER=root ; COMMAND=/usr/bin/cat /sys/kernel/debug/dri/1/clients
+Dec 07 19:02:13 sneaky-bat sudo[833799]: pam_unix(sudo:session): session opened for user root(uid=0) by zharia(uid=1000)
+Dec 07 19:02:14 sneaky-bat sudo[833799]: pam_unix(sudo:session): session closed for user root
+Dec 07 19:08:43 sneaky-bat sudo[835309]:   zharia : a password is required ; TTY=tty4 ; PWD=/home/zharia/Projects/orrery-window-manager ; USER=root ; COMMAND=/usr/bin/cat /sys/kernel/debug/dri/1/clients
+Dec 07 19:08:43 sneaky-bat sudo[835311]:   zharia : a password is required ; TTY=tty4 ; PWD=/home/zharia/Projects/orrery-window-manager ; USER=root ; COMMAND=/usr/bin/ls -la /sys/kernel/debug/dri/1
+EXIT_STATUS=0
+
+
+===== foreground-vt =====
+COMMAND: fgconsole
+4
+EXIT_STATUS=0
+
+
+===== device-users =====
+COMMAND: fuser -v /dev/dri/card1
+                     USER        PID ACCESS COMMAND
+/dev/dri/card1:      zharia     2320 F.... cosmic-comp
+                     zharia     2356 F.... Xwayland
+EXIT_STATUS=0
+drm_info unavailable (optional)
+
+
+===== ORRERY probe-drm =====
+COMMAND: LIBSEAT_LOGLEVEL=debug RUST_BACKTRACE=1 ORRERY_DRM_DEVICE=/dev/dri/card1 cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --probe-drm
+   Compiling orrery-compositor v0.1.0 (/home/zharia/Projects/orrery-window-manager/rust/compositor)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.15s
+     Running `rust/target/debug/orrery-compositor --probe-drm`
+libseat session acquired: seat0; active=true
+selected DRM node: card1 (/dev/dri/card1)
+DRM acquisition stage: libseat open path=/dev/dri/card1
+DRM acquisition stage: Smithay DrmDeviceFd::new (includes initial master attempt)
+DRM acquisition stage: Smithay DrmDevice::new
+DRM acquisition stage: GBM device initialisation
+Smithay DRM device initialised: atomic_modesetting=true, crtcs=4, generation=1, selector=/dev/dri/card1, resolved_node=/dev/dri/card1, dev_t=57857
+KMS connector inventory: 3 connector(s)
+  connector=connector::Handle(828) interface=DVID-1 state=Disconnected modes=0 encoders=1 current_encoder=None
+  connector=connector::Handle(830) interface=HDMIA-1 state=Connected modes=34 encoders=1 current_encoder=Some(encoder::Handle(829))
+  proposed mode=3840x2160 3840x2160@60Hz preferred=true
+  connector=connector::Handle(835) interface=DisplayPort-1 state=Disconnected modes=0 encoders=2 current_encoder=None
+KMS independent-output plan: 1 assignment(s); proposal only, no KMS state changed
+  proposed connector=830 encoder=829 crtc=205 advertised_modes=34
+KMS primary-plane compatibility:
+  connector=830 crtc=205 primary_planes=1 cursor_planes=1 overlay_planes=1 usable_primary=true
+    primary_plane=plane::Handle(59) formats=176
+  retained output surface: connector=830 encoder=829 crtc=205 mode=3840x2160 generation=1
+  output registry: connector=830 encoder=829 crtc=205 mode=3840x2160 legacy=false primary_plane=plane::Handle(59)
+    output buffer pipeline: gbm_buffered_surface=false
+KMS connector summary: connected=1, disconnected=2, other=0; output surfaces retained, no KMS modeset committed
+Smithay GBM device initialised successfully; libseat_active=true
+Input monitor stopped: devices=0, keyboards=0, pointers=0, touchscreens=0, non-device_events_observed=0
+DRM/GBM monitor stopped: lifecycle=Active, session_events=0, udev_events=0, drm_events=0, drm_vblanks=0, submitted_frames=0, completed_frames=0, selected_device_removed=false, drm_active=true
+EXIT_STATUS=0
+probe-drm exit status: 0
+
+
+===== ORRERY probe-gbm-export =====
+COMMAND: LIBSEAT_LOGLEVEL=debug RUST_BACKTRACE=1 ORRERY_DRM_DEVICE=/dev/dri/card1 cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --probe-gbm-export
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running `rust/target/debug/orrery-compositor --probe-gbm-export`
+libseat session acquired: seat0; active=true
+selected DRM node: card1 (/dev/dri/card1)
+DRM acquisition stage: libseat open path=/dev/dri/card1
+DRM acquisition stage: Smithay DrmDeviceFd::new (includes initial master attempt)
+DRM acquisition stage: Smithay DrmDevice::new
+DRM acquisition stage: GBM device initialisation
+Smithay DRM device initialised: atomic_modesetting=true, crtcs=4, generation=1, selector=/dev/dri/card1, resolved_node=/dev/dri/card1, dev_t=57857
+KMS connector inventory: 3 connector(s)
+  connector=connector::Handle(828) interface=DVID-1 state=Disconnected modes=0 encoders=1 current_encoder=None
+  connector=connector::Handle(830) interface=HDMIA-1 state=Connected modes=34 encoders=1 current_encoder=Some(encoder::Handle(829))
+  proposed mode=3840x2160 3840x2160@60Hz preferred=true
+  connector=connector::Handle(835) interface=DisplayPort-1 state=Disconnected modes=0 encoders=2 current_encoder=None
+KMS independent-output plan: 1 assignment(s); proposal only, no KMS state changed
+  proposed connector=830 encoder=829 crtc=205 advertised_modes=34
+KMS primary-plane compatibility:
+  connector=830 crtc=205 primary_planes=1 cursor_planes=1 overlay_planes=1 usable_primary=true
+    primary_plane=plane::Handle(59) formats=176
+  retained output surface: connector=830 encoder=829 crtc=205 mode=3840x2160 generation=1
+  output registry: connector=830 encoder=829 crtc=205 mode=3840x2160 legacy=false primary_plane=plane::Handle(59)
+    output buffer pipeline: gbm_buffered_surface=false
+KMS connector summary: connected=1, disconnected=2, other=0; output surfaces retained, no KMS modeset committed
+DRM acquisition stage: EGL display initialisation
+DRM acquisition stage: EGL context initialisation
+DRM acquisition stage: Smithay GLES renderer initialisation
+EGL/GLES renderer initialised: dmabuf_render_formats=516
+DRM acquisition stage: GBM renderable buffer allocation
+DRM acquisition stage: GBM DMA-BUF export
+GBM export probe: generation=1 node=/dev/dri/card1 size=64x64 fourcc=DrmFourcc(AR24) modifier=Invalid planes=1 stride=256 offset=0 fd_valid=true node_hint=Some(DrmNode { dev: 57857, ty: Primary })
+GBM export probe complete: allocation and DMA-BUF export verified; wgpu import, same-device EGL proof, synchronization and Smithay consumption remain outstanding.
+EXIT_STATUS=0
+probe-gbm-export exit status: 0
+
+
+===== ORRERY probe-kms-test-only =====
+COMMAND: LIBSEAT_LOGLEVEL=debug RUST_BACKTRACE=1 ORRERY_DRM_DEVICE=/dev/dri/card1 cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --probe-kms-test-only
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `rust/target/debug/orrery-compositor --probe-kms-test-only`
+libseat session acquired: seat0; active=true
+selected DRM node: card1 (/dev/dri/card1)
+DRM acquisition stage: libseat open path=/dev/dri/card1
+DRM acquisition stage: Smithay DrmDeviceFd::new (includes initial master attempt)
+DRM acquisition stage: Smithay DrmDevice::new
+DRM acquisition stage: GBM device initialisation
+Smithay DRM device initialised: atomic_modesetting=true, crtcs=4, generation=1, selector=/dev/dri/card1, resolved_node=/dev/dri/card1, dev_t=57857
+KMS connector inventory: 3 connector(s)
+  connector=connector::Handle(828) interface=DVID-1 state=Disconnected modes=0 encoders=1 current_encoder=None
+  connector=connector::Handle(830) interface=HDMIA-1 state=Connected modes=34 encoders=1 current_encoder=Some(encoder::Handle(829))
+  proposed mode=3840x2160 3840x2160@60Hz preferred=true
+  connector=connector::Handle(835) interface=DisplayPort-1 state=Disconnected modes=0 encoders=2 current_encoder=None
+KMS independent-output plan: 1 assignment(s); proposal only, no KMS state changed
+  proposed connector=830 encoder=829 crtc=205 advertised_modes=34
+KMS primary-plane compatibility:
+  connector=830 crtc=205 primary_planes=1 cursor_planes=1 overlay_planes=1 usable_primary=true
+    primary_plane=plane::Handle(59) formats=176
+  retained output surface: connector=830 encoder=829 crtc=205 mode=3840x2160 generation=1
+  output registry: connector=830 encoder=829 crtc=205 mode=3840x2160 legacy=false primary_plane=plane::Handle(59)
+    output buffer pipeline: gbm_buffered_surface=false
+KMS connector summary: connected=1, disconnected=2, other=0; output surfaces retained, no KMS modeset committed
+KMS atomic TEST_ONLY: connector=830 crtc=205 primary_plane=59 properties=15 (current-state replay; no framebuffer or mode change)
+KMS atomic TEST_ONLY passed: connector=830 crtc=205 primary_plane=59 properties=15; kernel applied no display-state changes
+KMS TEST_ONLY probe complete: no display-state changes were applied.
+EXIT_STATUS=0
+probe-kms-test-only exit status: 0
+
+
+===== Completion =====
+Report directory: /home/zharia/Projects/orrery-window-manager/reports/diagnostics/drm-acquisition/20261207T171305Z
+Repository-relative path: reports/diagnostics/drm-acquisition/20261207T171305Z
+Summary: /home/zharia/Projects/orrery-window-manager/reports/diagnostics/drm-acquisition/20261207T171305Z/summary.tsv
+Share the complete directory; it contains no deliberate credential collection.
