@@ -58,7 +58,7 @@ Each prim stores an `orrery` custom-data dictionary.
 
 The Workspace Xform is the origin and orientation frame for a spatial work area. Its Window children are placed in that area using parent-local transforms. The optional Region geometry/bounds can describe an extent or navigable boundary; it does not determine which Windows belong to the Workspace. Membership remains Node-authoritative.
 
-Each Workspace has one default view represented by a `UsdGeomCamera` beneath its `Views` scope. The camera transform is Workspace-local and defines the default viewpoint into that work area; standard USD camera attributes define its projection and clipping. The camera prim path is a mutable scene address. The Workspace ID is the identity, and the default-view association is resolved through explicit Workspace metadata/indexing. Alternate named views may be added later without creating a new Workspace or changing Window assignment.
+Each Workspace has one default view represented by a `UsdGeomCamera` beneath its `Views` scope. The camera transform is Workspace-local and defines the default viewpoint into that work area. It must be a rigid affine pose (orthonormal basis, positive determinant, no scale or shear); standard USD camera attributes define its projection and clipping. The camera prim path is a mutable scene address. The Workspace ID is the identity, and the default-view association is resolved through explicit Workspace metadata/indexing. Alternate named views may be added later without creating a new Workspace or changing Window assignment.
 
 ### Window prim
 
