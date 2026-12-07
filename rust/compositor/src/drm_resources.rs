@@ -344,16 +344,8 @@ impl DrmResourceOwner {
             self.next_frame_id = self.next_frame_id
                 .checked_add(1)
                 .ok_or("client frame identifier exhausted")?;
-            let (dmabuf, _age) = buffered.next_buffer()?;
-            renderer.bind(dmabuf.clone())?;
-            let size = Size::<i32, Physical>::from((
-                output.mode.size().0 as i32,
-                output.mode.size().1 as i32,
-            ));
-            let mut frame = renderer.render(size, Transform::Normal)?;
-            let full = Rectangle::from_size(size);
-            frame.clear(Color32F::new(0.025, 0.055, 0.10, 1.0), &[full])?;
-
+            // Import and construct surface elements before creating the frame,
+            // because the frame borrows the GLES renderer mutably.
             let mut elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> = Vec::new();
             for surface in surfaces {
                 elements.extend(render_elements_from_surface_tree(
@@ -365,6 +357,16 @@ impl DrmResourceOwner {
                     Kind::Unspecified,
                 ));
             }
+
+            let (dmabuf, _age) = buffered.next_buffer()?;
+            renderer.bind(dmabuf.clone())?;
+            let size = Size::<i32, Physical>::from((
+                output.mode.size().0 as i32,
+                output.mode.size().1 as i32,
+            ));
+            let mut frame = renderer.render(size, Transform::Normal)?;
+            let full = Rectangle::from_size(size);
+            frame.clear(Color32F::new(0.025, 0.055, 0.10, 1.0), &[full])?;
             draw_render_elements::<GlesRenderer, f64, WaylandSurfaceRenderElement<GlesRenderer>>(
                 &mut frame,
                 1.0,
