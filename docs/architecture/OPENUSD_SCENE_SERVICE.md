@@ -39,7 +39,7 @@ The native implementation must define exact layer-stack strength and edit-target
 
 ## Coordinate convention
 
-The initial contract fixes linear units to metres, right-handed coordinates and a declared Y- or Z-up stage axis. The world frame is versioned as `orrery-world-v1`. Wayland surface-local, Wayland output-logical and presentation-viewport frames remain explicitly distinct.
+The initial contract fixes linear units to metres, right-handed coordinates and **Y-up** for `orrery-world-v1`. Transforms use OpenUSD Gf's row-major matrix layout and row-vector convention; translation occupies the final row, and local transforms are composed before parent/world transforms. This is encoded as `openusd-gf-row-major-row-vector` in the contract rather than left to each renderer adapter to guess. Wayland surface-local, Wayland output-logical and presentation-viewport frames remain explicitly distinct. See the [OpenUSD Gf matrix convention](https://openusd.org/release/api/class_gf_matrix4d.html) and [UsdGeom linear algebra conventions](https://openusd.org/release/api/usd_geom_page_front.html).
 
 The adapter must document matrix storage/order, transform composition order, pixel/logical scaling, output transform handling and conversion boundaries. Never infer a conversion from numeric values alone. Stage metadata must record the chosen up-axis and unit metadata consistently with the public convention.
 
