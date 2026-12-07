@@ -12,10 +12,16 @@ if [ -z "$DEVICE" ]; then
   exit 2
 fi
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-OUT="${1:-$ROOT/drm-diagnostic-$STAMP}"
+DEFAULT_REPORT_ROOT="$ROOT/reports/diagnostics/drm-acquisition"
+OUT="${1:-$DEFAULT_REPORT_ROOT/$STAMP}"
+case "$OUT" in
+  /*) ;;
+  *) OUT="$ROOT/$OUT" ;;
+esac
 mkdir -p "$OUT"
 
-exec > >(tee "$OUT/collection.log") 2>&1
+# Use .txt rather than .log: the repository intentionally ignores *.log files.
+exec > >(tee "$OUT/collection.txt") 2>&1
 
 section() { printf '\n\n===== %s =====\n' "$*"; }
 capture() {
@@ -52,7 +58,7 @@ Do not infer success from an earlier stage. The compositor emits explicit acquis
 
 ## Attachments
 
-All raw command output is retained in this directory. Please return the complete directory (or archive it) so reports can be compared without transcription.
+All raw command output is retained in this directory. This report is stored under `reports/diagnostics/drm-acquisition/` by default. Commit the complete run directory so reports can be compared without transcription.
 EOF
 
 section "Collection metadata"
@@ -154,5 +160,6 @@ run_probe probe-gbm-export
 
 section "Completion"
 echo "Report directory: $OUT"
+echo "Repository-relative path: ${OUT#"$ROOT"/}"
 echo "Summary: $OUT/summary.tsv"
 echo "Share the complete directory; it contains no deliberate credential collection."
