@@ -600,6 +600,30 @@ mod tests {
     }
 
     #[test]
+    fn pending_frame_deadline_uses_monotonic_elapsed_time() {
+        use std::time::{Duration, Instant};
+
+        let queued_at = Instant::now();
+        let timeout = Duration::from_secs(3);
+
+        assert!(!super::pending_frame_expired(
+            queued_at,
+            queued_at + Duration::from_millis(2999),
+            timeout
+        ));
+        assert!(super::pending_frame_expired(
+            queued_at,
+            queued_at + timeout,
+            timeout
+        ));
+        assert!(!super::pending_frame_expired(
+            queued_at,
+            queued_at - Duration::from_millis(1),
+            timeout
+        ));
+    }
+
+    #[test]
     fn configured_selector_is_preserved_separately_from_resolved_node() {
         let identity = SelectedDrmDevice::new(
             PathBuf::from("/dev/dri/by-path/pci-0000:01:00.0-card"),
