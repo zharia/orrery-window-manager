@@ -123,7 +123,7 @@ Initial cascade placement is now fully software-verified: [CI run 47806812109](h
 
 S004-01 has begun with transport-neutral scene contracts in `packages/contracts/src/scene.ts`: revisioned snapshots, stable presentation IDs, layer descriptors, explicit coordinate conventions, opaque native-surface bindings and expected-revision mutations. Structural tests and the scene-service boundary specification are committed. See [OpenUSD Scene Service Boundary](../../docs/architecture/OPENUSD_SCENE_SERVICE.md).
 
-This does **not** yet include an OpenUSD runtime or `UsdStage` implementation. Native adapter/binding selection, stage composition, persistence, resolver sandboxing and round-trip tests remain open. Smithay and Node ownership boundaries remain unchanged.
+This includes an evaluation-only Python `UsdStage` adapter, real layer composition, durable Workspace-layer round-trip, revisioned edit/rollback tests and a shared Python/TypeScript snapshot fixture. It is not a production runtime or service. Native binding/process selection, production asset resolver, supervised service, Node event integration and live Wayland projection remain open. Smithay and Node ownership boundaries remain unchanged.
 
 
 ## S004-01 — OpenUSD scene contract baseline (2026-12-07)
@@ -147,3 +147,10 @@ This does **not** yet include an OpenUSD runtime or `UsdStage` implementation. N
 - The adapter exercises stage creation, canonical metadata, Workspace/window prims, stable identity independent of SdfPath, layer composition/strength, runtime surface-projection non-persistence, durable Workspace round-trip, revision conflicts and rollback after invalid composition. Its JSON snapshot matches the shared `packages/contracts/test/fixtures/openusd-scene-v1.json` fixture, which the TypeScript contract validator also accepts.
 - OpenUSD stage evaluation CI [47825458308](https://github.com/zharia/orrery-window-manager/actions/runs/47825458308) passed 13 tests and a 64-window benchmark smoke run. Core CI [47825466840](https://github.com/zharia/orrery-window-manager/actions/runs/47825466840) passed Rust format/Clippy/tests, compositor build/live Wayland smoke and TypeScript build/typecheck/tests. The shared snapshot fixture is validated by both Python output comparison and the TypeScript structural guard. The benchmark is not a performance claim.
 - Python service, standalone C++ service and Rust FFI remain competing integration options. No production stage service, live Wayland projection or compositor hot-path dependency exists.
+
+
+## S004-01 — Workspace move projection (2026-12-07)
+
+The OpenUSD stage adapter now supports a revisioned projection of a Workspace move already authorised by Node. It updates the runtime prim hierarchy and explicit Workspace reference while preserving stable IDs, Context and opaque surface-binding identity. It also preserves world-space placement when moving between Workspaces with different transforms; the resulting parent-local matrix is recalculated. The Workspace durable layer is unchanged.
+
+A typed `move-window-workspace` mutation variant has been added to the TypeScript scene contract. OpenUSD CI [47826817842](https://github.com/zharia/orrery-window-manager/actions/runs/47826817842) passed 15 stage tests; core CI [47826817981](https://github.com/zharia/orrery-window-manager/actions/runs/47826817981) passed the full Rust/TypeScript gates and live Wayland smoke. The follow-up transform-preservation change is awaiting CI [47827374669](https://github.com/zharia/orrery-window-manager/actions/runs/47827374669) and [47827374886](https://github.com/zharia/orrery-window-manager/actions/runs/47827374886).
