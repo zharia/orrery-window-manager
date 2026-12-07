@@ -92,3 +92,6 @@ Added an external `wayland-info` client smoke test driven by `scripts/test-wayla
 ## Current implementation — client rendering
 
 The compositor now has a first client-content render path: mapped XDG surface trees are snapshotted from the Wayland server, imported into GLES through Smithay's surface renderer helpers, composited into the generation-owned GBM output and queued on the matching CRTC's vblank. The initial startup frame remains diagnostic. This is not yet a usable window manager: toplevels currently overlap at the origin; workspace/context geometry, stacking, damage tracking, frame callbacks and input routing remain unimplemented. CI run https://github.com/zharia/orrery-window-manager/actions/runs/47803849110 is pending; physical GPU testing remains outstanding.
+
+
+Client rendering software verification is complete: [CI run 47804091667](https://github.com/zharia/orrery-window-manager/actions/runs/47804091667) passed on `a94391b8f915068718111630cd5dda1a0a89c2db`, including Rust formatting, Clippy, Rust tests, compositor build, native Wayland protocol smoke and TypeScript checks. This is not physical GPU validation. The first client-render path is present, but window roots still overlap at the origin and no workspace/stacking/input policy is implemented.
