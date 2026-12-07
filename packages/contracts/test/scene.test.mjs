@@ -56,7 +56,7 @@ const windowNode = {
   visible: true,
 };
 const snapshot = {
-  contractVersion: 1,
+  contractVersion: 2,
   sceneId: "scene-main",
   revision: 4,
   coordinateConvention,
@@ -218,7 +218,7 @@ const openUsdSnapshotFixture = JSON.parse(
   readFileSync(new URL("./fixtures/openusd-scene-v1.json", import.meta.url), "utf8"),
 );
 
-test("accepts the OpenUSD Python adapter snapshot as the shared SceneSnapshot v1 contract", () => {
+test("accepts the OpenUSD Python adapter snapshot as the shared SceneSnapshot v2 contract", () => {
   assert.equal(isSceneSnapshot(openUsdSnapshotFixture), true);
 });
 
