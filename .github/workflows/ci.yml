@@ -61,7 +61,7 @@ jobs:
       - name: Verify pinned Rust toolchain and components
         run: bash scripts/check-toolchain.sh rust
       - name: Validate hardware diagnostic script syntax
-        run: bash -n diag.sh scripts/diagnostics/drm-acquisition.sh
+        run: bash -n diag.sh show.sh scripts/diagnostics/drm-acquisition.sh
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust -> target
