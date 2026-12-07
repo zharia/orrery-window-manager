@@ -84,39 +84,10 @@ fn logical_output_size(mode: Mode, scale: Scale, transform: Transform) -> Option
 }
 
 fn initial_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Option<(i32, i32)> {
-    let scale = match scale {
-        Scale::Integer(value) => f64::from(value),
-        Scale::Fractional(value) => value,
-        Scale::Custom { fractional, .. } => fractional,
-    };
-    if !scale.is_finite() || scale <= 0.0 {
-        return None;
-    }
-
-    let (width, height) = if matches!(
-        transform,
-        Transform::_90 | Transform::_270 | Transform::Flipped90 | Transform::Flipped270
-    ) {
-        (mode.size.h, mode.size.w)
-    } else {
-        (mode.size.w, mode.size.h)
-    };
-    let logical_width = (f64::from(width) / scale).floor();
-    let logical_height = (f64::from(height) / scale).floor();
-    if !logical_width.is_finite()
-        || !logical_height.is_finite()
-        || logical_width < 1.0
-        || logical_height < 1.0
-        || logical_width > f64::from(i32::MAX)
-        || logical_height > f64::from(i32::MAX)
-    {
-        return None;
-    }
+    let (width, height) = logical_output_size(mode, scale, transform)?;
 
     // The initial suggestion occupies 80% of the output's logical extent,
     // leaving room for the provisional cascade and visible output margins.
-    let width = logical_width as i32;
-    let height = logical_height as i32;
     Some((
         ((i64::from(width) * 4) / 5) as i32,
         ((i64::from(height) * 4) / 5) as i32,
