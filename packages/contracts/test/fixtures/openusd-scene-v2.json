@@ -1,0 +1,137 @@
+{
+  "contractVersion": 1,
+  "sceneId": "scene-main",
+  "revision": 0,
+  "coordinateConvention": {
+    "linearUnit": "meters",
+    "upAxis": "Y",
+    "matrixConvention": "openusd-gf-row-major-row-vector",
+    "handedness": "right",
+    "worldFrame": "orrery-world-v1",
+    "surfaceFrame": "wayland-surface-local",
+    "outputFrame": "wayland-output-logical",
+    "viewportFrame": "presentation-viewport",
+    "workspaceFrame": "workspace-local"
+  },
+  "layers": [
+    {
+      "layerId": "layer-workspace",
+      "kind": "workspace",
+      "ownerId": "scene-main",
+      "writable": true,
+      "persistent": true
+    },
+    {
+      "layerId": "layer-runtime",
+      "kind": "runtime-projection",
+      "ownerId": "scene-main",
+      "writable": false,
+      "persistent": false
+    },
+    {
+      "layerId": "layer-user",
+      "kind": "user-override",
+      "ownerId": "user-default",
+      "writable": true,
+      "persistent": true
+    },
+    {
+      "layerId": "layer-session",
+      "kind": "session",
+      "ownerId": "session-current",
+      "writable": true,
+      "persistent": false
+    }
+  ],
+  "nodes": [
+    {
+      "kind": "workspace",
+      "workspaceId": "workspace-1",
+      "presentationId": "presentation-workspace-1",
+      "transform": {
+        "space": "parent-local",
+        "matrix": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "visible": true,
+      "defaultView": {
+        "transform": {
+          "space": "parent-local",
+          "matrix": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            5,
+            1
+          ]
+        },
+        "projection": "perspective",
+        "focalLengthMm": 50,
+        "horizontalApertureMm": 36,
+        "verticalApertureMm": 24,
+        "clippingRangeMeters": [
+          0.1,
+          10000
+        ]
+      }
+    },
+    {
+      "kind": "window",
+      "windowId": "window-1",
+      "workspaceId": "workspace-1",
+      "contextId": "context-python",
+      "presentationId": "presentation-window-1",
+      "surfaceBindingId": "surface-binding-1",
+      "transform": {
+        "space": "parent-local",
+        "matrix": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "visible": true
+    }
+  ],
+  "frameMappings": []
+}
