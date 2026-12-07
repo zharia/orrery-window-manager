@@ -7,7 +7,7 @@ use std::{error::Error, path::PathBuf};
 
 use smithay::{
     backend::{
-        allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
+        allocator::{gbm::{GbmAllocator, GbmBufferFlags, GbmDevice}, Fourcc},
         drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmSurface, GbmBufferedSurface},
         egl::{context::EGLContext, EGLDisplay},
         renderer::gles::GlesRenderer,
@@ -15,7 +15,7 @@ use smithay::{
     },
     reexports::{
         drm::{
-            control::{connector, crtc, encoder, Device, Fourcc, Mode},
+            control::{connector, crtc, encoder, Device, Mode},
             Device as DrmDeviceTrait,
         },
         rustix::fs::OFlags,
