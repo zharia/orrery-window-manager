@@ -74,7 +74,7 @@ delegate_compositor!(WaylandState);
 
 pub fn run() -> Result<(), Box<dyn Error>> {
     let mut event_loop = EventLoop::<WaylandState>::try_new()?;
-    let mut display = Display::<WaylandState>::new()?;
+    let display = Display::<WaylandState>::new()?;
     let display_handle = display.handle();
 
     let compositor = CompositorState::new::<WaylandState>(&display_handle);
@@ -109,6 +109,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     event_loop
         .handle()
         .insert_source(display_source, |_, display, state| {
+            // SAFETY: the Display remains owned by this registered Generic source;
+            // this callback only dispatches/flushes it and never moves or drops it.
+            let display = unsafe { display.get_mut() };
             if let Err(error) = display.dispatch_clients(state) {
                 state.dispatch_error = Some(format!("Wayland client dispatch failed: {error}"));
                 state.shutdown_requested = true;
