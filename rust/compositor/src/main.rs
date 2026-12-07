@@ -11,6 +11,7 @@ fn main() {
         Some("--probe-drm") => hardware_probe::run(false),
         Some("--monitor-drm") => hardware_probe::run(true),
         Some("--probe-gbm-export") => hardware_probe::run_gbm_export_probe(),
+        Some("--probe-kms-test-only") => hardware_probe::run_kms_test_only_probe(),
         Some("--wayland-smoke") => wayland_server::run(),
         Some("--compositor-smoke") => hardware_probe::run_with_wayland(),
         Some("--help") | Some("-h") => {
@@ -27,6 +28,9 @@ fn main() {
                 "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --probe-gbm-export"
             );
             println!(
+                "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --probe-kms-test-only"
+            );
+            println!(
                 "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --compositor-smoke"
             );
             println!();
@@ -34,6 +38,8 @@ fn main() {
             println!("without modesetting or changing connector state.");
             println!("--monitor-drm runs a persistent event monitor until SIGINT/SIGTERM,");
             println!("but is not yet an interactive Wayland compositor.");
+            println!("--probe-kms-test-only validates current connector/CRTC/primary-plane atomic state");
+            println!("with DRM_MODE_ATOMIC_TEST_ONLY; it does not apply display changes.");
             println!("--probe-gbm-export allocates and exports a real single-plane GBM BO");
             println!("from the selected device; it does not yet test wgpu or zero-copy.");
             println!(
