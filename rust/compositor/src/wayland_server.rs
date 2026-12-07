@@ -219,8 +219,6 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         return Err(error.into());
     }
 
-    println!(
-        "Wayland core server stopped."
-    );
+    println!("Wayland core server stopped.");
     Ok(())
 }
