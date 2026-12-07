@@ -118,6 +118,12 @@ impl DrmResourceOwner {
         &self.identity
     }
 
+    /// Clone the weak session handle while the registered libseat notifier
+    /// continues to own the strong session implementation.
+    pub fn session_handle(&self) -> LibSeatSession {
+        self.session.clone()
+    }
+
     pub fn pause(&mut self) {
         self.drm.pause();
     }
