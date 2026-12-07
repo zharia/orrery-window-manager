@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,6 +26,19 @@ class OpenUsdStageTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
+
+    def test_snapshot_matches_shared_typescript_contract_fixture(self) -> None:
+        self.scene.define_workspace("workspace-1", "presentation-workspace-1")
+        self.scene.define_window(
+            "window-1", "workspace-1", "presentation-window-1",
+            "surface-binding-1", "context-python",
+        )
+        fixture_path = (
+            Path(__file__).resolve().parents[2]
+            / "packages/contracts/test/fixtures/openusd-scene-v1.json"
+        )
+        expected = json.loads(fixture_path.read_text(encoding="utf-8"))
+        self.assertEqual(self.scene.snapshot(), expected)
 
     def test_stage_metadata_and_default_prim_follow_canonical_convention(self) -> None:
         self.assertEqual(UsdGeom.GetStageUpAxis(self.scene.stage), UsdGeom.Tokens.y)
