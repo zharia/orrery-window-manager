@@ -26,7 +26,7 @@
 - The Dev Container specification and `devcontainer.json` are the definitive base configuration; ORRERY extensions are additive, namespaced and versioned.
 - Smithay owns native Wayland surface lifecycle, focus, output/input and compositor presentation. React is optional UI technology, not the compositor component model.
 - Hyrx is communication infrastructure, not canonical domain state. Context brokers are isolated and connect to global services only through host-controlled gateways.
-- OpenUSD is the canonical scene-description/scene-graph technology for spatial presentation. Its hierarchy is presentational, never the canonical ontology or semantic graph; Node remains authoritative for domain identity and Workspace assignment, while Smithay remains authoritative for native Wayland resources and compositor presentation. See ADR-0017.
+- OpenUSD is the canonical scene-description/scene-graph technology for spatial presentation. Its hierarchy is presentational, never the canonical ontology or semantic graph; Node remains authoritative for domain identity and Workspace assignment, while Smithay remains authoritative for native Wayland resources and compositor presentation. The initial orrery-world-v1 convention is right-handed, Y-up, metre-based, using OpenUSD Gf row-major/row-vector matrices. See ADR-0017 and docs/architecture/OPENUSD_SCENE_SERVICE.md.
 - Required container isolation fails closed; no direct-host-process fallback.
 - Host integrations are explicit and mediated; no unrestricted host filesystem/session/device exposure by default.
 - ORRERY adopts an existing terminal emulator; it does not implement terminal emulation.
@@ -132,3 +132,10 @@ This does **not** yet include an OpenUSD runtime or `UsdStage` implementation. N
 - Structural validation enforces unique layer/presentation/Workspace/window/surface-binding identities, valid Workspace references for projected windows, durable Workspace/user-override layers, non-persistent runtime/session layers, and mutation-result revision transitions.
 - CI run [47822942808](https://github.com/zharia/orrery-window-manager/actions/runs/47822942808) passed TypeScript build/typecheck/tests and Rust formatting, Clippy, tests, compositor build and live Wayland SHM/XDG smoke.
 - OpenUSD v26.11.1 is the candidate baseline for the native integration spike only. No OpenUSD runtime, native binding, stage persistence or live surface projection is implemented. No claim of hardware validation is made.
+
+
+## S004-01 — OpenUSD coordinate contract (2026-12-07)
+
+- Fixed the scene coordinate contract to right-handed, Y-up, metre-based orrery-world-v1; matrix layout and vector convention explicitly match OpenUSD Gf (row-major, row-vector, translation in final row).
+- CI run [47823330332](https://github.com/zharia/orrery-window-manager/actions/runs/47823330332) passed TypeScript build/typecheck/tests and Rust format/Clippy/workspace tests/compositor build/live Wayland SHM/XDG client smoke.
+- OpenUSD v26.11.1 remains a candidate baseline for the native integration spike. No stage implementation or production dependency has yet been added.
