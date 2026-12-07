@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Collect a reproducible, non-destructive DRM/libseat acquisition report.
-# Run from the repository root; do not run this script with sudo.
+# Run from the repository root as the logged-in user; privileged inspection uses
+# sudo -n for narrowly scoped, read-only DRM debugfs access (never prompts).
 set -uo pipefail
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -114,9 +115,11 @@ if command -v fuser >/dev/null 2>&1; then
 fi
 
 # The DRM debugfs client table can expose per-client PID and master state.
-# Do not mount debugfs or escalate privileges: collect it only when already readable.
+# First try as the current user; if permissions deny access, use sudo -n for
+# this single read-only file. Non-interactive sudo never prompts and performs
+# no device, permission, mount, or session changes.
 collect_drm_client_state() {
-  local minor_hex minor debug_dir clients
+  local minor_hex minor debug_dir clients privileged_status
   minor_hex="$(stat -c '%T' "$DEVICE" 2>/dev/null || true)"
   if [[ "$minor_hex" =~ ^[0-9a-fA-F]+$ ]]; then
     minor=$((16#$minor_hex))
@@ -126,18 +129,34 @@ collect_drm_client_state() {
       echo "Device: $DEVICE"
       echo "DRM minor: $minor"
       echo "Debugfs directory: $debug_dir"
-      if [ -r "$clients" ]; then
+      if [ -r "$clients" ] && cat "$clients"; then
         echo "CLIENT_TABLE=available"
-        cat "$clients"
+        echo "CLIENT_TABLE_ACCESS=unprivileged"
+      elif command -v sudo >/dev/null 2>&1; then
+        echo "Unprivileged client-table read failed; attempting sudo -n (read-only)."
+        if sudo -n cat "$clients"; then
+          echo "CLIENT_TABLE=available"
+          echo "CLIENT_TABLE_ACCESS=sudo-n-read-only"
+        else
+          privileged_status=$?
+          echo "CLIENT_TABLE=unavailable"
+          echo "CLIENT_TABLE_ACCESS=denied"
+          echo "SUDO_READ_EXIT_STATUS=$privileged_status"
+          echo "sudo -n could not read $clients; no interactive prompt was attempted."
+          echo "Debugfs mount:"
+          findmnt -T /sys/kernel/debug 2>&1 || true
+          echo "Directory listing (sudo -n):"
+          sudo -n ls -la "$debug_dir" 2>&1 || true
+        fi
       else
         echo "CLIENT_TABLE=unavailable"
-        echo "Readable: $([ -r "$clients" ] && echo yes || echo no)"
+        echo "CLIENT_TABLE_ACCESS=sudo-not-installed"
         echo "Debugfs mount:"
         findmnt -T /sys/kernel/debug 2>&1 || true
         echo "Directory listing:"
         ls -la "$debug_dir" 2>&1 || true
       fi
-    } > "$OUT/drm-client-state.txt"
+    } > "$OUT/drm-client-state.txt" 2>&1
   else
     echo "Could not determine DRM minor from $DEVICE" > "$OUT/drm-client-state.txt"
   fi
