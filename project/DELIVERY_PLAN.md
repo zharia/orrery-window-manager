@@ -94,7 +94,7 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 
 ### S001-03 — Wayland Globals and Surface Lifecycle
 - **Goal:** Host ordinary Wayland clients.
-- **Initial bootstrap:** a separate `--wayland-smoke` mode creates `wayland_server::Display`, registers an automatically selected Wayland socket and exposes Smithay's `wl_compositor`/`wl_subcompositor` globals. It accepts clients and dispatches protocol requests through calloop. This is a protocol-server scaffold only; it is not yet integrated with the DRM monitor and has no XDG Shell, SHM, seat, output globals or client presentation. CI verification is pending for the initial implementation.
+- **Initial bootstrap:** a separate `--wayland-smoke` mode creates `wayland_server::Display`, registers an automatically selected Wayland socket and exposes Smithay's `wl_compositor`/`wl_subcompositor` globals. It accepts clients and dispatches protocol requests through calloop. This is a protocol-server scaffold only; it is not yet integrated with the DRM monitor and has no XDG Shell, SHM, seat, output globals or client presentation. CI run [47738848413](https://github.com/zharia/orrery-window-manager/actions/runs/47738848413) passed Rust formatting, Clippy, all Rust workspace tests, TypeScript build/typecheck/tests on code commit `46a4111`; no live client/socket integration test is claimed.
 - **Work:** Wayland display/compositor state; SHM; required XDG Shell toplevel/popup lifecycle; seat/focus; configure/ack; map/unmap/destroy/disconnect.
 - **Exit:** Test client maps, draws, resizes, receives input and closes; popup/client failure cleanup works; no Node dependency.
 
