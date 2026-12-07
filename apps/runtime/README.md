@@ -32,6 +32,7 @@ The runtime still does not create Contexts, invoke the Dev Container CLI, enforc
 - Workspace creation/removal, Window registration/unregistration and Window moves advance the domain revision.
 - A move changes only the Window's Workspace assignment; its Context and opaque surface-binding identity remain unchanged.
 - Workspace switching advances a separate navigation revision only. It does not change domain revision, Window assignments, Context membership or process lifecycle.
+- **Current boundary:** the registry records the active navigation destination; Workspace camera views, continuous camera interpolation, interruption and renderer/session-state integration are not implemented. ADR-0019 defines the target semantics.
 - Commands carry an expected domain revision and reject stale writes.
 - The immutable registry snapshot is a domain projection, not a USD object graph. `createSceneProjectionMutation` maps an accepted `window-moved` domain event to the typed `move-window-workspace` scene mutation. `createSceneProjectionBatch` converts a contiguous retained event batch into ordered scene mutations for Workspace/Window creation, movement and removal, using the OpenUSD scene revision independently from the Node domain revision. A history gap or missing event requires a full snapshot rebuild rather than partial replay. Transport delivery and acknowledgement from the OpenUSD service are not wired yet.
 
