@@ -3,7 +3,10 @@
 //! This module never applies a KMS configuration. Connector queries are
 //! non-forced and may therefore reflect cached kernel connector metadata.
 
-use std::{collections::{BTreeMap, BTreeSet}, error::Error};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+};
 
 use smithay::{backend::drm::DrmDevice, reexports::drm::control::Device as DrmControlDevice};
 
@@ -96,9 +99,7 @@ pub fn plan_independent_outputs(
         encoders.sort_by_key(|encoder| encoder.encoder_id);
         for encoder in encoders {
             if let Some(crtc_id) = encoder.current_crtc_id {
-                if available.contains(&crtc_id)
-                    && encoder.possible_crtc_ids.contains(&crtc_id)
-                {
+                if available.contains(&crtc_id) && encoder.possible_crtc_ids.contains(&crtc_id) {
                     reserved_current_crtcs
                         .entry(crtc_id)
                         .or_insert(candidate.connector_id);
