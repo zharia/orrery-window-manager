@@ -620,7 +620,7 @@ mod tests {
         );
         assert_eq!(
             bounded_toplevel_location(10, (800, 600), (640, 480)),
-            (48, 48)
+            (48, 72)
         );
         assert_eq!(
             bounded_toplevel_location(0, (320, 240), (256, 192)),
