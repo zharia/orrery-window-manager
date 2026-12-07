@@ -541,7 +541,12 @@ mod tests {
     fn camera_pose_composes_workspace_local_view_into_world() {
         let local_view = CameraPose::new(Vec3::new(0.0, 0.0, 5.0), UnitQuaternion::IDENTITY)
             .expect("local view");
-        let quarter_turn = UnitQuaternion::new(0.0, 0.7071067811865476, 0.0, 0.7071067811865476)
+        let quarter_turn = UnitQuaternion::new(
+            0.0,
+            std::f64::consts::FRAC_1_SQRT_2,
+            0.0,
+            std::f64::consts::FRAC_1_SQRT_2,
+        )
             .expect("workspace rotation");
         let workspace =
             CameraPose::new(Vec3::new(10.0, 0.0, 0.0), quarter_turn).expect("workspace pose");
