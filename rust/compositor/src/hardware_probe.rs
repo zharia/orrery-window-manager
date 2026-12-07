@@ -447,12 +447,17 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
                                     format!("diagnostic frame submission failed: {error}")
                                 })
                             });
-                        if let Err(error) = render_result {
-                            eprintln!("DRM diagnostic rendering failed after resume: {error}");
-                            let mut state = session_state.borrow_mut();
-                            state.session_callback_error = Some(error);
-                            state.lifecycle.fail();
-                            state.shutdown_requested = true;
+                        match render_result {
+                            Ok(submitted) => {
+                                session_state.borrow_mut().submitted_frames += submitted as u64;
+                            }
+                            Err(error) => {
+                                eprintln!("DRM diagnostic rendering failed after resume: {error}");
+                                let mut state = session_state.borrow_mut();
+                                state.session_callback_error = Some(error);
+                                state.lifecycle.fail();
+                                state.shutdown_requested = true;
+                            }
                         }
                     }
                     Err(error) => {
