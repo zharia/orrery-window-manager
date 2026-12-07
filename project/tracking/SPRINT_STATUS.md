@@ -569,3 +569,12 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Outstanding: execute Rust formatting/Clippy/tests in CI; measure update/build/query costs against BVH/R-tree/OpenVDB candidates; implement off-thread build and atomic snapshot publication; connect the extractor to composed OpenUSD snapshots. No native OpenVDB integration.
 
 - Added dependency-free Rust benchmark executable at `rust/compositor/benches/spatial_baseline.rs`; run with `cargo bench --manifest-path rust/Cargo.toml -p orrery-compositor --bench spatial_baseline`. It reports average nanoseconds/query and observed result counts for AABB, ray, frustum and nearest-point workloads at 100/1,000/10,000 records. It is a local diagnostic baseline, not yet a CI performance gate.
+
+
+## S007-04 transport-neutral spatial contracts (2026-12-07)
+
+- Added `packages/contracts/src/spatial.ts` and exported its types/validators from `@orrery/contracts`.
+- Snapshot descriptors carry scene ID/revision, index generation, canonical world frame and units, completeness, and entity/point/volume counts.
+- Query envelopes are revision/generation-bound and support AABB range, ray, frustum and nearest-point operations. Responses expose stable entity IDs and bounded metre distances only; stale responses cannot carry matches.
+- Added contract tests for snapshot completeness, coordinate-frame constraints, AABB ordering, unit ray/frustum planes, bounded limits, expected revision/generation and stale/duplicate result rejection.
+- These are transport-neutral contracts only. Hyrx transport wiring, OpenUSD extraction and asynchronous index-service publication remain outstanding.
