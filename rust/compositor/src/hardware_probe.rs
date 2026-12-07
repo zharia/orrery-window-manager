@@ -109,7 +109,9 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         resources.identity().discovered_device_id()
     );
     let resources = Rc::new(RefCell::new(resources));
-    println!("Smithay GBM device initialised successfully");
+    let gbm_is_owned = resources.borrow().gbm_device() as *const _;
+    println!("Smithay GBM device initialised successfully; libseat_active={}", resources.borrow().session_is_active());
+    let _ = gbm_is_owned;
 
     // Event-source callbacks outlive the insertion call. Shared, narrowly scoped
     // state makes their observations available after dispatch without moving the
