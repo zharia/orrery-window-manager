@@ -610,7 +610,10 @@ fn run_internal(
     if let Some(output) = resources.output_surfaces().first() {
         let mode_size = output.mode().size();
         cursor_extent.set((mode_size.0 as i32, mode_size.1 as i32));
-        println!("Software cursor enabled: output_extent={}x{} initial_position=50%,50%", mode_size.0, mode_size.1);
+        println!(
+            "Software cursor enabled: output_extent={}x{} initial_position=50%,50%",
+            mode_size.0, mode_size.1
+        );
     }
     if kms_test_only_probe {
         crate::kms_discovery::probe_atomic_test_only(&resources)?;
