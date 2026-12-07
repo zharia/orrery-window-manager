@@ -74,3 +74,8 @@ A test that only imports a DMA-BUF or renders offscreen is not sufficient. The a
 - **Verified:** wgpu 31 native GLES backend initialises under Mesa llvmpipe; WGSL pipeline creation, triangle rendering and pixel readback pass in CI.
 - **Verified by source audit:** wgpu-hal 31 contains EGL DMA-BUF import and external-current-context APIs with the constraints described above.
 - **Not verified:** import of ORRERY's actual GBM buffers, EGL device identity, target-GPU behaviour, shared-buffer synchronization, zero-copy presentation, KMS scanout or performance.
+
+
+## Compile-time bridge check
+
+Added `spikes/openusd-rust/tests/wgpu_dmabuf_api.rs` to compile the intended high-level bridge: obtain the GLES HAL device with `wgpu::Device::as_hal::<Gles>()`, call `texture_from_dmabuf_fd`, then wrap the imported HAL texture with `wgpu::Device::create_texture_from_hal::<Gles>()` as a colour target. Rust OpenUSD CI [47853281937](https://github.com/zharia/orrery-window-manager/actions/runs/47853281937) passed formatting, Clippy, this bridge-signature compilation, the llvmpipe WGSL draw/readback test and the complete Rust test suite. Core CI [47853282044](https://github.com/zharia/orrery-window-manager/actions/runs/47853282044) passed both compositor Rust and TypeScript jobs. This is compile-time API validation only: the helper is not invoked with a real DMA-BUF, and no Smithay/GBM hand-off is claimed.
