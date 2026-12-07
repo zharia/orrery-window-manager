@@ -22,9 +22,9 @@ const IDENTITY_SCENE_MATRIX = Object.freeze([
 ]) as unknown as SceneSnapshot["nodes"][number]["transform"]["matrix"];
 
 const IDENTITY_SCENE_TRANSFORM = Object.freeze({
-  space: "parent-local",
+  space: "parent-local" as const,
   matrix: IDENTITY_SCENE_MATRIX,
-}) as const;
+});
 
 /**
  * Build the complete transport-neutral scene projection from an authoritative
