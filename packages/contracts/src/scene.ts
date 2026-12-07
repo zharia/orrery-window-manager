@@ -13,7 +13,8 @@ export type WorkspaceId = string & { readonly __brand: "WorkspaceId" };
 export type WindowId = string & { readonly __brand: "WindowId" };
 export type ContextId = string & { readonly __brand: "ContextId" };
 
-export const SCENE_CONTRACT_VERSION = 1 as const;
+export const SCENE_CONTRACT_VERSION = 2 as const;
+export const SCENE_DOMAIN_PROJECTION_VERSION = 1 as const;
 
 export type SceneLayerKind =
   | "workspace"
@@ -75,7 +76,7 @@ export interface SceneFrameMapping {
 }
 
 export interface SceneDomainProjection {
-  readonly contractVersion: typeof SCENE_CONTRACT_VERSION;
+  readonly contractVersion: typeof SCENE_DOMAIN_PROJECTION_VERSION;
   readonly sceneId: SceneId;
   readonly domainRevision: number;
   /** Node-owned Workspace identity only; spatial opinions remain in USD. */
@@ -346,7 +347,7 @@ export function isSceneSnapshot(value: unknown): value is SceneSnapshot {
  */
 export function isSceneDomainProjection(value: unknown): value is SceneDomainProjection {
   if (!isRecord(value)
-    || value.contractVersion !== SCENE_CONTRACT_VERSION
+    || value.contractVersion !== SCENE_DOMAIN_PROJECTION_VERSION
     || !isId(value.sceneId)
     || !Number.isSafeInteger(value.domainRevision)
     || (value.domainRevision as number) < 0
