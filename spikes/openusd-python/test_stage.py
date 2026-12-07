@@ -1,0 +1,120 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from pxr import Usd, UsdGeom
+
+from stage import OpenUsdStage
+
+
+def translation_matrix(x: float, y: float, z: float) -> tuple[float, ...]:
+    # OpenUSD Gf convention: row-major, row-vector, translation in row four.
+    return (
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        x, y, z, 1,
+    )
+
+
+class OpenUsdStageTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root_path = Path(self.temp_dir.name) / "scene.usda"
+        self.scene = OpenUsdStage.create(self.root_path, "scene-main")
+
+    def tearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    def test_stage_metadata_and_default_prim_follow_canonical_convention(self) -> None:
+        self.assertEqual(UsdGeom.GetStageUpAxis(self.scene.stage), UsdGeom.Tokens.y)
+        self.assertEqual(UsdGeom.GetStageMetersPerUnit(self.scene.stage), 1.0)
+        self.assertEqual(self.scene.stage.GetDefaultPrim().GetPath().pathString, "/ORRERY")
+        self.assertEqual(self.scene.scene_id, "scene-main")
+
+    def test_multiple_workspaces_and_contexts_use_stable_custom_identity(self) -> None:
+        self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        self.scene.define_workspace("workspace-b", "presentation-workspace-b")
+        window_a = self.scene.define_window(
+            "window-terminal", "workspace-a", "presentation-window-terminal",
+            "surface-binding-a", "context-python",
+        )
+        window_b = self.scene.define_window(
+            "window-editor", "workspace-b", "presentation-window-editor",
+            "surface-binding-b", "context-rust",
+        )
+        resolved = self.scene.find_by_presentation_id("presentation-window-terminal")
+        self.assertEqual(resolved.GetPath(), window_a.GetPath())
+        self.assertEqual(resolved.GetCustomDataByKey("orrery")["windowId"], "window-terminal")
+        self.assertEqual(
+            self.scene.find_by_presentation_id("presentation-window-editor").GetPath(),
+            window_b.GetPath(),
+        )
+        self.assertEqual(
+            self.scene.find_workspace("workspace-a").GetCustomDataByKey("orrery")["workspaceId"],
+            "workspace-a",
+        )
+
+    def test_window_projection_is_authored_in_runtime_layer(self) -> None:
+        self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        window = self.scene.define_window(
+            "window-terminal", "workspace-a", "presentation-window-terminal",
+            "surface-binding-a", "context-python",
+        )
+        self.assertIsNotNone(self.scene.runtime_layer.GetPrimAtPath(window.GetPath()))
+        self.assertFalse(self.scene.workspace_layer.GetPrimAtPath(window.GetPath()))
+
+    def test_user_override_is_stronger_than_runtime_projection(self) -> None:
+        self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        self.scene.define_window(
+            "window-terminal", "workspace-a", "presentation-window-terminal",
+            "surface-binding-a", "context-python",
+        )
+        self.scene.set_transform("presentation-window-terminal", translation_matrix(1, 0, 0))
+        self.scene.set_transform(
+            "presentation-window-terminal", translation_matrix(2, 0, 0), layer="user"
+        )
+        prim = self.scene.find_by_presentation_id("presentation-window-terminal")
+        composed = prim.GetAttribute("xformOp:transform").Get()
+        self.assertEqual(composed.ExtractTranslation()[0], 2.0)
+
+    def test_session_override_is_stronger_than_user_override(self) -> None:
+        self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        self.scene.define_window(
+            "window-terminal", "workspace-a", "presentation-window-terminal",
+            "surface-binding-a", "context-python",
+        )
+        self.scene.set_transform(
+            "presentation-window-terminal", translation_matrix(2, 0, 0), layer="user"
+        )
+        self.scene.set_transform(
+            "presentation-window-terminal", translation_matrix(3, 0, 0), layer="session"
+        )
+        prim = self.scene.find_by_presentation_id("presentation-window-terminal")
+        composed = prim.GetAttribute("xformOp:transform").Get()
+        self.assertEqual(composed.ExtractTranslation()[0], 3.0)
+
+    def test_durable_workspace_layer_round_trips(self) -> None:
+        self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        self.scene.save()
+        reopened = OpenUsdStage.open(self.root_path)
+        self.assertIsNotNone(reopened.find_workspace("workspace-a"))
+        self.assertEqual(UsdGeom.GetStageUpAxis(reopened.stage), UsdGeom.Tokens.y)
+        self.assertEqual(reopened.scene_id, "scene-main")
+
+    def test_unknown_workspace_and_duplicate_presentation_are_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            self.scene.define_window(
+                "window-terminal", "missing-workspace", "presentation-window-terminal",
+                "surface-binding-a", "context-python",
+            )
+        self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        with self.assertRaises(ValueError):
+            self.scene.define_window(
+                "window-terminal", "workspace-a", "presentation-workspace-a",
+                "surface-binding-a", "context-python",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
