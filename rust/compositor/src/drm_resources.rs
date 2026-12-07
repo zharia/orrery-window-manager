@@ -12,7 +12,10 @@ use smithay::{
         session::{libseat::LibSeatSession, Session},
     },
     reexports::{
-        drm::{control::{connector, crtc, encoder, Device, Mode}, Device as DrmDeviceTrait},
+        drm::{
+            control::{connector, crtc, encoder, Device, Mode},
+            Device as DrmDeviceTrait,
+        },
         rustix::fs::OFlags,
     },
     utils::DeviceFd,
