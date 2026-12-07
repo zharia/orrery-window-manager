@@ -262,3 +262,6 @@ Placement CI correction: run [47806100014](https://github.com/zharia/orrery-wind
 
 
 Initial cascade placement verified: [CI run 47806282965](https://github.com/zharia/orrery-window-manager/actions/runs/47806282965) passed Rust formatting, Clippy, all Rust workspace tests, compositor build, live Wayland smoke and TypeScript build/typecheck/tests on `84a0e28b5e62e8f450ebc1200423b413e6291dd1`. Run `47806100014` failed compilation because callback traversal still passed the wrapper type; fixed in `84a0e28`. Hardware visual validation remains outstanding.
+
+
+Initial scene placement is verified by [CI run 47806812109](https://github.com/zharia/orrery-window-manager/actions/runs/47806812109) on `4b4a7d35a05da7bb954016a5479eb7d891d4330b`: Rust format, Clippy, workspace tests, compositor build, native Wayland smoke and TypeScript checks passed. The cascade uses a monotonic creation index and saturating arithmetic; unit tests cover wrapping and overflow, and the live client smoke checks `(48, 48)`. Hardware rendering remains untested.
