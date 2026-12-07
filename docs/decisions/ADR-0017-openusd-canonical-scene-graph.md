@@ -89,3 +89,8 @@ This decision supersedes the renderer-neutral *scene graph implementation* assum
 ## Normative implementation mapping
 
 The initial prim, custom-data, transform, coordinate, layer and persistence mapping is specified in [OPENUSD_PRIM_SCHEMA.md](../architecture/OPENUSD_PRIM_SCHEMA.md). The transport-neutral TypeScript contract and evaluation-only Python stage adapter are described in [OPENUSD_SCENE_SERVICE.md](../architecture/OPENUSD_SCENE_SERVICE.md).
+
+
+## Evaluation evidence update
+
+A separate Python/OpenUSD process is now exercised end-to-end from the Node Workspace coordinator over the existing authenticated Unix IPC framing and handshake. The evaluation service checks peer credentials and private socket permissions, applies scene mutations, merges Node domain projections without replacing USD spatial opinions, and returns composed snapshots. CI run [47840756847](https://github.com/zharia/orrery-window-manager/actions/runs/47840756847) passed 29 Python stage tests and the Node-to-OpenUSD process integration test; core CI [47840756437](https://github.com/zharia/orrery-window-manager/actions/runs/47840756437) passed TypeScript and Rust. This validates the architectural boundary, not the production binding choice: Python, native C++ and Rust/native adapter options remain to be compared under the planned workload and operational constraints.
