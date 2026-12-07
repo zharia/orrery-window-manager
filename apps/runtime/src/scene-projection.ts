@@ -185,7 +185,9 @@ export class SceneProjectionCoordinator {
           ...this.cursor,
           mutationCount,
           reason: "scene-rejected",
-          rejectedReason: acknowledgement.reason,
+          ...(acknowledgement.reason === undefined
+            ? {}
+            : { rejectedReason: acknowledgement.reason }),
         };
       }
 
