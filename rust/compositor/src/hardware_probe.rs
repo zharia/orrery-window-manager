@@ -73,6 +73,7 @@ struct ProbeEventState {
     udev_events: u64,
     drm_events: u64,
     drm_vblanks: u64,
+    submitted_frames: u64,
     completed_frames: u64,
     selected_device_removed: bool,
     session_callback_error: Option<String>,
@@ -124,10 +125,12 @@ fn register_drm_notifier(
                     };
                     match completed {
                         Ok(completed) => {
-                            let mut state = state.borrow_mut();
-                            state.drm_events += 1;
-                            state.drm_vblanks += 1;
-                            state.completed_frames += completed.len() as u64;
+                            {
+                                let mut state = state.borrow_mut();
+                                state.drm_events += 1;
+                                state.drm_vblanks += 1;
+                                state.completed_frames += completed.len() as u64;
+                            }
                             if let Some(metadata) = metadata.as_ref() {
                                 println!(
                                     "DRM: vblank crtc={crtc:?} sequence={} completed_frame_ids={completed:?} generation={generation}",
@@ -137,6 +140,34 @@ fn register_drm_notifier(
                                 println!(
                                     "DRM: vblank crtc={crtc:?} completed_frame_ids={completed:?} generation={generation}"
                                 );
+                            }
+
+                            // Drive the diagnostic swapchain from the matching
+                            // output's vblank. This exercises the steady-state
+                            // page-flip path without queuing against other CRTCs.
+                            if !completed.is_empty() {
+                                let next_frame = match resources.borrow_mut().as_mut() {
+                                    Some(owner) => owner.render_diagnostic_frame_for_crtc(crtc),
+                                    None => Err("DRM resource owner absent while queuing next frame".into()),
+                                };
+                                match next_frame {
+                                    Ok(Some(frame_id)) => {
+                                        state.borrow_mut().submitted_frames += 1;
+                                        println!(
+                                            "DRM: queued diagnostic frame={frame_id} after vblank crtc={crtc:?} generation={generation}"
+                                        );
+                                    }
+                                    Ok(None) => {}
+                                    Err(error) => {
+                                        let mut state = state.borrow_mut();
+                                        eprintln!(
+                                            "DRM diagnostic page-flip submission failed for CRTC {crtc:?}: {error}"
+                                        );
+                                        state.drm_callback_error = Some(error.to_string());
+                                        state.lifecycle.fail();
+                                        state.shutdown_requested = true;
+                                    }
+                                }
                             }
                         }
                         Err(error) => {
@@ -495,7 +526,10 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
             .ok_or("DRM resource owner disappeared before initial rendering")?
             .render_diagnostic_frames();
         match initial_render {
-            Ok(submitted) => println!("Initial diagnostic frames queued: {submitted}"),
+            Ok(submitted) => {
+                event_state.borrow_mut().submitted_frames += submitted as u64;
+                println!("Initial diagnostic frames queued: {submitted}");
+            }
             Err(error) => {
                 let mut state = event_state.borrow_mut();
                 state.drm_callback_error =
