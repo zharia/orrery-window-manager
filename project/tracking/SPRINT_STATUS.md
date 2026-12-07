@@ -175,3 +175,6 @@ Watchdog verification reconciliation: [CI run 47736885749](https://github.com/zh
 ## Pending-frame identity test coverage (2026-12-07)
 
 Commit `2c1d31a` extracts completion reconciliation into a deterministic helper and adds five tests: matching ID clears pending; unrelated vblank preserves pending; mismatched ID is rejected; completion without an owned pending frame is rejected; and empty vblank with no pending frame is a no-op. These complement the monotonic deadline tests. CI for this new test increment is pending. It validates software invariants only, not actual kernel event delivery.
+
+
+The first CI run for pending-frame identity tests, [47737021317](https://github.com/zharia/orrery-window-manager/actions/runs/47737021317), failed only at `cargo fmt --check`; the Rust and TypeScript implementation had not yet reached Clippy/tests. Commit `2268ad8` applies the formatter's two exact layout corrections. The replacement CI run will determine compilation, lint and test status.
