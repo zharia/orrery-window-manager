@@ -16,17 +16,21 @@ use smithay::{
     delegate_compositor, delegate_shm, delegate_xdg_shell,
     input::{pointer::CursorImageStatus, Seat, SeatHandler, SeatState},
     reexports::wayland_server::{
-        backend::{ClientData, ClientId, DisconnectReason},
+        backend::{ClientData, ClientId, DisconnectReason, GlobalId},
+
         protocol::{wl_buffer, wl_seat, wl_surface::WlSurface},
-        Client, Display,
+        Client, Display, DisplayHandle,
     },
     utils::Serial,
+    output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
+    utils::Transform,
     wayland::{
         buffer::BufferHandler,
         compositor::{CompositorClientState, CompositorHandler, CompositorState},
         shell::xdg::{
             PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
         },
+        output::{OutputHandler, OutputManagerState},
         shm::{ShmHandler, ShmState},
         socket::ListeningSocketSource,
     },
@@ -51,6 +55,9 @@ struct WaylandState {
     compositor: CompositorState,
     xdg_shell: XdgShellState,
     shm: ShmState,
+    output_manager: OutputManagerState,
+    outputs: Vec<Output>,
+    output_globals: Vec<GlobalId>,
     seat_state: SeatState<Self>,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
@@ -88,6 +95,8 @@ impl SeatHandler for WaylandState {
 
     fn cursor_image(&mut self, _seat: &Seat<Self>, _image: CursorImageStatus) {}
 }
+
+impl OutputHandler for WaylandState {}
 
 impl BufferHandler for WaylandState {
     fn buffer_destroyed(&mut self, _buffer: &wl_buffer::WlBuffer) {
@@ -139,6 +148,7 @@ impl AsMut<CompositorState> for WaylandState {
 }
 
 delegate_compositor!(WaylandState);
+smithay::delegate_output!(WaylandState);
 delegate_shm!(WaylandState);
 delegate_xdg_shell!(WaylandState);
 
@@ -148,6 +158,7 @@ delegate_xdg_shell!(WaylandState);
 #[derive(Clone)]
 pub struct WaylandServer {
     state: Rc<RefCell<WaylandState>>,
+    display_handle: DisplayHandle,
     socket_name: String,
 }
 
@@ -164,6 +175,9 @@ impl WaylandServer {
             compositor,
             xdg_shell,
             shm,
+            output_manager: OutputManagerState::new(),
+            outputs: Vec::new(),
+            output_globals: Vec::new(),
             seat_state,
             shutdown_requested: false,
             dispatch_error: None,
@@ -212,7 +226,52 @@ impl WaylandServer {
         println!("Globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base");
         println!("No seat, outputs, scene placement, renderer import or client presentation are enabled yet.");
 
-        Ok(Self { state, socket_name })
+        Ok(Self { state, display_handle, socket_name })
+    }
+
+    /// Publish KMS outputs after their initial buffered frame has been queued.
+    /// The caller supplies only outputs from the active DRM generation.
+    pub fn publish_outputs(&self, descriptors: &[(String, Mode)]) -> Result<usize, String> {
+        let mut state = self.state.borrow_mut();
+        if !state.outputs.is_empty() {
+            return Err("Wayland output globals have already been published".to_owned());
+        }
+
+        let mut position_x = 0_i32;
+        for (name, mode) in descriptors {
+            if name.trim().is_empty() || state.outputs.iter().any(|output| output.name() == *name) {
+                return Err(format!("invalid or duplicate Wayland output name: {name:?}"));
+            }
+            if mode.size.w <= 0 || mode.size.h <= 0 || mode.refresh <= 0 {
+                return Err(format!("invalid mode for Wayland output {name}: {mode:?}"));
+            }
+
+            let output = Output::new(
+                name.clone(),
+                PhysicalProperties {
+                    size: (0, 0).into(),
+                    subpixel: Subpixel::Unknown,
+                    make: "Unknown".to_owned(),
+                    model: "DRM output".to_owned(),
+                },
+            );
+            output.set_preferred(*mode);
+            output.change_current_state(
+                Some(*mode),
+                Some(Transform::Normal),
+                Some(Scale::Integer(1)),
+                Some((position_x, 0).into()),
+            );
+            let global = output.create_global::<WaylandState>(&self.display_handle);
+            position_x = position_x
+                .checked_add(mode.size.w)
+                .ok_or_else(|| "Wayland output layout width overflowed".to_owned())?;
+            state.output_globals.push(global);
+            state.outputs.push(output);
+        }
+
+        println!("Wayland wl_output globals published: {}", state.outputs.len());
+        Ok(state.outputs.len())
     }
 
     pub fn socket_name(&self) -> &str {
