@@ -10,8 +10,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-
 use crate::wayland_server::MappedToplevel;
 
 use smithay::{
