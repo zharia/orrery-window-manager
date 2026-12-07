@@ -177,3 +177,10 @@ cargo test --manifest-path rust/Cargo.toml --workspace
 Every change traces to a requirement, ontology term, ADR, milestone or defect. Changes to Context ownership, container isolation, persistent data or host integration require an ADR and affected-document review. Do not weaken the Context container boundary for implementation convenience. Apply the [Architecture Review Checklist](docs/architecture/ARCHITECTURE_REVIEW_CHECKLIST.md) to all changes touching Context execution or host integration. Tests and tracking updates accompany implementation. Do not claim completion without reproducible evidence.
 
 **Licence:** TBD. No licence is asserted until selected by the repository owner.
+
+
+### OpenUSD implementation evidence
+
+The current evaluation path is no longer a mocked boundary: the Node Workspace coordinator talks to a separately supervised Python/OpenUSD process over a private Unix-domain socket. It reuses ORRERY's length-prefixed protocol and version handshake; the service checks Linux peer credentials and enforces a private socket directory/file. Node sends revisioned mutations, requests domain-snapshot reconciliation and receives composed USD snapshots. The end-to-end test verifies Workspace/Window lifecycle delivery, independent Node/USD revisions, preservation of a user-authored transform and visibility through reconciliation, world-placement preservation during Workspace moves, and stale projection cleanup. This proves that OpenUSD can sit behind a process boundary without entering Smithay's compositor hot path.
+
+This is an evaluation harness, not a final production binding decision. The Python `usd-core` process remains a candidate against a native C++ service or a Rust/native adapter; process supervision, durable outbox/recovery, asset sandboxing, production resource limits and target-hardware integration remain gates.
