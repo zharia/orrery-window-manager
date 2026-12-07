@@ -9,6 +9,8 @@ use smithay::{
     backend::{
         allocator::gbm::GbmDevice,
         drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmSurface},
+        egl::{context::EGLContext, EGLDisplay},
+        renderer::gles::GlesRenderer,
         session::{libseat::LibSeatSession, Session},
     },
     reexports::{
@@ -123,8 +125,9 @@ fn output_surface_conflict(
 /// libseat notifier retains the strong session implementation and must outlive
 /// this owner during orderly teardown.
 pub struct DrmResourceOwner {
-    // Drop output surfaces before GBM/DRM resources.
+    // Drop output surfaces and renderer/context/display before GBM/DRM resources.
     outputs: Vec<ManagedDrmOutput>,
+    renderer: Option<GlesRenderer>,
     gbm: GbmDevice<DrmDeviceFd>,
     drm: DrmDevice,
     session: LibSeatSession,
@@ -165,6 +168,7 @@ impl DrmResourceOwner {
         Ok((
             Self {
                 outputs: Vec::new(),
+                renderer: None,
                 gbm,
                 drm,
                 session,
@@ -176,6 +180,32 @@ impl DrmResourceOwner {
 
     pub fn drm(&self) -> &DrmDevice {
         &self.drm
+    }
+
+    /// Initialise a renderer against this generation's GBM device.
+    ///
+    /// The renderer owns its EGL context, which in turn retains the EGL display
+    /// and its native GBM device reference. Keeping it inside the generation
+    /// ensures it is destroyed before the underlying GBM/DRM descriptors.
+    pub fn initialize_renderer(&mut self) -> Result<(), Box<dyn Error>> {
+        if self.renderer.is_some() {
+            return Err("EGL/GLES renderer is already initialised for this generation".into());
+        }
+
+        let display = unsafe { EGLDisplay::new(self.gbm.clone()) }?;
+        let context = EGLContext::new(&display)?;
+        let renderer = unsafe { GlesRenderer::new(context) }?;
+        let formats = renderer.egl_context().dmabuf_render_formats();
+        println!(
+            "EGL/GLES renderer initialised: dmabuf_render_formats={}",
+            formats.len()
+        );
+        self.renderer = Some(renderer);
+        Ok(())
+    }
+
+    pub fn renderer(&self) -> Option<&GlesRenderer> {
+        self.renderer.as_ref()
     }
 
     pub fn output_surfaces(&self) -> &[ManagedDrmOutput] {
