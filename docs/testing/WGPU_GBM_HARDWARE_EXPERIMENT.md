@@ -126,3 +126,19 @@ A successful render into a wgpu-owned texture, successful DMA-BUF import alone, 
 This is a physical-device experiment and cannot be completed by ordinary software CI. CI should compile the harness, test metadata validation and state transitions, and keep the llvmpipe render test. A hardware run must be executed on the target machine with the selected DRM device and the exact committed revision recorded.
 
 Until a successful hardware record exists, zero-copy remains an unverified architectural possibility.
+
+
+## Implemented first hardware increment (2026-12-07)
+
+The compositor now exposes `--probe-gbm-export`. It uses the existing `ORRERY_DRM_DEVICE` selector, libseat session and generation-owned `DrmResourceOwner`; it does not open a second DRM node.
+
+The probe initialises Smithay EGL/GLES on that owner, allocates a 64×64 renderable single-plane GBM BO, exports it through Smithay's `AsDmabuf` implementation, and reports the real allocation's dimensions, fourcc, modifier, plane count, stride, offset, FD validity and DRM-node hint. The allocation and exported DMA-BUF remain alive through the report.
+
+Run on the target machine:
+
+```sh
+ORRERY_DRM_DEVICE=/dev/dri/by-path/<selected-card> \
+  cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --probe-gbm-export
+```
+
+This increment establishes only GBM allocation and DMA-BUF export on the selected device. It does **not** import the allocation into wgpu, prove the wgpu EGL display matches the selected device, render into it, synchronize it, or present it through Smithay/KMS. The next increment must preserve this BO rather than allocate a replacement.
