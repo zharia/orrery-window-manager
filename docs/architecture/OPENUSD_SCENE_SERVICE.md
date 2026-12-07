@@ -139,3 +139,8 @@ A journal-retention gap, missing event, explicit scene rejection, malformed ackn
 
 
 The evaluation adapter's `reconcile_domain_projection` operation is the recovery counterpart to incremental mutations. It accepts only Node-owned Workspace/Window identity and assignment facts, creates missing prims, removes stale managed projections, and updates assignments without supplying transforms or visibility. Existing USD presentation opinions therefore survive Node snapshot recovery; a Workspace move recalculates the parent-local matrix to preserve world placement. Durable Workspace and runtime projection edits share one rollback boundary. The service returns its composed scene snapshot for the coordinator to validate. This implementation is currently confined to the Python evaluation spike.
+
+
+## Evaluation process transport
+
+The evaluation harness now includes a real Python/OpenUSD process and a Node `UnixSceneMutationPort`. It uses the existing 4-byte big-endian framed IPC protocol and protocol-v1 handshake, with 1 MiB frame bounds, strict JSON duplicate-key/depth checks, Linux `SO_PEERCRED` verification against the launching Node process, a mode-0700 socket directory and mode-0600 socket. The process supports mutation, domain-projection reconciliation and snapshot query messages. The OpenUSD workflow builds the Node workspace and runs a real end-to-end test. This proves the separation boundary and revision/reconciliation semantics, but remains evaluation-only: Python versus native C++/Rust binding selection, production process supervision, durable event outbox, crash recovery, asset sandboxing and production resource limits are unresolved.
