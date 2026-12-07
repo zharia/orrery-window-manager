@@ -55,6 +55,29 @@ class OpenUsdStageTests(unittest.TestCase):
             "workspace-a",
         )
 
+    def test_stable_identity_survives_prim_reparenting(self) -> None:
+        workspace_a = self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        workspace_b = self.scene.define_workspace("workspace-b", "presentation-workspace-b")
+        window = self.scene.define_window(
+            "window-terminal", "workspace-a", "presentation-window-terminal",
+            "surface-binding-a", "context-python",
+        )
+        old_path = window.GetPath()
+        self.scene.stage.SetEditTarget(self.scene.runtime_layer)
+        new_parent = workspace_b.GetPath().AppendChild("Windows")
+        UsdGeom.Scope.Define(self.scene.stage, new_parent)
+        new_path = new_parent.AppendChild(old_path.name)
+        edits = __import__("pxr").Sdf.BatchNamespaceEdit()
+        edits.Add(old_path, new_path)
+        self.assertTrue(self.scene.runtime_layer.Apply(edits))
+        self.scene.rebuild_identity_index()
+
+        resolved = self.scene.find_by_presentation_id("presentation-window-terminal")
+        self.assertEqual(resolved.GetPath(), new_path)
+        # USD hierarchy is presentation structure, not canonical Workspace assignment.
+        self.assertEqual(resolved.GetCustomDataByKey("orrery")["workspaceId"], "workspace-a")
+        self.assertNotEqual(workspace_a.GetPath(), workspace_b.GetPath())
+
     def test_window_projection_is_authored_in_runtime_layer(self) -> None:
         self.scene.define_workspace("workspace-a", "presentation-workspace-a")
         window = self.scene.define_window(
