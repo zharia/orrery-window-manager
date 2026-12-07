@@ -974,7 +974,30 @@ fn run_internal(
 
 #[cfg(test)]
 mod tests {
-    use super::{BackendLifecycle, ProbeEventState};
+    use super::{update_relative_cursor_position, BackendLifecycle, ProbeEventState};
+
+    #[test]
+    fn relative_pointer_motion_is_scaled_by_output_extent() {
+        let position = update_relative_cursor_position((0.5, 0.5), (960.0, -540.0), (3840, 2160));
+        assert!((position.0 - 0.75).abs() < f64::EPSILON);
+        assert!((position.1 - 0.25).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn relative_pointer_motion_is_clamped_to_output_bounds() {
+        assert_eq!(
+            update_relative_cursor_position((0.98, 0.02), (500.0, -500.0), (1920, 1080)),
+            (1.0, 0.0)
+        );
+    }
+
+    #[test]
+    fn relative_pointer_motion_handles_zero_sized_extent_without_division_by_zero() {
+        assert_eq!(
+            update_relative_cursor_position((0.5, 0.5), (1.0, -1.0), (0, 0)),
+            (1.0, 0.0)
+        );
+    }
 
     #[test]
     fn replacement_transaction_stops_at_each_failed_stage() {
