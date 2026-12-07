@@ -491,3 +491,6 @@ Initial toplevel placement increment (2026-12-07): `SceneToplevel` now retains c
 
 
 Initial cascade placement software verification: [CI run 47806282965](https://github.com/zharia/orrery-window-manager/actions/runs/47806282965) **passed** on code commit `84a0e28b5e62e8f450ebc1200423b413e6291dd1`. Rust formatting, Clippy (`-D warnings`), workspace tests, compositor build, native Wayland client smoke and TypeScript checks succeeded. The preceding run `47806100014` caught a compile mismatch in callback traversal; `84a0e28` corrects it by passing `&MappedToplevel.surface`. Physical GPU rendering and actual visible cascade placement remain untested.
+
+
+Cascade placement and callback traversal CI: [run 47806812109](https://github.com/zharia/orrery-window-manager/actions/runs/47806812109) **passed** on `4b4a7d35a05da7bb954016a5479eb7d891d4330b`. The cascade index is now monotonic across toplevel destruction (it is not derived from the current vector length), and the location helper saturates rather than overflowing for extreme indices. Unit tests cover deterministic column wrapping and saturation. The live Wayland smoke asserts the initial root is assigned `(48, 48)`. The preceding CI run `47806602585` failed only rustfmt; corrected in `4b4a7d3`. This verifies software behavior, not physical GPU placement.
