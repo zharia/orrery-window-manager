@@ -55,3 +55,8 @@ The evaluation stage now accepts a Node domain projection as a reconciliation op
 ## Isolated process evaluation
 
 `service.py` runs the stage adapter behind a Unix-domain socket using ORRERY's 4-byte big-endian length-prefixed protocol, protocol-v1 hello/welcome handshake, bounded 1 MiB frames, duplicate-key rejection and bounded JSON nesting. The service checks `SO_PEERCRED` against the exact launching Node PID/UID/GID, requires a mode-0700 owned socket directory and creates a mode-0600 socket. It exposes `scene.apply-mutation`, `scene.reconcile-domain-projection` and `scene.get-snapshot`. `apps/runtime/src/scene-projection-ipc.ts` is the Node port implementation. The OpenUSD evaluation workflow builds the Node workspace and runs `test_node_service.mjs` against the real Python process. This validates the process boundary only; it does not select Python as the production binding or supply a production supervisor, durable outbox or crash-recovery policy.
+
+
+## Scene contract v2 parity
+
+The evaluation adapter emits the shared SceneSnapshot v2 contract, including Workspace-local default camera views and the explicit `frameMappings` collection. Workspace mutation fixtures must provide the v2 `defaultView`; the adapter rejects incomplete v2 Workspace nodes. USD camera clipping range is stored as a single-precision vector, so the JSON snapshot rounds those values to six decimal places to avoid leaking binary float representation noise into the cross-language contract.
