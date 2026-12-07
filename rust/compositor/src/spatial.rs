@@ -330,7 +330,7 @@ impl SurfaceHit {
 /// The generation scopes the token to one compositor-server lifetime. The
 /// sequence distinguishes bindings created within that lifetime. This is an
 /// identity/routing token, not an authorization credential or durable ID.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SurfaceBindingId {
     generation: u128,
     sequence: u128,
