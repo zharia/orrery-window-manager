@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { isSceneMutation, isSceneMutationResult, isSceneSnapshot } from "../dist/scene.js";
 
 const transform = { space: "parent-local", matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
@@ -183,4 +184,13 @@ test("rejects coordinate conventions that diverge from the canonical Y-up OpenUS
     ...snapshot,
     coordinateConvention: { ...coordinateConvention, matrixConvention: "column-major-column-vector" },
   }), false);
+});
+
+
+const openUsdSnapshotFixture = JSON.parse(
+  readFileSync(new URL("./fixtures/openusd-scene-v1.json", import.meta.url), "utf8"),
+);
+
+test("accepts the OpenUSD Python adapter snapshot as the shared SceneSnapshot v1 contract", () => {
+  assert.equal(isSceneSnapshot(openUsdSnapshotFixture), true);
 });
