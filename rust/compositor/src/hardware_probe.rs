@@ -150,7 +150,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
             }
         })?;
 
-    if persistent {
+    let dispatch_error = if persistent {
         use calloop::signals::{Signal, Signals};
 
         // calloop's signalfd source integrates shutdown into the same event loop.
