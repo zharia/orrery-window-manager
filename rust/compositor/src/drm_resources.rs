@@ -37,7 +37,7 @@ use smithay::{
         drm::control::{connector, crtc, encoder, Device, Mode},
         rustix::fs::OFlags,
     },
-    utils::{BufferCoord, DeviceFd, Physical, Rectangle, Size, Transform},
+    utils::{Buffer as BufferCoord, DeviceFd, Physical, Rectangle, Size, Transform},
 };
 
 /// A cursor image imported into the generation-owned GLES renderer.
@@ -720,7 +720,12 @@ impl DrmResourceOwner {
                 let rect = Rectangle::new((x, y).into(), (width, height).into());
                 frame.clear(Color32F::new(0.08, 0.42, 0.58, 1.0), &[rect])?;
             }
-            draw_mouse_cursor(&mut frame, size, cursor_position)?;
+            draw_mouse_cursor(
+                &mut frame,
+                size,
+                cursor_position,
+                self.cursor_sprite.as_ref(),
+            )?;
             let sync = frame.finish()?;
             renderer.unbind()?;
 
