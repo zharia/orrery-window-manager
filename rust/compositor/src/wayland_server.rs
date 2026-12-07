@@ -15,22 +15,20 @@ use smithay::{
     backend::renderer::utils::on_commit_buffer_handler,
     delegate_compositor, delegate_shm, delegate_xdg_shell,
     input::{pointer::CursorImageStatus, Seat, SeatHandler, SeatState},
+    output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::wayland_server::{
         backend::{ClientData, ClientId, DisconnectReason, GlobalId},
-
         protocol::{wl_buffer, wl_seat, wl_surface::WlSurface},
         Client, Display, DisplayHandle,
     },
-    utils::Serial,
-    output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
-    utils::Transform,
+    utils::{Serial, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{CompositorClientState, CompositorHandler, CompositorState},
+        output::OutputHandler,
         shell::xdg::{
             PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
         },
-        output::OutputHandler,
         shm::{ShmHandler, ShmState},
         socket::ListeningSocketSource,
     },
@@ -221,8 +219,9 @@ impl WaylandServer {
             })?;
 
         println!("Wayland core server registered: socket={socket_name}");
-        println!("Globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base");
-        println!("No seat, outputs, scene placement, renderer import or client presentation are enabled yet.");
+        println!("Initial globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base");
+        println!("KMS-backed wl_output globals are published only after initial DRM frame submission.");
+        println!("No seat, scene placement, renderer import or client presentation are enabled yet.");
 
         Ok(Self { state, display_handle, socket_name })
     }
@@ -237,8 +236,12 @@ impl WaylandServer {
 
         let mut position_x = 0_i32;
         for (name, mode) in descriptors {
-            if name.trim().is_empty() || state.outputs.iter().any(|output| output.name() == *name) {
-                return Err(format!("invalid or duplicate Wayland output name: {name:?}"));
+            if name.trim().is_empty()
+                || state.outputs.iter().any(|output| output.name() == *name)
+            {
+                return Err(format!(
+                    "invalid or duplicate Wayland output name: {name:?}"
+                ));
             }
             if mode.size.w <= 0 || mode.size.h <= 0 || mode.refresh <= 0 {
                 return Err(format!("invalid mode for Wayland output {name}: {mode:?}"));
@@ -268,7 +271,10 @@ impl WaylandServer {
             state.outputs.push(output);
         }
 
-        println!("Wayland wl_output globals published: {}", state.outputs.len());
+        println!(
+            "Wayland wl_output globals published: {}",
+            state.outputs.len()
+        );
         Ok(state.outputs.len())
     }
 
