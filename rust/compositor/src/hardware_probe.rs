@@ -412,9 +412,9 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
                             .as_mut()
                             .ok_or_else(|| "replacement resource owner disappeared".to_owned())
                             .and_then(|owner| {
-                                owner
-                                    .render_diagnostic_frames()
-                                    .map_err(|error| format!("diagnostic frame submission failed: {error}"))
+                                owner.render_diagnostic_frames().map_err(|error| {
+                                    format!("diagnostic frame submission failed: {error}")
+                                })
                             });
                         if let Err(error) = render_result {
                             eprintln!("DRM diagnostic rendering failed after resume: {error}");
@@ -498,7 +498,8 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
             Ok(submitted) => println!("Initial diagnostic frames queued: {submitted}"),
             Err(error) => {
                 let mut state = event_state.borrow_mut();
-                state.drm_callback_error = Some(format!("initial diagnostic rendering failed: {error}"));
+                state.drm_callback_error =
+                    Some(format!("initial diagnostic rendering failed: {error}"));
                 state.lifecycle.fail();
                 state.shutdown_requested = true;
             }
