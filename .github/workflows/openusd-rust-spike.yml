@@ -45,4 +45,11 @@ jobs:
           EGL_PLATFORM: surfaceless
         run: cargo test --test wgpu_gles -- --nocapture
       - run: cargo test
+      - name: Upload resolved Cargo lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: openusd-rust-cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 1
 
