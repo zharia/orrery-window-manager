@@ -412,6 +412,140 @@ class OpenUsdStageTests(unittest.TestCase):
             self.scene.find_by_presentation_id("presentation-window-other")
         )
 
+    def test_scene_mutations_upsert_workspace_and_window(self) -> None:
+        workspace_node = {
+            "kind": "workspace",
+            "workspaceId": "workspace-mutable",
+            "presentationId": "presentation-workspace-mutable",
+            "transform": {
+                "space": "parent-local",
+                "matrix": list(translation_matrix(1, 2, 3)),
+            },
+            "visible": True,
+        }
+        workspace_result = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-workspace-upsert",
+            "expectedRevision": 0,
+            "layerId": "layer-workspace",
+            "operation": "upsert-workspace",
+            "node": workspace_node,
+        })
+        self.assertTrue(workspace_result["accepted"])
+        self.assertEqual(workspace_result["revision"], 1)
+
+        window_node = {
+            "kind": "window",
+            "windowId": "window-mutable",
+            "workspaceId": "workspace-mutable",
+            "contextId": "context-python",
+            "presentationId": "presentation-window-mutable",
+            "surfaceBindingId": "surface-binding-mutable",
+            "transform": {
+                "space": "parent-local",
+                "matrix": list(translation_matrix(4, 5, 6)),
+            },
+            "visible": False,
+        }
+        window_result = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-window-upsert",
+            "expectedRevision": 1,
+            "layerId": "layer-runtime",
+            "operation": "upsert-window",
+            "node": window_node,
+        })
+        self.assertTrue(window_result["accepted"])
+        self.assertEqual(window_result["revision"], 2)
+        projected = self.scene.snapshot()
+        self.assertEqual(projected["revision"], 2)
+        window = next(
+            node for node in projected["nodes"]
+            if node["presentationId"] == "presentation-window-mutable"
+        )
+        self.assertEqual(window["windowId"], "window-mutable")
+        self.assertEqual(window["workspaceId"], "workspace-mutable")
+        self.assertEqual(window["contextId"], "context-python")
+        self.assertFalse(window["visible"])
+        self.assertEqual(window["transform"]["matrix"], list(translation_matrix(4, 5, 6)))
+
+        updated_window_node = {
+            **window_node,
+            "contextId": "context-rust",
+            "surfaceBindingId": "surface-binding-mutable-v2",
+            "visible": True,
+            "transform": {
+                "space": "parent-local",
+                "matrix": list(translation_matrix(7, 8, 9)),
+            },
+        }
+        updated = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-window-update",
+            "expectedRevision": 2,
+            "layerId": "layer-runtime",
+            "operation": "upsert-window",
+            "node": updated_window_node,
+        })
+        self.assertTrue(updated["accepted"])
+        self.assertEqual(updated["revision"], 3)
+        window = next(
+            node for node in self.scene.snapshot()["nodes"]
+            if node["presentationId"] == "presentation-window-mutable"
+        )
+        self.assertEqual(window["contextId"], "context-rust")
+        self.assertEqual(window["surfaceBindingId"], "surface-binding-mutable-v2")
+        self.assertTrue(window["visible"])
+        self.assertEqual(window["transform"]["matrix"], list(translation_matrix(7, 8, 9)))
+
+    def test_scene_mutations_remove_window_then_empty_workspace(self) -> None:
+        self.scene.define_workspace("workspace-removable", "presentation-workspace-removable")
+        self.scene.define_window(
+            "window-removable", "workspace-removable", "presentation-window-removable",
+            "surface-binding-removable", "context-python",
+        )
+        remove_window = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-remove-window",
+            "expectedRevision": 0,
+            "layerId": "layer-runtime",
+            "operation": "remove-presentation",
+            "presentationId": "presentation-window-removable",
+        })
+        self.assertTrue(remove_window["accepted"])
+        self.assertIsNone(
+            self.scene.find_by_presentation_id("presentation-window-removable")
+        )
+        workspace_path = self.scene.find_workspace("workspace-removable").GetPath()
+        self.assertFalse(
+            self.scene.runtime_layer.GetPrimAtPath(workspace_path.AppendChild("Windows"))
+        )
+
+        remove_workspace = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-remove-workspace",
+            "expectedRevision": 1,
+            "layerId": "layer-workspace",
+            "operation": "remove-presentation",
+            "presentationId": "presentation-workspace-removable",
+        })
+        self.assertTrue(remove_workspace["accepted"])
+        self.assertIsNone(self.scene.find_workspace("workspace-removable"))
+        self.assertEqual(self.scene.revision, 2)
+
+    def test_scene_mutation_cannot_remove_workspace_with_live_windows(self) -> None:
+        self.scene.define_workspace("workspace-in-use", "presentation-workspace-in-use")
+        self.scene.define_window(
+            "window-in-use", "workspace-in-use", "presentation-window-in-use",
+            "surface-binding-in-use", "context-python",
+        )
+        result = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-remove-live-workspace",
+            "expectedRevision": 0,
+            "layerId": "layer-workspace",
+            "operation": "remove-presentation",
+            "presentationId": "presentation-workspace-in-use",
+        })
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["reason"], "invalid-mutation")
+        self.assertEqual(self.scene.revision, 0)
+        self.assertIsNotNone(self.scene.find_workspace("workspace-in-use"))
+
     def test_unknown_workspace_and_duplicate_presentation_are_rejected(self) -> None:
         with self.assertRaises(ValueError):
             self.scene.define_window(
