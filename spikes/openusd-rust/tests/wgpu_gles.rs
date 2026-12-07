@@ -35,11 +35,58 @@ fn wgpu_selects_gles_backend_and_creates_device_resources() {
         texture_binding_view_dimension: None,
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("orrery-gles-triangle-shader"),
+        source: wgpu::ShaderSource::Wgsl(
+            r#"
+                @vertex
+                fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
+                    let positions = array<vec2<f32>, 3>(
+                        vec2<f32>(-0.8, -0.8),
+                        vec2<f32>(0.8, -0.8),
+                        vec2<f32>(0.0, 0.8),
+                    );
+                    return vec4<f32>(positions[index], 0.0, 1.0);
+                }
+
+                @fragment
+                fn fs_main() -> @location(0) vec4<f32> {
+                    return vec4<f32>(0.95, 0.2, 0.1, 1.0);
+                }
+            "#
+            .into(),
+        ),
+    });
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("orrery-gles-triangle-pipeline"),
+        layout: None,
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("orrery-gles-offscreen-clear"),
     });
     {
-        let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("orrery-gles-offscreen-clear-pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &view,
@@ -55,6 +102,8 @@ fn wgpu_selects_gles_backend_and_creates_device_resources() {
             occlusion_query_set: None,
             multiview_mask: None,
         });
+        pass.set_pipeline(&pipeline);
+        pass.draw(0..3, 0..1);
     }
     queue.submit(Some(encoder.finish()));
 }
