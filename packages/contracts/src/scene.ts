@@ -54,6 +54,23 @@ export interface SceneTransform {
   readonly matrix: SceneMatrix4x4;
 }
 
+/**
+ * Explicit calibration from one logical-pixel frame into the canonical world.
+ * Each output/surface/viewport owner has its own mapping; no global DPI is assumed.
+ */
+export interface SceneFrameMapping {
+  readonly mappingId: string;
+  readonly sourceFrame:
+    | "wayland-surface-local"
+    | "wayland-output-logical"
+    | "presentation-viewport";
+  readonly targetFrame: "orrery-world-v1";
+  /** Source logical units per metre; must agree with the affine matrix scale. */
+  readonly sourceUnitsPerMeter: number;
+  /** Source-frame coordinates to canonical world coordinates. */
+  readonly matrix: SceneMatrix4x4;
+}
+
 export interface SceneWorkspaceNode {
   readonly kind: "workspace";
   readonly workspaceId: WorkspaceId;
@@ -82,6 +99,7 @@ export interface SceneSnapshot {
   readonly sceneId: SceneId;
   readonly revision: SceneRevision;
   readonly coordinateConvention: SceneCoordinateConvention;
+  readonly frameMappings: readonly SceneFrameMapping[];
   readonly layers: readonly SceneLayerDescriptor[];
   readonly nodes: readonly SceneNode[];
 }
@@ -130,12 +148,31 @@ function isId(value: unknown): value is string {
   return typeof value === "string" && ID_PATTERN.test(value);
 }
 
+function isMatrix4x4(value: unknown): value is SceneMatrix4x4 {
+  return Array.isArray(value)
+    && value.length === 16
+    && value.every((entry) => typeof entry === "number" && Number.isFinite(entry));
+}
+
 function isTransform(value: unknown): value is SceneTransform {
   return isRecord(value)
     && value.space === "parent-local"
-    && Array.isArray(value.matrix)
-    && value.matrix.length === 16
-    && value.matrix.every((entry) => typeof entry === "number" && Number.isFinite(entry));
+    && isMatrix4x4(value.matrix);
+}
+
+function isFrameMapping(value: unknown): value is SceneFrameMapping {
+  return isRecord(value)
+    && isId(value.mappingId)
+    && [
+      "wayland-surface-local",
+      "wayland-output-logical",
+      "presentation-viewport",
+    ].includes(String(value.sourceFrame))
+    && value.targetFrame === "orrery-world-v1"
+    && typeof value.sourceUnitsPerMeter === "number"
+    && Number.isFinite(value.sourceUnitsPerMeter)
+    && value.sourceUnitsPerMeter > 0
+    && isMatrix4x4(value.matrix);
 }
 
 function isCoordinateConvention(value: unknown): value is SceneCoordinateConvention {
@@ -188,6 +225,8 @@ export function isSceneSnapshot(value: unknown): value is SceneSnapshot {
     || !Number.isSafeInteger(value.revision)
     || (value.revision as number) < 0
     || !isCoordinateConvention(value.coordinateConvention)
+    || !Array.isArray(value.frameMappings)
+    || !value.frameMappings.every(isFrameMapping)
     || !Array.isArray(value.layers)
     || !Array.isArray(value.nodes)
     || !value.layers.every(isLayer)
@@ -197,6 +236,7 @@ export function isSceneSnapshot(value: unknown): value is SceneSnapshot {
   const workspaces = nodes.filter((node): node is SceneWorkspaceNode => node.kind === "workspace");
   const windows = nodes.filter((node): node is SceneWindowNode => node.kind === "window");
   const layerIds = value.layers.map((layer) => (layer as SceneLayerDescriptor).layerId);
+  const mappingIds = value.frameMappings.map((mapping) => (mapping as SceneFrameMapping).mappingId);
   const presentationIds = nodes.map((node) => node.presentationId);
   const workspaceIds = workspaces.map((node) => node.workspaceId);
   const windowIds = windows.map((node) => node.windowId);
@@ -204,6 +244,7 @@ export function isSceneSnapshot(value: unknown): value is SceneSnapshot {
   const knownWorkspaceIds = new Set(workspaceIds);
 
   return new Set(layerIds).size === layerIds.length
+    && new Set(mappingIds).size === mappingIds.length
     && new Set(presentationIds).size === presentationIds.length
     && new Set(workspaceIds).size === workspaceIds.length
     && new Set(windowIds).size === windowIds.length
