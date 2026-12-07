@@ -1070,7 +1070,7 @@ class OpenUsdStage:
                 })
 
         return {
-            "contractVersion": 1,
+            "contractVersion": 2,
             "sceneId": self.scene_id,
             "revision": self.revision,
             "coordinateConvention": {
