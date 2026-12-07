@@ -193,8 +193,8 @@ fn replace_drm_generation(
                 previous_identity.discovered_device_id(),
                 generation,
             );
-            let (mut replacement, notifier) =
-                DrmResourceOwner::acquire(session, identity).map_err(|error| {
+            let (mut replacement, notifier) = DrmResourceOwner::acquire(session, identity)
+                .map_err(|error| {
                     format!("DRM resource generation {generation} acquisition failed: {error}")
                 })?;
             crate::kms_discovery::report_connector_inventory(&mut replacement).map_err(|error| {
