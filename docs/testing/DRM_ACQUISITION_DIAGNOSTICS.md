@@ -24,6 +24,7 @@ By default, the script creates `reports/diagnostics/drm-acquisition/<UTC timesta
 - all logind sessions for the current UID, including their seat and VT;
 - foreground VT and processes using the selected node, where the utilities are installed;
 - optional `drm_info` output;
+- the kernel DRM debugfs client table (`drm-client-state.txt`) when it is already mounted and readable, including client PID/master indicators where exposed;
 - both ORRERY acquisition probes, with `LIBSEAT_LOGLEVEL=debug` and `RUST_BACKTRACE=1`.
 
 **Run as the logged-in user, not with sudo.** The purpose is to test the actual libseat/logind session and its device hand-off. Running as root changes the conditions being diagnosed.
@@ -61,7 +62,7 @@ The GBM export probe then adds EGL/GLES, GBM allocation and DMA-BUF export stage
 - **EGL/GLES initialisation fails:** the DRM/GBM owner was created; investigate EGL vendor/device selection and driver compatibility.
 - **DMA-BUF export fails:** preserve BO format, modifier and plane diagnostics; this is later than basic DRM acquisition.
 
-A VT login by itself does not prove that the desktop compositor has relinquished DRM master. Compare all sessions and the processes using the device. Do not terminate the desktop session merely to make a probe pass; first establish which stage is failing.
+A VT login by itself does not prove that the desktop compositor has relinquished DRM master. Compare all sessions, processes using the device, and the kernel DRM client table when available. The presence of an open FD is not proof that a process owns DRM master; use the client table master indicator where the kernel exposes it. Debugfs is not mounted and permissions are not changed by this script. If the table is unavailable, the report explicitly records that limitation. Do not terminate the desktop session merely to make a probe pass; first establish which stage is failing.
 
 ## Returning and merging reports
 
