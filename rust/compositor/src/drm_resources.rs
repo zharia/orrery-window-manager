@@ -198,7 +198,7 @@ impl DrmResourceOwner {
         let formats = renderer.egl_context().dmabuf_render_formats();
         println!(
             "EGL/GLES renderer initialised: dmabuf_render_formats={}",
-            formats.len()
+            formats.iter().count()
         );
         self.renderer = Some(renderer);
         Ok(())
