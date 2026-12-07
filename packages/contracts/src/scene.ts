@@ -138,7 +138,8 @@ function isLayer(value: unknown): value is SceneLayerDescriptor {
     && typeof value.writable === "boolean"
     && typeof value.persistent === "boolean"
     && (value.kind !== "runtime-projection" || (!value.writable && !value.persistent))
-    && (value.kind !== "session" || !value.persistent);
+    && (value.kind !== "session" || !value.persistent)
+    && ((value.kind !== "workspace" && value.kind !== "user-override") || value.persistent);
 }
 
 function isNode(value: unknown): value is SceneNode {
@@ -171,10 +172,22 @@ export function isSceneSnapshot(value: unknown): value is SceneSnapshot {
     || !value.layers.every(isLayer)
     || !value.nodes.every(isNode)) return false;
 
+  const nodes = value.nodes as SceneNode[];
+  const workspaces = nodes.filter((node): node is SceneWorkspaceNode => node.kind === "workspace");
+  const windows = nodes.filter((node): node is SceneWindowNode => node.kind === "window");
   const layerIds = value.layers.map((layer) => (layer as SceneLayerDescriptor).layerId);
-  const presentationIds = value.nodes.map((node) => (node as SceneNode).presentationId);
+  const presentationIds = nodes.map((node) => node.presentationId);
+  const workspaceIds = workspaces.map((node) => node.workspaceId);
+  const windowIds = windows.map((node) => node.windowId);
+  const surfaceBindingIds = windows.map((node) => node.surfaceBindingId);
+  const knownWorkspaceIds = new Set(workspaceIds);
+
   return new Set(layerIds).size === layerIds.length
-    && new Set(presentationIds).size === presentationIds.length;
+    && new Set(presentationIds).size === presentationIds.length
+    && new Set(workspaceIds).size === workspaceIds.length
+    && new Set(windowIds).size === windowIds.length
+    && new Set(surfaceBindingIds).size === surfaceBindingIds.length
+    && windows.every((window) => knownWorkspaceIds.has(window.workspaceId));
 }
 
 export function isSceneMutation(value: unknown): value is SceneMutation {
@@ -194,4 +207,26 @@ export function isSceneMutation(value: unknown): value is SceneMutation {
     return isId(value.presentationId);
   }
   return false;
+}
+
+/**
+ * A successful mutation advances the scene exactly one revision. A rejected
+ * mutation leaves the revision unchanged and supplies a machine-readable reason.
+ */
+export function isSceneMutationResult(value: unknown): value is SceneMutationResult {
+  if (!isRecord(value)
+    || typeof value.accepted !== "boolean"
+    || !isId(value.sceneId)
+    || !Number.isSafeInteger(value.previousRevision)
+    || !Number.isSafeInteger(value.revision)
+    || (value.previousRevision as number) < 0
+    || (value.revision as number) < 0) return false;
+
+  if (value.accepted) {
+    return value.reason === undefined
+      && (value.revision as number) === (value.previousRevision as number) + 1;
+  }
+
+  return value.revision === value.previousRevision
+    && ["revision-conflict", "unauthorised-layer", "invalid-mutation", "composition-failed"].includes(String(value.reason));
 }
