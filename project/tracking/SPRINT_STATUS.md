@@ -141,7 +141,7 @@ Implementation commits: `98a3089` (preserve frame identifiers through the resour
 
 ## Visible diagnostic pattern (2026-12-07)
 
-The first diagnostic image is no longer a uniform colour. Commit `712d5f0` adds a centred 3x5 bitmap frame identifier, four corner markers and a central reticle using GLES rectangle clears. The displayed identifier matches the `u64` attached to `queue_buffer` and later logged when Smithay returns it from `frame_submitted`. This supports visual comparison with event logs and exposes orientation/clipping defects without introducing a font or texture subsystem. The pattern is static after submission; no animation loop is present. CI is pending for this code at the time of this entry. Physical-device testing remains outstanding.
+The first diagnostic image is no longer a uniform colour. Commit `712d5f0` adds a centred 3x5 bitmap frame identifier, four corner markers and a central reticle using GLES rectangle clears. The displayed identifier matches the `u64` attached to `queue_buffer` and later logged when Smithay returns it from `frame_submitted`. This supports visual comparison with event logs and exposes orientation/clipping defects without introducing a font or texture subsystem. The later vblank-paced increment supersedes the initial static-frame behaviour: after each matching output completion, the diagnostic pattern is redrawn and queued with the next frame identifier. CI is pending for this code at the time of this entry. Physical-device testing remains outstanding.
 
 
 ## Vblank-paced diagnostic page-flip loop (2026-12-07)
