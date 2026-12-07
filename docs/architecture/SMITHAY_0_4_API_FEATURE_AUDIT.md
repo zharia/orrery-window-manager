@@ -361,7 +361,7 @@ The renderer, per-output allocator and buffered surfaces remain inside the same 
 
 The generation-owned output registry now routes DRM vblank events to the matching output CRTC. For buffered outputs, the handler calls `GbmBufferedSurface::frame_submitted`, allowing Smithay to retire the pending swapchain slot only after the corresponding page-flip event. Events are generation-fenced; stale notifier callbacks are ignored. Buffer-retirement errors are fatal to the monitor generation and request shutdown. The monitor records vblank sequence numbers and counts completed buffers.
 
-This is the completion half of the presentation lifecycle, not a complete presentation loop. No code currently calls `next_buffer`, renders into its dmabuf, or calls `queue_buffer`; consequently the new completion path observes vblanks but cannot yet report a completed ORRERY-rendered frame. The next implementation step is a renderer-backed frame submission path, followed by exercising the paired queue/retire lifecycle on physical DRM hardware. No actual modeset or page flip has been introduced by this increment.
+This paragraph records the state before renderer-backed submission was implemented. The later diagnostic-frame sections below supersede it: the persistent monitor now calls `next_buffer`, renders, queues through `queue_buffer`, and retires submitted buffers on vblank. Physical-device validation remains outstanding.
 
 
 ## Renderer-backed diagnostic frame submission (2026-12-07)
@@ -380,3 +380,10 @@ The GBM completion path now preserves the user data attached to each queued fram
 This uses Smithay's documented queue/retirement contract: `queue_buffer(..., user_data)` stores user data with the queued framebuffer, and `frame_submitted` returns that data when the corresponding pending framebuffer becomes current. A vblank with no pending framebuffer yields an empty identifier list and is not counted as a completed ORRERY frame. This is stronger than counting arbitrary vblanks or inferring completion from the existence of a callback.
 
 The frame identifier is diagnostic correlation metadata, not a globally persistent presentation timestamp. The counter is generation-local because the resource owner is reconstructed on session resume. No physical GPU validation has yet established actual kernel event timing or display scanout.
+
+
+## Diagnostic geometry and visible frame identifier (2026-12-07)
+
+The diagnostic render now supplements the dark background with a centred 3x5 bitmap representation of the queued frame identifier and four corner orientation markers plus a central horizontal reticle. It uses Smithay's existing GLES `Frame::clear` operation on bounded physical-pixel rectangles; no font system, texture atlas, shader pipeline or additional renderer dependency is introduced. The identifier is the same `u64` attached to `queue_buffer` and later returned by `frame_submitted`, so the visible numeral can be compared directly with the notifier's completion log.
+
+This remains a diagnostic frame, not a compositor scene graph. The bitmap font is intentionally minimal, and very narrow outputs display only the trailing digits that fit. Hardware validation is still required to verify orientation, scaling and clipping on actual connectors.
