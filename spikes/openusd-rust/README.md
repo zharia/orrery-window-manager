@@ -62,3 +62,12 @@ A compile-time bridge check in `tests/wgpu_dmabuf_api.rs` verifies that the GLES
 The Linux-only `wgpu_dmabuf_api` test compile-checks the native GLES HAL import and high-level wrapping sequence for a GBM-exported DMA-BUF. It intentionally does not fabricate a file descriptor. The GLES adapter probe also asserts that a wgpu-owned adapter exposes its EGLDisplay/EGL version, which is required by the stock DMA-BUF import helper.
 
 The source audit is in [WGPU ↔ Smithay Interoperability Audit](../../docs/architecture/WGPU_SMITHAY_INTEROP_AUDIT.md). The first real integration route is wgpu-owned EGL importing the exact GBM BO allocated by ORRERY's selected DRM device. EGL/DRM device identity, producer/consumer fences, BO lifetime and KMS presentation remain hardware-gated. An external Smithay-current-context adapter is not wired into high-level wgpu because the required `create_adapter_from_hal` instance-ownership safety contract has not been established.
+
+
+## Hardware experiment protocol (2026-12-07)
+
+The next gate is an actual GBM allocation from ORRERY's selected DRM resource generation. The acceptance protocol is documented in [wgpu → GBM → Smithay hardware experiment](../../docs/testing/WGPU_GBM_HARDWARE_EXPERIMENT.md).
+
+The protocol explicitly requires wgpu/GBM device identity, exact BO metadata, rendering into that BO, verified producer completion, consumption of the same BO through Smithay, and lifetime/generation tests. It also distinguishes a copy-based bridge from genuine zero-copy.
+
+**Status:** protocol documented; executable hardware harness not yet implemented or run. The current compile-time bridge check and llvmpipe render test do not satisfy this gate.
