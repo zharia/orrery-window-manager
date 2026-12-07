@@ -560,12 +560,13 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     let drm_callback_error = state.drm_callback_error.clone();
     let selected_device_removed = state.selected_device_removed;
     println!(
-        "DRM/GBM monitor stopped: lifecycle={:?}, session_events={}, udev_events={}, drm_events={}, drm_vblanks={}, completed_frames={}, selected_device_removed={}, drm_active={}",
+        "DRM/GBM monitor stopped: lifecycle={:?}, session_events={}, udev_events={}, drm_events={}, drm_vblanks={}, submitted_frames={}, completed_frames={}, selected_device_removed={}, drm_active={}",
         state.lifecycle,
         state.session_events,
         state.udev_events,
         state.drm_events,
         state.drm_vblanks,
+        state.submitted_frames,
         state.completed_frames,
         selected_device_removed,
         resources
