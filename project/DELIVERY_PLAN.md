@@ -164,17 +164,17 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 
 **Objective:** Implement canonical Workspace/window assignment and deterministic spatial navigation independently of Context execution.
 
-**Scope:** Workspace/window state; coordinate frames; regions/anchors; deterministic layout; focus/navigation/history/bookmarks.
+**Scope:** Workspace/window state; OpenUSD stage/layer contracts; stable ORRERY-ID-to-prim correspondence; coordinate frames; regions/anchors; deterministic layout; focus/navigation/history/bookmarks.
 
 **Non-goals:** Hyperbolic/conformal requirement; scene hierarchy as semantic containment; multi-Workspace window cloning.
 
 ### S004-01 — Workspace and Coordinate-Frame Contracts
-- **Work:** One-Workspace-per-window invariant; separate surface/window/application/process identity; typed world/region/output/viewport/surface frames; explicit move versus switch; revisions/stable IDs.
-- **Exit:** Exactly one Workspace assignment; move changes assignment only; switch has no execution side effect; coordinate frames explicit; Wayland handles are not canonical IDs.
+- **Work:** One-Workspace-per-window invariant; OpenUSD stage and layer ownership; separate surface/window/application/process identity; typed world/region/output/viewport/surface frames; explicit move versus switch; stable IDs, scene revisions and prim correspondence.
+- **Exit:** Exactly one canonical Workspace assignment; move changes assignment only; switch has no execution side effect; coordinate frames explicit; Wayland handles are not canonical IDs; USD prim paths are not durable ORRERY IDs; stale scene revisions reject.
 
 ### S004-02 — Deterministic Spatial Layout, Regions and Anchors
-- **Work:** Presentation region hierarchy; layout inputs/constraints; deterministic Euclidean layout; anchor/pin/lock; replaceable spatial index; stable canonical correspondence; output topology handling.
-- **Exit:** Identical inputs yield stable layout within tolerance; anchors survive view/output changes; scene hierarchy creates no ontology facts.
+- **Work:** OpenUSD-backed presentation region hierarchy; explicit layer/edit-target policy; layout inputs/constraints; deterministic Euclidean layout; anchor/pin/lock; replaceable spatial index; stable canonical correspondence; output topology handling.
+- **Exit:** Identical inputs yield stable layout within tolerance; anchors survive view/output changes; layer strength and session-layer isolation are tested; scene hierarchy creates no ontology facts; USD asset resolution is sandboxed and budgeted.
 
 ### S004-03 — Navigation, Focus and Spatial Memory
 - **Work:** Directional/semantic navigation; separate navigation from movement; history/bookmarks; deterministic focus; stale-result cancellation; keyboard-first operations.
@@ -204,7 +204,7 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 
 **Objective:** Deliver the first usable ORRERY desktop interface: strategic spatial view, safe commands/launcher and native terminal surface.
 
-**Scope:** React-based ORRERY client UI where useful; runtime client; revisioned renderer-neutral presentation; 2D-first/optional 3D; command engine; launcher/gesture adapters; adopted terminal emulator and PTY integration.
+**Scope:** React-based ORRERY client UI where useful; runtime client; OpenUSD scene service and revisioned stage snapshots; 2D-first/optional 3D renderer adapters (including measured Three.js/Hydra candidates); command engine; launcher/gesture adapters; adopted terminal emulator and PTY integration.
 
 **Non-goals:** React as compositor component model; in-house terminal emulator; replacement of conventional desktop utilities where integration suffices.
 
@@ -213,8 +213,8 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 - **Exit:** Reuse assessment and host ADR evidence; Smithay owns native surfaces/components; React is optional client UI; 2D fallback works; no backend-specific types in contracts.
 
 ### S006-02 — Strategic Overview and Presentation Engine
-- **Work:** Runtime snapshot/event client; immutable revisioned scene snapshots; stable presentation IDs/canonical correspondence; 2D-first overview; optional 3D adapter; selection/picking; LOD/visibility; stale-result rejection; demand-driven rendering and bounded paging.
-- **Exit:** UI derives from runtime; selection resolves canonical identity; stale results reject; visibility states distinct; scene hierarchy is not domain truth; renderer failure cannot corrupt compositor/domain.
+- **Work:** Runtime snapshot/event client; OpenUSD stage service and layer composition; immutable revisioned scene snapshots; stable presentation IDs/canonical correspondence; 2D-first overview; renderer adapter evaluation; selection/picking; LOD/visibility; stale-result rejection; demand-driven rendering and bounded payload/asset paging.
+- **Exit:** UI derives from runtime; selection resolves canonical identity; stale results reject; visibility states distinct; scene hierarchy is not domain truth; USD mutations are revision-checked and transactional at the scene-service boundary; asset loading is sandboxed/budgeted; renderer failure cannot corrupt compositor/domain.
 
 ### S006-03 — Contextual Interaction Engine and Safe Commands
 - **Work:** Stable command IDs/schemas/scope/risk/idempotency; preview/commit/pending/result/cancel state machine; keyboard palette; optional radial surface; focus capture/restore; target/Context/policy revalidation; authoritative acknowledgement.
