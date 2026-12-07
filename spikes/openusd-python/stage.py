@@ -627,7 +627,7 @@ class OpenUsdStage:
             "focalLengthMm": float(camera.GetFocalLengthAttr().Get()),
             "horizontalApertureMm": float(camera.GetHorizontalApertureAttr().Get()),
             "verticalApertureMm": float(camera.GetVerticalApertureAttr().Get()),
-            "clippingRangeMeters": [float(clipping[0]), float(clipping[1])],
+            "clippingRangeMeters": [round(float(clipping[0]), 6), round(float(clipping[1]), 6)],
         }
 
     def _upsert_window(self, node: dict) -> None:
