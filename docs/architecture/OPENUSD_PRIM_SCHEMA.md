@@ -37,7 +37,7 @@ The initial presentation hierarchy is:
 
 Prim tokens are address components, not identity. The evaluation adapter currently encodes UTF-8 IDs as deterministic `id_<hex>` tokens, but consumers must never derive ORRERY identity from that encoding or from an `SdfPath`.
 
-A Window may be reparented or renamed in USD without changing its `presentationId`, `windowId` or explicit `workspaceId` metadata. The hierarchy describes presentation grouping only. Node remains authoritative for Workspace assignment and Context ownership.
+A Window may be reparented or renamed in USD without changing its `presentationId`, `windowId` or Context reference. The explicit `workspaceId` metadata is the scene projection of Node's canonical Workspace assignment. A Workspace move is accepted by Node first, then reflected by a revisioned runtime-layer transaction that updates the reference and presentation hierarchy together. The hierarchy describes presentation grouping only; it is not the authority for assignment. Node remains authoritative for Workspace assignment and Context ownership.
 
 ## 3. Namespaced prim custom data
 
