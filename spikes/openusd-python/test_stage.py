@@ -412,6 +412,120 @@ class OpenUsdStageTests(unittest.TestCase):
             self.scene.find_by_presentation_id("presentation-window-other")
         )
 
+    def test_domain_reconciliation_preserves_existing_spatial_opinions(self) -> None:
+        workspace_a = self.scene.define_workspace(
+            "workspace-a", "presentation-workspace-a"
+        )
+        workspace_b = self.scene.define_workspace(
+            "workspace-b", "presentation-workspace-b"
+        )
+        self.scene.set_transform(
+            "presentation-workspace-a", translation_matrix(10, 0, 0), layer="workspace"
+        )
+        self.scene.set_transform(
+            "presentation-workspace-b", translation_matrix(100, 0, 0), layer="workspace"
+        )
+        window = self.scene.define_window(
+            "window-editor", "workspace-a", "presentation-window-editor",
+            "surface-editor", "context-rust",
+        )
+        self.scene.set_transform(
+            "presentation-window-editor", translation_matrix(2, 3, 4), layer="runtime"
+        )
+        self.scene.stage.SetEditTarget(self.scene.runtime_layer)
+        UsdGeom.Imageable(window).CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+        world_before = UsdGeom.XformCache().GetLocalToWorldTransform(window)
+        workspace_a_before = UsdGeom.XformCache().GetLocalToWorldTransform(workspace_a)
+        workspace_b_before = UsdGeom.XformCache().GetLocalToWorldTransform(workspace_b)
+
+        snapshot = self.scene.reconcile_domain_projection({
+            "sceneId": "scene-main",
+            "domainRevision": 12,
+            "workspaces": [
+                {"workspaceId": "workspace-a", "presentationId": "presentation-workspace-a"},
+                {"workspaceId": "workspace-b", "presentationId": "presentation-workspace-b"},
+            ],
+            "windows": [{
+                "windowId": "window-editor",
+                "workspaceId": "workspace-b",
+                "contextId": "context-rust",
+                "presentationId": "presentation-window-editor",
+                "surfaceBindingId": "surface-editor",
+            }],
+        })
+
+        projected = self.scene.find_by_presentation_id("presentation-window-editor")
+        world_after = UsdGeom.XformCache().GetLocalToWorldTransform(projected)
+        workspace_a_after = UsdGeom.XformCache().GetLocalToWorldTransform(
+            self.scene.find_workspace("workspace-a")
+        )
+        workspace_b_after = UsdGeom.XformCache().GetLocalToWorldTransform(
+            self.scene.find_workspace("workspace-b")
+        )
+        matrix_values = lambda matrix: tuple(
+            float(matrix[row][column])
+            for row in range(4)
+            for column in range(4)
+        )
+        self.assertEqual(matrix_values(world_after), matrix_values(world_before))
+        self.assertEqual(matrix_values(workspace_a_after), matrix_values(workspace_a_before))
+        self.assertEqual(matrix_values(workspace_b_after), matrix_values(workspace_b_before))
+        self.assertFalse(
+            snapshot["nodes"][-1]["visible"]
+        )
+        self.assertEqual(snapshot["nodes"][-1]["workspaceId"], "workspace-b")
+        self.assertEqual(snapshot["revision"], 1)
+
+    def test_domain_reconciliation_creates_and_removes_managed_nodes(self) -> None:
+        self.scene.define_workspace("workspace-stale", "presentation-workspace-stale")
+        self.scene.define_window(
+            "window-stale", "workspace-stale", "presentation-window-stale",
+            "surface-stale", "context-old",
+        )
+        self.scene.reconcile_domain_projection({
+            "sceneId": "scene-main",
+            "domainRevision": 5,
+            "workspaces": [{
+                "workspaceId": "workspace-new",
+                "presentationId": "presentation-workspace-new",
+            }],
+            "windows": [],
+        })
+        self.assertIsNone(self.scene.find_workspace("workspace-stale"))
+        self.assertIsNone(self.scene.find_by_presentation_id("presentation-window-stale"))
+        self.assertIsNotNone(self.scene.find_workspace("workspace-new"))
+        self.assertEqual(self.scene.snapshot()["revision"], 1)
+
+    def test_domain_reconciliation_rolls_back_when_stronger_layer_owns_window(self) -> None:
+        self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        self.scene.define_window(
+            "window-protected", "workspace-a", "presentation-window-protected",
+            "surface-protected", "context-rust",
+        )
+        self.scene.set_transform(
+            "presentation-window-protected",
+            translation_matrix(1, 0, 0),
+            layer="user",
+        )
+        workspace_before = self.scene.workspace_layer.ExportToString()
+        runtime_before = self.scene.runtime_layer.ExportToString()
+        with self.assertRaisesRegex(RuntimeError, "stronger-layer opinions"):
+            self.scene.reconcile_domain_projection({
+                "sceneId": "scene-main",
+                "domainRevision": 2,
+                "workspaces": [{
+                    "workspaceId": "workspace-a",
+                    "presentationId": "presentation-workspace-a",
+                }],
+                "windows": [],
+            })
+        self.assertEqual(self.scene.revision, 0)
+        self.assertIsNotNone(
+            self.scene.find_by_presentation_id("presentation-window-protected")
+        )
+        self.assertEqual(self.scene.workspace_layer.ExportToString(), workspace_before)
+        self.assertEqual(self.scene.runtime_layer.ExportToString(), runtime_before)
+
     def test_scene_mutations_upsert_workspace_and_window(self) -> None:
         workspace_node = {
             "kind": "workspace",
