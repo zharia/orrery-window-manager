@@ -55,3 +55,10 @@ The wgpu 31 source audit is documented in [WGPU ↔ Smithay Interoperability Aud
 
 
 A compile-time bridge check in `tests/wgpu_dmabuf_api.rs` verifies that the GLES HAL import API can be called through `Device::as_hal::<Gles>()` and wrapped with `Device::create_texture_from_hal::<Gles>()`. It does not invoke the import against a real allocation. CI [47853281937](https://github.com/zharia/orrery-window-manager/actions/runs/47853281937) passed the compile check, Clippy, existing OpenUSD tests and llvmpipe shader draw/readback; core CI [47853282044](https://github.com/zharia/orrery-window-manager/actions/runs/47853282044) passed. Hardware interop remains open.
+
+
+## Smithay interoperability boundary
+
+The Linux-only `wgpu_dmabuf_api` test compile-checks the native GLES HAL import and high-level wrapping sequence for a GBM-exported DMA-BUF. It intentionally does not fabricate a file descriptor. The GLES adapter probe also asserts that a wgpu-owned adapter exposes its EGLDisplay/EGL version, which is required by the stock DMA-BUF import helper.
+
+The source audit is in [WGPU ↔ Smithay Interoperability Audit](../../docs/architecture/WGPU_SMITHAY_INTEROP_AUDIT.md). The first real integration route is wgpu-owned EGL importing the exact GBM BO allocated by ORRERY's selected DRM device. EGL/DRM device identity, producer/consumer fences, BO lifetime and KMS presentation remain hardware-gated. An external Smithay-current-context adapter is not wired into high-level wgpu because the required `create_adapter_from_hal` instance-ownership safety contract has not been established.
