@@ -35,6 +35,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: spikes/openusd-rust -> target
+      - name: Install Mesa EGL/GLES software backend
+        run: sudo apt-get update && sudo apt-get install --yes libegl1-mesa-dev libgles2-mesa-dev libgbm-dev mesa-utils
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
+      - name: Exercise wgpu GLES adapter and device
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: surfaceless
+        run: cargo test --test wgpu_gles -- --nocapture
       - run: cargo test
+
