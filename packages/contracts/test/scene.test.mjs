@@ -219,7 +219,8 @@ test("rejects Workspace move projections with missing stable identity", () => {
 
 test("accepts explicit per-output pixel-to-world frame calibration", () => {
   const mapping = {
-    mappingId: "output-DP-1",
+    mappingId: "frame-map-DP-1",
+    ownerId: "output-DP-1",
     sourceFrame: "wayland-output-logical",
     targetFrame: "orrery-world-v1",
     sourceUnitsPerMeter: 1000,
@@ -235,7 +236,8 @@ test("accepts explicit per-output pixel-to-world frame calibration", () => {
 
 test("rejects missing, non-finite or non-positive frame calibration", () => {
   const mapping = {
-    mappingId: "output-DP-1",
+    mappingId: "frame-map-DP-1",
+    ownerId: "output-DP-1",
     sourceFrame: "wayland-output-logical",
     targetFrame: "orrery-world-v1",
     sourceUnitsPerMeter: 0,
@@ -257,7 +259,8 @@ test("rejects missing, non-finite or non-positive frame calibration", () => {
 
 test("rejects duplicate frame mapping identities", () => {
   const mapping = {
-    mappingId: "output-DP-1",
+    mappingId: "frame-map-DP-1",
+    ownerId: "output-DP-1",
     sourceFrame: "wayland-output-logical",
     targetFrame: "orrery-world-v1",
     sourceUnitsPerMeter: 1000,
