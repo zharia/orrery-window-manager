@@ -7,15 +7,16 @@
 
 use std::{cell::RefCell, error::Error, path::PathBuf, rc::Rc, time::Duration};
 
+use crate::drm_resources::{DrmResourceOwner, SelectedDrmDevice};
+
 use smithay::{
     backend::{
         allocator::gbm::GbmDevice,
-        drm::{DrmDevice, DrmDeviceFd, DrmEvent, DrmNode},
+        drm::{DrmEvent, DrmNode},
         session::{libseat::LibSeatSession, Event as SessionEvent, Session},
         udev::{UdevBackend, UdevEvent},
     },
     reexports::{calloop::EventLoop, rustix::fs::OFlags},
-    utils::DeviceFd,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -70,7 +71,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         .ok_or("ORRERY_DRM_DEVICE must name the DRM primary node (for example /dev/dri/by-path/pci-0000:26:00.0-card)")?;
     let device_path = configured_path.canonicalize()?;
 
-    let (mut session, session_notifier) = LibSeatSession::new()?;
+    let (session, session_notifier) = LibSeatSession::new()?;
     let seat = session.seat();
     let session_active = session.is_active();
     println!("libseat session acquired: {seat}; active={session_active}");
@@ -96,22 +97,16 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     let node = DrmNode::from_path(&device_path)?;
     println!("selected DRM node: {node} ({})", device_path.display());
 
-    let fd = session.open(
-        &device_path,
-        OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
+    let (resources, drm_notifier) = DrmResourceOwner::acquire(
+        session,
+        SelectedDrmDevice::new(configured_path, device_path, selected_device, 1),
     )?;
-    let drm_fd = DrmDeviceFd::new(DeviceFd::from(fd));
-
-    // Do not disable connectors in this diagnostic path. The probe must not
-    // deliberately blank or modeset a display merely to report device access.
-    let (drm, drm_notifier) = DrmDevice::new(drm_fd.clone(), false)?;
     println!(
-        "Smithay DRM device initialised: atomic_modesetting={}, crtcs={}",
-        drm.is_atomic(),
-        drm.crtcs().len()
+        "Smithay DRM device initialised: atomic_modesetting={}, crtcs={}, generation={}",
+        resources.drm().is_atomic(),
+        resources.drm().crtcs().len(),
+        resources.identity().generation()
     );
-
-    let gbm = GbmDevice::new(drm_fd)?;
     println!("Smithay GBM device initialised successfully");
 
     // Event-source callbacks outlive the insertion call. Shared, narrowly scoped
@@ -123,7 +118,6 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         ..ProbeEventState::default()
     }));
 
-    let session_drm = Rc::clone(&drm);
     let session_state = Rc::clone(&event_state);
     event_loop
         .handle()
@@ -133,7 +127,6 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
             match event {
                 SessionEvent::PauseSession => {
                     println!("libseat event: session paused; suspending DRM device access");
-                    session_drm.borrow_mut().pause();
                     state.lifecycle.pause();
                 }
                 SessionEvent::ActivateSession => {
@@ -240,15 +233,13 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         state.udev_events,
         state.drm_events,
         selected_device_removed,
-        drm.borrow().is_active()
+        resources.drm().is_active()
     );
     drop(state);
 
     // Drop event sources before the device and its GBM allocator, then the session.
     drop(event_loop);
-    drop(gbm);
-    drop(drm);
-    drop(session);
+    drop(resources);
 
     if let Some(error) = dispatch_error {
         return Err(format!("calloop dispatch failed: {error}").into());
