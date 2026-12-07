@@ -10,6 +10,7 @@ fn main() {
         Some("--probe-drm") => hardware_probe::run(false),
         Some("--monitor-drm") => hardware_probe::run(true),
         Some("--wayland-smoke") => wayland_server::run(),
+        Some("--compositor-smoke") => hardware_probe::run_with_wayland(),
         Some("--help") | Some("-h") => {
             println!("ORRERY compositor");
             println!();
@@ -29,7 +30,10 @@ fn main() {
                 "--wayland-smoke exposes wl_compositor, wl_subcompositor, wl_shm and xdg_wm_base."
             );
             println!(
-                "It is a protocol bootstrap only; no seat, output, scene or client presentation is enabled."
+                "--compositor-smoke combines the Wayland server and DRM diagnostic backend on one calloop event loop."
+            );
+            println!(
+                "It still advertises no seat or output and does not map, render or present client surfaces."
             );
             return;
         }
