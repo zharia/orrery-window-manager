@@ -395,3 +395,10 @@ The KMS discovery proposal is connected to the generation-owned output registry.
 ## DRM page-flip completion increment (2026-12-07)
 
 The persistent DRM monitor now dispatches generation-fenced vblank events to the matching CRTC's retained output. For buffered outputs, the owner calls Smithay `GbmBufferedSurface::frame_submitted` so pending swapchain slots are retired only after their corresponding page-flip event. Vblank sequence numbers and completed-buffer counts are observable; a buffer-retirement error fails the generation closed. This is event/completion plumbing only: ORRERY does not yet acquire a next buffer, render into it or queue a frame, and no modeset/page flip is initiated by this increment. The next implementation task is a renderer-backed frame submission path, then physical-hardware validation.
+
+
+## Diagnostic frame submission (2026-12-07)
+
+The persistent DRM monitor now exercises the first renderer-backed buffer submission path. It acquires a GBM swapchain buffer per output, binds the exported DMA-BUF into the generation-owned GLES renderer, clears a deterministic diagnostic frame, obtains a renderer sync point, and queues the buffer through Smithay `GbmBufferedSurface`. The queued user data carries a monotonically increasing frame identifier. The existing CRTC-matched vblank path retires the pending buffer. The initial commit is issued only after the DRM notifier is registered; resumed generations queue only after replacement publication.
+
+This is the first actual modeset/page-flip submission code path, but it is not hardware-validated. Automated CI cannot establish that a particular GPU/driver/connector combination supports the EGL import and KMS commit sequence. Physical-device validation, event correlation and error recovery remain required before this sprint can be considered hardware-complete.
