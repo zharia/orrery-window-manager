@@ -471,3 +471,22 @@ Frame callbacks are now collected from the surface trees included in a queued cl
 
 
 S001-03 initial scene placement verification: [CI run 47806812109](https://github.com/zharia/orrery-window-manager/actions/runs/47806812109) **passed** on `4b4a7d35a05da7bb954016a5479eb7d891d4330b`. The scene uses a monotonic toplevel sequence rather than current vector length, avoiding duplicate cascade positions after a window is destroyed. Overflow-safe deterministic placement tests pass, and the native Wayland smoke asserts the first toplevel location `(48, 48)`. Rust format, Clippy, tests, compositor build, live protocol smoke and TypeScript checks all passed. Physical GPU validation remains open.
+
+
+## S004-01 — OpenUSD and renderer integration evaluation
+
+The canonical scene-description decision is ADR-0017. The preferred rendering direction is now recorded in [ADR-0018 — Rust OpenUSD and wgpu Rendering Architecture](../docs/decisions/ADR-0018-rust-openusd-wgpu-rendering.md).
+
+**Direction:** Rust OpenUSD as the candidate production scene adapter; wgpu as the GPU rendering API; GLES as the first backend/interoperability target against Smithay's existing EGL/GLES/GBM path. Bevy is not an ORRERY dependency or architectural runtime. Its `bevy_openusd` integration may be consulted only as an external reference.
+
+**Work sequence:**
+1. Establish Rust OpenUSD conformance fixtures and compare parsing, composition, value resolution, layers/edit targets, metadata/schema behaviour and serialization against reference OpenUSD outputs. Keep the Python stage service as the evaluation oracle until parity is demonstrated.
+2. Implement a Rust scene-service adapter behind the existing versioned IPC contract; preserve stable IDs, revisions, transactional mutation and immutable snapshots.
+3. Build a standalone wgpu GLES prototype rendering Workspace frames, Context groupings and window planes from revisioned scene snapshots.
+4. Prove the actual GPU resource hand-off into Smithay's EGL/GLES output path. Investigate shared-context/device options, DMA-BUF import/export, synchronization/fences, format/modifier compatibility and lifetime. Do not assume that wgpu's GLES backend implies shared EGL resources.
+5. Add picking, stale-revision rejection, surface-generation invalidation and 2D fallback.
+6. Measure CPU/GPU frame time, latency, memory and copy/transfer costs at 100, 1,000 and 10,000 scene objects. Run representative physical-GPU tests before production promotion.
+
+**Exit evidence:** Rust OpenUSD parity tests pass for the supported feature subset; the wgpu GLES prototype renders deterministic scenes; a real image reaches Smithay's output renderer with correct synchronization and teardown; software CI passes; target hardware validation is recorded separately. A headless CI pass is not evidence of physical DMA-BUF interoperability, visible output or driver reliability.
+
+**Explicit non-goal:** Integrating Bevy ECS, Bevy window/input systems or Bevy scheduling into the compositor. The renderer and scene adapter must remain subordinate to ORRERY's existing ownership boundaries.
