@@ -261,3 +261,8 @@ Rust OpenUSD CI [47853281937](https://github.com/zharia/orrery-window-manager/ac
 
 
 The candidate wgpu HAL-to-high-level bridge is now compile-checked in `spikes/openusd-rust/tests/wgpu_dmabuf_api.rs`: it uses `Device::as_hal::<Gles>()`, the HAL DMA-BUF import function and `Device::create_texture_from_hal::<Gles>()`. OpenUSD CI [47853281937](https://github.com/zharia/orrery-window-manager/actions/runs/47853281937) passed fmt, Clippy, bridge compilation, the llvmpipe WGSL draw/readback test and all Rust tests. Core CI [47853282044](https://github.com/zharia/orrery-window-manager/actions/runs/47853282044) passed Rust and TypeScript. The bridge remains unexecuted against a real GBM allocation; this does not close the hardware interop gate.
+
+
+### wgpu-owned EGL display availability verified
+
+The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_hal::<Gles>()` and asserts that the normal wgpu-owned EGL adapter exposes both a raw EGLDisplay and EGL version via `adapter_context()`. This is the prerequisite needed by wgpu-hal's stock DMA-BUF import helper; it does not establish that the EGL display maps to ORRERY's selected DRM/GBM device. Rust OpenUSD CI [47854167259](https://github.com/zharia/orrery-window-manager/actions/runs/47854167259) passed fmt, Clippy, EGL-display assertions, shader draw/readback, DMA-BUF API compile coverage and all Rust tests. Core CI [47854167137](https://github.com/zharia/orrery-window-manager/actions/runs/47854167137) passed TypeScript and compositor Rust. Device identity and real BO import remain outstanding.
