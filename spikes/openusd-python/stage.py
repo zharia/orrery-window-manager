@@ -525,6 +525,8 @@ class OpenUsdStage:
         """Merge Node-owned identities and assignments without replacing USD opinions."""
         if not isinstance(projection, dict):
             raise ValueError("domain projection must be an object")
+        if projection.get("contractVersion") != 1:
+            raise ValueError("unsupported domain projection contract version")
         if projection.get("sceneId") != self.scene_id:
             raise ValueError("domain projection targets another scene")
         domain_revision = projection.get("domainRevision")
