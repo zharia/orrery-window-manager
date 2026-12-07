@@ -272,10 +272,67 @@ impl DrmResourceOwner {
                 output.mode.size().1 as i32,
             ));
             let mut frame = renderer.render(size, Transform::Normal)?;
-            frame.clear(
-                Color32F::new(0.025, 0.055, 0.10, 1.0),
-                &[Rectangle::from_size(size)],
-            )?;
+            let full = Rectangle::from_size(size);
+            frame.clear(Color32F::new(0.025, 0.055, 0.10, 1.0), &[full])?;
+
+            // A simple 3x5 bitmap numeral makes the frame identifier visible
+            // without introducing a font, texture atlas or extra renderer path.
+            let pixel = (size.w / 100).min(size.h / 60).max(2);
+            let digit_rows = |digit: u8| -> [u8; 5] {
+                match digit {
+                    0 => [0b111, 0b101, 0b101, 0b101, 0b111],
+                    1 => [0b010, 0b110, 0b010, 0b010, 0b111],
+                    2 => [0b111, 0b001, 0b111, 0b100, 0b111],
+                    3 => [0b111, 0b001, 0b111, 0b001, 0b111],
+                    4 => [0b101, 0b101, 0b111, 0b001, 0b001],
+                    5 => [0b111, 0b100, 0b111, 0b001, 0b111],
+                    6 => [0b111, 0b100, 0b111, 0b101, 0b111],
+                    7 => [0b111, 0b001, 0b010, 0b010, 0b010],
+                    8 => [0b111, 0b101, 0b111, 0b101, 0b111],
+                    _ => [0b111, 0b101, 0b111, 0b001, 0b111],
+                }
+            };
+            let label = frame_id.to_string();
+            let max_digits = (size.w / (pixel * 4)).max(1) as usize;
+            let visible_digits = &label[label.len().saturating_sub(max_digits)..];
+            let label_width = visible_digits.len() as i32 * pixel * 4 - pixel;
+            let origin_x = ((size.w - label_width) / 2).max(0);
+            let origin_y = ((size.h - pixel * 5) / 2).max(0);
+            for (digit_index, character) in visible_digits.chars().enumerate() {
+                let digit = character.to_digit(10).unwrap_or(0) as u8;
+                for (row, bits) in digit_rows(digit).into_iter().enumerate() {
+                    for column in 0..3 {
+                        if bits & (1 << (2 - column)) == 0 {
+                            continue;
+                        }
+                        let rect = Rectangle::new(
+                            (
+                                origin_x + digit_index as i32 * pixel * 4 + column * pixel,
+                                origin_y + row as i32 * pixel,
+                            )
+                                .into(),
+                            (pixel, pixel).into(),
+                        );
+                        frame.clear(Color32F::new(0.25, 0.78, 0.96, 1.0), &[rect])?;
+                    }
+                }
+            }
+
+            // A restrained reticle and edge markers expose orientation and
+            // gross clipping while keeping the frame legible at low resolution.
+            let marker = (size.w / 40).min(size.h / 40).max(2);
+            let centre_x = size.w / 2;
+            let centre_y = size.h / 2;
+            for (x, y, width, height) in [
+                (marker * 3, marker * 3, marker * 8, marker),
+                (marker * 3, size.h - marker * 4, marker * 8, marker),
+                (size.w - marker * 11, marker * 3, marker * 8, marker),
+                (size.w - marker * 11, size.h - marker * 4, marker * 8, marker),
+                (centre_x - marker * 8, centre_y + pixel * 4, marker * 16, marker),
+            ] {
+                let rect = Rectangle::new((x, y).into(), (width, height).into());
+                frame.clear(Color32F::new(0.08, 0.42, 0.58, 1.0), &[rect])?;
+            }
             let sync = frame.finish()?;
             renderer.unbind()?;
 
