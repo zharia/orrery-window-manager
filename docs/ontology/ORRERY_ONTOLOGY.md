@@ -54,13 +54,13 @@ The Dev Container specification defines standard configuration semantics. ORRERY
 
 ### 3.3 Workspace — `orrery:entity/workspace`
 
-A spatial presentation and navigation domain that organises managed windows without owning their process execution or Context lifecycle.
+A spatial work area in ORRERY's shared 3D world. It establishes a spatial frame, organises managed Window placements within that area and has a defined default view into it. It does not own process execution or Context lifecycle.
 
 - **Kind:** Entity
-- **Owner:** Node/TypeScript runtime for canonical identity and policy; Rust/Smithay for native presentation enforcement
-- **Cardinality:** A Workspace presents zero or more Windows; each managed Window belongs to exactly one Workspace at a time.
-- **Invariant:** Moving or switching Workspaces does not change Context membership, process execution or container lifecycle.
-- **Not:** Context, container, display output or application process group.
+- **Owner:** Node/TypeScript runtime for canonical identity, assignment and navigation policy; OpenUSD for composed spatial arrangement and Workspace view definition; Presentation Engine/Smithay for camera movement and native presentation.
+- **Cardinality:** A Workspace presents zero or more Windows; each managed Window belongs to exactly one Workspace at a time; each Workspace has exactly one default view in the initial model.
+- **Invariant:** Switching Workspaces navigates continuously between their default views in the shared world. It does not replace the scene, semantically hide other Workspaces, move Window assignments, or change Context membership, process execution or container lifecycle. Moving a Window is a separate explicit assignment operation.
+- **Not:** Context, container, display output, application process group, virtual desktop whose contents are swapped on activation, or visibility filter.
 
 ### 3.4 LaunchAttempt — `orrery:entity/launch-attempt`
 
