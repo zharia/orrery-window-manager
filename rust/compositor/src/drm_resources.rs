@@ -39,65 +39,78 @@ use smithay::{
     utils::{DeviceFd, Physical, Rectangle, Size, Transform},
 };
 
-/// Composite a high-contrast software pointer into an in-progress output frame.
-/// Position is normalised to the output extent; the arrow tip is the hotspot.
+/// Composite ORRERY's high-contrast pointer into an in-progress output frame.
+///
+/// The cursor is deliberately drawn from scanline geometry rather than a tiny
+/// bitmap: at 4K it scales to a crisp 48x64 physical-pixel mark. Its porcelain
+/// face, deep graphite keyline and restrained cyan inlay match the compositor's
+/// dark instrument-panel visual language.
 fn draw_mouse_cursor<F: Frame>(
     frame: &mut F,
     size: Size<i32, Physical>,
     position: (f64, f64),
 ) -> Result<(), F::Error> {
-    const CURSOR: [u16; 16] = [
-        0b1000_0000_0000_0000,
-        0b1100_0000_0000_0000,
-        0b1110_0000_0000_0000,
-        0b1111_0000_0000_0000,
-        0b1111_1000_0000_0000,
-        0b1111_1100_0000_0000,
-        0b1111_1110_0000_0000,
-        0b1111_1111_0000_0000,
-        0b1111_1111_1000_0000,
-        0b1111_1111_1100_0000,
-        0b1111_1000_0000_0000,
-        0b1101_1100_0000_0000,
-        0b1000_1110_0000_0000,
-        0b0000_0111_0000_0000,
-        0b0000_0011_0000_0000,
-        0,
+    // Inclusive horizontal spans for a 24x32 pointer silhouette. The wider
+    // head narrows into a swept handle, giving the cursor a recognisable arrow
+    // shape without relying on texture uploads or renderer-specific primitives.
+    const SPANS: [(i32, i32); 32] = [
+        (0, 2), (0, 4), (0, 6), (0, 8), (0, 10), (0, 12), (0, 14), (0, 16),
+        (0, 18), (0, 20), (0, 22), (0, 23), (0, 23), (0, 23), (0, 23), (0, 23),
+        (0, 22), (0, 21), (0, 20), (0, 19), (0, 18), (0, 17), (0, 16), (0, 15),
+        (0, 14), (0, 13), (0, 12), (0, 11), (0, 10), (0, 9), (0, 8), (0, 7),
     ];
-    let scale = (size.w / 1920).max(1);
-    let cursor_width = 16 * scale;
-    let cursor_height = 16 * scale;
+    let scale = (size.w / 1920).clamp(1, 4);
+    let cursor_width = 24 * scale;
+    let cursor_height = 32 * scale;
     let x = ((position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32)
         .clamp(0, (size.w - cursor_width).max(0));
     let y = ((position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32)
         .clamp(0, (size.h - cursor_height).max(0));
 
-    // Use the same Frame::clear path as the diagnostic reticle and frame
-    // counter. This avoids relying on backend-specific draw_solid behaviour.
-    // Each bitmap row is one contiguous span, keeping the cursor inexpensive.
-    for (row, bits) in CURSOR.iter().copied().enumerate() {
-        let Some(first) = (0..16).find(|column| bits & (1 << (15 - column)) != 0) else {
-            continue;
-        };
-        let last = (0..16)
-            .rev()
-            .find(|column| bits & (1 << (15 - column)) != 0)
-            .expect("a set first pixel guarantees a set last pixel");
+    for (row, (first, last)) in SPANS.iter().copied().enumerate() {
         let row_y = y + row as i32 * scale;
         let left = x + first * scale;
         let width = (last - first + 1) * scale;
 
-        let outline = Rectangle::new(
-            (left - scale, row_y - scale).into(),
-            (width + 2 * scale, 3 * scale).into(),
-        );
-        frame.clear(Color32F::new(0.005, 0.008, 0.015, 1.0), &[outline])?;
+        // Soft-offset shadow separates the pointer from both light and dark
+        // content; the graphite keyline preserves its silhouette.
+        frame.clear(
+            Color32F::new(0.0, 0.0, 0.0, 0.58),
+            &[Rectangle::new(
+                (left + scale, row_y + scale).into(),
+                (width + 2 * scale, scale).into(),
+            )],
+        )?;
+        frame.clear(
+            Color32F::new(0.012, 0.025, 0.045, 1.0),
+            &[Rectangle::new(
+                (left - scale, row_y - scale).into(),
+                (width + 2 * scale, 3 * scale).into(),
+            )],
+        )?;
+        frame.clear(
+            Color32F::new(0.94, 0.97, 1.0, 1.0),
+            &[Rectangle::new(
+                (left, row_y).into(),
+                (width, scale).into(),
+            )],
+        )?;
 
-        let foreground = Rectangle::new((left, row_y).into(), (width, scale).into());
-        frame.clear(Color32F::new(0.96, 0.98, 1.0, 1.0), &[foreground])?;
+        // A fine cyan inlay follows the arrow's inner spine. It is intentionally
+        // short enough not to compete with the cursor's white leading edge.
+        if (3..=18).contains(&row) {
+            frame.clear(
+                Color32F::new(0.18, 0.82, 1.0, 1.0),
+                &[Rectangle::new(
+                    (left + 3 * scale, row_y).into(),
+                    (scale, scale).into(),
+                )],
+            )?;
+        }
     }
     Ok(())
 }
+
 /// Stable configured selector and transient identities for one resource generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectedDrmDevice {
