@@ -348,3 +348,10 @@ The in-memory `WorkspaceRegistry` now retains the latest 4,096 domain events and
 ### S004-01 — Full Workspace event projection mapping
 
 The pure `createSceneProjectionMutation` mapper now covers Workspace creation/removal, Window registration/unregistration and accepted Window moves. The scene revision is supplied independently from the Node domain event revision. Managed Window registration now requires Context identity, and the registration event carries both Context and opaque surface-binding IDs. This prepares a complete typed projection seam but does not perform IPC delivery or acknowledgement. Verification is pending in the current core CI run.
+
+
+### S004-01 — Context attribution remains optional
+
+- Window scene projections now omit `contextId` when process membership is not reliably attributed. The TypeScript contract and Python stage adapter both accept this; no sentinel/fabricated Context identity is introduced.
+- OpenUSD CI [47833884217](https://github.com/zharia/orrery-window-manager/actions/runs/47833884217) passed 25 stage tests, including the unattributed Window case.
+- The Node event journal now records full Window registration projection data (presentation ID, surface binding and optional Context). `createSceneProjectionBatch` maps contiguous Workspace/Window domain events to ordered scene mutations using an independent scene revision; history gaps require full snapshot reconciliation. Core CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049) has TypeScript success; Rust is still running.
