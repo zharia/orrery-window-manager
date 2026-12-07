@@ -167,9 +167,8 @@ impl ManagedDrmOutput {
 
     fn frame_submitted(&mut self) -> Result<Option<u64>, Box<dyn Error>> {
         let completed = self.surface.frame_submitted()?;
-        let (pending, completed) =
-            reconcile_pending_frame(self.pending_frame, completed)
-                .map_err(|error| format!("{error} for CRTC {:?}", self.crtc))?;
+        let (pending, completed) = reconcile_pending_frame(self.pending_frame, completed)
+            .map_err(|error| format!("{error} for CRTC {:?}", self.crtc))?;
         self.pending_frame = pending;
         Ok(completed)
     }
@@ -628,8 +627,7 @@ mod tests {
             id: 42,
             queued_at: Instant::now(),
         };
-        let (remaining, completed) =
-            super::reconcile_pending_frame(Some(pending), None).unwrap();
+        let (remaining, completed) = super::reconcile_pending_frame(Some(pending), None).unwrap();
 
         assert_eq!(remaining.map(|frame| frame.id), Some(42));
         assert!(completed.is_none());
