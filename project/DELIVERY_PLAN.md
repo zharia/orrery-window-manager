@@ -386,3 +386,8 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 - Failures are explicit; unknown state is never fabricated as success.
 - Security and persistence claims are supported by tests at the actual enforcement boundary.
 - Evidence, commit, CI run, defects and follow-up are recorded in tracking.
+
+
+## DRM output-surface implementation update (2026-12-07)
+
+The KMS discovery proposal is now connected to the generation-owned output registry. Initial DRM preflight resolves each planner assignment to connector, encoder, CRTC and selected advertised mode, then retains a Smithay `DrmSurface`. Session resume runs the same planning and surface reconstruction against the newly acquired resource generation before publication. Failure during reconstruction aborts activation. Surface creation claims a primary plane in Smithay but does not perform a KMS modeset. Hardware validation and renderer/presentation integration remain outstanding.
