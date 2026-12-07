@@ -137,3 +137,8 @@ No physical GPU test has yet confirmed DMA-BUF import, GLES rendering, initial K
 The previous completion callback discarded the `u64` user data attached by `queue_buffer`, reducing completion to a boolean. That discarded information is now preserved end-to-end: each buffered surface returns `Option<u64>` from `frame_submitted`; the resource owner returns the exact completed frame identifiers for the matching CRTC; the notifier logs those IDs alongside the DRM vblank sequence and generation. The cumulative completed-frame count increments only by the number of returned IDs. A vblank without a pending queued frame reports an empty list and does not increment completed-frame count.
 
 Implementation commits: `98a3089` (preserve frame identifiers through the resource owner) and `ce73f3a` (correlate identifiers in the notifier). The documentation/audit updates follow this implementation. CI for these changes has not yet been verified at the time of this status entry. No physical GPU validation is claimed.
+
+
+## Visible diagnostic pattern (2026-12-07)
+
+The first diagnostic image is no longer a uniform colour. Commit `712d5f0` adds a centred 3x5 bitmap frame identifier, four corner markers and a central reticle using GLES rectangle clears. The displayed identifier matches the `u64` attached to `queue_buffer` and later logged when Smithay returns it from `frame_submitted`. This supports visual comparison with event logs and exposes orientation/clipping defects without introducing a font or texture subsystem. The pattern is static after submission; no animation loop is present. CI is pending for this code at the time of this entry. Physical-device testing remains outstanding.
