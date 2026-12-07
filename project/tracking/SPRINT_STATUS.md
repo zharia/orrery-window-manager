@@ -472,3 +472,15 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Procedure and licensing boundary: [Simp1e Nord cursor integration](../../docs/testing/SIMP1E_NORD_CURSOR.md).
 - Added `scripts/install-simp1e-nord-cursor.sh`: downloads the compiled theme artifacts from the upstream GitLab `build-tag` job (not the source-code archive), unpacks nested theme archives, identifies the Nord Xcursor payload, and installs it user-locally under `~/.local/share/icons/Simp1e Nord/` without sudo. Existing installations are preserved as timestamped backups.
 - The live GitLab artifact download and installation succeeded on the workstation (theme asset load confirmed in report `20261207T181505Z`). The attempted visibility workaround in commit `e3c7b4c` was incorrect: it drew the procedural diagnostic arrow unconditionally over the loaded Simp1e Nord texture, explaining why the old arrow remained visible. Commit `4cdf7b1` restores strict selection: loaded theme texture only; procedural pointer only when the theme is unavailable. Physical visibility and pointer tracking still require workstation confirmation. No passing CI run is claimed. Animated frames, semantic cursor roles, client cursor-surface requests and pointer focus/button delivery remain out of scope.
+
+
+### S001-03 — Spatial input geometry foundation (2026-12-07)
+
+- Added the compositor support-library spatial module, exported as `orrery_compositor::spatial`.
+- Implemented finite world-space vectors, normalized spatial rays, validated rectangular Wayland surface planes and ray/plane intersection. A hit carries world position, ray distance, normalized UV and surface-local Wayland logical coordinates.
+- Coordinate convention is explicit: right-handed Y-up world frame in metres; plane origin at the top-left; U points right and V points down; output-logical and surface-local coordinates remain distinct. Device adapters must supply calibrated world-space rays; no global DPI assumption is introduced.
+- Geometry rejects non-finite/degenerate inputs, parallel rays, intersections behind the ray origin and out-of-bounds hits. Surface edges are inclusive.
+- Added tests for centre mapping, inclusive edges, rotated planes, parallel/behind/out-of-bounds misses and invalid geometry.
+- Architecture: [Spatial Input Model](../../docs/architecture/SPATIAL_INPUT_MODEL.md). Roadmap updated to reflect the spatial-input foundation.
+- Code commits: `41cd987` (geometry), `265b97e` (support-library export). CI run [47894921469](https://github.com/zharia/orrery-window-manager/actions/runs/47894921469) is in progress; TypeScript workspace passed, Rust job is still running. Do not treat the increment as verified until Rust formatting, Clippy and workspace tests complete.
+- **Not implemented:** deriving plane geometry from OpenUSD transforms and SceneFrameMapping calibration; stable surface-to-presentation identity binding; multi-target ordering/occlusion; semantic action dispatch; hover/focus/capture state; Wayland pointer/keyboard delivery; native 3D target; physical input validation.
