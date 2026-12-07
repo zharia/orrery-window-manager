@@ -207,3 +207,10 @@ The snapshot-recovery boundary is explicitly domain-only: `createWorkspaceDomain
 
 
 The Python process boundary uses protocol-v1 handshake, 1 MiB frame limits, strict JSON parsing, Linux peer-credential verification and private socket permissions. OpenUSD CI [47840756847](https://github.com/zharia/orrery-window-manager/actions/runs/47840756847) passed 29 stage tests and 1 end-to-end Node process test; core CI [47840756437](https://github.com/zharia/orrery-window-manager/actions/runs/47840756437) passed TypeScript and Rust.
+
+
+## S004-01 — Rust OpenUSD adapter smoke (2026-12-07)
+
+Added an isolated Rust evaluation crate at `spikes/openusd-rust/`, pinned to the upstream `openusd 0.9.0` API and Rust 1.96.0. It is deliberately outside the Smithay compositor workspace, whose Rust 1.86 toolchain remains unchanged. The first executable slice creates an in-memory ORRERY stage, authors Workspace/Window Xform and Scope prims, stores stable IDs as namespaced custom attributes, traverses the composed stage, and verifies stable IDs survive USDA save/reopen. The initial test exposed USD's stricter prim identifier grammar (hyphens are not valid prim-name characters); the fixture was corrected to use `Window_1` while keeping the durable ORRERY ID independent of the prim path.
+
+Rust OpenUSD CI [47845022990](https://github.com/zharia/orrery-window-manager/actions/runs/47845022990) **passed** formatting, Clippy with warnings denied and both stage smoke tests. Core CI [47845023104](https://github.com/zharia/orrery-window-manager/actions/runs/47845023104) **passed** TypeScript and compositor Rust jobs. This proves the narrow API/serialization slice only; composition parity, layer semantics, resolver policy, asset compatibility, snapshot parity and production process integration remain unverified.
