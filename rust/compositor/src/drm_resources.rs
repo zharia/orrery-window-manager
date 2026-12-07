@@ -271,7 +271,7 @@ impl DrmResourceOwner {
                 output.mode.size().0 as i32,
                 output.mode.size().1 as i32,
             ));
-            let frame = renderer.render(size, Transform::Normal)?;
+            let mut frame = renderer.render(size, Transform::Normal)?;
             frame.clear(
                 Color32F::new(0.025, 0.055, 0.10, 1.0),
                 &[Rectangle::from_size(size)],
