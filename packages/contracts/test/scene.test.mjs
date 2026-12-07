@@ -83,6 +83,14 @@ test("accepts typed upsert and removal mutations with expected revision", () => 
     operation: "remove-presentation",
     presentationId: windowNode.presentationId,
   }), true);
+  assert.equal(isSceneMutation({
+    mutationId: "mutation-move",
+    expectedRevision: 4,
+    layerId: "runtime",
+    operation: "move-window-workspace",
+    presentationId: windowNode.presentationId,
+    workspaceId: "workspace-2",
+  }), true);
 });
 
 test("rejects malformed matrices, negative revisions and mismatched node variants", () => {
@@ -193,4 +201,16 @@ const openUsdSnapshotFixture = JSON.parse(
 
 test("accepts the OpenUSD Python adapter snapshot as the shared SceneSnapshot v1 contract", () => {
   assert.equal(isSceneSnapshot(openUsdSnapshotFixture), true);
+});
+
+
+test("rejects Workspace move projections with missing stable identity", () => {
+  assert.equal(isSceneMutation({
+    mutationId: "mutation-move-invalid",
+    expectedRevision: 4,
+    layerId: "runtime",
+    operation: "move-window-workspace",
+    presentationId: windowNode.presentationId,
+    workspaceId: "",
+  }), false);
 });
