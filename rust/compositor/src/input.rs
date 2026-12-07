@@ -47,9 +47,15 @@ impl InputDeviceRegistry {
         };
 
         for capabilities in self.devices.values() {
-            result.keyboards += usize::from(capabilities.keyboard);
-            result.pointers += usize::from(capabilities.pointer);
-            result.touchscreens += usize::from(capabilities.touch);
+            if capabilities.keyboard {
+                result.keyboards += 1;
+            }
+            if capabilities.pointer {
+                result.pointers += 1;
+            }
+            if capabilities.touch {
+                result.touchscreens += 1;
+            }
         }
 
         result
