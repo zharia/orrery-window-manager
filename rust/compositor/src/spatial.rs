@@ -1306,7 +1306,7 @@ mod tests {
         )
         .expect("valid rotated plane");
         let ray =
-            SpatialRay::new(Vec3::new(3.0, 1.5, 0.0), Vec3::new(0.0, 0.0, 1.0)).expect("valid ray");
+            SpatialRay::new(Vec3::new(3.0, 1.5, 0.0), Vec3::new(1.0, 0.0, 0.0)).expect("valid ray");
         let hit = plane.intersect(ray).expect("ray should hit rotated plane");
         assert!((hit.logical_x - 400.0).abs() < 1.0e-9);
         assert!((hit.logical_y - 200.0).abs() < 1.0e-9);
