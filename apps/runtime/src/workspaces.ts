@@ -21,7 +21,7 @@ export interface WindowAssignment {
   readonly windowId: WindowId;
   readonly presentationId: PresentationId;
   readonly workspaceId: WorkspaceId;
-  readonly contextId?: ContextId;
+  readonly contextId: ContextId;
   readonly surfaceBindingId: SurfaceBindingId;
 }
 
@@ -44,6 +44,8 @@ export type WorkspaceDomainEvent =
       readonly windowId: WindowId;
       readonly workspaceId: WorkspaceId;
       readonly presentationId: PresentationId;
+      readonly contextId: ContextId;
+      readonly surfaceBindingId: SurfaceBindingId;
     }
   | {
       readonly type: "window-moved";
@@ -52,7 +54,7 @@ export type WorkspaceDomainEvent =
       readonly presentationId: PresentationId;
       readonly previousWorkspaceId: WorkspaceId;
       readonly workspaceId: WorkspaceId;
-      readonly contextId?: ContextId;
+      readonly contextId: ContextId;
     }
   | {
       readonly type: "window-unregistered";
@@ -214,7 +216,7 @@ export class WorkspaceRegistry {
       || !isId(assignment.presentationId)
       || !isId(assignment.workspaceId)
       || !isId(assignment.surfaceBindingId)
-      || (assignment.contextId !== undefined && !isId(assignment.contextId))
+      || !isId(assignment.contextId)
     ) return this.#reject("invalid-identity");
     if (!this.#workspaces.has(assignment.workspaceId)) return this.#reject("not-found");
     if (
@@ -234,6 +236,8 @@ export class WorkspaceRegistry {
       windowId: frozen.windowId,
       workspaceId: frozen.workspaceId,
       presentationId: frozen.presentationId,
+      contextId: frozen.contextId,
+      surfaceBindingId: frozen.surfaceBindingId,
     });
   }
 
@@ -263,7 +267,7 @@ export class WorkspaceRegistry {
       presentationId: current.presentationId,
       previousWorkspaceId: current.workspaceId,
       workspaceId: targetWorkspaceId,
-      ...(current.contextId === undefined ? {} : { contextId: current.contextId }),
+      contextId: current.contextId,
     });
   }
 
