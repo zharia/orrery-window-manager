@@ -30,7 +30,7 @@ The roadmap is sequenced around a first usable and secure desktop. See the [cano
 | M011 | Persistence and Recovery | 4 | M002, M003, M008 | Planned |
 | M012 | Production Hardening and Release | 4 | M001–M011 | Planned |
 
-Spatial interaction is a first-order compositor capability, not a later immersive mode. The first code increment now defines world-space rays, finite transformed Wayland surface planes and conversion from geometric hits to surface-local logical coordinates. Device-to-world calibration, scene-derived plane extraction, multi-target arbitration, semantic dispatch and live Wayland input delivery remain open.
+Spatial interaction is a first-order compositor capability, not a later immersive mode. The first code increment now defines world-space rays, finite transformed Wayland surface planes and conversion from geometric hits to surface-local logical coordinates. Generation-scoped native surface bindings are now assigned to live XDG toplevels and carried in mapped-surface snapshots. Joining these native tokens to Node runtime identities over Hyrx, deriving scene planes from OpenUSD transforms and SceneFrameMapping calibration, multi-target arbitration, semantic dispatch and live Wayland input delivery remain open.
 
 **Critical path to first usable ORRERY:** M001 → M002 → M003 → M008 → M004 → M006. M004 can proceed in parallel with M008 after M003 contracts stabilise. Advanced milestones must not block this path.
 
