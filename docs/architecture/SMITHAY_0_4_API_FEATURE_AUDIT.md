@@ -246,6 +246,16 @@ The module also proposes one mode per connector through `select_mode`: an explic
 
 For each proposed CRTC, the diagnostic now also queries Smithay's compatible plane inventory and reports primary, cursor and overlay plane counts, plus the format count of each primary plane. This establishes whether the proposed CRTC exposes a primary scanout plane before surface creation. It does not claim a plane, validate a renderer-selected format against the mode, allocate a buffer, create a `DrmSurface` or commit KMS state.
 
+Smithay 0.4.4's output-surface API has an important state boundary that constrains the next implementation slice:
+
+- `DrmDevice::create_surface(crtc, mode, connectors)` creates a `DrmSurface` and claims a compatible primary plane. The call establishes an owned CRTC/plane/output object; it is not itself the scanout modeset.
+- `DrmSurface::use_mode` and connector changes update pending surface state.
+- `DrmSurface::commit` applies pending state and can trigger a full modeset. It is asynchronous and may flicker; the DRM device event source must already be registered before requesting a vblank event.
+- `DrmSurface::page_flip` changes framebuffers without a modeset and likewise requires the device event source to be registered before requesting an event.
+- `DrmSurface::test_state` can perform an atomic test-only validation. Smithay explicitly cannot provide an equivalent non-mutating modeset test for legacy DRM; its documented legacy path may only assume success when modesetting is not requested.
+
+Consequently, ORRERY should separate *surface graph construction*, *atomic test/validation*, *initial modeset commit*, and *steady-state page-flip presentation*. The compositor-owned resource generation must retain each `DrmSurface` and drop surfaces before GBM and DRM resources. Do not call `commit` as part of a supposedly read-only discovery or preflight command. The event loop and DRM notifier must be live before any event-producing commit or page flip.
+
 These proposals are not yet a complete output policy or KMS configuration. The implementation does not preserve clone/mirror groups, account for policy priorities such as primary output, or validate bandwidth/format/plane constraints. It does not reserve the proposed resources, create surfaces or commit KMS state. Kernel-handle ordering is a reproducible baseline, not a user-facing ordering guarantee; a later policy layer must own primary-output selection, mirroring, per-output preferences and multi-GPU policy.
 
 This is the first evidence-producing KMS discovery and planning slice, not output configuration. The next backend step must validate selected modes against the chosen encoder/CRTC and plane capabilities, then create and own `DrmSurface` instances as part of a complete compositor backend resource graph. Startup and hotplug refresh policy must explicitly decide when a forced probe is justified rather than performing it indiscriminately.
