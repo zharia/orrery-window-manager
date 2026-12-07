@@ -79,3 +79,10 @@ A test that only imports a DMA-BUF or renders offscreen is not sufficient. The a
 ## Compile-time bridge check
 
 Added `spikes/openusd-rust/tests/wgpu_dmabuf_api.rs` to compile the intended high-level bridge: obtain the GLES HAL device with `wgpu::Device::as_hal::<Gles>()`, call `texture_from_dmabuf_fd`, then wrap the imported HAL texture with `wgpu::Device::create_texture_from_hal::<Gles>()` as a colour target. Rust OpenUSD CI [47853281937](https://github.com/zharia/orrery-window-manager/actions/runs/47853281937) passed formatting, Clippy, this bridge-signature compilation, the llvmpipe WGSL draw/readback test and the complete Rust test suite. Core CI [47853282044](https://github.com/zharia/orrery-window-manager/actions/runs/47853282044) passed both compositor Rust and TypeScript jobs. This is compile-time API validation only: the helper is not invoked with a real DMA-BUF, and no Smithay/GBM hand-off is claimed.
+
+
+## Compile-time API verification update
+
+The isolated Rust spike now contains a Linux compile-time bridge check for the native GLES HAL sequence: obtain the device HAL guard, call `texture_from_dmabuf_fd` with an owned FD plus exact fourcc/modifier/stride/offset metadata, then wrap the returned HAL texture using `Device::create_texture_from_hal`. The test intentionally never fabricates an FD, so it proves API compatibility only. Rust OpenUSD CI [47853281937](https://github.com/zharia/orrery-window-manager/actions/runs/47853281937) passed this check together with the Mesa GLES shader/readback test and the OpenUSD tests; core CI [47853282044](https://github.com/zharia/orrery-window-manager/actions/runs/47853282044) passed TypeScript and compositor Rust.
+
+The exploratory external-current-context test was removed rather than retaining an unsafe call whose `create_adapter_from_hal` precondition was not established. The route remains source-audited, not executable. The first real interop proof remains a wgpu-owned EGL context importing a GBM BO from the exact selected DRM device, with producer/consumer fences and BO lifetime verified.
