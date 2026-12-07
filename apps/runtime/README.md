@@ -23,3 +23,16 @@ The contracts package defines versioned command, query, event, error and snapsho
 ## Current limitations
 
 The runtime still does not create Contexts, invoke the Dev Container CLI, enforce isolation, persist domain state or provide compositor IPC.
+
+
+## Workspace domain registry — S004-01
+
+`src/workspaces.ts` now provides an in-memory Node-owned Workspace registry. It enforces one Workspace assignment per managed Window, unique Window and native surface-binding identities, and rejects Workspace deletion while assigned Windows remain.
+
+- Workspace creation/removal, Window registration/unregistration and Window moves advance the domain revision.
+- A move changes only the Window's Workspace assignment; its Context and opaque surface-binding identity remain unchanged.
+- Workspace switching advances a separate navigation revision only. It does not change domain revision, Window assignments, Context membership or process lifecycle.
+- Commands carry an expected domain revision and reject stale writes.
+- The immutable registry snapshot is a domain projection, not a USD object graph. Accepted domain events are intended to feed the OpenUSD scene service; that event bridge is not wired yet.
+
+This registry is currently in-memory. Durable Workspace/window state and integration into the runtime service graph belong to later S004/M011 work; no persistence is implied.
