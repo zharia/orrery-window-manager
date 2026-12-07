@@ -1,6 +1,6 @@
 # OpenUSD Scene Service Boundary
 
-**Status:** Contract baseline; native OpenUSD implementation not yet integrated.
+**Status:** Contract baseline; Rust OpenUSD is the preferred implementation candidate under [ADR-0018](../decisions/ADR-0018-rust-openusd-wgpu-rendering.md). Production integration remains gated by conformance and deployment evidence.
 
 ## Responsibility split
 
@@ -78,7 +78,7 @@ Do not flatten the composed stage as a routine persistence mechanism. Preserve a
 
 ## Binding and deployment gate
 
-OpenUSD's native C++ API is the baseline implementation target. Use OpenUSD **v26.11.1** as the reproducible integration-spike baseline; this is a spike target, not yet a production dependency pin. The language/process arrangement is deliberately not yet selected. Evaluate a Rust FFI adapter, a small native C++ service, and Python embedding only against a reproducible deployment spike covering:
+The Rust-native `openusd` crate (currently evaluated at **0.9.0**) is the preferred production adapter candidate. The official OpenUSD v26.11.1 Python spike remains the reference behaviour and fixture producer. The Rust crate is not yet promoted: its declared MSRV (Rust 1.96) is newer than the compositor's current Rust 1.86 toolchain, so the evaluation crate is isolated under `spikes/openusd-rust/`. Its first smoke tests cover in-memory stage authoring, composed traversal and USDA stable-ID round-trip only. Evaluate the Rust adapter against a reproducible deployment and conformance gate covering:
 
 - supported OpenUSD version and ABI/package distribution;
 - startup, stage-open, composition, edit, traversal and save latency;
@@ -87,7 +87,7 @@ OpenUSD's native C++ API is the baseline implementation target. Use OpenUSD **v2
 - IPC overhead and immutable snapshot throughput;
 - Linux packaging and clean-checkout CI.
 
-The comparison must include a standalone C++ scene-service process as well as Rust FFI and Python embedding. A process boundary is attractive because it isolates the OpenUSD ABI, allocator/runtime and crash domain from both Node and the Smithay compositor; it is not accepted until IPC overhead, startup cost, memory and snapshot throughput are measured. The service must never become a synchronous dependency of Wayland input or frame scheduling.
+A standalone C++ service remains a fallback comparator if the Rust implementation fails correctness, deployment or performance gates; Python remains evaluation/reference only. Whether the Rust adapter runs in-process in a dedicated scene-service process or behind a separate process boundary must be decided using crash isolation, allocator/runtime, IPC overhead, startup cost, memory and snapshot-throughput evidence. Regardless of deployment, the service must never become a synchronous dependency of Wayland input or frame scheduling.
 
 No OpenUSD C++/Python object, pointer, Sdf path or binding-specific type may cross TypeScript IPC or Hyrx contracts. Do not add a production OpenUSD dependency to the compositor crate.
 
@@ -144,3 +144,10 @@ The evaluation adapter's `reconcile_domain_projection` operation is the recovery
 ## Evaluation process transport
 
 The evaluation harness now includes a real Python/OpenUSD process and a Node `UnixSceneMutationPort`. It uses the existing 4-byte big-endian framed IPC protocol and protocol-v1 handshake, with 1 MiB frame bounds, strict JSON duplicate-key/depth checks, Linux `SO_PEERCRED` verification against the launching Node process, a mode-0700 socket directory and mode-0600 socket. The process supports mutation, domain-projection reconciliation and snapshot query messages. The OpenUSD workflow builds the Node workspace and runs a real end-to-end test. This proves the separation boundary and revision/reconciliation semantics, but remains evaluation-only: Python versus native C++/Rust binding selection, production process supervision, durable event outbox, crash recovery, asset sandboxing and production resource limits are unresolved.
+
+
+## Rust implementation evaluation update
+
+The preferred candidate is the pure-Rust `openusd 0.9.0` crate. Upstream declares Rust 1.96 as its MSRV, so ORRERY evaluates it in an isolated Cargo package rather than raising the Smithay compositor toolchain. The first spike is in `spikes/openusd-rust/`; it authors a minimal ORRERY stage, traverses composed prims and verifies stable custom identity attributes across USDA save/reopen. These tests are deliberately narrow and do not establish parity with the official OpenUSD implementation.
+
+The Rust adapter must next be tested against the Python-generated `SceneSnapshot v1` fixture, then against composition/layer/edit-target/reparenting cases and representative USDA/USDC/USDZ assets. Only a demonstrated supported subset may be exposed through the existing versioned scene-service contract. The evaluation workflow is [openusd-rust-spike.yml](../../.github/workflows/openusd-rust-spike.yml).
