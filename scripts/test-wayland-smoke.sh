@@ -11,7 +11,6 @@ runtime_dir=$(mktemp -d)
 chmod 700 "$runtime_dir"
 server_log=$(mktemp)
 server_pid=""
-
 cleanup() {
   if [[ -n "$server_pid" ]] && kill -0 "$server_pid" 2>/dev/null; then
     kill -TERM "$server_pid"
@@ -34,26 +33,22 @@ for _ in $(seq 1 100); do
     exit 1
   fi
   socket=$(find "$runtime_dir" -maxdepth 1 -type s -name 'wayland-*' -printf '%f\n' | head -n 1)
-  if [[ -n "$socket" ]]; then
-    break
-  fi
+  if [[ -n "$socket" ]]; then break; fi
   sleep 0.05
 done
-
 if [[ -z "$socket" ]]; then
   cat "$server_log" >&2
   echo "Timed out waiting for Wayland socket" >&2
   exit 1
 fi
-
 export WAYLAND_DISPLAY="$socket"
+
 if ! wayland-info >"$runtime_dir/wayland-info.txt" 2>"$runtime_dir/wayland-info.err"; then
   cat "$server_log" >&2
   cat "$runtime_dir/wayland-info.err" >&2
   echo "Wayland client registry discovery failed" >&2
   exit 1
 fi
-
 for global in wl_compositor wl_subcompositor wl_shm xdg_wm_base; do
   if ! grep -Fq "interface: '$global'" "$runtime_dir/wayland-info.txt"; then
     cat "$runtime_dir/wayland-info.txt" >&2
@@ -62,7 +57,24 @@ for global in wl_compositor wl_subcompositor wl_shm xdg_wm_base; do
   fi
 done
 
+protocol_xml=/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml
+if [[ ! -r "$protocol_xml" ]]; then
+  echo "Missing xdg-shell protocol XML: install wayland-protocols" >&2
+  exit 1
+fi
+wayland-scanner client-header "$protocol_xml" "$runtime_dir/xdg-shell-client-protocol.h"
+wayland-scanner private-code "$protocol_xml" "$runtime_dir/xdg-shell-protocol.c"
+cc -std=c11 -Wall -Wextra -Werror -I"$runtime_dir" \
+  scripts/wayland-client-smoke.c "$runtime_dir/xdg-shell-protocol.c" \
+  $(pkg-config --cflags --libs wayland-client) \
+  -o "$runtime_dir/wayland-client-smoke"
+if ! "$runtime_dir/wayland-client-smoke"; then
+  cat "$server_log" >&2
+  echo "Wayland XDG/SHM client lifecycle test failed" >&2
+  exit 1
+fi
+
 kill -TERM "$server_pid"
 wait "$server_pid"
 server_pid=""
-echo "Wayland client integration smoke passed: compositor, subcompositor, shm and xdg_wm_base discovered"
+echo "Wayland smoke passed: global discovery, XDG configure/ack, SHM pool/buffer, attach/commit and orderly shutdown"
