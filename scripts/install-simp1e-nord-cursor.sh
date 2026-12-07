@@ -75,7 +75,7 @@ while IFS= read -r -d '' candidate; do
       break
     fi
   fi
-done < <(find "$WORK/artifacts" -type f -path '*/cursors/left_ptr' -print0)
+done < <(find "$WORK/artifacts" \( -type f -o -type l \) -path '*/cursors/left_ptr' -print0)
 
 if [ -z "$SOURCE" ]; then
   echo "The GitLab build artifact was downloaded, but no Nord Xcursor theme containing index.theme and cursors/left_ptr was found." >&2
@@ -88,7 +88,7 @@ mkdir -p "$ICON_ROOT"
 STAGING="$(mktemp -d "$ICON_ROOT/.simp1e-nord.XXXXXX")"
 cp -a "$SOURCE/." "$STAGING/"
 
-if [ ! -f "$STAGING/index.theme" ] || [ ! -f "$STAGING/cursors/left_ptr" ]; then
+if [ ! -f "$STAGING/index.theme" ] || [ ! -e "$STAGING/cursors/left_ptr" ]; then
   echo "Downloaded theme failed post-copy validation; existing installation was left untouched." >&2
   exit 1
 fi
