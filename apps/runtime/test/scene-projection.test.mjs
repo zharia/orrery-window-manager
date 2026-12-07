@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isSceneSnapshot } from "@orrery/contracts";
 import {
-  createWorkspaceSceneSnapshot,
+  createWorkspaceDomainProjection,
   SceneProjectionCoordinator,
 } from "../dist/scene-projection.js";
 import { WorkspaceRegistry } from "../dist/workspaces.js";
@@ -175,7 +174,7 @@ test("coordinator refuses to incrementally project a truncated domain journal", 
 });
 
 
-test("authoritative Workspace snapshots become contract-valid USD scene snapshots", () => {
+test("authoritative Workspace snapshots produce domain-only projections without inventing scene state", () => {
   const registry = new WorkspaceRegistry();
   registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
   registry.createWorkspace("workspace-b", "presentation-workspace-b", "B", 1);
@@ -187,46 +186,18 @@ test("authoritative Workspace snapshots become contract-valid USD scene snapshot
     surfaceBindingId: "surface-editor",
   }, 2);
   const domainSnapshot = registry.snapshot();
-  const mapping = {
-    mappingId: "frame-map-output-a",
-    ownerId: "output-a",
-    sourceFrame: "wayland-output-logical",
-    targetFrame: "orrery-world-v1",
-    sourceUnitsPerMeter: 1,
-    matrix: [
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      0, 0, 0, 1,
-    ],
-  };
-  const sceneSnapshot = createWorkspaceSceneSnapshot(
-    domainSnapshot,
-    "scene-test",
-    71,
-    [mapping],
-  );
-  mapping.matrix[12] = 123;
+  const projection = createWorkspaceDomainProjection(domainSnapshot, "scene-test");
 
-  assert.equal(sceneSnapshot.revision, 71);
-  assert.equal(sceneSnapshot.frameMappings[0].matrix[12], 0);
-  assert.equal(Object.isFrozen(sceneSnapshot.frameMappings[0]), true);
-  assert.equal(Object.isFrozen(sceneSnapshot.frameMappings[0].matrix), true);
+  assert.equal(projection.domainRevision, 3);
   assert.equal(domainSnapshot.revision, 3);
-  assert.equal(isSceneSnapshot(sceneSnapshot), true);
-  assert.deepEqual(sceneSnapshot.nodes.map((node) => node.kind), [
-    "workspace",
-    "workspace",
-    "window",
-  ]);
-  assert.equal(sceneSnapshot.nodes[2].workspaceId, "workspace-b");
-  assert.equal(sceneSnapshot.nodes[2].contextId, "context-rust");
-  assert.equal(sceneSnapshot.nodes[2].surfaceBindingId, "surface-editor");
-  assert.equal(sceneSnapshot.layers.length, 4);
-  assert.equal(Object.isFrozen(sceneSnapshot), true);
-  assert.equal(Object.isFrozen(sceneSnapshot.nodes), true);
-  assert.throws(
-    () => createWorkspaceSceneSnapshot(domainSnapshot, "scene-test", -1),
-    /non-negative safe integer/,
-  );
+  assert.equal(projection.workspaces.length, 2);
+  assert.equal(projection.windows.length, 1);
+  assert.equal(projection.windows[0].workspaceId, "workspace-b");
+  assert.equal(projection.windows[0].contextId, "context-rust");
+  assert.equal(projection.windows[0].surfaceBindingId, "surface-editor");
+  assert.equal("transform" in projection.windows[0], false);
+  assert.equal("visible" in projection.windows[0], false);
+  assert.equal(Object.isFrozen(projection), true);
+  assert.equal(Object.isFrozen(projection.workspaces), true);
+  assert.equal(Object.isFrozen(projection.windows[0]), true);
 });
