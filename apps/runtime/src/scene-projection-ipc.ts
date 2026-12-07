@@ -64,6 +64,10 @@ export class UnixSceneMutationPort implements SceneMutationPort {
     );
   }
 
+  getSnapshot(): Promise<unknown> {
+    return this.#request("query", "scene.get-snapshot", {}, "snapshot");
+  }
+
   async close(): Promise<void> {
     if (this.#closed) return;
     this.#closed = true;
