@@ -81,3 +81,6 @@ Added an external `wayland-info` client smoke test driven by `scripts/test-wayla
 
 
 2026-12-07: Added an initial capability-empty `wl_seat` global and libinput integration to `--compositor-smoke`. Libinput uses the libseat session interface and shares the DRM/Wayland calloop event loop. Connected device inventory records real keyboard, pointer and touch capabilities, and libinput suspend/resume follows libseat session transitions. Input events are not yet routed to clients; therefore the seat advertises no capabilities. Physical-device and VT-switch validation remains outstanding. CI pending.
+
+
+2026-12-07 verification: [CI run 47757888876](https://github.com/zharia/orrery-window-manager/actions/runs/47757888876) passed on `421032c`, including Rust formatting, Clippy, Rust tests, compositor build, native Wayland seat/XDG/SHM smoke, and TypeScript checks. The native client confirms `wl_seat` advertises an empty capability set. Libinput device discovery is software-verified; real input devices, event delivery, and VT switching remain untested.
