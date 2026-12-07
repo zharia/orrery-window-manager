@@ -110,9 +110,9 @@ The spike has verified:
 - Durable Workspace layer round-trip.
 - Revision-checked edits: stale revisions are rejected without invoking the edit; accepted edits advance exactly one revision; invalid composed state rolls back the target layer and leaves the revision unchanged.
 
-The adapter is single-owner and serializes edits. It publishes no snapshots until an edit has passed composition/identity validation. This is a prototype transaction boundary, not yet the final service protocol or a substitute for concurrency and crash-recovery testing.
+The adapter is single-owner and serializes edits. It publishes no snapshots until an edit has passed composition/identity validation. Its `snapshot()` output is compared byte-structure-for-structure with the shared fixture at `packages/contracts/test/fixtures/openusd-scene-v1.json`; the TypeScript contract tests validate that same fixture. This closes the first Python/OpenUSD-to-TypeScript contract seam. It is still a prototype transaction boundary, not the final service protocol or a substitute for concurrency and crash-recovery testing.
 
-CI workflow [OpenUSD stage evaluation](https://github.com/zharia/orrery-window-manager/actions/workflows/openusd-stage-spike.yml) run [47824674134](https://github.com/zharia/orrery-window-manager/actions/runs/47824674134) passed all 12 tests and a 64-window benchmark smoke run. The benchmark is a harness check only; hosted-runner timings are not performance evidence.
+CI workflow [OpenUSD stage evaluation](https://github.com/zharia/orrery-window-manager/actions/workflows/openusd-stage-spike.yml) run [47825458308](https://github.com/zharia/orrery-window-manager/actions/runs/47825458308) passed all 13 tests and a 64-window benchmark smoke run. Core CI [47825466840](https://github.com/zharia/orrery-window-manager/actions/runs/47825466840) passed TypeScript build/typecheck/tests, Rust format/Clippy/workspace tests, compositor build and live Wayland client smoke. The benchmark is a harness check only; hosted-runner timings are not performance evidence.
 
 Still unselected: Python service process, native C++ service process, or Rust FFI. The Python spike has not been promoted into the ORRERY runtime. No Hydra/imaging dependency, compositor integration, live Wayland surface binding, or production asset resolver has been added.
 
