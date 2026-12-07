@@ -126,7 +126,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     }));
 
     let session_state = Rc::clone(&event_state);
-    let session_resources = Rc::clone(&resources);
+    let session_resources = Rc::downgrade(&resources);
     event_loop
         .handle()
         .insert_source(session_notifier, move |event, _, _| {
@@ -135,7 +135,9 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
             match event {
                 SessionEvent::PauseSession => {
                     println!("libseat event: session paused; suspending DRM device access");
-                    session_resources.borrow_mut().pause();
+                    if let Some(resources) = session_resources.upgrade() {
+                        resources.borrow_mut().pause();
+                    }
                     state.lifecycle.pause();
                 }
                 SessionEvent::ActivateSession => {
@@ -246,9 +248,12 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     );
     drop(state);
 
-    // Drop event sources before the device and its GBM allocator, then the session.
-    drop(event_loop);
+    // Stop dispatching before teardown. The owner releases GBM first; the DRM
+    // notifier and libseat notifier remain in calloop until the event loop drops.
+    // This matters because Smithay's LibSeatSession is a Weak handle while its
+    // notifier owns the strong session implementation.
     drop(resources);
+    drop(event_loop);
 
     if let Some(error) = dispatch_error {
         return Err(format!("calloop dispatch failed: {error}").into());
