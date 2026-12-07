@@ -17,7 +17,7 @@ use smithay::{
     input::{pointer::CursorImageStatus, Seat, SeatHandler, SeatState},
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::wayland_server::{
-        backend::{ClientData, ClientId, DisconnectReason, GlobalId},
+        backend::{ClientData, ClientId, DisconnectReason},
         protocol::{wl_buffer, wl_seat, wl_surface::WlSurface},
         Client, Display, DisplayHandle,
     },
@@ -54,7 +54,6 @@ struct WaylandState {
     xdg_shell: XdgShellState,
     shm: ShmState,
     outputs: Vec<Output>,
-    output_globals: Vec<GlobalId>,
     seat_state: SeatState<Self>,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
@@ -173,7 +172,6 @@ impl WaylandServer {
             xdg_shell,
             shm,
             outputs: Vec::new(),
-            output_globals: Vec::new(),
             seat_state,
             shutdown_requested: false,
             dispatch_error: None,
@@ -263,11 +261,10 @@ impl WaylandServer {
                 Some(Scale::Integer(1)),
                 Some((position_x, 0).into()),
             );
-            let global = output.create_global::<WaylandState>(&self.display_handle);
+            let _global = output.create_global::<WaylandState>(&self.display_handle);
             position_x = position_x
                 .checked_add(mode.size.w)
                 .ok_or_else(|| "Wayland output layout width overflowed".to_owned())?;
-            state.output_globals.push(global);
             state.outputs.push(output);
         }
 
