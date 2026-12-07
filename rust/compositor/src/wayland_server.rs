@@ -52,6 +52,33 @@ impl ClientData for WaylandClientState {
     }
 }
 
+fn logical_output_size(mode: Mode, scale: Scale, transform: Transform) -> Option<(i32, i32)> {
+    let scale = match scale {
+        Scale::Integer(value) => f64::from(value),
+        Scale::Fractional(value) => value,
+        Scale::Custom { fractional, .. } => fractional,
+    };
+    if !scale.is_finite() || scale <= 0.0 {
+        return None;
+    }
+    let (width, height) = if matches!(
+        transform,
+        Transform::_90 | Transform::_270 | Transform::Flipped90 | Transform::Flipped270
+    ) {
+        (mode.size.h, mode.size.w)
+    } else {
+        (mode.size.w, mode.size.h)
+    };
+    let width = (f64::from(width) / scale).floor();
+    let height = (f64::from(height) / scale).floor();
+    if !width.is_finite() || !height.is_finite() || width < 1.0 || height < 1.0
+        || width > f64::from(i32::MAX) || height > f64::from(i32::MAX)
+    {
+        return None;
+    }
+    Some((width as i32, height as i32))
+}
+
 fn initial_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Option<(i32, i32)> {
     let scale = match scale {
         Scale::Integer(value) => f64::from(value),
@@ -565,6 +592,20 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::{initial_toplevel_location, initial_toplevel_size, Mode, Scale, Transform};
+
+    #[test]
+    fn bounded_cascade_stays_inside_output_with_suggested_window_size() {
+        assert_eq!(bounded_toplevel_location(4, (1920, 1080), (1536, 864)), (240, 48));
+        assert_eq!(bounded_toplevel_location(10, (800, 600), (640, 480)), (48, 48));
+        assert_eq!(bounded_toplevel_location(0, (320, 240), (256, 192)), (48, 48));
+    }
+
+    #[test]
+    fn logical_output_size_handles_scale_and_rotation() {
+        let mode = Mode { size: (1920, 1080).into(), refresh: 60_000 };
+        assert_eq!(logical_output_size(mode, Scale::Integer(2), Transform::_90), Some((540, 960)));
+        assert_eq!(logical_output_size(mode, Scale::Fractional(1.5), Transform::Normal), Some((1280, 720)));
+    }
 
     #[test]
     fn initial_size_respects_scale_and_rotation() {
