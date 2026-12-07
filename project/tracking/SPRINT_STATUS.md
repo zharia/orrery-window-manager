@@ -152,3 +152,10 @@ Implementation commits: `0454ddb` (per-CRTC rendering), `37e0969` (vblank-paced 
 
 
 The follow-up session-resume accounting correction is in `9caadd6`: initial frames queued after a successful DRM generation replacement now increment the same submitted-frame total as startup and vblank-driven frames. The latest code verification run is [47736389756](https://github.com/zharia/orrery-window-manager/actions/runs/47736389756); it is pending. Earlier overlapping runs were cancelled by subsequent pushes and are not evidence of code verification. Await the latest run before marking this increment green.
+
+
+## Pending-frame watchdog and identity invariant (2026-12-07)
+
+The output owner now retains one pending frame identifier and monotonic submission instant per buffered output. It refuses a second queue before completion, verifies the exact identifier returned by Smithay on vblank, and clears the pending record only on a match. An unexpected or mismatched completion is fatal. The persistent monitor now wakes at most every 250 ms and fails closed if a queued frame has not completed within three seconds. This prevents a missing page-flip event from leaving the diagnostic monitor blocked indefinitely. Unit coverage tests the monotonic deadline boundary and pre-queue timestamps.
+
+Implementation commits: `817d8fd` (pending-frame ownership/deadline), `a6cae8a` (deadline tests), and `ee2dd1f` (monitor timeout enforcement). CI is running at [47736679997](https://github.com/zharia/orrery-window-manager/actions/runs/47736679997); earlier overlapping runs were cancelled by subsequent pushes and do not establish verification. Hardware fault injection remains outstanding.
