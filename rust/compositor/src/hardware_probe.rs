@@ -64,6 +64,7 @@ struct ProbeEventState {
     drm_events: u64,
     selected_device_removed: bool,
     session_callback_error: Option<String>,
+    drm_callback_error: Option<String>,
     shutdown_requested: bool,
 }
 
@@ -193,7 +194,10 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
                     println!("DRM: vblank observed for CRTC {crtc:?}");
                 }
                 DrmEvent::Error(error) => {
-                    eprintln!("DRM notifier reported an error: {error}");
+                    eprintln!("DRM notifier reported a fatal event-processing error: {error}");
+                    state.drm_callback_error = Some(error.to_string());
+                    state.lifecycle.fail();
+                    state.shutdown_requested = true;
                 }
             }
         })?;
@@ -232,6 +236,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
 
     let state = event_state.borrow();
     let session_callback_error = state.session_callback_error.clone();
+    let drm_callback_error = state.drm_callback_error.clone();
     let selected_device_removed = state.selected_device_removed;
     println!(
         "DRM/GBM monitor stopped: lifecycle={:?}, session_events={}, udev_events={}, drm_events={}, selected_device_removed={}, drm_active={}",
@@ -255,6 +260,9 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     }
     if let Some(error) = session_callback_error {
         return Err(format!("DRM reactivation failed during session callback: {error}").into());
+    }
+    if let Some(error) = drm_callback_error {
+        return Err(format!("DRM event processing failed: {error}").into());
     }
     if selected_device_removed {
         return Err("selected DRM device was removed during the preflight".into());
