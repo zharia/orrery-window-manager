@@ -1,8 +1,8 @@
 //! Minimal Smithay Wayland protocol server bootstrap.
 //!
-//! This diagnostic server exposes only wl_compositor/wl_subcompositor. It is
-//! deliberately separate from the DRM monitor until both are integrated into
-//! one compositor-owned event loop and backend state.
+//! This diagnostic server exposes compositor, subcompositor, SHM and XDG Shell
+//! globals. It remains separate from the DRM monitor until both are integrated
+//! into one compositor-owned event loop and backend state.
 
 use std::{error::Error, sync::Arc, time::Duration};
 
@@ -18,7 +18,7 @@ use smithay::{
     reexports::wayland_server::{
         backend::{ClientData, ClientId, DisconnectReason},
         protocol::{wl_buffer, wl_seat, wl_surface::WlSurface},
-        Display,
+        Client, Display,
     },
     utils::Serial,
     wayland::{
