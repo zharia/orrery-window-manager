@@ -173,6 +173,15 @@ class OpenUsdStageTests(unittest.TestCase):
             "window-terminal", "workspace-a", "presentation-window-terminal",
             "surface-binding-terminal", "context-python",
         )
+        self.scene.set_transform(
+            "presentation-workspace-b", translation_matrix(10, 0, 0), layer="workspace"
+        )
+        self.scene.set_transform(
+            "presentation-window-terminal", translation_matrix(2, 0, 0)
+        )
+        original_world = (
+            UsdGeom.XformCache().GetLocalToWorldTransform(window).ExtractTranslation()
+        )
         original_window_path = window.GetPath()
         workspace_layer_before = self.scene.workspace_layer.ExportToString()
 
@@ -197,6 +206,16 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertEqual(metadata["contextId"], "context-python")
         self.assertEqual(metadata["surfaceBindingId"], "surface-binding-terminal")
         self.assertNotEqual(moved.GetPath(), original_window_path)
+        moved_world = (
+            UsdGeom.XformCache().GetLocalToWorldTransform(moved).ExtractTranslation()
+        )
+        self.assertAlmostEqual(moved_world[0], original_world[0])
+        self.assertAlmostEqual(moved_world[1], original_world[1])
+        self.assertAlmostEqual(moved_world[2], original_world[2])
+        local_translation = (
+            moved.GetAttribute("xformOp:transform").Get().ExtractTranslation()
+        )
+        self.assertAlmostEqual(local_translation[0], -8.0)
         self.assertEqual(
             self.scene.workspace_layer.ExportToString(), workspace_layer_before
         )
