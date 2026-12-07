@@ -485,3 +485,6 @@ Frame-callback correction (2026-12-07): callback registration now validates the 
 
 
 Frame callback CI is now verified: [run 47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) passed on `1a8665e02b11b9cab57de01c1f8a0f7f9df9be59`, including Rust formatting, Clippy, workspace tests, compositor build, live Wayland smoke, and TypeScript build/typecheck/tests. The duplicate-frame-ID guard is checked before draining callback objects from Smithay's committed surface state. Physical GPU callback delivery remains untested.
+
+
+Initial toplevel placement increment (2026-12-07): `SceneToplevel` now retains compositor-owned physical location. New roots receive a deterministic cascade position (48 px inset, 48 px offset per successive window, wrapping after five columns), and the mapped scene snapshot carries both `WlSurface` and location. Client render elements use this location rather than `(0, 0)`, so mapped roots no longer occupy the exact same origin. This is only provisional cascade placement; no configure-size negotiation, user-driven move/resize, workspace layout, output membership, stacking policy, or multi-output scene filtering exists. CI for the current code is pending.
