@@ -245,27 +245,22 @@ impl DrmResourceOwner {
                     identity.resolved_node_path.display()
                 )
             })?;
+        // Smithay 0.4.4 attempts DRM master acquisition inside
+        // DrmDeviceFd::new and records the result in private state. Do not
+        // issue a second SET_MASTER here: libseat may pass an FD opened by
+        // logind/seatd, for which the kernel can reject a second caller-PID
+        // SET_MASTER with EACCES even when no client currently reports master.
+        // Keep device/GBM initialisation independent from KMS master status;
+        // actual modeset/commit operations remain the authoritative KMS test.
+        println!(
+            "DRM acquisition stage: Smithay DrmDeviceFd::new (includes initial master attempt)"
+        );
         let drm_fd = DrmDeviceFd::new(DeviceFd::from(fd));
 
         // Do not disable connectors in the diagnostic path.
         println!("DRM acquisition stage: Smithay DrmDevice::new");
         let (drm, notifier) = DrmDevice::new(drm_fd.clone(), false).map_err(|error| {
             format!("DRM acquisition stage 'Smithay DrmDevice::new' failed: {error}")
-        })?;
-
-        // Smithay 0.4.4's DrmDeviceFd::new records whether its initial
-        // SET_MASTER attempt succeeded, but keeps that classification private.
-        // Repeating the public drm-rs operation is safe: the kernel treats
-        // SET_MASTER on the current master as success. An error therefore
-        // prevents this resource generation from being considered ready.
-        println!("DRM acquisition stage: DRM master acquisition/verification");
-        drm.acquire_master_lock().map_err(|error| {
-            std::io::Error::new(
-                error.kind(),
-                format!(
-                    "DRM acquisition stage 'DRM master acquisition/verification' failed: {error}"
-                ),
-            )
         })?;
 
         println!("DRM acquisition stage: GBM device initialisation");
