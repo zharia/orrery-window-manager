@@ -52,11 +52,51 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - Versioned Unix-domain-socket protocol between compositor and runtime.
 - Nix, Cargo and pnpm for development and dependency management.
 
+### Why OpenUSD is a strategic advantage
+
+OpenUSD is not being added as a fashionable 3D dependency. It replaces an entire class of infrastructure ORRERY would otherwise have to invent, maintain and eventually translate: a mature, composable description of a spatial world.
+
+ORRERY's interface is not merely a collection of rectangles on a monitor. It is intended to let people arrange, navigate and reason about applications, Workspaces and information in a persistent spatial environment. OpenUSD gives that environment a canonical scene model shared by the desktop's presentation engine and any future spatial tools.
+
+**The principal advantages are structural:**
+
+- **One scene model, many consumers.** The same composed `UsdStage` can feed a 2D overview, a Three.js-based spatial view, Hydra or a native renderer, inspection tools and future scene-processing services. Renderer changes need not force a rewrite of the scene model or a second graph with lossy translations.
+- **Layer composition instead of ad-hoc state merging.** Workspace-authored arrangements, generated live-window projections, user overrides and temporary session state can remain separate contributions. OpenUSD composes them under explicit strength rules. A temporary selection or a user's layout preference need not overwrite runtime facts or the durable Workspace arrangement.
+- **Reusable spatial structures.** References, variants and payloads provide standard mechanisms for reusable Workspace templates, application constellations, scene variants and selectively loaded regions. Payloads can keep large or optional scene branches out of the active working set.
+- **A mature transform and geometry vocabulary.** Standard schemas such as `UsdGeom` supply transforms, hierarchy, bounds, cameras and geometry descriptions. ORRERY can build spatial placement, anchors, region boundaries, viewport framing and future geometric navigation on an established substrate instead of a bespoke collection of matrix and node conventions.
+- **Interoperability and inspectability.** USD is used across visual-effects, animation, design, simulation and 3D tooling. This gives ORRERY a path to inspect, generate, exchange and validate scene assets with an existing ecosystem rather than trapping its spatial model in a private format.
+- **A sound foundation for spatial evolution.** Saved Workspace layouts, multi-display arrangements, application groupings, alternate views, spatial bookmarks, scene previews and future 3D environments can all be expressed as compositions of the same scene model. These capabilities can be introduced incrementally; they do not require a 3D desktop to be the first usable interface.
+- **A stronger separation of concerns.** USD describes what is spatially composed and how it is presented. It does not decide who owns a Context, whether a process exists, whether a user is authorised, whether a Wayland surface is alive, or which surface has keyboard focus. Those authorities remain with Node and Smithay.
+
+**Concrete ORRERY use-cases**
+
+| Use-case | OpenUSD's contribution |
+|---|---|
+| Persistent Workspace layouts | Durable spatial anchors and transforms in Workspace-owned layers |
+| Live application/window map | Replaceable runtime projection of currently mapped windows, keyed by stable ORRERY IDs |
+| User-customised arrangements | Stronger user-override opinions without rewriting generated runtime projections |
+| Navigation, selection and previews | Transient session-layer opinions that can be discarded cleanly |
+| Workspace templates and application constellations | Reusable referenced scene structures and variants |
+| Large or optional spatial regions | Payloads and bounded composition/working sets |
+| Multi-output and alternate views | Explicit coordinate frames and view-specific composition, without confusing output pixels with world units |
+| Renderer evolution | One canonical scene consumed through replaceable 2D, Three.js, Hydra or native adapters |
+| Future spatial information tools | A common spatial substrate for regions, anchors, geometry, visualisation and simulation-oriented extensions |
+
+**Why not write our own scene graph?** A bespoke graph would still need stable identity, transform semantics, hierarchy, layer precedence, composition, references, variants, payload/loading policy, asset resolution, persistence, tooling and renderer adapters. Implementing those independently would consume effort without differentiating ORRERY. It would also create a proprietary format and a permanent translation boundary between the desktop and the wider 3D ecosystem. OpenUSD lets the project spend its complexity budget on its actual differentiators: Context isolation, semantic navigation, spatial interaction and the integration of a secure Wayland desktop.
+
+This choice has real costs. OpenUSD is a substantial native C++ dependency; composition and asset resolution need resource limits and security policy; its layer model needs disciplined ownership; and the TypeScript runtime requires a well-defined service boundary. Those costs are being measured rather than hidden. The current Python binding spike is evaluation-only, not a production runtime decision.
+
+**The authority boundary is deliberate:** OpenUSD is canonical for the composed spatial scene; Node remains canonical for domain identity, Workspace assignment, Context lifecycle and authorisation; Smithay remains canonical for native Wayland surfaces, input, focus, buffers and actual presentation. USD prim paths are mutable scene addresses, never ORRERY identity. USD hierarchy and visibility never become semantic membership or existence facts.
+
+Read the [OpenUSD adoption decision](docs/decisions/ADR-0017-openusd-canonical-scene-graph.md), [prim schema](docs/architecture/OPENUSD_PRIM_SCHEMA.md) and [scene-service design](docs/architecture/OPENUSD_SCENE_SERVICE.md) for the implementation contract.
+
 ### Integration-first principle
 
 ORRERY is an integration and orchestration project, not an attempt to recreate a conventional Linux desktop stack. Prefer, in order: adopt an existing application or service; use an established Wayland/Linux protocol or API; integrate an existing library/framework; compose compatible components; and implement new ORRERY-specific functionality only where a concrete requirement remains unmet. Existing applications remain independent clients wherever possible. Do not introduce a bespoke component framework, protocol, service or UI implementation merely to make software look native to ORRERY. Compatibility is validated against the actual protocols and behaviours required; it is not assumed from a project's name or toolkit.
 
 ### Architecture and governance
+
+- [ADR-0017: OpenUSD as the Canonical Scene Graph](docs/decisions/ADR-0017-openusd-canonical-scene-graph.md) · [OpenUSD Prim Schema](docs/architecture/OPENUSD_PRIM_SCHEMA.md) · [OpenUSD Scene Service](docs/architecture/OPENUSD_SCENE_SERVICE.md)
 
 - [ORRERY Ontology](docs/ontology/ORRERY_ONTOLOGY.md) · [Machine-readable ontology registry](packages/ontology/ontology.json) · [Ontology Governance](docs/ontology/ONTOLOGY_GOVERNANCE.md) · [Ontology Changelog](docs/ontology/ONTOLOGY_CHANGELOG.md)
 - [Design Principles](docs/architecture/DESIGN_PRINCIPLES.md)
