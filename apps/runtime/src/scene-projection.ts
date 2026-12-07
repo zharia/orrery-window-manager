@@ -100,6 +100,21 @@ function containsDomainProjection(
   projection: WorkspaceSceneDomainProjection,
   snapshot: SceneSnapshot,
 ): boolean {
+  const requiredLayers = [
+    ["layer-workspace", "workspace", true, true, projection.sceneId],
+    ["layer-runtime", "runtime-projection", false, false, projection.sceneId],
+    ["layer-user", "user-override", true, true, "user-default"],
+    ["layer-session", "session", true, false, "session-current"],
+  ] as const;
+  if (!requiredLayers.every(([layerId, kind, writable, persistent, ownerId]) => {
+    const layer = snapshot.layers.find((candidate) => candidate.layerId === layerId);
+    return layer
+      && layer.kind === kind
+      && layer.writable === writable
+      && layer.persistent === persistent
+      && layer.ownerId === ownerId;
+  })) return false;
+
   const sceneWorkspaces = snapshot.nodes.filter((node) => node.kind === "workspace");
   const sceneWindows = snapshot.nodes.filter((node) => node.kind === "window");
   if (
