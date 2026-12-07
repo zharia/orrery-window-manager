@@ -1,5 +1,6 @@
 //! ORRERY native Wayland compositor entry point.
 
+mod drm_resources;
 mod hardware_probe;
 
 fn main() {
