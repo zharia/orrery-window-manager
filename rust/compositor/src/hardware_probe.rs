@@ -56,6 +56,13 @@ struct ProbeEventState {
     session_callback_error: Option<String>,
     drm_callback_error: Option<String>,
     shutdown_requested: bool,
+    resource_generation: u64,
+}
+
+impl ProbeEventState {
+    fn accepts_generation(&self, generation: u64) -> bool {
+        self.resource_generation == generation
+    }
 }
 
 pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
@@ -108,6 +115,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         resources.identity().configured_path().display(),
         resources.identity().discovered_device_id()
     );
+    let resource_generation = resources.identity().generation();
     let resources = Rc::new(RefCell::new(resources));
     let session_active = {
         let owner = resources.borrow();
@@ -121,6 +129,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     // device out of the monitor's ownership.
     let event_state = Rc::new(RefCell::new(ProbeEventState {
         lifecycle: BackendLifecycle::Active,
+        resource_generation,
         ..ProbeEventState::default()
     }));
 
@@ -130,6 +139,9 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         .handle()
         .insert_source(session_notifier, move |event, _, _| {
             let mut state = session_state.borrow_mut();
+            if !state.accepts_generation(resource_generation) {
+                return;
+            }
             state.session_events += 1;
             match event {
                 SessionEvent::PauseSession => {
@@ -158,10 +170,14 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         })?;
 
     let udev_state = Rc::clone(&event_state);
+    let udev_generation = resource_generation;
     event_loop
         .handle()
         .insert_source(udev, move |event, _, _| {
             let mut state = udev_state.borrow_mut();
+            if !state.accepts_generation(udev_generation) {
+                return;
+            }
             state.udev_events += 1;
             match event {
                 UdevEvent::Added { device_id, path } => {
@@ -184,10 +200,14 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     // This notifier belongs exclusively to resource generation 1. Any future
     // replacement must remove this source before publishing a newer generation.
     let drm_state = Rc::clone(&event_state);
+    let drm_generation = resource_generation;
     event_loop
         .handle()
         .insert_source(drm_notifier, move |event, _, _| {
             let mut state = drm_state.borrow_mut();
+            if !state.accepts_generation(drm_generation) {
+                return;
+            }
             state.drm_events += 1;
             match event {
                 DrmEvent::VBlank(crtc) => {
@@ -274,7 +294,18 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::BackendLifecycle;
+    use super::{BackendLifecycle, ProbeEventState};
+
+    #[test]
+    fn stale_resource_generation_callbacks_are_rejected() {
+        let state = ProbeEventState {
+            resource_generation: 2,
+            ..ProbeEventState::default()
+        };
+
+        assert!(state.accepts_generation(2));
+        assert!(!state.accepts_generation(1));
+    }
 
     #[test]
     fn session_resume_requires_resource_reacquisition() {
