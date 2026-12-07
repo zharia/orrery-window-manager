@@ -3,6 +3,7 @@ import type {
   PresentationId,
   SceneMutation,
   SceneRevision,
+  SceneTransform,
   WindowId,
   WorkspaceId,
 } from "@orrery/contracts";
