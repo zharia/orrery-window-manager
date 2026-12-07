@@ -387,3 +387,12 @@ The frame identifier is diagnostic correlation metadata, not a globally persiste
 The diagnostic render now supplements the dark background with a centred 3x5 bitmap representation of the queued frame identifier and four corner orientation markers plus a central horizontal reticle. It uses Smithay's existing GLES `Frame::clear` operation on bounded physical-pixel rectangles; no font system, texture atlas, shader pipeline or additional renderer dependency is introduced. The identifier is the same `u64` attached to `queue_buffer` and later returned by `frame_submitted`, so the visible numeral can be compared directly with the notifier's completion log.
 
 This remains a diagnostic frame, not a compositor scene graph. The bitmap font is intentionally minimal, and very narrow outputs display only the trailing digits that fit. Hardware validation is still required to verify orientation, scaling and clipping on actual connectors.
+
+
+## Vblank-paced diagnostic page-flip loop (2026-12-07)
+
+The monitor now uses each output's own completion event to queue its next diagnostic frame. After `handle_vblank(crtc)` returns one or more completed frame identifiers, the notifier asks the resource owner to render and queue exactly one replacement frame for that CRTC. It does not render into unrelated outputs in response to another output's vblank. The next `frame_submitted` event retires that identifier and the cycle repeats.
+
+This creates a refresh-paced diagnostic loop: the initial `queue_buffer` exercises the pending initial modeset commit; subsequent vblank-triggered `queue_buffer` calls exercise Smithay's steady-state page-flip path. The loop has no independent timer and does not queue ahead of the matching output's completion, so it naturally follows that output's event cadence and keeps at most one new frame queued per completion. A failed follow-up render/queue marks the monitor generation Failed and requests shutdown. The monitor's final summary reports submitted and completed frame totals separately.
+
+The loop is opt-in under the persistent diagnostic monitor and intentionally renders a simple pattern continuously. It is not the future compositor scheduler or damage-driven repaint policy. No physical GPU test has yet confirmed sustained page-flip delivery or driver behaviour.
