@@ -426,3 +426,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 
 - The Mesa wgpu GLES test now asserts the normal wgpu-owned HAL adapter exposes its EGLDisplay and EGL version through `adapter_context()`. Rust CI [47854167259](https://github.com/zharia/orrery-window-manager/actions/runs/47854167259) passed all OpenUSD, UsdGeom, WGSL/readback, EGL-display and DMA-BUF API compile checks. Core CI [47854167137](https://github.com/zharia/orrery-window-manager/actions/runs/47854167137) passed TypeScript and compositor Rust. This proves EGL object availability only; it does not prove that wgpu's display selects ORRERY's DRM device.
+
+
+## S004-01 renderer interop subgate — 2026-12-07
+
+- **Status: Protocol documented; hardware implementation and run outstanding.**
+- The wgpu 31 GLES source audit and compile-time DMA-BUF bridge check are complete. The software WGSL render/readback and EGL-display availability checks pass in CI.
+- Added [wgpu → GBM → Smithay hardware experiment](../../docs/testing/WGPU_GBM_HARDWARE_EXPERIMENT.md), defining device identity, actual BO metadata, exact allocation import, completion/fence handling, same-BO Smithay consumption, generation/lifetime tests and evidence reporting.
+- This is not a zero-copy success. No real BO import or same-allocation Smithay hand-off has been demonstrated. The next implementation must reuse the existing generation-owned `DrmResourceOwner`, reject device mismatch and fail closed if synchronization cannot be proven.
