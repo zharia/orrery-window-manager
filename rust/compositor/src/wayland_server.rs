@@ -64,7 +64,7 @@ fn initial_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Opti
 
     let (width, height) = if matches!(
         transform,
-        Transform::Rot90 | Transform::Rot270 | Transform::Flipped90 | Transform::Flipped270
+        Transform::_90 | Transform::_270 | Transform::Flipped90 | Transform::Flipped270
     ) {
         (mode.size.h, mode.size.w)
     } else {
@@ -546,7 +546,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::initial_toplevel_location;
+    use super::{initial_toplevel_location, initial_toplevel_size, Mode, Scale, Transform};
 
     #[test]
     fn initial_size_respects_scale_and_rotation() {
