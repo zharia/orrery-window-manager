@@ -19,7 +19,7 @@ fn bounds(min: Vec3, max: Vec3) -> SpatialAabb {
 
 fn measure(mut operation: impl FnMut() -> usize) -> (u128, usize) {
     let started = Instant::now();
-    let mut observed = 0;
+    let mut observed: usize = 0;
     for _ in 0..ITERATIONS {
         observed = observed.wrapping_add(black_box(operation()));
     }
@@ -61,7 +61,7 @@ fn main() {
                 .expect("matching revision")
                 .len()
         });
-        println!("query=aabb,entities={count},ns={nanos},observed_hits={hits}");
+        println!("query=aabb,entities={count},ns={nanos},aggregate_hits={hits}");
 
         let ray = SpatialRay::new(Vec3::new(0.0, 0.0, 100.0), Vec3::new(0.0, 0.0, -1.0))
             .expect("valid benchmark ray");
