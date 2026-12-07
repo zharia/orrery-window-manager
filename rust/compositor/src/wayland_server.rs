@@ -234,9 +234,7 @@ impl WaylandServer {
 
         let mut position_x = 0_i32;
         for (name, mode) in descriptors {
-            if name.trim().is_empty()
-                || state.outputs.iter().any(|output| output.name() == *name)
-            {
+            if name.trim().is_empty() || state.outputs.iter().any(|output| output.name() == *name) {
                 return Err(format!(
                     "invalid or duplicate Wayland output name: {name:?}"
                 ));
