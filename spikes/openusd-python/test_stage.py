@@ -344,6 +344,64 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertNotIn("window-terminal", runtime_contents)
         self.assertNotIn("surface-binding-ephemeral", runtime_contents)
 
+    def test_revisioned_edit_rejects_duplicate_window_identity(self) -> None:
+        workspace = self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        self.scene.define_window(
+            "window-terminal", "workspace-a", "presentation-window-terminal",
+            "surface-binding-terminal", "context-python",
+        )
+
+        def duplicate_window() -> None:
+            path = workspace.GetPath().AppendChild("Windows").AppendChild(
+                "id_77696e646f772d6475706c6963617465"
+            )
+            prim = UsdGeom.Xform.Define(self.scene.stage, path).GetPrim()
+            prim.SetCustomDataByKey("orrery", {
+                "kind": "window",
+                "windowId": "window-terminal",
+                "workspaceId": "workspace-a",
+                "presentationId": "presentation-window-duplicate",
+                "surfaceBindingId": "surface-binding-duplicate",
+                "contextId": "context-python",
+            })
+
+        result = self.scene.apply_revisioned_edit(0, "runtime", duplicate_window)
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["reason"], "composition-failed")
+        self.assertEqual(self.scene.revision, 0)
+        self.assertIsNone(
+            self.scene.find_by_presentation_id("presentation-window-duplicate")
+        )
+
+    def test_revisioned_edit_rejects_duplicate_surface_binding(self) -> None:
+        workspace = self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        self.scene.define_window(
+            "window-terminal", "workspace-a", "presentation-window-terminal",
+            "surface-binding-terminal", "context-python",
+        )
+
+        def duplicate_binding() -> None:
+            path = workspace.GetPath().AppendChild("Windows").AppendChild(
+                "id_77696e646f772d6f74686572"
+            )
+            prim = UsdGeom.Xform.Define(self.scene.stage, path).GetPrim()
+            prim.SetCustomDataByKey("orrery", {
+                "kind": "window",
+                "windowId": "window-other",
+                "workspaceId": "workspace-a",
+                "presentationId": "presentation-window-other",
+                "surfaceBindingId": "surface-binding-terminal",
+                "contextId": "context-python",
+            })
+
+        result = self.scene.apply_revisioned_edit(0, "runtime", duplicate_binding)
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["reason"], "composition-failed")
+        self.assertEqual(self.scene.revision, 0)
+        self.assertIsNone(
+            self.scene.find_by_presentation_id("presentation-window-other")
+        )
+
     def test_unknown_workspace_and_duplicate_presentation_are_rejected(self) -> None:
         with self.assertRaises(ValueError):
             self.scene.define_window(
