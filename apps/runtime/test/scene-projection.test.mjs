@@ -21,6 +21,58 @@ function createLifecycle(registry) {
   registry.removeWorkspace("workspace-a", 5);
 }
 
+const IDENTITY = [
+  1, 0, 0, 0,
+  0, 1, 0, 0,
+  0, 0, 1, 0,
+  0, 0, 0, 1,
+];
+
+function sceneSnapshotFor(projection, revision, { omitWindows = false } = {}) {
+  const transform = { space: "parent-local", matrix: IDENTITY };
+  return {
+    contractVersion: 1,
+    sceneId: projection.sceneId,
+    revision,
+    coordinateConvention: {
+      linearUnit: "meters",
+      upAxis: "Y",
+      matrixConvention: "openusd-gf-row-major-row-vector",
+      handedness: "right",
+      worldFrame: "orrery-world-v1",
+      surfaceFrame: "wayland-surface-local",
+      outputFrame: "wayland-output-logical",
+      viewportFrame: "presentation-viewport",
+    },
+    layers: [
+      { layerId: "layer-workspace", kind: "workspace", ownerId: projection.sceneId, writable: true, persistent: true },
+      { layerId: "layer-runtime", kind: "runtime-projection", ownerId: projection.sceneId, writable: false, persistent: false },
+      { layerId: "layer-user", kind: "user-override", ownerId: "user-default", writable: true, persistent: true },
+      { layerId: "layer-session", kind: "session", ownerId: "session-current", writable: true, persistent: false },
+    ],
+    frameMappings: [],
+    nodes: [
+      ...projection.workspaces.map((workspace) => ({
+        kind: "workspace",
+        workspaceId: workspace.workspaceId,
+        presentationId: workspace.presentationId,
+        transform,
+        visible: true,
+      })),
+      ...(omitWindows ? [] : projection.windows.map((window) => ({
+        kind: "window",
+        windowId: window.windowId,
+        workspaceId: window.workspaceId,
+        contextId: window.contextId,
+        presentationId: window.presentationId,
+        surfaceBindingId: window.surfaceBindingId,
+        transform,
+        visible: true,
+      }))),
+    ],
+  };
+}
+
 function acceptingPort(sceneId = "scene-test", initialRevision = 0) {
   let revision = initialRevision;
   const mutations = [];
@@ -200,4 +252,74 @@ test("authoritative Workspace snapshots produce domain-only projections without 
   assert.equal(Object.isFrozen(projection), true);
   assert.equal(Object.isFrozen(projection.workspaces), true);
   assert.equal(Object.isFrozen(projection.windows[0]), true);
+});
+
+
+test("snapshot reconciliation merges Node domain facts and validates the returned USD snapshot", async () => {
+  const registry = new WorkspaceRegistry();
+  registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
+  registry.registerWindow({
+    windowId: "window-editor",
+    presentationId: "presentation-window-editor",
+    workspaceId: "workspace-a",
+    contextId: "context-rust",
+    surfaceBindingId: "surface-editor",
+  }, 1);
+  let receivedProjection;
+  const port = {
+    async applyMutation() {
+      throw new Error("no incremental mutation expected");
+    },
+    async reconcileDomainProjection(projection) {
+      receivedProjection = projection;
+      return sceneSnapshotFor(projection, 23);
+    },
+  };
+  const coordinator = new SceneProjectionCoordinator({
+    registry,
+    port,
+    sceneId: "scene-test",
+    domainRevision: 0,
+    sceneRevision: 0,
+  });
+
+  const result = await coordinator.reconcileFromAuthoritativeSnapshot();
+  assert.equal(result.kind, "reconciled");
+  assert.equal(result.domainRevision, 2);
+  assert.equal(result.sceneRevision, 23);
+  assert.equal(receivedProjection.domainRevision, 2);
+  assert.equal("transform" in receivedProjection.windows[0], false);
+  assert.equal((await coordinator.drain()).kind, "idle");
+});
+
+test("snapshot reconciliation rejects a USD snapshot that omits a managed Window", async () => {
+  const registry = new WorkspaceRegistry();
+  registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
+  registry.registerWindow({
+    windowId: "window-editor",
+    presentationId: "presentation-window-editor",
+    workspaceId: "workspace-a",
+    contextId: "context-rust",
+    surfaceBindingId: "surface-editor",
+  }, 1);
+  const port = {
+    async applyMutation() {
+      throw new Error("no incremental mutation expected");
+    },
+    async reconcileDomainProjection(projection) {
+      return sceneSnapshotFor(projection, 9, { omitWindows: true });
+    },
+  };
+  const coordinator = new SceneProjectionCoordinator({
+    registry,
+    port,
+    sceneId: "scene-test",
+    domainRevision: 0,
+    sceneRevision: 0,
+  });
+
+  const result = await coordinator.reconcileFromAuthoritativeSnapshot();
+  assert.equal(result.kind, "reconciliation-required");
+  assert.equal(result.reason, "invalid-acknowledgement");
+  assert.equal((await coordinator.drain()).kind, "blocked");
 });
