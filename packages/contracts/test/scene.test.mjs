@@ -353,6 +353,19 @@ test("rejects Workspace views with invalid camera optics or clipping ranges", ()
     ...snapshot,
     nodes: [{ ...workspace, defaultView: { ...defaultView, transform: { ...transform, space: "world" } } }, windowNode],
   }), false);
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    nodes: [{
+      ...workspace,
+      defaultView: {
+        ...defaultView,
+        transform: {
+          space: "parent-local",
+          matrix: [2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 5, 1],
+        },
+      },
+    }, windowNode],
+  }), false);
 });
 
 test("rejects coordinate conventions without the Workspace-local frame", () => {
