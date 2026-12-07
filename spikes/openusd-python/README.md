@@ -34,3 +34,10 @@ It reports stage startup/composition, workspace and window authoring, traversal,
 ## Shared snapshot contract
 
 `OpenUsdStage.snapshot()` emits the JSON-compatible SceneSnapshot v1 shape. The Python tests compare its output with `packages/contracts/test/fixtures/openusd-scene-v1.json`; the TypeScript contract tests validate the same fixture. This is the first cross-language contract seam, not a production transport implementation.
+
+
+## Coordinate-frame calibration
+
+Scene snapshots now include `frameMappings`. Each mapping identifies a source logical frame, the canonical `orrery-world-v1` target, an explicit source-units-per-metre calibration and an OpenUSD Gf row-vector affine matrix. The TypeScript contract checks that the X/Y basis lengths agree with the declared calibration and rejects non-affine or duplicate mappings.
+
+The isolated stage spike has no Smithay output topology, so its snapshot deliberately emits an empty mapping list. Empty means no authoritative calibration has been supplied; it does not mean that consumers may assume a DPI. Live per-output mappings will be supplied only after Smithay publishes authoritative output mode/scale information.
