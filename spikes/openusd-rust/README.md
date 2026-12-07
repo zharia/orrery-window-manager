@@ -38,3 +38,6 @@ minimum. The compositor toolchain is unchanged.
 ## wgpu GLES backend smoke
 
 The evaluation crate also depends on wgpu 31 with the native GLES backend enabled and Vulkan disabled. Its headless CI probe forces Mesa software rendering, selects the `Gl` backend, creates an adapter/device and allocates an offscreen RGBA render target. The successful run selected llvmpipe (LLVM 20.1.2). This is software-backend validation only, not proof of physical GPU support or interoperation with Smithay's EGL/GBM resources.
+
+
+The GLES test now submits an actual offscreen render pass that clears the texture and submits its command buffer. CI verifies this on Mesa llvmpipe. The next renderer gate is a deterministic WGSL draw/readback, followed by investigating whether wgpu's EGL context/resources can be shared or exported into Smithay's existing EGL/GLES renderer. A successful headless pass is not evidence of that interop.
