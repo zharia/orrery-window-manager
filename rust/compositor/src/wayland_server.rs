@@ -55,10 +55,7 @@ impl ClientData for WaylandClientState {
 fn initial_toplevel_location(index: usize) -> (i32, i32) {
     let column = (index % 5) as i32;
     let row = i32::try_from(index / 5).unwrap_or(i32::MAX / 48);
-    (
-        48 + column * 48,
-        row.saturating_mul(48).saturating_add(48),
-    )
+    (48 + column * 48, row.saturating_mul(48).saturating_add(48))
 }
 
 struct SceneToplevel {
