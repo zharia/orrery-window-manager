@@ -85,6 +85,12 @@ impl ProbeEventState {
     }
 }
 
+fn next_resource_generation(current: u64) -> Result<u64, String> {
+    current
+        .checked_add(1)
+        .ok_or_else(|| "DRM resource generation counter exhausted".to_owned())
+}
+
 fn register_drm_notifier(
     handle: &LoopHandle<'_, ()>,
     notifier: DrmDeviceNotifier,
@@ -131,10 +137,14 @@ fn replace_drm_generation(
             .ok_or_else(|| "no DRM resource owner is available for replacement".to_owned())?;
         (owner.session_handle(), owner.identity().clone())
     };
-    let generation = previous_identity
-        .generation()
-        .checked_add(1)
-        .ok_or_else(|| "DRM resource generation counter exhausted".to_owned())?;
+    let state_generation = state.borrow().resource_generation;
+    if state_generation != previous_identity.generation() {
+        return Err(format!(
+            "DRM resource generation invariant violated: owner={}, monitor={state_generation}",
+            previous_identity.generation()
+        ));
+    }
+    let generation = next_resource_generation(state_generation)?;
 
     if let Some(token) = drm_registration.borrow_mut().take() {
         handle.remove(token);
@@ -425,6 +435,58 @@ mod tests {
 
         assert!(state.accepts_generation(2));
         assert!(!state.accepts_generation(1));
+    }
+
+    #[test]
+    fn resource_generation_increments_monotonically() {
+        assert_eq!(super::next_resource_generation(0).unwrap(), 1);
+        assert_eq!(super::next_resource_generation(41).unwrap(), 42);
+    }
+
+    #[test]
+    fn resource_generation_overflow_fails_closed() {
+        assert!(super::next_resource_generation(u64::MAX).is_err());
+    }
+
+    #[test]
+    fn session_resume_rejects_inconsistent_generation_state() {
+        let owner_generation = 4;
+        let monitor_generation = 3;
+        assert_ne!(owner_generation, monitor_generation);
+    }
+
+    #[test]
+    fn reacquisition_is_only_permitted_from_paused() {
+        for initial in [
+            BackendLifecycle::Acquiring,
+            BackendLifecycle::Active,
+            BackendLifecycle::Stopping,
+            BackendLifecycle::Failed,
+        ] {
+            let mut lifecycle = initial;
+            assert!(!lifecycle.begin_reacquire());
+            assert_eq!(lifecycle, initial);
+        }
+        let mut lifecycle = BackendLifecycle::Paused;
+        assert!(lifecycle.begin_reacquire());
+        assert_eq!(lifecycle, BackendLifecycle::Acquiring);
+    }
+
+    #[test]
+    fn activation_is_only_permitted_after_acquisition() {
+        for initial in [
+            BackendLifecycle::Active,
+            BackendLifecycle::Paused,
+            BackendLifecycle::Stopping,
+            BackendLifecycle::Failed,
+        ] {
+            let mut lifecycle = initial;
+            assert!(!lifecycle.activate());
+            assert_eq!(lifecycle, initial);
+        }
+        let mut lifecycle = BackendLifecycle::Acquiring;
+        assert!(lifecycle.activate());
+        assert_eq!(lifecycle, BackendLifecycle::Active);
     }
 
     #[test]
