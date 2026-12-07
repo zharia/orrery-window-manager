@@ -42,7 +42,8 @@ pub fn author_minimal_scene() -> Result<Vec<String>> {
 
 /// Save a file-backed stage, reopen it, and verify stable identity attributes.
 pub fn round_trip_scene(path: &std::path::Path) -> Result<(String, String)> {
-    let stage = usd::Stage::builder().create(path.to_string_lossy().as_ref())?;
+    std::fs::write(path, "#usda 1.0\\n")?;
+    let stage = usd::Stage::open(path.to_string_lossy().as_ref())?;
     stage.define_typed_prim("/ORRERY", "Xform")?;
     let workspace = stage.define_typed_prim("/ORRERY/Workspace", "Xform")?;
     workspace
