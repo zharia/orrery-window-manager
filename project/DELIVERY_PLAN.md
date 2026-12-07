@@ -50,7 +50,7 @@ flowchart TD
 
 | ID | Milestone | Depends on | Sprints | Status |
 |---|---|---|---:|---|
-| M001 | Native Compositor Foundation | Repository bootstrap | 5 | In progress — S001-01/02 |
+| M001 | Native Compositor Foundation | Repository bootstrap | 5 | In progress — S001-01/02/03 |
 | M002 | Runtime and Messaging Foundation | M001 assumptions; contract work may proceed in parallel | 4 | In progress — S002-01/02 |
 | M003 | Ontology and Semantic Record Foundation | M002 contract conventions | 3 | Partially complete — S003-01/02 |
 | M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Planned |
@@ -94,7 +94,7 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 
 ### S001-03 — Wayland Globals and Surface Lifecycle
 - **Goal:** Host ordinary Wayland clients.
-- **Implemented protocol bootstrap:** a separate `--wayland-smoke` mode creates `wayland_server::Display`, registers an automatically selected Wayland socket and exposes Smithay's `wl_compositor`/`wl_subcompositor`, `wl_shm` and `xdg_wm_base` globals. It accepts clients and dispatches protocol requests through calloop. Smithay's SHM buffer hooks process surface commits; XDG toplevels receive an initial configure, and popup objects are tracked. A minimal `SeatHandler`/`SeatState` is present to satisfy Smithay's XDG Shell delegation contract, but no `wl_seat` global is advertised. This remains separate from the DRM monitor and has no output globals, scene placement, renderer import or client presentation. Initial CI on `9031c6b` exposed the required `SeatHandler` bound; the correction is in `2c90f74`. Verification is pending in CI run [47739669305](https://github.com/zharia/orrery-window-manager/actions/runs/47739669305). No live client/socket integration test is claimed.
+- **Implemented protocol bootstrap:** a separate `--wayland-smoke` mode creates `wayland_server::Display`, registers an automatically selected Wayland socket and exposes Smithay's `wl_compositor`/`wl_subcompositor`, `wl_shm` and `xdg_wm_base` globals. It accepts clients and dispatches protocol requests through calloop. Smithay's SHM buffer hooks process surface commits; XDG toplevels receive an initial configure, and popup objects are tracked. A minimal `SeatHandler`/`SeatState` is present to satisfy Smithay's XDG Shell delegation contract, but no `wl_seat` global is advertised. This remains separate from the DRM monitor and has no output globals, scene placement, renderer import or client presentation. Initial CI on `9031c6b` exposed the required `SeatHandler` bound; the correction is in `2c90f74`. CI run [47739669305](https://github.com/zharia/orrery-window-manager/actions/runs/47739669305) passed Rust formatting, Clippy, all Rust workspace tests, TypeScript build/typecheck/tests on code commit `2c90f74`. This is compile/test evidence only; no live client/socket integration test is claimed.
 - **Work:** Wayland display/compositor state; SHM; required XDG Shell toplevel/popup lifecycle; seat/focus; configure/ack; map/unmap/destroy/disconnect.
 - **Exit:** Test client maps, draws, resizes, receives input and closes; popup/client failure cleanup works; no Node dependency.
 
