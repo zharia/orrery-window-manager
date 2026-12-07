@@ -474,3 +474,8 @@ This is deliberately a first rendering slice, not yet a complete compositor. All
 
 
 Client-render CI verification: run [47804091667](https://github.com/zharia/orrery-window-manager/actions/runs/47804091667) **passed** on code commit `a94391b8f915068718111630cd5dda1a0a89c2db`. Rust formatting, Clippy with warnings denied, all Rust workspace tests, compositor build, native Wayland client smoke, and TypeScript build/typecheck/tests succeeded. The preceding run `47803849110` failed only at rustfmt; `a94391b` applied those exact corrections. This confirms compile/test verification only; physical GPU presentation is still untested.
+
+
+## Frame callback presentation correlation (2026-12-07)
+
+The Wayland server now extracts frame callbacks from the rendered surface trees and associates them with the queued GBM frame identifier. On the matching DRM completion event, the server sends wl_callback.done using a CLOCK_MONOTONIC millisecond timestamp. Callback lists are removed by exact frame ID; a different or unrelated vblank cannot complete them. This is the first presentation-correlated callback path. The callback capture/complete logic is software-implemented but awaits CI and physical presentation validation.
