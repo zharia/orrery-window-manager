@@ -24,7 +24,7 @@ It defines:
 - opaque runtime-issued surface binding IDs;
 - expected-revision scene mutations and typed mutation outcomes.
 
-The TypeScript validator is intentionally structural. The service must additionally enforce caller identity, Workspace authority, layer ownership, USD composition validity, path/asset policy, native binding liveness and transactional publication. Structural validation is not authorisation.
+The TypeScript validators are intentionally structural. They now enforce unique layer, presentation, Workspace, window and opaque surface-binding identities; require each projected window to reference a Workspace in the same snapshot; enforce the persistence constraints of generated/session versus durable layers; and validate mutation-result revision transitions (one-step advance on success, unchanged revision on rejection). The service must additionally enforce caller identity, canonical Workspace authority, layer ownership, USD composition validity, path/asset policy, native binding liveness and transactional publication. Structural validation is not authorisation.
 
 ## Initial layer policy
 
@@ -78,7 +78,7 @@ Do not flatten the composed stage as a routine persistence mechanism. Preserve a
 
 ## Binding and deployment gate
 
-OpenUSD's native C++ API is the baseline implementation target. The language/process arrangement is deliberately not yet selected. Evaluate a Rust FFI adapter, a small native C++ service, and Python embedding only against a reproducible deployment spike covering:
+OpenUSD's native C++ API is the baseline implementation target. Use OpenUSD **v26.11.1** as the reproducible integration-spike baseline; this is a spike target, not yet a production dependency pin. The language/process arrangement is deliberately not yet selected. Evaluate a Rust FFI adapter, a small native C++ service, and Python embedding only against a reproducible deployment spike covering:
 
 - supported OpenUSD version and ABI/package distribution;
 - startup, stage-open, composition, edit, traversal and save latency;
@@ -86,6 +86,8 @@ OpenUSD's native C++ API is the baseline implementation target. The language/pro
 - cancellation and crash isolation;
 - IPC overhead and immutable snapshot throughput;
 - Linux packaging and clean-checkout CI.
+
+The comparison must include a standalone C++ scene-service process as well as Rust FFI and Python embedding. A process boundary is attractive because it isolates the OpenUSD ABI, allocator/runtime and crash domain from both Node and the Smithay compositor; it is not accepted until IPC overhead, startup cost, memory and snapshot throughput are measured. The service must never become a synchronous dependency of Wayland input or frame scheduling.
 
 No OpenUSD C++/Python object, pointer, Sdf path or binding-specific type may cross TypeScript IPC or Hyrx contracts. Do not add a production OpenUSD dependency to the compositor crate.
 
