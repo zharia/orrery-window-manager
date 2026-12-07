@@ -112,6 +112,37 @@ fi
 if command -v fuser >/dev/null 2>&1; then
   capture "device-users" fuser -v "$DEVICE"
 fi
+
+# The DRM debugfs client table can expose per-client PID and master state.
+# Do not mount debugfs or escalate privileges: collect it only when already readable.
+collect_drm_client_state() {
+  local minor_hex minor debug_dir clients
+  minor_hex="$(stat -c '%T' "$DEVICE" 2>/dev/null || true)"
+  if [[ "$minor_hex" =~ ^[0-9a-fA-F]+$ ]]; then
+    minor=$((16#$minor_hex))
+    debug_dir="/sys/kernel/debug/dri/$minor"
+    clients="$debug_dir/clients"
+    {
+      echo "Device: $DEVICE"
+      echo "DRM minor: $minor"
+      echo "Debugfs directory: $debug_dir"
+      if [ -r "$clients" ]; then
+        echo "CLIENT_TABLE=available"
+        cat "$clients"
+      else
+        echo "CLIENT_TABLE=unavailable"
+        echo "Readable: $([ -r "$clients" ] && echo yes || echo no)"
+        echo "Debugfs mount:"
+        findmnt -T /sys/kernel/debug 2>&1 || true
+        echo "Directory listing:"
+        ls -la "$debug_dir" 2>&1 || true
+      fi
+    } > "$OUT/drm-client-state.txt"
+  else
+    echo "Could not determine DRM minor from $DEVICE" > "$OUT/drm-client-state.txt"
+  fi
+}
+collect_drm_client_state
 if command -v drm_info >/dev/null 2>&1; then
   capture "drm-info" drm_info "$DEVICE"
 else
@@ -156,6 +187,7 @@ run_probe probe-gbm-export
   done < "$OUT/summary.tsv"
   echo
   echo "Machine-readable summary: `summary.tsv`."
+  echo "DRM client/master evidence: `drm-client-state.txt` (when debugfs is readable)."
 } >> "$OUT/REPORT.md"
 
 section "Completion"
