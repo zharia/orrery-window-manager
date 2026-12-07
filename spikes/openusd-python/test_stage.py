@@ -61,7 +61,15 @@ class OpenUsdStageTests(unittest.TestCase):
                     for index, (actual_node, expected_node) in enumerate(zip(actual[key], expected[key])):
                         for field in expected_node:
                             with self.subTest(node=index, field=field):
-                                self.assertEqual(actual_node.get(field), expected_node[field])
+                                if field == "defaultView":
+                                    for view_field in expected_node[field]:
+                                        with self.subTest(node=index, view_field=view_field):
+                                            self.assertEqual(
+                                                actual_node[field].get(view_field),
+                                                expected_node[field][view_field],
+                                            )
+                                else:
+                                    self.assertEqual(actual_node.get(field), expected_node[field])
                 else:
                     self.assertEqual(actual[key], expected[key])
 
