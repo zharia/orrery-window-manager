@@ -47,6 +47,22 @@ The exact file layout, layer stack order, edit-target policy, asset resolver and
 - Loading, composing, traversing, rendering and editing are budgeted and cancellable. No unbounded composition or asset resolution on compositor-critical paths.
 - The scene remains usable in a reduced 2D presentation when a 3D renderer or Hydra is unavailable.
 
+## ORRERY-specific value
+
+The decision is especially valuable for ORRERY because the same spatial environment must serve several distinct consumers and time horizons:
+
+- persistent Workspace arrangements and anchors;
+- replaceable live projections of mapped windows and applications;
+- user-specific layout opinions and transient navigation/selection state;
+- reusable Workspace templates, application constellations and alternate scene variants;
+- large or optional spatial regions that can be loaded as bounded payloads;
+- multiple renderer adapters and inspection/authoring tools;
+- future spatial information, visualisation and simulation-oriented extensions.
+
+OpenUSD's layer composition separates ownership and persistence, while references, variants and payloads avoid inventing a private reuse and working-set system. Standard schemas provide a mature transform/geometry vocabulary. Most importantly, all consumers share one composed scene rather than translating among independently evolving graphs. This reduces bespoke infrastructure and creates interoperability with the wider USD ecosystem.
+
+The benefit is not that OpenUSD supplies ORRERY's desktop semantics. It does not. Its value is that it supplies the scene-description machinery so ORRERY can concentrate on its differentiated work: secure Context execution, semantic navigation, spatial interaction and native desktop integration.
+
 ## Consequences
 
 OpenUSD supplies a mature scene-description and composition model and enables interoperability with USD tooling and assets. It also introduces a substantial C++ dependency, schema/version governance, asset-resolution security concerns, composition costs, layer ownership complexity and a language-boundary problem for the TypeScript runtime. These are explicit integration costs, not reasons to create a parallel scene graph.
