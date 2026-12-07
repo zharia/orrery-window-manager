@@ -25,10 +25,15 @@ struct ProbeEventState {
     drm_events: u64,
     selected_device_removed: bool,
     session_callback_error: Option<String>,
+    shutdown_requested: bool,
 }
 
-pub fn run() -> Result<(), Box<dyn Error>> {
+pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     let mut event_loop = EventLoop::<()>::try_new()?;
+
+    if persistent {
+        println!("Starting persistent DRM event monitor; press Ctrl-C to stop.");
+    }
 
     let configured_path = std::env::var_os("ORRERY_DRM_DEVICE")
         .map(PathBuf::from)
@@ -100,6 +105,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
                     println!("libseat event: session activated; attempting DRM reactivation");
                     if let Err(error) = session_drm.borrow_mut().activate(false) {
                         state.session_callback_error = Some(error.to_string());
+                        state.shutdown_requested = true;
                     }
                 }
             }
@@ -122,6 +128,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
                     println!("udev: DRM device removed: {device_id}");
                     if device_id == selected_device {
                         state.selected_device_removed = true;
+                        state.shutdown_requested = true;
                     }
                 }
             }
@@ -143,16 +150,32 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             }
         })?;
 
-    // This is deliberately bounded: it verifies that the registered sources can
-    // dispatch and that pause/resume events have explicit handling. It does not
-    // claim to validate a persistent compositor lifecycle or frame presentation.
-    event_loop.dispatch(Some(Duration::from_millis(100)), &mut ())?;
+    if persistent {
+        use smithay::reexports::calloop::sources::signals::{Signal, Signals};
+
+        // calloop's signalfd source integrates shutdown into the same event loop.
+        // Signals are blocked on this thread and unblocked when the source is dropped.
+        let signal_state = Rc::clone(&event_state);
+        event_loop
+            .handle()
+            .insert_source(Signals::new(&[Signal::SIGINT, Signal::SIGTERM])?, move |event, _, _| {
+                println!("Shutdown signal received: {:?}", event.signal());
+                signal_state.borrow_mut().shutdown_requested = true;
+            })?;
+
+        while !event_state.borrow().shutdown_requested {
+            event_loop.dispatch(None, &mut ())?;
+        }
+    } else {
+        // Bounded source-registration smoke; not a persistent lifecycle test.
+        event_loop.dispatch(Some(Duration::from_millis(100)), &mut ())?;
+    }
 
     let state = event_state.borrow();
     let session_callback_error = state.session_callback_error.clone();
     let selected_device_removed = state.selected_device_removed;
     println!(
-        "DRM/GBM preflight dispatched: session_events={}, udev_events={}, drm_events={}, selected_device_removed={}, drm_active={}",
+        "DRM/GBM monitor stopped: session_events={}, udev_events={}, drm_events={}, selected_device_removed={}, drm_active={}",
         state.session_events,
         state.udev_events,
         state.drm_events,
