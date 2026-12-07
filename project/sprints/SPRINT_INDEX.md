@@ -7,7 +7,7 @@ The [Implementation Plan](../DELIVERY_PLAN.md) is the canonical source for sprin
 | M001 | [Native compositor](m001-sprints.md) | 5 | S001-01/02/03 In progress |
 | M002 | [Runtime and messaging](m002-sprints.md) | 4 | S002-01/02 In progress |
 | M003 | [Ontology and semantic validation](m003-sprints.md) | 3 | S003-01/02 Complete; S003-03 Planned |
-| M004 | [Workspace and spatial navigation](m004-sprints.md) | 3 | Planned |
+| M004 | [Workspace and spatial navigation](m004-sprints.md) | 3 | S004-01 In progress — OpenUSD stage and scene contract |
 | M005 | [Transformation engine](m005-sprints.md) | 3 | Planned |
 | M006 | [Strategic interface and desktop integration](m006-sprints.md) | 5 | Planned |
 | M007 | [Geometric engine](m007-sprints.md) | 3 | Planned |
