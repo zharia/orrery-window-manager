@@ -3,11 +3,13 @@
 mod drm_resources;
 mod hardware_probe;
 mod kms_discovery;
+mod wayland_server;
 
 fn main() {
     let result = match std::env::args().nth(1).as_deref() {
         Some("--probe-drm") => hardware_probe::run(false),
         Some("--monitor-drm") => hardware_probe::run(true),
+        Some("--wayland-smoke") => wayland_server::run(),
         Some("--help") | Some("-h") => {
             println!("ORRERY compositor");
             println!();
@@ -23,6 +25,7 @@ fn main() {
             println!("without modesetting or changing connector state.");
             println!("--monitor-drm runs a persistent event monitor until SIGINT/SIGTERM,");
             println!("but is not yet an interactive Wayland compositor.");
+            println!("--wayland-smoke exposes only wl_compositor/wl_subcompositor for protocol bootstrap testing.");
             return;
         }
         Some(other) => {
