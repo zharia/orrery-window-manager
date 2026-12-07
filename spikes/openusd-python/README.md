@@ -29,3 +29,8 @@ python spikes/openusd-python/benchmark.py --windows 1000 --workspaces 8
 ```
 
 It reports stage startup/composition, workspace and window authoring, traversal, stable-ID lookup, user-override edits, durable-layer save and peak process RSS. Results are environment-specific; compare Python bindings with equivalent C++ service and Rust FFI workloads on the same machine. No timing threshold is inferred from hosted CI.
+
+
+## Shared snapshot contract
+
+`OpenUsdStage.snapshot()` emits the JSON-compatible SceneSnapshot v1 shape. The Python tests compare its output with `packages/contracts/test/fixtures/openusd-scene-v1.json`; the TypeScript contract tests validate the same fixture. This is the first cross-language contract seam, not a production transport implementation.
