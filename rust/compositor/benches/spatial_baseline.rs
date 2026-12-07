@@ -54,10 +54,7 @@ fn main() {
         let point_index =
             SpatialPointSnapshot::new(1, 1, point_records).expect("valid point snapshot");
 
-        let region = bounds(
-            Vec3::new(-10.0, -10.0, -1.0),
-            Vec3::new(10.0, 10.0, 1.0),
-        );
+        let region = bounds(Vec3::new(-10.0, -10.0, -1.0), Vec3::new(10.0, 10.0, 1.0));
         let (nanos, hits) = measure(|| {
             bounds_index
                 .query_aabb(1, region)
