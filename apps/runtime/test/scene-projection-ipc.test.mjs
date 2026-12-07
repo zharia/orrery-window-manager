@@ -34,6 +34,7 @@ function snapshotFor(projection, revision) {
       surfaceFrame: "wayland-surface-local",
       outputFrame: "wayland-output-logical",
       viewportFrame: "presentation-viewport",
+      workspaceFrame: "workspace-local",
     },
     layers: [
       { layerId: "layer-workspace", kind: "workspace", ownerId: projection.sceneId, writable: true, persistent: true },
