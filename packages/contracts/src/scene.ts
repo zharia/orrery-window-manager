@@ -1,0 +1,197 @@
+/**
+ * Transport-neutral scene-service contracts.
+ *
+ * These contracts deliberately expose ORRERY identities and immutable data only.
+ * USD objects, Sdf paths, handles and binding-specific types stay behind the
+ * native scene adapter boundary.
+ */
+
+export type SceneRevision = number & { readonly __brand: "SceneRevision" };
+export type SceneId = string & { readonly __brand: "SceneId" };
+export type PresentationId = string & { readonly __brand: "PresentationId" };
+export type WorkspaceId = string & { readonly __brand: "WorkspaceId" };
+export type WindowId = string & { readonly __brand: "WindowId" };
+export type ContextId = string & { readonly __brand: "ContextId" };
+
+export const SCENE_CONTRACT_VERSION = 1 as const;
+
+export type SceneLayerKind =
+  | "workspace"
+  | "runtime-projection"
+  | "user-override"
+  | "session";
+
+export interface SceneLayerDescriptor {
+  readonly layerId: string;
+  readonly kind: SceneLayerKind;
+  readonly ownerId: string;
+  readonly writable: boolean;
+  readonly persistent: boolean;
+}
+
+export interface SceneCoordinateConvention {
+  readonly linearUnit: "meters";
+  readonly upAxis: "Y" | "Z";
+  readonly handedness: "right";
+  readonly worldFrame: "orrery-world-v1";
+  readonly surfaceFrame: "wayland-surface-local";
+  readonly outputFrame: "wayland-output-logical";
+  readonly viewportFrame: "presentation-viewport";
+}
+
+export interface SceneTransform {
+  /** Row-major 4x4 affine transform, expressed in the declared stage convention. */
+  readonly matrix: readonly number[];
+}
+
+export interface SceneWorkspaceNode {
+  readonly kind: "workspace";
+  readonly workspaceId: WorkspaceId;
+  readonly presentationId: PresentationId;
+  readonly transform: SceneTransform;
+  readonly visible: boolean;
+}
+
+export interface SceneWindowNode {
+  readonly kind: "window";
+  readonly windowId: WindowId;
+  readonly workspaceId: WorkspaceId;
+  readonly presentationId: PresentationId;
+  /** Opaque runtime-issued binding; never a native Wayland object or file descriptor. */
+  readonly surfaceBindingId: string;
+  readonly transform: SceneTransform;
+  readonly visible: boolean;
+}
+
+export type SceneNode = SceneWorkspaceNode | SceneWindowNode;
+
+export interface SceneSnapshot {
+  readonly contractVersion: typeof SCENE_CONTRACT_VERSION;
+  readonly sceneId: SceneId;
+  readonly revision: SceneRevision;
+  readonly coordinateConvention: SceneCoordinateConvention;
+  readonly layers: readonly SceneLayerDescriptor[];
+  readonly nodes: readonly SceneNode[];
+}
+
+export interface SceneMutationBase {
+  readonly mutationId: string;
+  readonly expectedRevision: SceneRevision;
+  readonly layerId: string;
+}
+
+export type SceneMutation =
+  | (SceneMutationBase & {
+      readonly operation: "upsert-workspace";
+      readonly node: SceneWorkspaceNode;
+    })
+  | (SceneMutationBase & {
+      readonly operation: "upsert-window";
+      readonly node: SceneWindowNode;
+    })
+  | (SceneMutationBase & {
+      readonly operation: "remove-presentation";
+      readonly presentationId: PresentationId;
+    });
+
+export interface SceneMutationResult {
+  readonly accepted: boolean;
+  readonly sceneId: SceneId;
+  readonly previousRevision: SceneRevision;
+  readonly revision: SceneRevision;
+  readonly reason?: "revision-conflict" | "unauthorised-layer" | "invalid-mutation" | "composition-failed";
+}
+
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === "string" && ID_PATTERN.test(value);
+}
+
+function isTransform(value: unknown): value is SceneTransform {
+  return isRecord(value)
+    && Array.isArray(value.matrix)
+    && value.matrix.length === 16
+    && value.matrix.every((entry) => typeof entry === "number" && Number.isFinite(entry));
+}
+
+function isCoordinateConvention(value: unknown): value is SceneCoordinateConvention {
+  return isRecord(value)
+    && value.linearUnit === "meters"
+    && (value.upAxis === "Y" || value.upAxis === "Z")
+    && value.handedness === "right"
+    && value.worldFrame === "orrery-world-v1"
+    && value.surfaceFrame === "wayland-surface-local"
+    && value.outputFrame === "wayland-output-logical"
+    && value.viewportFrame === "presentation-viewport";
+}
+
+function isLayer(value: unknown): value is SceneLayerDescriptor {
+  return isRecord(value)
+    && isId(value.layerId)
+    && ["workspace", "runtime-projection", "user-override", "session"].includes(String(value.kind))
+    && isId(value.ownerId)
+    && typeof value.writable === "boolean"
+    && typeof value.persistent === "boolean"
+    && (value.kind !== "runtime-projection" || (!value.writable && !value.persistent))
+    && (value.kind !== "session" || !value.persistent);
+}
+
+function isNode(value: unknown): value is SceneNode {
+  if (!isRecord(value)
+    || !isId(value.presentationId)
+    || !isTransform(value.transform)
+    || typeof value.visible !== "boolean") return false;
+  if (value.kind === "workspace") return isId(value.workspaceId);
+  if (value.kind === "window") {
+    return isId(value.windowId)
+      && isId(value.workspaceId)
+      && isId(value.surfaceBindingId);
+  }
+  return false;
+}
+
+/**
+ * Structural validation only. Authorisation, Workspace assignment truth,
+ * USD composition validity and layer ownership must be checked by the service.
+ */
+export function isSceneSnapshot(value: unknown): value is SceneSnapshot {
+  if (!isRecord(value)
+    || value.contractVersion !== SCENE_CONTRACT_VERSION
+    || !isId(value.sceneId)
+    || !Number.isSafeInteger(value.revision)
+    || (value.revision as number) < 0
+    || !isCoordinateConvention(value.coordinateConvention)
+    || !Array.isArray(value.layers)
+    || !Array.isArray(value.nodes)
+    || !value.layers.every(isLayer)
+    || !value.nodes.every(isNode)) return false;
+
+  const layerIds = value.layers.map((layer) => (layer as SceneLayerDescriptor).layerId);
+  const presentationIds = value.nodes.map((node) => (node as SceneNode).presentationId);
+  return new Set(layerIds).size === layerIds.length
+    && new Set(presentationIds).size === presentationIds.length;
+}
+
+export function isSceneMutation(value: unknown): value is SceneMutation {
+  if (!isRecord(value)
+    || !isId(value.mutationId)
+    || !isId(value.layerId)
+    || !Number.isSafeInteger(value.expectedRevision)
+    || (value.expectedRevision as number) < 0) return false;
+
+  if (value.operation === "upsert-workspace") {
+    return isNode(value.node) && value.node.kind === "workspace";
+  }
+  if (value.operation === "upsert-window") {
+    return isNode(value.node) && value.node.kind === "window";
+  }
+  if (value.operation === "remove-presentation") {
+    return isId(value.presentationId);
+  }
+  return false;
+}
