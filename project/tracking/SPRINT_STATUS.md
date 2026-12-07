@@ -391,3 +391,6 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 
 - The wgpu probe now submits an actual offscreen render pass: clear a 32×32 RGBA render target and submit the command buffer through the native GLES backend. OpenUSD/wgpu CI [47847340303](https://github.com/zharia/orrery-window-manager/actions/runs/47847340303) passed fmt, Clippy, the backend probe and all Rust tests; core CI [47847340120](https://github.com/zharia/orrery-window-manager/actions/runs/47847340120) passed TypeScript and compositor Rust. Adapter: llvmpipe (LLVM 20.1.2). No physical GPU or Smithay resource interop is claimed.
+
+
+- The wgpu GLES probe now compiles WGSL, creates a render pipeline, draws a triangle into a 64×64 RGBA target, copies the image to a mapped buffer and asserts the centre pixel's red/green channels. Rust OpenUSD CI [47849138909](https://github.com/zharia/orrery-window-manager/actions/runs/47849138909) passed fmt, Clippy and all tests on llvmpipe; core CI [47849138866](https://github.com/zharia/orrery-window-manager/actions/runs/47849138866) passed TypeScript and compositor Rust. This is software-renderer evidence only; target GPU and Smithay EGL/GBM interop remain untested.
