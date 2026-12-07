@@ -172,6 +172,8 @@ function isFrameMapping(value: unknown): value is SceneFrameMapping {
     || typeof value.sourceUnitsPerMeter !== "number"
     || !Number.isFinite(value.sourceUnitsPerMeter)
     || value.sourceUnitsPerMeter <= 0
+    || !Number.isFinite(1 / value.sourceUnitsPerMeter)
+    || 1 / value.sourceUnitsPerMeter <= 0
     || !isMatrix4x4(value.matrix)) return false;
 
   const matrix = value.matrix;
@@ -181,8 +183,13 @@ function isFrameMapping(value: unknown): value is SceneFrameMapping {
   const xScale = Math.hypot(matrix[0], matrix[1], matrix[2]);
   const yScale = Math.hypot(matrix[4], matrix[5], matrix[6]);
   const xyDot = matrix[0] * matrix[4] + matrix[1] * matrix[5] + matrix[2] * matrix[6];
+  const determinant = matrix[0] * (matrix[5] * matrix[10] - matrix[6] * matrix[9])
+    - matrix[1] * (matrix[4] * matrix[10] - matrix[6] * matrix[8])
+    + matrix[2] * (matrix[4] * matrix[9] - matrix[5] * matrix[8]);
   const tolerance = Math.max(1e-12, expectedScale * 1e-6);
-  return Math.abs(xScale - expectedScale) <= tolerance
+  return Number.isFinite(determinant)
+    && Math.abs(determinant) > Number.MIN_VALUE
+    && Math.abs(xScale - expectedScale) <= tolerance
     && Math.abs(yScale - expectedScale) <= tolerance
     && Math.abs(xyDot) <= tolerance * expectedScale
     && Math.abs(matrix[3]) <= tolerance
