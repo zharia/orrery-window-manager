@@ -434,3 +434,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The wgpu 31 GLES source audit and compile-time DMA-BUF bridge check are complete. The software WGSL render/readback and EGL-display availability checks pass in CI.
 - Added [wgpu → GBM → Smithay hardware experiment](../../docs/testing/WGPU_GBM_HARDWARE_EXPERIMENT.md), defining device identity, actual BO metadata, exact allocation import, completion/fence handling, same-BO Smithay consumption, generation/lifetime tests and evidence reporting.
 - This is not a zero-copy success. No real BO import or same-allocation Smithay hand-off has been demonstrated. The next implementation must reuse the existing generation-owned `DrmResourceOwner`, reject device mismatch and fail closed if synchronization cannot be proven.
+
+
+### S004-01 wgpu / GBM interop — first implementation increment (2026-12-07)
+
+- Added `--probe-gbm-export` using the existing `ORRERY_DRM_DEVICE` selection, libseat session and generation-owned `DrmResourceOwner`.
+- The owner allocates a 64×64 renderable single-plane GBM BO with conservative linear/implicit modifier candidates, exports it through Smithay `AsDmabuf`, and reports actual dimensions, fourcc, modifier, plane count, stride, offset, FD validity and node hint.
+- The BO and exported DMA-BUF remain alive through reporting. The probe is opt-in and does not modeset or queue KMS presentation.
+- **Evidence boundary:** source implementation is committed; CI verification is pending for the latest code commit, and the physical-device command has not yet been run. This proves neither wgpu import nor zero-copy. Next: retain this exact BO, prove EGL device identity, import it into wgpu, render, establish completion, and consume it through Smithay.
