@@ -54,6 +54,9 @@ class OpenUsdStage:
         self.runtime_layer = runtime_layer
         self.user_layer = user_layer
         self.stage = stage
+        self._presentation_paths: dict[str, Sdf.Path] = {}
+        self._workspace_paths: dict[str, Sdf.Path] = {}
+        self.rebuild_identity_index()
 
     @classmethod
     def create(cls, root_path: str | Path, scene_id: str) -> "OpenUsdStage":
@@ -132,22 +135,35 @@ class OpenUsdStage:
     def scene_id(self) -> str:
         return str(self.root_layer.customLayerData["orrery"]["sceneId"])
 
-    def _find(self, predicate) -> Usd.Prim | None:
+    def rebuild_identity_index(self) -> None:
+        """Rebuild stable-ID correspondence after composition or namespace edits."""
+        presentation_paths: dict[str, Sdf.Path] = {}
+        workspace_paths: dict[str, Sdf.Path] = {}
         for prim in self.stage.Traverse():
-            if predicate(_metadata(prim)):
-                return prim
-        return None
+            data = _metadata(prim)
+            presentation_id = data.get("presentationId")
+            if presentation_id is not None:
+                presentation_id = _require_id(presentation_id, "presentation ID")
+                if presentation_id in presentation_paths:
+                    raise ValueError(f"duplicate presentation ID: {presentation_id}")
+                presentation_paths[presentation_id] = prim.GetPath()
+            if data.get("kind") == "workspace":
+                workspace_id = _require_id(data.get("workspaceId"), "Workspace ID")
+                if workspace_id in workspace_paths:
+                    raise ValueError(f"duplicate Workspace ID: {workspace_id}")
+                workspace_paths[workspace_id] = prim.GetPath()
+        self._presentation_paths = presentation_paths
+        self._workspace_paths = workspace_paths
 
     def find_by_presentation_id(self, presentation_id: str) -> Usd.Prim | None:
         presentation_id = _require_id(presentation_id, "presentation ID")
-        return self._find(lambda data: data.get("presentationId") == presentation_id)
+        path = self._presentation_paths.get(presentation_id)
+        return self.stage.GetPrimAtPath(path) if path is not None else None
 
     def find_workspace(self, workspace_id: str) -> Usd.Prim | None:
         workspace_id = _require_id(workspace_id, "Workspace ID")
-        return self._find(
-            lambda data: data.get("kind") == "workspace"
-            and data.get("workspaceId") == workspace_id
-        )
+        path = self._workspace_paths.get(workspace_id)
+        return self.stage.GetPrimAtPath(path) if path is not None else None
 
     def define_workspace(self, workspace_id: str, presentation_id: str) -> Usd.Prim:
         workspace_id = _require_id(workspace_id, "Workspace ID")
@@ -162,6 +178,8 @@ class OpenUsdStage:
             "workspaceId": workspace_id,
             "presentationId": presentation_id,
         })
+        self._presentation_paths[presentation_id] = prim.GetPath()
+        self._workspace_paths[workspace_id] = prim.GetPath()
         return prim
 
     def define_window(
@@ -197,6 +215,7 @@ class OpenUsdStage:
             "contextId": context_id,
         })
         UsdGeom.Xformable(prim).AddTransformOp().Set(Gf.Matrix4d(1.0))
+        self._presentation_paths[presentation_id] = prim.GetPath()
         return prim
 
     def set_transform(
