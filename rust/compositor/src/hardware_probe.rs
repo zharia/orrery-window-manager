@@ -197,6 +197,9 @@ fn replace_drm_generation(
                 .map_err(|error| {
                     format!("DRM resource generation {generation} acquisition failed: {error}")
                 })?;
+            replacement.initialize_renderer().map_err(|error| {
+                format!("DRM resource generation {generation} EGL/GLES initialisation failed: {error}")
+            })?;
             crate::kms_discovery::report_connector_inventory(&mut replacement).map_err(|error| {
                 format!("DRM resource generation {generation} output reconstruction failed: {error}")
             })?;
@@ -281,6 +284,9 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         session,
         SelectedDrmDevice::new(configured_path, device_path, selected_device, 1),
     )?;
+    if persistent {
+        resources.initialize_renderer()?;
+    }
     println!(
         "Smithay DRM device initialised: atomic_modesetting={}, crtcs={}, generation={}, selector={}, resolved_node={}, dev_t={}",
         resources.drm().is_atomic(),
