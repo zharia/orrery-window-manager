@@ -249,7 +249,13 @@ mod tests {
         }
     }
 
-    fn mode(name: &str, width: u16, height: u16, refresh_hz: u32, preferred: bool) -> ModeCandidate {
+    fn mode(
+        name: &str,
+        width: u16,
+        height: u16,
+        refresh_hz: u32,
+        preferred: bool,
+    ) -> ModeCandidate {
         ModeCandidate {
             name: name.to_owned(),
             width,
