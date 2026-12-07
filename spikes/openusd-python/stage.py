@@ -306,8 +306,19 @@ class OpenUsdStage:
                 raise ValueError("target Workspace does not exist")
 
             old_path = window.GetPath()
+            # Capture world-space placement before changing the parent. A
+            # Workspace may itself be transformed; blindly retaining a
+            # parent-local matrix would make the window jump during a move.
+            old_world = UsdGeom.XformCache().GetLocalToWorldTransform(window)
             target_parent = target_workspace.GetPath().AppendChild("Windows")
-            UsdGeom.Scope.Define(self.stage, target_parent)
+            target_parent_prim = UsdGeom.Scope.Define(self.stage, target_parent).GetPrim()
+            target_parent_world = (
+                UsdGeom.XformCache().GetLocalToWorldTransform(target_parent_prim)
+            )
+            if abs(target_parent_world.GetDeterminant()) < 1e-12:
+                raise ValueError("target Workspace transform is not invertible")
+            new_local = old_world * target_parent_world.GetInverse()
+
             new_path = target_parent.AppendChild(old_path.name)
             if old_path != new_path:
                 namespace_edit = Sdf.BatchNamespaceEdit()
@@ -318,6 +329,10 @@ class OpenUsdStage:
             moved = self.stage.GetPrimAtPath(new_path)
             if not moved or not moved.IsValid():
                 raise RuntimeError("reparented window projection is unavailable")
+            transform_attribute = moved.GetAttribute("xformOp:transform")
+            if not transform_attribute:
+                transform_attribute = UsdGeom.Xformable(moved).AddTransformOp().GetAttr()
+            transform_attribute.Set(new_local)
             metadata = _metadata(moved)
             metadata["workspaceId"] = target_workspace_id
             moved.SetCustomDataByKey("orrery", metadata)
