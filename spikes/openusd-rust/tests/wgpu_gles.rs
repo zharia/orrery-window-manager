@@ -18,11 +18,11 @@ fn wgpu_selects_gles_backend_and_creates_device_resources() {
         let hal_adapter = unsafe { adapter.as_hal::<wgpu::hal::api::Gles>() }
             .expect("native GLES adapter should expose its HAL context");
         assert!(
-            hal_adapter.context().raw_display().is_some(),
+            hal_adapter.adapter_context().raw_display().is_some(),
             "wgpu-owned EGL adapter should expose its EGLDisplay for DMA-BUF import"
         );
         assert!(
-            hal_adapter.context().egl_version().is_some(),
+            hal_adapter.adapter_context().egl_version().is_some(),
             "wgpu-owned EGL adapter should report its EGL version"
         );
     }
