@@ -64,7 +64,7 @@ fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite
     };
 
     let bytes = fs::read(&icon_path)?;
-    let mut images = xcursor::parser::parse(&bytes)
+    let mut images = xcursor::parser::parse_xcursor(&bytes)
         .ok_or_else(|| format!("invalid Xcursor image: {}", icon_path.display()))?;
     let image = images
         .drain(..)
