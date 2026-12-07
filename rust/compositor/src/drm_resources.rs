@@ -319,17 +319,21 @@ impl DrmResourceOwner {
     ///
     /// The first queue on a newly-created Smithay surface applies its pending
     /// modeset; later queues use page flips. Completion is retired by handle_vblank.
-    pub fn render_diagnostic_frames(&mut self) -> Result<usize, Box<dyn Error>> {
-        Ok(self.render_diagnostic_frames_for(None)?.len())
+    pub fn render_diagnostic_frames(
+        &mut self,
+        cursor_position: (f64, f64),
+    ) -> Result<usize, Box<dyn Error>> {
+        Ok(self.render_diagnostic_frames_for(None, cursor_position)?.len())
     }
 
     /// Queue the next diagnostic frame only for the output that just completed.
     pub fn render_diagnostic_frame_for_crtc(
         &mut self,
         crtc: crtc::Handle,
+        cursor_position: (f64, f64),
     ) -> Result<Option<u64>, Box<dyn Error>> {
         Ok(self
-            .render_diagnostic_frames_for(Some(crtc))?
+            .render_diagnostic_frames_for(Some(crtc), cursor_position)?
             .into_iter()
             .next())
     }
@@ -414,6 +418,7 @@ impl DrmResourceOwner {
     fn render_diagnostic_frames_for(
         &mut self,
         crtc_filter: Option<crtc::Handle>,
+        cursor_position: (f64, f64),
     ) -> Result<Vec<u64>, Box<dyn Error>> {
         let renderer = self
             .renderer
@@ -521,6 +526,45 @@ impl DrmResourceOwner {
                 let rect = Rectangle::new((x, y).into(), (width, height).into());
                 frame.clear(Color32F::new(0.08, 0.42, 0.58, 1.0), &[rect])?;
             }
+            // A white arrow with a dark outline, composited after the diagnostic
+            // reticle so the physical pointer remains visible against every region.
+            const CURSOR: [u16; 16] = [
+                0b1000_0000_0000_0000, 0b1100_0000_0000_0000,
+                0b1110_0000_0000_0000, 0b1111_0000_0000_0000,
+                0b1111_1000_0000_0000, 0b1111_1100_0000_0000,
+                0b1111_1110_0000_0000, 0b1111_1111_0000_0000,
+                0b1111_1111_1000_0000, 0b1111_1111_1100_0000,
+                0b1111_1000_0000_0000, 0b1101_1100_0000_0000,
+                0b1000_1110_0000_0000, 0b0000_0111_0000_0000,
+                0b0000_0011_0000_0000, 0,
+            ];
+            let cursor_scale = (size.w / 1920).max(1);
+            let cursor_x = ((cursor_position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32)
+                .clamp(0, (size.w - 16 * cursor_scale).max(0));
+            let cursor_y = ((cursor_position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32)
+                .clamp(0, (size.h - 16 * cursor_scale).max(0));
+            for (row, bits) in CURSOR.iter().copied().enumerate() {
+                for column in 0..16 {
+                    if bits & (1 << (15 - column)) == 0 { continue; }
+                    let rect = Rectangle::new(
+                        (cursor_x + column * cursor_scale - cursor_scale,
+                         cursor_y + row as i32 * cursor_scale - cursor_scale).into(),
+                        (cursor_scale * 3, cursor_scale * 3).into(),
+                    );
+                    frame.clear(Color32F::new(0.005, 0.008, 0.015, 1.0), &[rect])?;
+                }
+            }
+            for (row, bits) in CURSOR.iter().copied().enumerate() {
+                for column in 0..16 {
+                    if bits & (1 << (15 - column)) == 0 { continue; }
+                    let rect = Rectangle::new(
+                        (cursor_x + column * cursor_scale, cursor_y + row as i32 * cursor_scale).into(),
+                        (cursor_scale, cursor_scale).into(),
+                    );
+                    frame.clear(Color32F::new(0.96, 0.98, 1.0, 1.0), &[rect])?;
+                }
+            }
+
             let sync = frame.finish()?;
             renderer.unbind()?;
 
