@@ -262,7 +262,9 @@ impl DrmResourceOwner {
         drm.acquire_master_lock().map_err(|error| {
             std::io::Error::new(
                 error.kind(),
-                format!("DRM acquisition stage 'DRM master acquisition/verification' failed: {error}"),
+                format!(
+                    "DRM acquisition stage 'DRM master acquisition/verification' failed: {error}"
+                ),
             )
         })?;
 
