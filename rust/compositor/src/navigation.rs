@@ -304,9 +304,136 @@ impl CameraTransition {
     }
 }
 
+/// Transient presentation state for navigation between authoritative Workspaces.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkspaceNavigationSnapshot {
+    pub active_workspace_id: Option<String>,
+    pub navigation_revision: u64,
+    pub camera_pose: CameraPose,
+    pub transitioning: bool,
+}
+
+/// A Workspace navigation request rejected before changing presentation state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkspaceNavigationError {
+    InvalidWorkspaceId,
+    StaleRevision,
+    InvalidDuration,
+}
+
+/// Bridges Node-owned Workspace navigation intent to the compositor camera.
+///
+/// The caller supplies a destination camera pose already composed from the
+/// Workspace-local default view and the Workspace-to-world transform. This
+/// controller owns only transient camera movement: it does not mutate scene
+/// membership, Window assignment, Context membership or durable USD opinions.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkspaceNavigationController {
+    active_workspace_id: Option<String>,
+    navigation_revision: u64,
+    settled_pose: CameraPose,
+    transition: Option<CameraTransition>,
+}
+
+impl WorkspaceNavigationController {
+    pub fn new(initial_pose: CameraPose) -> Self {
+        Self {
+            active_workspace_id: None,
+            navigation_revision: 0,
+            settled_pose: initial_pose,
+            transition: None,
+        }
+    }
+
+    /// Accept a newer Workspace switch and begin moving to its default view.
+    ///
+    /// A zero duration is the explicit reduced-motion/immediate path. When a
+    /// transition is already active, the next one starts at its current
+    /// interpolated pose rather than either previous endpoint.
+    pub fn request(
+        &mut self,
+        workspace_id: &str,
+        navigation_revision: u64,
+        target_pose: CameraPose,
+        duration_seconds: f64,
+    ) -> Result<WorkspaceNavigationSnapshot, WorkspaceNavigationError> {
+        if workspace_id.trim().is_empty() {
+            return Err(WorkspaceNavigationError::InvalidWorkspaceId);
+        }
+        if navigation_revision <= self.navigation_revision {
+            return Err(WorkspaceNavigationError::StaleRevision);
+        }
+        if !duration_seconds.is_finite() || duration_seconds < 0.0 {
+            return Err(WorkspaceNavigationError::InvalidDuration);
+        }
+
+        let target_pose = CameraPose::new(target_pose.position(), target_pose.orientation())
+            .ok_or(WorkspaceNavigationError::InvalidDuration)?;
+        let start_pose = self.camera_pose();
+        let next_transition = if duration_seconds == 0.0 {
+            None
+        } else {
+            Some(
+                CameraTransition::new(start_pose, target_pose, duration_seconds)
+                    .ok_or(WorkspaceNavigationError::InvalidDuration)?,
+            )
+        };
+
+        self.settled_pose = if duration_seconds == 0.0 {
+            target_pose
+        } else {
+            self.settled_pose
+        };
+        self.transition = next_transition;
+        self.active_workspace_id = Some(workspace_id.to_owned());
+        self.navigation_revision = navigation_revision;
+        Ok(self.snapshot())
+    }
+
+    /// Advance camera motion by one renderer frame delta.
+    pub fn advance(
+        &mut self,
+        delta_seconds: f64,
+    ) -> Result<WorkspaceNavigationSnapshot, WorkspaceNavigationError> {
+        if !delta_seconds.is_finite() || delta_seconds < 0.0 {
+            return Err(WorkspaceNavigationError::InvalidDuration);
+        }
+        if let Some(transition) = self.transition.as_mut() {
+            let pose = transition
+                .advance(delta_seconds)
+                .ok_or(WorkspaceNavigationError::InvalidDuration)?;
+            if transition.is_complete() {
+                self.settled_pose = pose;
+                self.transition = None;
+            }
+        }
+        Ok(self.snapshot())
+    }
+
+    /// Read the current evaluated pose without advancing transition time.
+    pub fn snapshot(&self) -> WorkspaceNavigationSnapshot {
+        WorkspaceNavigationSnapshot {
+            active_workspace_id: self.active_workspace_id.clone(),
+            navigation_revision: self.navigation_revision,
+            camera_pose: self.camera_pose(),
+            transitioning: self.transition.is_some(),
+        }
+    }
+
+    fn camera_pose(&self) -> CameraPose {
+        self.transition
+            .as_ref()
+            .map(CameraTransition::sample)
+            .unwrap_or(self.settled_pose)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{CameraPose, CameraTransition, UnitQuaternion};
+    use super::{
+        CameraPose, CameraTransition, UnitQuaternion, WorkspaceNavigationController,
+        WorkspaceNavigationError,
+    };
     use crate::spatial::Vec3;
 
     fn pose(x: f64, orientation: UnitQuaternion) -> CameraPose {
@@ -415,6 +542,76 @@ mod tests {
         close(world.position().x, 15.0);
         close(world.position().y, 0.0);
         close(world.position().z, 0.0);
+    }
+
+    #[test]
+    fn workspace_navigation_advances_to_the_destination_view() {
+        let initial = pose(0.0, UnitQuaternion::IDENTITY);
+        let target = pose(10.0, UnitQuaternion::IDENTITY);
+        let mut navigation = WorkspaceNavigationController::new(initial);
+
+        let accepted = navigation.request("workspace-b", 1, target, 2.0).unwrap();
+        assert_eq!(accepted.active_workspace_id.as_deref(), Some("workspace-b"));
+        assert_eq!(accepted.navigation_revision, 1);
+        assert!(accepted.transitioning);
+        assert_eq!(accepted.camera_pose, initial);
+
+        let middle = navigation.advance(1.0).unwrap();
+        close(middle.camera_pose.position().x, 5.0);
+        assert!(middle.transitioning);
+
+        let complete = navigation.advance(1.0).unwrap();
+        assert_eq!(complete.camera_pose, target);
+        assert!(!complete.transitioning);
+    }
+
+    #[test]
+    fn workspace_navigation_retargeting_preserves_pose_and_rejects_stale_revision() {
+        let initial = pose(0.0, UnitQuaternion::IDENTITY);
+        let first_target = pose(10.0, UnitQuaternion::IDENTITY);
+        let second_target = pose(-4.0, UnitQuaternion::IDENTITY);
+        let mut navigation = WorkspaceNavigationController::new(initial);
+
+        navigation.request("workspace-b", 1, first_target, 4.0).unwrap();
+        navigation.advance(2.0).unwrap();
+        let before = navigation.snapshot().camera_pose;
+
+        let retargeted = navigation.request("workspace-c", 2, second_target, 2.0).unwrap();
+        assert_eq!(retargeted.camera_pose, before);
+        assert_eq!(retargeted.active_workspace_id.as_deref(), Some("workspace-c"));
+        assert_eq!(
+            navigation.request("workspace-old", 1, initial, 1.0),
+            Err(WorkspaceNavigationError::StaleRevision),
+        );
+    }
+
+    #[test]
+    fn zero_duration_navigation_is_immediate_for_reduced_motion() {
+        let initial = pose(0.0, UnitQuaternion::IDENTITY);
+        let target = pose(3.0, UnitQuaternion::IDENTITY);
+        let mut navigation = WorkspaceNavigationController::new(initial);
+
+        let result = navigation.request("workspace-b", 1, target, 0.0).unwrap();
+        assert_eq!(result.camera_pose, target);
+        assert!(!result.transitioning);
+    }
+
+    #[test]
+    fn invalid_navigation_request_does_not_mutate_presentation_state() {
+        let initial = pose(0.0, UnitQuaternion::IDENTITY);
+        let target = pose(3.0, UnitQuaternion::IDENTITY);
+        let mut navigation = WorkspaceNavigationController::new(initial);
+
+        assert_eq!(
+            navigation.request(" ", 1, target, 1.0),
+            Err(WorkspaceNavigationError::InvalidWorkspaceId),
+        );
+        assert_eq!(
+            navigation.request("workspace-b", 1, target, f64::NAN),
+            Err(WorkspaceNavigationError::InvalidDuration),
+        );
+        assert_eq!(navigation.snapshot().camera_pose, initial);
+        assert_eq!(navigation.snapshot().navigation_revision, 0);
     }
 
     #[test]
