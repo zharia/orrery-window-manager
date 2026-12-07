@@ -148,6 +148,22 @@ docs/architecture/ development/ ontology/ testing/ decisions/
 project/milestones/ project/sprints/ project/templates/ project/tracking/
 ```
 
+
+### First live display test
+
+A non-destructive hardware probe cannot show pixels. To put ORRERY's diagnostic test pattern on the physical display, use the live DRM presentation runner:
+
+```sh
+bash show.sh
+```
+
+Run it from the **active Linux virtual terminal**, not from a terminal emulator inside COSMIC or another graphical session. For the established hardware setup, switch to VT4 (Ctrl+Alt+F4), log in, enter the repository checkout and run the command. The launcher checks that it is running on the foreground VT, pulls the latest fast-forwardable revision, builds the Rust compositor and starts `--monitor-drm` against `/dev/dri/card1` by default. Override the device with `ORRERY_DRM_DEVICE=/dev/dri/cardN bash show.sh` only when the selected primary node differs.
+
+**This is an actual display takeover test:** ORRERY applies a KMS modeset and continuously submits GBM-backed diagnostic frames. It will replace the active VT's display while running; it is not a read-only probe and does not preserve the previous desktop image. Press **Ctrl-C** to stop the monitor and release its DRM resources. Do not run it from the graphical desktop session. No `sudo`, permission changes or process termination are required.
+
+The test pattern is a dark-blue field with a cyan frame counter and orientation markers. The complete console output is retained in `reports/presentation/<timestamp>/`. A successful build is not proof of presentation: look for `Initial diagnostic frames queued`, subsequent DRM vblank/page-flip completions, and a non-zero completed-frame count in the shutdown summary. Report the generated directory if the screen remains unchanged or the command fails.
+
+
 ### Current status
 
 This repository is an early-stage implementation, not yet a usable desktop. The Rust/Smithay foundation now includes a live Wayland client smoke path, XDG/SHM lifecycle handling, client-buffer rendering and a diagnostic DRM/KMS output path; target-hardware modeset, VT recovery and sustained presentation remain unverified. The Node runtime and compositor IPC foundations are implemented as bounded protocol primitives, but the complete supervised Rust/Node endpoint is not yet wired. M003's ontology and semantic-record foundations are implemented, with registry-aware graph validation outstanding. M004 has an evaluation-only OpenUSD stage adapter, layer/persistence tests and a shared Python/TypeScript scene snapshot contract; production scene-service binding and live Wayland projection remain outstanding. Follow the delivery plan for the corrected dependency order. Container runtime integration, terminal-host integration, renderer host, production OpenUSD binding/process, and final persistence backend remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
