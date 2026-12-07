@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { WorkspaceRegistry } from "../dist/workspaces.js";
+import { createSceneProjectionMutation, WorkspaceRegistry } from "../dist/workspaces.js";
 
 function createTwoWorkspaces(registry) {
   assert.equal(registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0).accepted, true);
@@ -35,6 +35,26 @@ test("a Window has one canonical Workspace and moving it preserves Context and s
     workspaceId: "workspace-b",
     contextId: "context-rust",
   });
+
+  const projection = createSceneProjectionMutation(
+    moved.event,
+    12,
+    "scene-mutation-window-move",
+  );
+  assert.deepEqual(projection, {
+    mutationId: "scene-mutation-window-move",
+    expectedRevision: 12,
+    layerId: "layer-runtime",
+    operation: "move-window-workspace",
+    presentationId: "presentation-window-editor",
+    workspaceId: "workspace-b",
+  });
+  assert.equal(createSceneProjectionMutation({
+    type: "workspace-created",
+    revision: 5,
+    workspaceId: "workspace-a",
+    presentationId: "presentation-workspace-a",
+  }, 12, "not-a-move"), undefined);
 
   const snapshot = registry.snapshot();
   assert.equal(snapshot.windows.length, 1);
