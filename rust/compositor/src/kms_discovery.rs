@@ -5,10 +5,7 @@
 
 use std::{collections::BTreeSet, error::Error};
 
-use smithay::{
-    backend::drm::DrmDevice,
-    reexports::drm::control::Device as DrmControlDevice,
-};
+use smithay::{backend::drm::DrmDevice, reexports::drm::control::Device as DrmControlDevice};
 
 /// Hardware facts required by the deterministic, hardware-independent planner.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,8 +131,7 @@ pub fn report_connector_inventory(drm: &DrmDevice) -> Result<(), Box<dyn Error>>
             connector.current_encoder()
         );
 
-        if connector.state()
-            != smithay::reexports::drm::control::connector::State::Connected
+        if connector.state() != smithay::reexports::drm::control::connector::State::Connected
             || connector.modes().is_empty()
         {
             continue;
