@@ -14,6 +14,7 @@ use calloop::{
 use smithay::{
     backend::renderer::utils::on_commit_buffer_handler,
     delegate_compositor, delegate_shm, delegate_xdg_shell,
+    input::{pointer::CursorImageStatus, Seat, SeatHandler, SeatState},
     reexports::wayland_server::{
         backend::{ClientData, ClientId, DisconnectReason},
         protocol::{wl_buffer, wl_seat, wl_surface::WlSurface},
@@ -50,6 +51,7 @@ struct WaylandState {
     compositor: CompositorState,
     xdg_shell: XdgShellState,
     shm: ShmState,
+    seat_state: SeatState<Self>,
     clients: Vec<Client>,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
@@ -72,6 +74,20 @@ impl CompositorHandler for WaylandState {
         // rendering/import remains the responsibility of the compositor backend.
         on_commit_buffer_handler::<Self>(surface);
     }
+}
+
+impl SeatHandler for WaylandState {
+    type KeyboardFocus = WlSurface;
+    type PointerFocus = WlSurface;
+    type TouchFocus = WlSurface;
+
+    fn seat_state(&mut self) -> &mut SeatState<Self> {
+        &mut self.seat_state
+    }
+
+    fn focus_changed(&mut self, _seat: &Seat<Self>, _focused: Option<&WlSurface>) {}
+
+    fn cursor_image(&mut self, _seat: &Seat<Self>, _image: CursorImageStatus) {}
 }
 
 impl BufferHandler for WaylandState {
@@ -135,10 +151,12 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let compositor = CompositorState::new::<WaylandState>(&display_handle);
     let xdg_shell = XdgShellState::new::<WaylandState>(&display_handle);
     let shm = ShmState::new::<WaylandState>(&display_handle, vec![]);
+    let seat_state = SeatState::new();
     let mut state = WaylandState {
         compositor,
         xdg_shell,
         shm,
+        seat_state,
         clients: Vec::new(),
         shutdown_requested: false,
         dispatch_error: None,
