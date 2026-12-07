@@ -41,3 +41,6 @@ It reports stage startup/composition, workspace and window authoring, traversal,
 Scene snapshots now include `frameMappings`. Each mapping identifies a source logical frame, the canonical `orrery-world-v1` target, an explicit source-units-per-metre calibration and an OpenUSD Gf row-vector affine matrix. The TypeScript contract checks that the X/Y basis lengths agree with the declared calibration and rejects non-affine or duplicate mappings.
 
 The isolated stage spike has no Smithay output topology, so its snapshot deliberately emits an empty mapping list. Empty means no authoritative calibration has been supplied; it does not mean that consumers may assume a DPI. Live per-output mappings will be supplied only after Smithay publishes authoritative output mode/scale information.
+
+
+The current adapter dispatcher supports only the typed `move-window-workspace` mutation. It requires the runtime-projection layer and rejects unsupported variants or attempts to write the move through a durable layer. Duplicate Window IDs and duplicate opaque surface-binding IDs are rejected during composed-scene validation, with transaction rollback.
