@@ -106,3 +106,8 @@ Frame callback status: frame-ID uniqueness is now checked before callback object
 
 
 Frame callback software verification is complete: [run 47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) passed all Rust and TypeScript CI, compositor build and live Wayland protocol smoke on `1a8665e02b11b9cab57de01c1f8a0f7f9df9be59`. The callback identity guard now precedes draining callbacks. Hardware delivery remains unverified.
+
+
+## Initial window placement increment
+
+New XDG toplevels receive deterministic cascade positions retained in the scene registry; mapped snapshots include those positions, and GLES surface elements are rendered there instead of all at `(0, 0)`. This is provisional placement only. Workspace/context integration, move/resize, configure sizing, stacking and output assignment remain open. Current CI is pending.
