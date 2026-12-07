@@ -402,3 +402,8 @@ The persistent DRM monitor now dispatches generation-fenced vblank events to the
 The persistent DRM monitor now exercises the first renderer-backed buffer submission path. It acquires a GBM swapchain buffer per output, binds the exported DMA-BUF into the generation-owned GLES renderer, clears a deterministic diagnostic frame, obtains a renderer sync point, and queues the buffer through Smithay `GbmBufferedSurface`. The queued user data carries a monotonically increasing frame identifier. The existing CRTC-matched vblank path retires the pending buffer. The initial commit is issued only after the DRM notifier is registered; resumed generations queue only after replacement publication.
 
 This is the first actual modeset/page-flip submission code path, but it is not hardware-validated. Automated CI cannot establish that a particular GPU/driver/connector combination supports the EGL import and KMS commit sequence. Physical-device validation, event correlation and error recovery remain required before this sprint can be considered hardware-complete.
+
+
+## Exact frame-completion correlation (2026-12-07)
+
+The DRM vblank path now returns the exact frame identifier attached to each queued GBM buffer. The output owner preserves Smithay's `frame_submitted() -> Option<u64>` result and returns completed identifiers for the event's CRTC. The monitor logs those identifiers alongside vblank sequence and resource generation; the completed-frame counter increments only for identifiers returned, not for arbitrary vblank events. Empty completion lists are valid ordinary vblanks. This closes the software correlation gap between queue and retirement; it does not prove physical scanout without device testing.
