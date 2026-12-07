@@ -257,3 +257,9 @@ test("rejects duplicate frame mapping identities", () => {
   };
   assert.equal(isSceneSnapshot({ ...snapshot, frameMappings: [mapping, mapping] }), false);
 });
+
+
+test("requires explicit frameMappings instead of inferring a global pixel scale", () => {
+  const { frameMappings: _frameMappings, ...withoutMappings } = snapshot;
+  assert.equal(isSceneSnapshot(withoutMappings), false);
+});
