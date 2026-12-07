@@ -65,38 +65,42 @@ fn draw_mouse_cursor<F: Frame>(
         0,
     ];
     let scale = (size.w / 1920).max(1);
+    let cursor_width = 16 * scale;
+    let cursor_height = 16 * scale;
     let x = ((position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32)
-        .clamp(0, (size.w - 16 * scale).max(0));
+        .clamp(0, (size.w - cursor_width).max(0));
     let y = ((position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32)
-        .clamp(0, (size.h - 16 * scale).max(0));
+        .clamp(0, (size.h - cursor_height).max(0));
 
+    // Use the same Frame::clear path as the diagnostic reticle and frame
+    // counter. This avoids relying on backend-specific draw_solid behaviour.
+    // Each bitmap row is one contiguous span, keeping the cursor inexpensive.
     for (row, bits) in CURSOR.iter().copied().enumerate() {
-        for column in 0..16 {
-            if bits & (1 << (15 - column)) == 0 {
-                continue;
-            }
-            let rect = Rectangle::new(
-                (x + column * scale - scale, y + row as i32 * scale - scale).into(),
-                (scale * 3, scale * 3).into(),
-            );
-            frame.draw_solid(rect, &[rect], Color32F::new(0.005, 0.008, 0.015, 1.0))?;
-        }
-    }
-    for (row, bits) in CURSOR.iter().copied().enumerate() {
-        for column in 0..16 {
-            if bits & (1 << (15 - column)) == 0 {
-                continue;
-            }
-            let rect = Rectangle::new(
-                (x + column * scale, y + row as i32 * scale).into(),
-                (scale, scale).into(),
-            );
-            frame.draw_solid(rect, &[rect], Color32F::new(0.96, 0.98, 1.0, 1.0))?;
-        }
+        let Some(first) = (0..16).find(|column| bits & (1 << (15 - column)) != 0) else {
+            continue;
+        };
+        let last = (0..16)
+            .rev()
+            .find(|column| bits & (1 << (15 - column)) != 0)
+            .expect("a set first pixel guarantees a set last pixel");
+        let row_y = y + row as i32 * scale;
+        let left = x + first * scale;
+        let width = (last - first + 1) * scale;
+
+        let outline = Rectangle::new(
+            (left - scale, row_y - scale).into(),
+            (width + 2 * scale, 3 * scale).into(),
+        );
+        frame.clear(Color32F::new(0.005, 0.008, 0.015, 1.0), &[outline])?;
+
+        let foreground = Rectangle::new(
+            (left, row_y).into(),
+            (width, scale).into(),
+        );
+        frame.clear(Color32F::new(0.96, 0.98, 1.0, 1.0), &[foreground])?;
     }
     Ok(())
 }
-
 /// Stable configured selector and transient identities for one resource generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectedDrmDevice {
