@@ -422,3 +422,8 @@ After a matching CRTC vblank retires a submitted frame, the monitor now renders 
 ## Pending-frame invariant and watchdog (2026-12-07)
 
 Each output now owns at most one pending frame record, consisting of the exact queued frame identifier and a monotonic timestamp. A subsequent frame cannot be queued until the matching identifier is returned by Smithay's completion callback. Unexpected/mismatched completion identifiers fail the generation closed. The persistent monitor polls the calloop loop at a 250 ms maximum interval and checks a three-second completion deadline. A queued frame with no matching completion by that deadline fails the backend and requests shutdown instead of leaving the monitor blocked indefinitely. The timeout is diagnostic policy, not the final compositor scheduler's presentation deadline.
+
+
+## Pending-frame invariant test coverage (2026-12-07)
+
+Completion reconciliation is extracted into a hardware-independent function and tested for matching completion, unrelated vblank, mismatched identifier, unexpected completion and empty-vblank no-op. Deadline tests cover just-before, exact-boundary and pre-queue monotonic instants. This validates the owner-side state machine without pretending to simulate the kernel DRM event source.
