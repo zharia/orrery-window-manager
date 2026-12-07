@@ -58,7 +58,7 @@ Each prim stores an `orrery` custom-data dictionary.
 | `kind` | `"window"` | runtime projection |
 | `windowId` | stable Window ID | runtime projection |
 | `workspaceId` | stable Workspace ID reference | runtime projection |
-| `contextId` | non-authoritative Context ID reference | runtime projection |
+| `contextId` | optional, non-authoritative Context ID reference; omitted until process attribution is reliable | runtime projection |
 | `presentationId` | stable presentation ID | runtime projection |
 | `surfaceBindingId` | opaque live Smithay binding token | runtime only; never durable |
 
