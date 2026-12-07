@@ -338,6 +338,99 @@ class OpenUsdStage:
             "revision": current_revision + 1,
         }
 
+
+    def snapshot(self) -> dict:
+        """Return a JSON-compatible projection matching SceneSnapshot v1."""
+        self._validate_composed_scene()
+        nodes = []
+        for prim in self.stage.Traverse():
+            data = _metadata(prim)
+            kind = data.get("kind")
+            if kind not in {"workspace", "window"}:
+                continue
+
+            transform_attribute = prim.GetAttribute("xformOp:transform")
+            matrix = transform_attribute.Get() if transform_attribute else Gf.Matrix4d(1.0)
+            visibility_attribute = prim.GetAttribute("visibility")
+            visible = (
+                visibility_attribute.Get() != UsdGeom.Tokens.invisible
+                if visibility_attribute else True
+            )
+            transform = {
+                "space": "parent-local",
+                "matrix": [
+                    float(matrix[row][column])
+                    for row in range(4)
+                    for column in range(4)
+                ],
+            }
+            if kind == "workspace":
+                nodes.append({
+                    "kind": "workspace",
+                    "workspaceId": data["workspaceId"],
+                    "presentationId": data["presentationId"],
+                    "transform": transform,
+                    "visible": visible,
+                })
+            else:
+                nodes.append({
+                    "kind": "window",
+                    "windowId": data["windowId"],
+                    "workspaceId": data["workspaceId"],
+                    "contextId": data["contextId"],
+                    "presentationId": data["presentationId"],
+                    "surfaceBindingId": data["surfaceBindingId"],
+                    "transform": transform,
+                    "visible": visible,
+                })
+
+        return {
+            "contractVersion": 1,
+            "sceneId": self.scene_id,
+            "revision": self.revision,
+            "coordinateConvention": {
+                "linearUnit": "meters",
+                "upAxis": "Y",
+                "matrixConvention": "openusd-gf-row-major-row-vector",
+                "handedness": "right",
+                "worldFrame": "orrery-world-v1",
+                "surfaceFrame": "wayland-surface-local",
+                "outputFrame": "wayland-output-logical",
+                "viewportFrame": "presentation-viewport",
+            },
+            "layers": [
+                {
+                    "layerId": "layer-workspace",
+                    "kind": "workspace",
+                    "ownerId": self.scene_id,
+                    "writable": True,
+                    "persistent": True,
+                },
+                {
+                    "layerId": "layer-runtime",
+                    "kind": "runtime-projection",
+                    "ownerId": self.scene_id,
+                    "writable": False,
+                    "persistent": False,
+                },
+                {
+                    "layerId": "layer-user",
+                    "kind": "user-override",
+                    "ownerId": "user-default",
+                    "writable": True,
+                    "persistent": True,
+                },
+                {
+                    "layerId": "layer-session",
+                    "kind": "session",
+                    "ownerId": "session-current",
+                    "writable": True,
+                    "persistent": False,
+                },
+            ],
+            "nodes": nodes,
+        }
+
     def save(self) -> None:
         # Persist only durable authored layers and the composition root.
         # The generated runtime projection and session layer are transient.
