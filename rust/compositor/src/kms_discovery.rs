@@ -62,25 +62,27 @@ pub fn plan_independent_outputs(
         let mut encoders: Vec<&EncoderCandidate> = candidate.encoders.iter().collect();
         encoders.sort_by_key(|encoder| encoder.encoder_id);
 
-        let mut selected = None;
-        for encoder in encoders {
-            let compatible: BTreeSet<u32> = encoder
-                .possible_crtc_ids
-                .iter()
-                .copied()
-                .filter(|crtc| available.contains(crtc) && !used.contains(crtc))
-                .collect();
+        let current_assignment = encoders.iter().find_map(|encoder| {
+            let crtc_id = encoder.current_crtc_id?;
+            (available.contains(&crtc_id)
+                && !used.contains(&crtc_id)
+                && encoder.possible_crtc_ids.contains(&crtc_id))
+            .then_some((encoder.encoder_id, crtc_id))
+        });
 
-            let crtc_id = encoder
-                .current_crtc_id
-                .filter(|crtc| compatible.contains(crtc))
-                .or_else(|| compatible.iter().next().copied());
+        let fallback_assignment = || {
+            encoders.iter().find_map(|encoder| {
+                encoder
+                    .possible_crtc_ids
+                    .iter()
+                    .copied()
+                    .filter(|crtc| available.contains(crtc) && !used.contains(crtc))
+                    .min()
+                    .map(|crtc_id| (encoder.encoder_id, crtc_id))
+            })
+        };
 
-            if let Some(crtc_id) = crtc_id {
-                selected = Some((encoder.encoder_id, crtc_id));
-                break;
-            }
-        }
+        let selected = current_assignment.or_else(fallback_assignment);
 
         if let Some((encoder_id, crtc_id)) = selected {
             used.insert(crtc_id);
@@ -248,6 +250,19 @@ mod tests {
         assert_eq!(forward[0].crtc_id, 1);
         assert_eq!(forward[1].connector_id, 9);
         assert_eq!(forward[1].crtc_id, 2);
+    }
+
+    #[test]
+    fn planner_prefers_any_existing_compatible_assignment_before_fallback() {
+        let candidates = vec![OutputCandidate {
+            connector_id: 1,
+            mode_count: 1,
+            encoders: vec![encoder(1, None, &[2]), encoder(2, Some(3), &[3])],
+        }];
+
+        let assignments = plan_independent_outputs(&candidates, &[2, 3]);
+        assert_eq!(assignments[0].encoder_id, 2);
+        assert_eq!(assignments[0].crtc_id, 3);
     }
 
     #[test]
