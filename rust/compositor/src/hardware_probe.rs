@@ -397,16 +397,25 @@ fn replace_drm_generation(
 }
 
 pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
-    run_internal(persistent, false)
+    run_internal(persistent, false, false)
+}
+
+/// Allocate and export a real GBM buffer through ORRERY's selected DRM owner.
+pub fn run_gbm_export_probe() -> Result<(), Box<dyn Error>> {
+    run_internal(false, false, true)
 }
 
 /// Run the DRM diagnostic backend and Wayland protocol server on one calloop
 /// event loop. This is an integration smoke path, not yet client presentation.
 pub fn run_with_wayland() -> Result<(), Box<dyn Error>> {
-    run_internal(true, true)
+    run_internal(true, true, false)
 }
 
-fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Error>> {
+fn run_internal(
+    persistent: bool,
+    with_wayland: bool,
+    gbm_export_probe: bool,
+) -> Result<(), Box<dyn Error>> {
     let mut event_loop = EventLoop::<()>::try_new()?;
     let wayland_server = if with_wayland {
         let server = crate::wayland_server::WaylandServer::register(&mut event_loop)?;
@@ -518,6 +527,14 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
         resources.identity().discovered_device_id()
     );
     crate::kms_discovery::report_connector_inventory(&mut resources)?;
+    if gbm_export_probe {
+        resources.initialize_renderer()?;
+        resources.probe_gbm_export()?;
+        println!(
+            "GBM export probe complete: allocation and DMA-BUF export verified; wgpu import, same-device EGL proof, synchronization and Smithay consumption remain outstanding."
+        );
+        return Ok(());
+    }
     let resource_generation = resources.identity().generation();
     let resources = Rc::new(RefCell::new(Some(resources)));
     let session_active = {
