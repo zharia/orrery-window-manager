@@ -82,6 +82,15 @@ export type WorkspaceCommandResult<T> =
       readonly reason: WorkspaceCommandFailure;
     };
 
+export interface WorkspaceEventBatch {
+  /** Events are ordered by domain revision and are never partially returned. */
+  readonly events: readonly WorkspaceDomainEvent[];
+  readonly oldestAvailableRevision: number;
+  readonly latestRevision: number;
+  /** A consumer must rebuild from a snapshot before applying events when true. */
+  readonly gap: boolean;
+}
+
 export interface WorkspaceRegistrySnapshot {
   readonly revision: number;
   readonly navigationRevision: number;
@@ -117,10 +126,12 @@ function freezeAssignment(value: WindowAssignment): WindowAssignment {
  * only after these domain operations have been accepted.
  */
 export class WorkspaceRegistry {
+  static readonly EVENT_HISTORY_LIMIT = 4096;
   readonly #workspaces = new Map<WorkspaceId, WorkspaceRecord>();
   readonly #windows = new Map<WindowId, WindowAssignment>();
   readonly #presentationIds = new Set<PresentationId>();
   readonly #surfaceBindings = new Map<SurfaceBindingId, WindowId>();
+  readonly #events: WorkspaceDomainEvent[] = [];
   #revision = 0;
   #navigationRevision = 0;
   #activeWorkspaceId: WorkspaceId | undefined;
@@ -316,6 +327,29 @@ export class WorkspaceRegistry {
     };
   }
 
+  /**
+   * Read the bounded in-memory domain event journal after a known revision.
+   *
+   * A gap means the requested cursor predates retained history. Consumers
+   * must discard incremental assumptions and rebuild from snapshot().
+   */
+  readEvents(afterRevision: number): WorkspaceEventBatch {
+    if (!Number.isSafeInteger(afterRevision) || afterRevision < 0) {
+      throw new RangeError("Workspace event cursor must be a non-negative safe integer");
+    }
+    if (afterRevision > this.#revision) {
+      throw new RangeError("Workspace event cursor is ahead of the domain revision");
+    }
+    const oldestAvailableRevision = this.#events[0]?.revision ?? this.#revision + 1;
+    const events = this.#events.filter((event) => event.revision > afterRevision);
+    return Object.freeze({
+      events: Object.freeze(events),
+      oldestAvailableRevision,
+      latestRevision: this.#revision,
+      gap: afterRevision < oldestAvailableRevision - 1,
+    });
+  }
+
   snapshot(): WorkspaceRegistrySnapshot {
     const workspaces = [...this.#workspaces.values()]
       .sort((left, right) => left.workspaceId.localeCompare(right.workspaceId));
@@ -348,7 +382,12 @@ export class WorkspaceRegistry {
     value: T,
     event: WorkspaceDomainEvent,
   ): WorkspaceCommandResult<T> {
-    return { accepted: true, revision: this.#revision, value, event: Object.freeze(event) };
+    const immutableEvent = Object.freeze(event);
+    this.#events.push(immutableEvent);
+    if (this.#events.length > WorkspaceRegistry.EVENT_HISTORY_LIMIT) {
+      this.#events.splice(0, this.#events.length - WorkspaceRegistry.EVENT_HISTORY_LIMIT);
+    }
+    return { accepted: true, revision: this.#revision, value, event: immutableEvent };
   }
 }
 
