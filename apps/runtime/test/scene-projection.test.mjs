@@ -323,3 +323,44 @@ test("snapshot reconciliation rejects a USD snapshot that omits a managed Window
   assert.equal(result.reason, "invalid-acknowledgement");
   assert.equal((await coordinator.drain()).kind, "blocked");
 });
+
+
+test("domain events committed during snapshot reconciliation remain available for incremental delivery", async () => {
+  const registry = new WorkspaceRegistry();
+  registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
+  let sceneRevision = 30;
+  const port = {
+    async reconcileDomainProjection(projection) {
+      registry.createWorkspace("workspace-b", "presentation-workspace-b", "B", 1);
+      return sceneSnapshotFor(projection, sceneRevision);
+    },
+    async applyMutation(mutation) {
+      const previousRevision = sceneRevision;
+      sceneRevision += 1;
+      assert.equal(mutation.expectedRevision, previousRevision);
+      return {
+        accepted: true,
+        sceneId: "scene-test",
+        previousRevision,
+        revision: sceneRevision,
+      };
+    },
+  };
+  const coordinator = new SceneProjectionCoordinator({
+    registry,
+    port,
+    sceneId: "scene-test",
+    domainRevision: 0,
+    sceneRevision: 0,
+  });
+
+  const reconciled = await coordinator.reconcileFromAuthoritativeSnapshot();
+  assert.equal(reconciled.kind, "reconciled");
+  assert.equal(reconciled.domainRevision, 1);
+  assert.equal(registry.revision, 2);
+
+  const drained = await coordinator.drain();
+  assert.equal(drained.kind, "applied");
+  assert.equal(drained.domainRevision, 2);
+  assert.equal(drained.sceneRevision, 31);
+});
