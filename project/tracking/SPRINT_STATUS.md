@@ -585,3 +585,6 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The OpenUSD evaluation workflow exposed stale Python stage output (contractVersion 1) and v2 Workspace mutation fixtures that omitted the now-required default camera view.
 - Updated the isolated Python stage snapshot to emit contractVersion 2 and the existing `frameMappings` collection, updated valid mutation fixtures with the canonical Workspace default view, and normalised single-precision USD clipping values to six decimal places for deterministic JSON parity.
 - The OpenUSD stage unit suite then passed in run 80 through the scene snapshot test; the subsequent Node build in that run exposed a TypeScript narrowing error in the new spatial AABB contract validator. That validator has been corrected; run 81 is the current verification attempt.
+
+
+- The OpenUSD evaluation's Node/Python IPC test then exposed a stale `snapshotVersion: 1` on `scene.get-snapshot`; the Node adapter correctly requires v2. The Python service now advertises snapshotVersion 2 for both snapshot query paths. Verification run 83 had passed Python stage tests, stage benchmark and Node build before this final envelope correction; run 84 is pending.
