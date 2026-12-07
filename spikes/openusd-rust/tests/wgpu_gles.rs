@@ -22,8 +22,8 @@ fn wgpu_selects_gles_backend_and_creates_device_resources() {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("orrery-gles-offscreen-probe"),
         size: wgpu::Extent3d {
-            width: 32,
-            height: 32,
+            width: 64,
+            height: 64,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
@@ -105,5 +105,51 @@ fn wgpu_selects_gles_backend_and_creates_device_resources() {
         pass.set_pipeline(&pipeline);
         pass.draw(0..3, 0..1);
     }
+    let readback = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("orrery-gles-readback"),
+        size: 64 * 256,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    encoder.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::TexelCopyBufferInfo {
+            buffer: &readback,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(256),
+                rows_per_image: Some(64),
+            },
+        },
+        wgpu::Extent3d {
+            width: 64,
+            height: 64,
+            depth_or_array_layers: 1,
+        },
+    );
     queue.submit(Some(encoder.finish()));
+
+    let buffer_slice = readback.slice(..);
+    let (sender, receiver) = std::sync::mpsc::channel();
+    buffer_slice.map_async(wgpu::MapMode::Read, move |result| {
+        sender.send(result).expect("map result receiver should remain open");
+    });
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("GLES device should complete the offscreen render");
+    receiver
+        .recv()
+        .expect("GLES map callback should run")
+        .expect("offscreen render target should be readable");
+    let pixels = buffer_slice.get_mapped_range();
+    let center_pixel = (32 * 256 + 32 * 4) as usize;
+    assert!(pixels[center_pixel] > 200, "center pixel should contain red triangle output");
+    assert!(pixels[center_pixel + 1] < 100, "center pixel should not be green");
+    drop(pixels);
+    readback.unmap();
 }
