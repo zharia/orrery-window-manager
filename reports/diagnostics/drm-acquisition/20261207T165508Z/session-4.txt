@@ -1,0 +1,10 @@
+4 - zharia (1000)
+  Since: Thu 2026-12-03 03:36:30 SAST; 4 days ago
+  State: active
+ Leader: 2205 (systemd)
+ Remote: no
+Service: systemd-user
+   Type: unspecified
+  Class: manager
+   Idle: no
+EXIT_STATUS=0
