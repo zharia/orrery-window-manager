@@ -534,3 +534,14 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Tests added for camera optics, transform, durable Workspace-layer ownership, Workspace projection defaults and non-rigid camera rejection. Earlier camera CI runs encountered GitHub Actions `startup_failure` before jobs were created. Follow-up runs [47900794351](https://github.com/zharia/orrery-window-manager/actions/runs/47900794351) and [47900902194](https://github.com/zharia/orrery-window-manager/actions/runs/47900902194) remain queued; the latest persisted-version guard commit has not yet acquired a workflow run. No test pass is claimed.
 - **Still outstanding:** production OpenUSD adapter parity, actual Workspace placement/layout, region bounds, camera pose authoring/editing APIs, session-layer active camera and in-flight navigation state, continuous/interruptible camera interpolation, reduced-motion behaviour, renderer integration and live hardware validation.
 - Architecture: [ADR-0019](../../docs/decisions/ADR-0019-spatial-workspaces-and-continuous-navigation.md), [OpenUSD Scene Service](../../docs/architecture/OPENUSD_SCENE_SERVICE.md), [OpenUSD Prim Schema](../../docs/architecture/OPENUSD_PRIM_SCHEMA.md).
+
+
+### S004-03 foundation — deterministic camera transition primitive (2026-12-07)
+
+- Added `rust/compositor/src/navigation.rs` and exported it from the compositor support library.
+- `UnitQuaternion` normalises orientation, composes rotations, rotates vectors and performs shortest-arc slerp. OpenUSD Gf row-vector matrices are transposed correctly for quaternion extraction; non-finite, non-affine, scaled, sheared and reflected camera transforms are rejected.
+- `CameraPose` represents a rigid world-space camera pose and composes a Workspace-local camera view with its Workspace parent pose.
+- `CameraTransition` is clock-agnostic and deterministic: position follows smoothstep easing, orientation follows quaternion slerp, frame deltas advance it, and retargeting starts from the current interpolated pose. Invalid durations and frame deltas reject.
+- Unit tests cover endpoints, midpoint interpolation, retarget continuity, antipodal quaternion equivalence, OpenUSD row-vector decoding, Workspace-local composition and invalid transforms/durations.
+- **Not yet integrated:** Workspace switch command handling, Hyrx delivery, active/in-flight camera session state, renderer frame loop, camera use in hit testing, transition duration/easing preferences, reduced-motion behaviour and hardware validation.
+- CI verification is pending. Recent Actions runs have repeatedly failed to start before job creation or remain queued; no Rust/TypeScript/Python test pass is claimed for this increment.
