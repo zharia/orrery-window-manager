@@ -1,0 +1,178 @@
+//! Spatial input primitives shared by 2D Wayland planes and native 3D targets.
+//!
+//! World-space convention: metres, right-handed, Y-up. A surface plane is
+//! described by its top-left world-space origin and orthonormal world-space
+//! U/V axes. U points toward the surface's right edge; V points toward its
+//! bottom edge (surface-local coordinates are top-left-origin, Y-down).
+//! Device adapters are responsible for transforming rays into this world frame.
+
+const EPSILON: f64 = 1.0e-9;
+
+/// A finite three-dimensional vector in the ORRERY world frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Vec3 { pub x: f64, pub y: f64, pub z: f64 }
+
+impl Vec3 {
+    pub const ZERO: Self = Self::new(0.0, 0.0, 0.0);
+    pub const fn new(x: f64, y: f64, z: f64) -> Self { Self { x, y, z } }
+    pub fn is_finite(self) -> bool { self.x.is_finite() && self.y.is_finite() && self.z.is_finite() }
+    pub fn dot(self, other: Self) -> f64 { self.x * other.x + self.y * other.y + self.z * other.z }
+    pub fn cross(self, other: Self) -> Self {
+        Self::new(self.y * other.z - self.z * other.y, self.z * other.x - self.x * other.z, self.x * other.y - self.y * other.x)
+    }
+    pub fn length(self) -> f64 { self.dot(self).sqrt() }
+    pub fn normalized(self) -> Option<Self> {
+        let length = self.length();
+        if !length.is_finite() || length <= EPSILON { return None; }
+        Some(self / length)
+    }
+}
+impl std::ops::Add for Vec3 {
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self::Output { Self::new(self.x + rhs.x, self.y + rhs.y, self.z + rhs.z) }
+}
+impl std::ops::Sub for Vec3 {
+    type Output = Self;
+    fn sub(self, rhs: Self) -> Self::Output { Self::new(self.x - rhs.x, self.y - rhs.y, self.z - rhs.z) }
+}
+impl std::ops::Mul<f64> for Vec3 {
+    type Output = Self;
+    fn mul(self, rhs: f64) -> Self::Output { Self::new(self.x * rhs, self.y * rhs, self.z * rhs) }
+}
+impl std::ops::Div<f64> for Vec3 {
+    type Output = Self;
+    fn div(self, rhs: f64) -> Self::Output { Self::new(self.x / rhs, self.y / rhs, self.z / rhs) }
+}
+
+/// A half-line in world space. Direction is normalised at construction.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpatialRay { pub origin: Vec3, pub direction: Vec3 }
+impl SpatialRay {
+    pub fn new(origin: Vec3, direction: Vec3) -> Option<Self> {
+        if !origin.is_finite() || !direction.is_finite() { return None; }
+        Some(Self { origin, direction: direction.normalized()? })
+    }
+    pub fn point_at(self, distance: f64) -> Vec3 { self.origin + self.direction * distance }
+}
+
+/// Geometry and logical extent for a rectangular Wayland presentation plane.
+///
+/// u_axis and v_axis are unit, orthogonal world-space directions. Physical
+/// dimensions are in metres; logical dimensions are Wayland surface coordinates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SurfacePlane {
+    pub origin: Vec3,
+    pub u_axis: Vec3,
+    pub v_axis: Vec3,
+    pub width_metres: f64,
+    pub height_metres: f64,
+    pub logical_width: u32,
+    pub logical_height: u32,
+}
+impl SurfacePlane {
+    pub fn new(origin: Vec3, u_axis: Vec3, v_axis: Vec3, width_metres: f64, height_metres: f64, logical_width: u32, logical_height: u32) -> Option<Self> {
+        if !origin.is_finite() || !u_axis.is_finite() || !v_axis.is_finite()
+            || !width_metres.is_finite() || !height_metres.is_finite()
+            || width_metres <= 0.0 || height_metres <= 0.0 || logical_width == 0 || logical_height == 0 {
+            return None;
+        }
+        let u_axis = u_axis.normalized()?;
+        let v_axis = v_axis.normalized()?;
+        if u_axis.dot(v_axis).abs() > 1.0e-6 { return None; }
+        Some(Self { origin, u_axis, v_axis, width_metres, height_metres, logical_width, logical_height })
+    }
+
+    /// Intersect a world-space ray with the finite surface rectangle.
+    /// Returns None for parallel rays, intersections behind the origin, or
+    /// intersections outside the plane bounds.
+    pub fn intersect(&self, ray: SpatialRay) -> Option<SurfaceHit> {
+        let normal = self.u_axis.cross(self.v_axis).normalized()?;
+        let denominator = normal.dot(ray.direction);
+        if !denominator.is_finite() || denominator.abs() <= EPSILON { return None; }
+        let distance = normal.dot(self.origin - ray.origin) / denominator;
+        if !distance.is_finite() || distance < 0.0 { return None; }
+        let world_position = ray.point_at(distance);
+        let relative = world_position - self.origin;
+        let u_metres = relative.dot(self.u_axis);
+        let v_metres = relative.dot(self.v_axis);
+        let edge_epsilon = 1.0e-9;
+        if u_metres < -edge_epsilon || v_metres < -edge_epsilon
+            || u_metres > self.width_metres + edge_epsilon
+            || v_metres > self.height_metres + edge_epsilon { return None; }
+        let u = (u_metres / self.width_metres).clamp(0.0, 1.0);
+        let v = (v_metres / self.height_metres).clamp(0.0, 1.0);
+        Some(SurfaceHit {
+            world_position, distance,
+            logical_x: u * f64::from(self.logical_width),
+            logical_y: v * f64::from(self.logical_height), u, v,
+        })
+    }
+}
+
+/// A successful finite-plane intersection and its surface-local coordinates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SurfaceHit {
+    pub world_position: Vec3,
+    /// Distance from the ray origin; ray direction is unit length.
+    pub distance: f64,
+    /// Wayland logical coordinates, origin at top-left and positive Y downward.
+    pub logical_x: f64,
+    pub logical_y: f64,
+    /// Normalised surface coordinates in the inclusive range [0, 1].
+    pub u: f64,
+    pub v: f64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SpatialRay, SurfacePlane, Vec3};
+    fn front_facing_plane() -> SurfacePlane {
+        SurfacePlane::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, -1.0, 0.0), 2.0, 1.0, 1200, 600).expect("valid test plane")
+    }
+
+    #[test]
+    fn ray_hits_surface_and_maps_to_top_left_logical_coordinates() {
+        let ray = SpatialRay::new(Vec3::new(1.0, -0.5, 3.0), Vec3::new(0.0, 0.0, -4.0)).expect("valid ray");
+        let hit = front_facing_plane().intersect(ray).expect("ray should hit");
+        assert!((hit.distance - 3.0).abs() < 1.0e-9);
+        assert!((hit.logical_x - 600.0).abs() < 1.0e-9);
+        assert!((hit.logical_y - 300.0).abs() < 1.0e-9);
+        assert!((hit.u - 0.5).abs() < 1.0e-9);
+        assert!((hit.v - 0.5).abs() < 1.0e-9);
+    }
+
+    #[test]
+    fn surface_edges_are_inclusive_and_clamped() {
+        let ray = SpatialRay::new(Vec3::new(2.0, -1.0, 1.0), Vec3::new(0.0, 0.0, -1.0)).expect("valid ray");
+        let hit = front_facing_plane().intersect(ray).expect("bottom-right edge should hit");
+        assert_eq!((hit.logical_x, hit.logical_y), (1200.0, 600.0));
+    }
+
+    #[test]
+    fn parallel_behind_and_out_of_bounds_rays_do_not_hit() {
+        let plane = front_facing_plane();
+        let parallel = SpatialRay::new(Vec3::new(1.0, -0.5, 1.0), Vec3::new(1.0, 0.0, 0.0)).expect("valid ray");
+        let behind = SpatialRay::new(Vec3::new(1.0, -0.5, -1.0), Vec3::new(0.0, 0.0, -1.0)).expect("valid ray");
+        let outside = SpatialRay::new(Vec3::new(2.01, -0.5, 1.0), Vec3::new(0.0, 0.0, -1.0)).expect("valid ray");
+        assert!(plane.intersect(parallel).is_none());
+        assert!(plane.intersect(behind).is_none());
+        assert!(plane.intersect(outside).is_none());
+    }
+
+    #[test]
+    fn rotated_surface_uses_its_world_basis_not_screen_axes() {
+        let plane = SurfacePlane::new(Vec3::new(4.0, 2.0, 1.0), Vec3::new(0.0, 0.0, -1.0), Vec3::new(0.0, -1.0, 0.0), 2.0, 1.0, 800, 400).expect("valid rotated plane");
+        let ray = SpatialRay::new(Vec3::new(3.0, 1.5, 0.0), Vec3::new(0.0, 0.0, 1.0)).expect("valid ray");
+        let hit = plane.intersect(ray).expect("ray should hit rotated plane");
+        assert!((hit.logical_x - 400.0).abs() < 1.0e-9);
+        assert!((hit.logical_y - 200.0).abs() < 1.0e-9);
+    }
+
+    #[test]
+    fn constructors_reject_non_finite_degenerate_and_non_orthogonal_geometry() {
+        assert!(SpatialRay::new(Vec3::ZERO, Vec3::ZERO).is_none());
+        assert!(SpatialRay::new(Vec3::new(f64::NAN, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0)).is_none());
+        assert!(SurfacePlane::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), Vec3::new(1.0, 1.0, 0.0), 1.0, 1.0, 100, 100).is_none());
+        assert!(SurfacePlane::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), f64::INFINITY, 1.0, 100, 100).is_none());
+    }
+}
