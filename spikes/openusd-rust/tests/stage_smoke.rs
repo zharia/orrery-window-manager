@@ -5,7 +5,7 @@ fn authors_and_traverses_minimal_orrery_scene() {
     let paths = author_minimal_scene().expect("stage authoring and traversal should succeed");
 
     assert!(paths.iter().any(|path| path == "/ORRERY/Workspaces/Main"));
-    assert!(paths.iter().any(|path| path == "/ORRERY/Runtime/Window-1"));
+    assert!(paths.iter().any(|path| path == "/ORRERY/Runtime/Window_1"));
 }
 
 #[test]
