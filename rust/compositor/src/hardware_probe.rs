@@ -25,6 +25,19 @@ use crate::{
 const DRM_FRAME_COMPLETION_TIMEOUT: Duration = Duration::from_secs(3);
 const DRM_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
+fn monotonic_millis() -> Result<u32, String> {
+    let mut time = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: clock_gettime writes one timespec to the valid pointer provided.
+    let result = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut time) };
+    if result != 0 {
+        return Err(format!("CLOCK_MONOTONIC read failed: {}", std::io::Error::last_os_error()));
+    }
+    let milliseconds = (time.tv_sec as u64)
+        .saturating_mul(1000)
+        .saturating_add((time.tv_nsec as u64) / 1_000_000);
+    Ok(milliseconds as u32)
+}
+
 use smithay::{
     backend::{
         drm::{DrmDeviceNotifier, DrmEvent, DrmNode},
@@ -148,6 +161,25 @@ fn register_drm_notifier(
                                 state.drm_vblanks += 1;
                                 state.completed_frames += completed.len() as u64;
                             }
+                            if let Some(server) = wayland_server.as_ref() {
+                                match monotonic_millis() {
+                                    Ok(time_ms) => {
+                                        for frame_id in &completed {
+                                            let callbacks = server.complete_frame_callbacks(*frame_id, time_ms);
+                                            if callbacks > 0 {
+                                                println!("Wayland: completed {callbacks} frame callbacks for presented frame={frame_id}");
+                                            }
+                                        }
+                                    }
+                                    Err(error) => {
+                                        let mut state = state.borrow_mut();
+                                        state.drm_callback_error = Some(error);
+                                        state.lifecycle.fail();
+                                        state.shutdown_requested = true;
+                                        return;
+                                    }
+                                }
+                            }
                             if let Some(metadata) = metadata.as_ref() {
                                 println!(
                                     "DRM: vblank crtc={crtc:?} sequence={} completed_frame_ids={completed:?} generation={generation}",
@@ -163,11 +195,16 @@ fn register_drm_notifier(
                             // output's vblank. This exercises the steady-state
                             // page-flip path without queuing against other CRTCs.
                             if !completed.is_empty() {
+                                let mut callback_capture = None;
                                 let next_frame = match resources.borrow_mut().as_mut() {
                                     Some(owner) => match wayland_server.as_ref() {
                                         Some(server) => {
                                             let surfaces = server.mapped_toplevels();
-                                            owner.render_client_frame_for_crtc(crtc, &surfaces)
+                                            let result = owner.render_client_frame_for_crtc(crtc, &surfaces);
+                                            if result.is_ok() {
+                                                callback_capture = Some((server.clone(), surfaces));
+                                            }
+                                            result
                                         }
                                         None => owner.render_diagnostic_frame_for_crtc(crtc),
                                     },
@@ -175,6 +212,22 @@ fn register_drm_notifier(
                                 };
                                 match next_frame {
                                     Ok(Some(frame_id)) => {
+                                        if let Some((server, surfaces)) = callback_capture {
+                                            match server.capture_frame_callbacks(frame_id, &surfaces) {
+                                                Ok(count) => {
+                                                    if count > 0 {
+                                                        println!("Wayland: associated {count} frame callbacks with frame={frame_id}");
+                                                    }
+                                                }
+                                                Err(error) => {
+                                                    let mut state = state.borrow_mut();
+                                                    state.drm_callback_error = Some(error);
+                                                    state.lifecycle.fail();
+                                                    state.shutdown_requested = true;
+                                                    return;
+                                                }
+                                            }
+                                        }
                                         state.borrow_mut().submitted_frames += 1;
                                         println!(
                                             "DRM: queued compositor frame={frame_id} after vblank crtc={crtc:?} generation={generation}"
