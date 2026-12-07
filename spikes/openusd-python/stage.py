@@ -979,7 +979,7 @@ class OpenUsdStage:
 
 
     def snapshot(self) -> dict:
-        """Return a JSON-compatible projection matching SceneSnapshot v1."""
+        """Return a JSON-compatible projection matching SceneSnapshot v2."""
         self._validate_composed_scene()
         nodes = []
         for prim in self.stage.Traverse():
