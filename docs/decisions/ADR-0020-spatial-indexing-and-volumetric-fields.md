@@ -85,7 +85,7 @@ The implementation must preserve demand-driven rendering and bounded resource us
 
 ## Implementation and evaluation sequence
 
-1. Specify the transport-neutral spatial query/result and derived-index snapshot contracts.
+1. Specify and validate the transport-neutral spatial query/result and derived-index snapshot contracts in `packages/contracts/src/spatial.ts`.
 2. Benchmark discrete object bounds, point/landmark lookup, range queries, ray broad phase and sparse volume sampling using representative ORRERY scenes. Compare BVH/R-tree, OpenVDB point grids and appropriate simpler baselines.
 3. Prototype OpenUSD-to-derived-index extraction with stable ORRERY IDs, explicit coordinate transforms and scene-revision invalidation.
 4. Prototype OpenVDB volume asset authoring/loading and verify OpenUSD schema/plugin interoperability on supported builds.
