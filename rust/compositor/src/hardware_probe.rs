@@ -7,11 +7,13 @@
 
 use std::{cell::RefCell, error::Error, path::PathBuf, rc::Rc, time::Duration};
 
+use calloop::{LoopHandle, RegistrationToken};
+
 use crate::drm_resources::{DrmResourceOwner, SelectedDrmDevice};
 
 use smithay::{
     backend::{
-        drm::{DrmEvent, DrmNode},
+        drm::{DrmDeviceNotifier, DrmEvent, DrmNode},
         session::{libseat::LibSeatSession, Event as SessionEvent, Session},
         udev::{UdevBackend, UdevEvent},
     },
@@ -32,6 +34,24 @@ impl BackendLifecycle {
     fn pause(&mut self) {
         if matches!(self, Self::Active) {
             *self = Self::Paused;
+        }
+    }
+
+    fn begin_reacquire(&mut self) -> bool {
+        if matches!(self, Self::Paused) {
+            *self = Self::Acquiring;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn activate(&mut self) -> bool {
+        if matches!(self, Self::Acquiring) {
+            *self = Self::Active;
+            true
+        } else {
+            false
         }
     }
 
@@ -63,6 +83,88 @@ impl ProbeEventState {
     fn accepts_generation(&self, generation: u64) -> bool {
         self.resource_generation == generation
     }
+}
+
+fn register_drm_notifier(
+    handle: &LoopHandle<'_, ()>,
+    notifier: DrmDeviceNotifier,
+    state: Rc<RefCell<ProbeEventState>>,
+    generation: u64,
+) -> Result<RegistrationToken, String> {
+    handle
+        .insert_source(notifier, move |event, _, _| {
+            let mut state = state.borrow_mut();
+            if !state.accepts_generation(generation) {
+                return;
+            }
+            state.drm_events += 1;
+            match event {
+                DrmEvent::VBlank(crtc) => {
+                    println!("DRM: vblank observed for CRTC {crtc:?}");
+                }
+                DrmEvent::Error(error) => {
+                    eprintln!("DRM notifier reported a fatal event-processing error: {error}");
+                    state.drm_callback_error = Some(error.to_string());
+                    state.lifecycle.fail();
+                    state.shutdown_requested = true;
+                }
+            }
+        })
+        .map_err(|error| format!("could not register DRM notifier: {error:?}"))
+}
+
+/// Replace a paused resource generation transactionally.
+///
+/// The old notifier is removed before its owner is dropped, releasing its DRM
+/// master reference. A new FD is then opened through the still-live libseat
+/// session. The new generation is published only after its notifier is registered.
+fn replace_drm_generation(
+    handle: &LoopHandle<'_, ()>,
+    resources: &Rc<RefCell<Option<DrmResourceOwner>>>,
+    drm_registration: &Rc<RefCell<Option<RegistrationToken>>>,
+    state: &Rc<RefCell<ProbeEventState>>,
+) -> Result<(), String> {
+    let (session, previous_identity) = {
+        let owner = resources.borrow();
+        let owner = owner
+            .as_ref()
+            .ok_or_else(|| "no DRM resource owner is available for replacement".to_owned())?;
+        (owner.session_handle(), owner.identity().clone())
+    };
+    let generation = previous_identity
+        .generation()
+        .checked_add(1)
+        .ok_or_else(|| "DRM resource generation counter exhausted".to_owned())?;
+
+    if let Some(token) = drm_registration.borrow_mut().take() {
+        handle.remove(token);
+    }
+
+    // Release GBM and the old DRM FD before opening a replacement FD. This is
+    // essential because the old FD may still own the device's DRM master lock.
+    let old_owner = resources.borrow_mut().take();
+    drop(old_owner);
+
+    let identity = SelectedDrmDevice::new(
+        previous_identity.configured_path().to_path_buf(),
+        previous_identity.resolved_node_path().to_path_buf(),
+        previous_identity.discovered_device_id(),
+        generation,
+    );
+    let (replacement, notifier) = DrmResourceOwner::acquire(session, identity)
+        .map_err(|error| format!("DRM resource generation {generation} acquisition failed: {error}"))?;
+
+    let token = register_drm_notifier(handle, notifier, Rc::clone(state), generation)?;
+    *resources.borrow_mut() = Some(replacement);
+    *drm_registration.borrow_mut() = Some(token);
+
+    let mut state = state.borrow_mut();
+    state.resource_generation = generation;
+    if !state.lifecycle.activate() {
+        state.lifecycle.fail();
+        return Err("backend lifecycle rejected activation of replacement resources".to_owned());
+    }
+    Ok(())
 }
 
 pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
@@ -117,9 +219,10 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         resources.identity().discovered_device_id()
     );
     let resource_generation = resources.identity().generation();
-    let resources = Rc::new(RefCell::new(resources));
+    let resources = Rc::new(RefCell::new(Some(resources)));
     let session_active = {
         let owner = resources.borrow();
+        let owner = owner.as_ref().ok_or("DRM resource owner unexpectedly absent")?;
         let _gbm = owner.gbm_device();
         owner.session_is_active()
     };
@@ -135,50 +238,71 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     }));
 
     let session_state = Rc::clone(&event_state);
-    let session_resources = Rc::downgrade(&resources);
+    let session_resources = Rc::clone(&resources);
+    let session_handle = event_loop.handle().clone();
+    let drm_registration = Rc::new(RefCell::new(None));
+    let callback_drm_registration = Rc::clone(&drm_registration);
+    let callback_handle = session_handle.clone();
+    let callback_state = Rc::clone(&event_state);
     event_loop
         .handle()
         .insert_source(session_notifier, move |event, _, _| {
-            let mut state = session_state.borrow_mut();
-            if !state.accepts_generation(resource_generation) {
-                return;
-            }
-            state.session_events += 1;
             match event {
                 SessionEvent::PauseSession => {
                     println!("libseat event: session paused; suspending DRM device access");
-                    if let Some(resources) = session_resources.upgrade() {
-                        resources.borrow_mut().pause();
+                    if let Some(owner) = session_resources.borrow_mut().as_mut() {
+                        owner.pause();
                     }
+                    let mut state = session_state.borrow_mut();
+                    state.session_events += 1;
                     state.lifecycle.pause();
                 }
                 SessionEvent::ActivateSession => {
-                    println!(
-                        "libseat event: session activated; stopping because DRM/GBM resources require reacquisition"
-                    );
-                    // Smithay 0.4.4's DrmDevice::activate(false) logs and suppresses
-                    // DRM-master reacquisition errors, then marks the device active.
-                    // Reusing this DrmDevice/GBM pair would therefore claim readiness
-                    // without proving access. Rebuild the complete device resource graph
-                    // from a fresh libseat-opened FD before resuming compositor work.
-                    state.session_callback_error = Some(
-                        "session resumed; DRM/GBM reacquisition is not implemented".to_owned(),
-                    );
-                    state.lifecycle.fail();
-                    state.shutdown_requested = true;
+                    println!("libseat event: session activated; rebuilding DRM/GBM resources");
+                    {
+                        let mut state = session_state.borrow_mut();
+                        state.session_events += 1;
+                        if !state.lifecycle.begin_reacquire() {
+                            state.lifecycle.fail();
+                            state.session_callback_error = Some(
+                                "session activation arrived outside the Paused lifecycle state".to_owned(),
+                            );
+                            state.shutdown_requested = true;
+                            return;
+                        }
+                    }
+
+                    match replace_drm_generation(
+                        &callback_handle,
+                        &session_resources,
+                        &callback_drm_registration,
+                        &callback_state,
+                    ) {
+                        Ok(()) => {
+                            let generation = session_resources
+                                .borrow()
+                                .as_ref()
+                                .map(|owner| owner.identity().generation())
+                                .unwrap_or_default();
+                            println!("DRM/GBM resource generation {generation} reacquired successfully");
+                        }
+                        Err(error) => {
+                            eprintln!("DRM/GBM resource reacquisition failed: {error}");
+                            let mut state = session_state.borrow_mut();
+                            state.session_callback_error = Some(error);
+                            state.lifecycle.fail();
+                            state.shutdown_requested = true;
+                        }
+                    }
                 }
             }
         })?;
 
     let udev_state = Rc::clone(&event_state);
-    let udev_generation = resource_generation;
     event_loop
         .handle()
         .insert_source(udev, move |event, _, _| {
             let mut state = udev_state.borrow_mut();
-            if !state.accepts_generation(udev_generation) {
-                return;
-            }
             state.udev_events += 1;
             match event {
                 UdevEvent::Added { device_id, path } => {
@@ -198,30 +322,16 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
             }
         })?;
 
-    // This notifier belongs exclusively to resource generation 1. Any future
-    // replacement must remove this source before publishing a newer generation.
-    let drm_state = Rc::clone(&event_state);
-    let drm_generation = resource_generation;
-    event_loop
-        .handle()
-        .insert_source(drm_notifier, move |event, _, _| {
-            let mut state = drm_state.borrow_mut();
-            if !state.accepts_generation(drm_generation) {
-                return;
-            }
-            state.drm_events += 1;
-            match event {
-                DrmEvent::VBlank(crtc) => {
-                    println!("DRM: vblank observed for CRTC {crtc:?}");
-                }
-                DrmEvent::Error(error) => {
-                    eprintln!("DRM notifier reported a fatal event-processing error: {error}");
-                    state.drm_callback_error = Some(error.to_string());
-                    state.lifecycle.fail();
-                    state.shutdown_requested = true;
-                }
-            }
-        })?;
+    // Keep the active DRM source token so replacement can remove it before
+    // releasing the old DRM FD and its master reference.
+    let initial_drm_token = register_drm_notifier(
+        &session_handle,
+        drm_notifier,
+        Rc::clone(&event_state),
+        resource_generation,
+    )
+    .map_err(std::io::Error::other)?;
+    *drm_registration.borrow_mut() = Some(initial_drm_token);
 
     let dispatch_error = if persistent {
         use calloop::signals::{Signal, Signals};
@@ -266,7 +376,11 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         state.udev_events,
         state.drm_events,
         selected_device_removed,
-        resources.borrow().drm().is_active()
+        resources
+            .borrow()
+            .as_ref()
+            .map(|owner| owner.drm().is_active())
+            .unwrap_or(false)
     );
     drop(state);
 
@@ -314,10 +428,11 @@ mod tests {
         lifecycle.pause();
         assert_eq!(lifecycle, BackendLifecycle::Paused);
 
-        // A resumed seat is not proof that the old DRM FD, DRM master state,
-        // GBM device or renderer are usable. Until reacquisition exists, fail closed.
-        lifecycle.fail();
-        assert_eq!(lifecycle, BackendLifecycle::Failed);
+        // A resumed seat triggers a new resource generation, never reuse of the old graph.
+        assert!(lifecycle.begin_reacquire());
+        assert_eq!(lifecycle, BackendLifecycle::Acquiring);
+        assert!(lifecycle.activate());
+        assert_eq!(lifecycle, BackendLifecycle::Active);
     }
 
     #[test]
