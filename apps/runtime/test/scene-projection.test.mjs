@@ -31,7 +31,7 @@ const IDENTITY = [
 function sceneSnapshotFor(projection, revision, { omitWindows = false } = {}) {
   const transform = { space: "parent-local", matrix: IDENTITY };
   return {
-    contractVersion: 1,
+    contractVersion: 2,
     sceneId: projection.sceneId,
     revision,
     coordinateConvention: {
