@@ -398,14 +398,17 @@ impl WorkspaceNavigationController {
         if !delta_seconds.is_finite() || delta_seconds < 0.0 {
             return Err(WorkspaceNavigationError::InvalidDuration);
         }
-        if let Some(transition) = self.transition.as_mut() {
+        let completed_pose = if let Some(transition) = self.transition.as_mut() {
             let pose = transition
                 .advance(delta_seconds)
                 .ok_or(WorkspaceNavigationError::InvalidDuration)?;
-            if transition.is_complete() {
-                self.settled_pose = pose;
-                self.transition = None;
-            }
+            transition.is_complete().then_some(pose)
+        } else {
+            None
+        };
+        if let Some(pose) = completed_pose {
+            self.settled_pose = pose;
+            self.transition = None;
         }
         Ok(self.snapshot())
     }
