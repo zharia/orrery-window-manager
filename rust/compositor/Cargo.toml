@@ -17,3 +17,7 @@ smithay = { version = "0.4", default-features = false, features = [
   "backend_libinput",
   "renderer_gl",
 ] }
+
+[[bench]]
+name = "spatial_baseline"
+harness = false
