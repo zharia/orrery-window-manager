@@ -287,3 +287,15 @@ Initial XDG roots now derive an output logical extent from the active output mod
 - **Implementation status:** Architecture, ADR and delivery-plan documentation updated on main. No OpenUSD dependency, binding, stage service, runtime code or renderer integration has yet been implemented or tested.
 - **Next gate:** M004/S004-01 should establish coordinate/unit conventions, stable ID/prim mapping, stage/layer contracts and revision semantics. S004-02 should prototype deterministic layout, layer strength, session isolation, reparenting, persistence round-trip and asset sandboxing. M006 should benchmark stage composition/edit/traversal, memory, incremental updates, payload working sets and renderer adapters on the target Linux host.
 - **Evidence:** ADR-0017; docs/architecture/ARCHITECTURE.md; project/DELIVERY_PLAN.md. This is an accepted architecture decision, not a completed implementation sprint.
+
+
+### S004-01 — Workspace and OpenUSD coordinate contracts (2026-12-07)
+
+- Status: In progress; first transport-neutral contract slice committed.
+- Added `packages/contracts/src/scene.ts`, exported through `@orrery/contracts`. It defines stable scene/presentation/Workspace/window IDs, revisioned snapshots, four layer kinds, explicit coordinate-frame conventions, opaque surface-binding IDs and expected-revision mutation envelopes.
+- Structural guards reject malformed transforms, invalid revisions, duplicate layer/presentation IDs and unsafe runtime/session layer policy. Tests cover valid snapshots, duplicate identity, layer policy, coordinate convention and mutation variants.
+- Added `docs/architecture/OPENUSD_SCENE_SERVICE.md` specifying service responsibilities, transactional mutation protocol, layer policy, coordinate boundary, native binding invalidation, resolver/resource security and binding/deployment gate.
+- This is deliberately a TypeScript contract baseline, not an OpenUSD runtime. No `UsdStage`, native adapter, resolver, persistence or live surface projection has been implemented.
+- Commits: `e2c5070` scene contract types/guards; `b110d18` public exports; `e8e323d` contract tests; `ffedbc6` scene-service boundary specification.
+- CI run [47822703050](https://github.com/zharia/orrery-window-manager/actions/runs/47822703050) was queued when this entry was written; no pass is claimed.
+- Next: verify the TypeScript/Rust CI run, then implement a minimal native OpenUSD stage-service spike behind this contract. Keep binding choice evidence-driven and do not add USD to the compositor hot path.
