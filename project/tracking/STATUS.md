@@ -197,3 +197,8 @@ Window Context attribution is now optional in the scene contract and OpenUSD pri
 The Node projection batch planner converts contiguous Workspace/Window domain events into ordered scene mutations, preserving the distinction between domain revision and scene revision. A journal retention gap or missing event requires a full snapshot rebuild. TypeScript tests in core CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049) have passed; the Rust job is pending.
 
 The ordered projection batch planner now maps contiguous retained Workspace/Window events to sequential `SceneMutation` records, with scene revisions distinct from Node domain revisions. It rejects a history gap or missing event sequence by requiring full snapshot reconciliation. Core CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049) passed 30 runtime tests, 30 contract tests, 22 ontology tests, Rust format/Clippy/tests and compositor build.
+
+
+## S004-01 — Acknowledged Node-to-scene projection (2026-12-07)
+
+Implemented `SceneProjectionCoordinator` over the Workspace event journal and a transport-neutral `SceneMutationPort`. It applies the validated event batch in order, advances domain and scene revisions independently, and advances the domain cursor only after a valid scene acknowledgement. History gaps, scene rejections, invalid acknowledgements and ambiguous transport outcomes block further replay until authoritative Workspace/USD snapshots have been reconciled. This is fake-port tested architecture; production IPC, process supervision and Runtime registration remain outstanding. Verification is pending for the coordinator's tests.
