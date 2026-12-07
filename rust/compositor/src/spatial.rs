@@ -445,20 +445,19 @@ pub struct SpatialAabb {
 
 impl SpatialAabb {
     pub fn new(min: Vec3, max: Vec3) -> Option<Self> {
-        if !min.is_finite()
-            || !max.is_finite()
-            || min.x > max.x
-            || min.y > max.y
-            || min.z > max.z
-        {
+        if !min.is_finite() || !max.is_finite() || min.x > max.x || min.y > max.y || min.z > max.z {
             return None;
         }
         Some(Self { min, max })
     }
 
-    pub const fn min(self) -> Vec3 { self.min }
+    pub const fn min(self) -> Vec3 {
+        self.min
+    }
 
-    pub const fn max(self) -> Vec3 { self.max }
+    pub const fn max(self) -> Vec3 {
+        self.max
+    }
 
     pub fn intersects(self, other: Self) -> bool {
         self.min.x <= other.max.x
@@ -472,7 +471,12 @@ impl SpatialAabb {
     /// Return the first non-negative ray distance within the supplied limit.
     /// The ray direction is expected to be normalised by SpatialRay::new.
     pub fn ray_entry_distance(self, ray: SpatialRay, max_distance: f64) -> Option<f64> {
-        if !max_distance.is_finite() || max_distance < 0.0 {
+        if !ray.origin.is_finite()
+            || !ray.direction.is_finite()
+            || (ray.direction.length() - 1.0).abs() > 1.0e-6
+            || !max_distance.is_finite()
+            || max_distance < 0.0
+        {
             return None;
         }
 
@@ -659,7 +663,6 @@ impl SpatialIndexSnapshot {
 mod tests {
     use super::{SpatialRay, SurfacePlane, Vec3};
 
-
     fn bounds(min: Vec3, max: Vec3) -> super::SpatialAabb {
         super::SpatialAabb::new(min, max).expect("valid bounds")
     }
@@ -675,16 +678,10 @@ mod tests {
 
     #[test]
     fn aabb_rejects_non_finite_or_inverted_bounds() {
-        assert!(super::SpatialAabb::new(
-            Vec3::ZERO,
-            Vec3::new(f64::INFINITY, 1.0, 1.0)
-        )
-        .is_none());
-        assert!(super::SpatialAabb::new(
-            Vec3::new(2.0, 0.0, 0.0),
-            Vec3::new(1.0, 1.0, 1.0)
-        )
-        .is_none());
+        assert!(super::SpatialAabb::new(Vec3::ZERO, Vec3::new(f64::INFINITY, 1.0, 1.0)).is_none());
+        assert!(
+            super::SpatialAabb::new(Vec3::new(2.0, 0.0, 0.0), Vec3::new(1.0, 1.0, 1.0)).is_none()
+        );
     }
 
     #[test]
@@ -711,7 +708,9 @@ mod tests {
         let query = bounds(Vec3::new(1.5, 1.5, 1.5), Vec3::new(2.5, 2.5, 2.5));
         let hits = snapshot.query_aabb(7, query).expect("matching revision");
         assert_eq!(
-            hits.iter().map(|record| record.entity_id.as_str()).collect::<Vec<_>>(),
+            hits.iter()
+                .map(|record| record.entity_id.as_str())
+                .collect::<Vec<_>>(),
             vec!["window-a", "window-b"]
         );
         assert!(snapshot.query_aabb(8, query).is_none());
@@ -774,7 +773,9 @@ mod tests {
         let ray = SpatialRay::new(Vec3::ZERO, Vec3::new(0.0, 0.0, -1.0)).unwrap();
         let hits = snapshot.query_ray(4, ray, 10.0).unwrap();
         assert_eq!(
-            hits.iter().map(|(record, _)| record.entity_id.as_str()).collect::<Vec<_>>(),
+            hits.iter()
+                .map(|(record, _)| record.entity_id.as_str())
+                .collect::<Vec<_>>(),
             vec!["near-a", "near-b", "far"]
         );
         assert!((hits[0].1 - 2.0).abs() < 1.0e-9);
@@ -787,9 +788,10 @@ mod tests {
         let box_bounds = bounds(Vec3::new(-1.0, -1.0, -3.0), Vec3::new(1.0, 1.0, -2.0));
         let parallel_outside =
             SpatialRay::new(Vec3::new(2.0, 0.0, 0.0), Vec3::new(0.0, 0.0, -1.0)).unwrap();
-        let inside =
-            SpatialRay::new(Vec3::new(0.0, 0.0, -2.5), Vec3::new(1.0, 0.0, 0.0)).unwrap();
-        assert!(box_bounds.ray_entry_distance(parallel_outside, 10.0).is_none());
+        let inside = SpatialRay::new(Vec3::new(0.0, 0.0, -2.5), Vec3::new(1.0, 0.0, 0.0)).unwrap();
+        assert!(box_bounds
+            .ray_entry_distance(parallel_outside, 10.0)
+            .is_none());
         assert_eq!(box_bounds.ray_entry_distance(inside, 10.0), Some(0.0));
     }
 
