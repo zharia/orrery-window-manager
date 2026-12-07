@@ -9,6 +9,7 @@ libc = "0.2"
 smithay = { version = "0.4", default-features = false, features = [
   "wayland_frontend",
   "backend_drm",
+  "backend_egl",
   "backend_gbm",
   "backend_udev",
   "backend_session_libseat",
