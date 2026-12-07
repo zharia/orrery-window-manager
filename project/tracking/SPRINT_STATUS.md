@@ -423,3 +423,6 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 
 - Added a compile-time bridge check for the native wgpu GLES HAL DMA-BUF import and high-level `Texture` wrapper. OpenUSD CI [47853281937](https://github.com/zharia/orrery-window-manager/actions/runs/47853281937) passed fmt, Clippy, the bridge API compilation, llvmpipe shader draw/readback and all Rust tests. Core CI [47853282044](https://github.com/zharia/orrery-window-manager/actions/runs/47853282044) passed compositor Rust and TypeScript. The helper deliberately does not fabricate a DMA-BUF; actual import, device matching and synchronization remain hardware-gated.
+
+
+- The Mesa wgpu GLES test now asserts the normal wgpu-owned HAL adapter exposes its EGLDisplay and EGL version through `adapter_context()`. Rust CI [47854167259](https://github.com/zharia/orrery-window-manager/actions/runs/47854167259) passed all OpenUSD, UsdGeom, WGSL/readback, EGL-display and DMA-BUF API compile checks. Core CI [47854167137](https://github.com/zharia/orrery-window-manager/actions/runs/47854167137) passed TypeScript and compositor Rust. This proves EGL object availability only; it does not prove that wgpu's display selects ORRERY's DRM device.
