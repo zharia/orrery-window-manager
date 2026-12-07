@@ -72,6 +72,8 @@
 - Status: Planned.
 - Exit: ontology-version resolution; property/type/controlled-value validation; endpoint resolution; partial/complete graph-scope semantics; directional cardinality checks; provenance distinctions; negative/property-based tests.
 
+- **DRM-master probe investigation:** confirmed that libdrm's `drmIsMaster` probes `DRM_IOCTL_AUTH_MAGIC` with a zero token and treats every result except `EACCES` as master. Linux applies the `DRM_MASTER` permission check before dispatching that ioctl, making a strict tri-state classifier (`EACCES` = NotMaster, the expected zero-token `EINVAL` = Master, all other errors = Indeterminate) a plausible Linux-specific approach. The libdrm boolean wrapper is not safe enough because it collapses unexpected errors into “master”; hard-coded ioctl request values are also rejected because request encoding is architecture-sensitive. `authenticated()` and Smithay's `is_active()` are not substitutes for current-master proof. No readiness implementation or recovery promotion was added. The candidate probe still needs exact ABI/error validation and a real-device test. See §4.4 of `docs/architecture/SMITHAY_0_4_API_FEATURE_AUDIT.md`. Investigation/documentation commit: `56406562878a1f47d096282df10d808c09ca8dea`.
+
 ## Completion protocol
 
 For each sprint record commit, exact verification commands, CI run, integration/manual evidence, unresolved defects, ADR/ontology/documentation changes and reviewer decision. Update this file, sprint definition, index and milestone status together. Do not infer completion from an unrelated green workflow.
