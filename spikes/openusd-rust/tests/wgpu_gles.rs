@@ -137,7 +137,9 @@ fn wgpu_selects_gles_backend_and_creates_device_resources() {
     let buffer_slice = readback.slice(..);
     let (sender, receiver) = std::sync::mpsc::channel();
     buffer_slice.map_async(wgpu::MapMode::Read, move |result| {
-        sender.send(result).expect("map result receiver should remain open");
+        sender
+            .send(result)
+            .expect("map result receiver should remain open");
     });
     device
         .poll(wgpu::PollType::wait_indefinitely())
