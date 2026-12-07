@@ -3,13 +3,13 @@
 - Overall: architecture/specification and engineering scaffold; no complete interactive compositor, Context execution service or strategic desktop has been delivered.
 - Current phase: P0 — Engineering foundation.
 - Current milestone: M001 — Native Compositor Foundation.
-- Active sprints: S001-01 — Repository and Toolchain Baseline; S001-02 — DRM/KMS Backend Bootstrap (event-source and lifecycle-callback smoke).
+- Active sprints: S001-01 — Repository and Toolchain Baseline; S001-02 — DRM/KMS Backend Bootstrap (persistent diagnostic output path; compositor integration remains outstanding).
 - Secondary active work: S002-01 runtime shell/contracts scaffold; S002-02 compositor/runtime IPC and peer identity.
 - M003 ontology foundation: S003-01 and S003-02 complete; registry-aware semantic validation remains planned.
 
 ## Verified repository state
 
-- Rust/Smithay dependency and opt-in DRM/GBM/libseat hardware diagnostics exist. `--probe-drm` performs a bounded 100 ms dispatch; `--monitor-drm` runs a persistent calloop event monitor with SIGINT/SIGTERM shutdown. Both register libseat, udev and DRM event sources, handle session pause/resume callbacks and observe device lifecycle notifications. Neither modesets, creates a renderer, registers input, exposes Wayland globals or presents client buffers. Normal execution still reports that interactive Wayland operation is not wired.
+- Rust/Smithay dependency and opt-in DRM/GBM/libseat hardware diagnostics exist. `--probe-drm` performs a bounded 100 ms dispatch without modesetting or presenting. `--monitor-drm` runs a persistent calloop event loop with SIGINT/SIGTERM shutdown; it initialises generation-owned EGL/GLES, plans KMS outputs, allocates GBM scanout/render buffers, queues an initial diagnostic modeset, and drives subsequent page flips from per-CRTC vblank events. It tracks exact pending-frame identifiers and fails closed on mismatched completion, rendering/submission errors, notifier failure, selected-device removal, session reacquisition failure or a three-second completion deadline. Pause/resume retires and reconstructs the DRM/GBM/EGL/output resource generation. This is a diagnostic presentation path, not an interactive compositor: no Wayland display/socket/globals, XDG Shell, libinput dispatch, client buffers or compositor scene are wired. Normal execution still reports that interactive Wayland operation is not wired.
 - Node runtime has a tested lifecycle scaffold and bounded Unix IPC client with nonce-bound version negotiation. Rust has matching framing, Linux peer-identity primitives, bounded non-blocking transport and a per-connection JSON handshake gate; application frames cannot be dispatched before negotiation. The transport is not yet registered with calloop or connected to a supervised Node/Rust process pair. No complete domain service graph or container orchestration is delivered.
 - Versioned TypeScript command/query/event/ack/error/snapshot envelopes exist, with structural validation.
 - Canonical ontology registry, JSON Schema, validator, generated TypeScript declarations, governance and tests exist.
@@ -43,6 +43,7 @@ Update active sprint changes with date, commit, evidence, blockers and review no
 
 ## S001-02 implementation progress
 
+- The initial event-source and lifecycle-callback smoke has since grown into a persistent diagnostic output path. The historical implementation notes below record earlier increments; the current behaviour and limits are summarised in the verified repository state above and the Smithay audit.
 - The non-destructive DRM/GBM preflight creates a calloop event loop and registers the libseat session notifier, udev monitor and DRM device notifier.
 - The preflight now handles `PauseSession` by pausing the Smithay DRM device and `ActivateSession` by attempting reactivation without resetting connector state. It records udev add/change/remove notifications, detects removal of the selected DRM node, and distinguishes DRM vblank notifications from DRM notifier errors.
 - Dispatch remains bounded to 100 ms. The probe does not modeset, submit a page flip, configure a renderer, or claim a persistent session/device lifecycle. No real VT-switch or hotplug event has yet been demonstrated on hardware.
