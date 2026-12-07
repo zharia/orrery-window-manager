@@ -38,6 +38,7 @@ export interface SceneCoordinateConvention {
   readonly surfaceFrame: "wayland-surface-local";
   readonly outputFrame: "wayland-output-logical";
   readonly viewportFrame: "presentation-viewport";
+  readonly workspaceFrame: "workspace-local";
 }
 
 export type SceneMatrix4x4 = readonly [
@@ -92,11 +93,25 @@ export interface SceneDomainProjection {
   }[];
 }
 
+export interface SceneWorkspaceView {
+  /** Camera pose relative to the Workspace work-area frame. */
+  readonly transform: SceneTransform;
+  readonly projection: "perspective" | "orthographic";
+  readonly focalLengthMm: number;
+  readonly horizontalApertureMm: number;
+  readonly verticalApertureMm: number;
+  /** Near/far clipping distances in canonical world metres. */
+  readonly clippingRangeMeters: readonly [number, number];
+}
+
 export interface SceneWorkspaceNode {
   readonly kind: "workspace";
   readonly workspaceId: WorkspaceId;
   readonly presentationId: PresentationId;
+  /** Work-area frame relative to its parent in the shared world. */
   readonly transform: SceneTransform;
+  /** Durable default view; camera pose is local to this Workspace. */
+  readonly defaultView: SceneWorkspaceView;
   readonly visible: boolean;
 }
 
@@ -220,6 +235,30 @@ function isFrameMapping(value: unknown): value is SceneFrameMapping {
     && Math.abs(matrix[15] - 1) <= 1e-12;
 }
 
+function isWorkspaceView(value: unknown): value is SceneWorkspaceView {
+  if (!isRecord(value)
+    || !isTransform(value.transform)
+    || !["perspective", "orthographic"].includes(String(value.projection))
+    || typeof value.focalLengthMm !== "number"
+    || !Number.isFinite(value.focalLengthMm)
+    || value.focalLengthMm <= 0
+    || typeof value.horizontalApertureMm !== "number"
+    || !Number.isFinite(value.horizontalApertureMm)
+    || value.horizontalApertureMm <= 0
+    || typeof value.verticalApertureMm !== "number"
+    || !Number.isFinite(value.verticalApertureMm)
+    || value.verticalApertureMm <= 0
+    || !Array.isArray(value.clippingRangeMeters)
+    || value.clippingRangeMeters.length !== 2) return false;
+  const [near, far] = value.clippingRangeMeters;
+  return typeof near === "number"
+    && Number.isFinite(near)
+    && near > 0
+    && typeof far === "number"
+    && Number.isFinite(far)
+    && far > near;
+}
+
 function isCoordinateConvention(value: unknown): value is SceneCoordinateConvention {
   return isRecord(value)
     && value.linearUnit === "meters"
@@ -229,7 +268,8 @@ function isCoordinateConvention(value: unknown): value is SceneCoordinateConvent
     && value.worldFrame === "orrery-world-v1"
     && value.surfaceFrame === "wayland-surface-local"
     && value.outputFrame === "wayland-output-logical"
-    && value.viewportFrame === "presentation-viewport";
+    && value.viewportFrame === "presentation-viewport"
+    && value.workspaceFrame === "workspace-local";
 }
 
 function isLayer(value: unknown): value is SceneLayerDescriptor {
@@ -249,7 +289,9 @@ function isNode(value: unknown): value is SceneNode {
     || !isId(value.presentationId)
     || !isTransform(value.transform)
     || typeof value.visible !== "boolean") return false;
-  if (value.kind === "workspace") return isId(value.workspaceId);
+  if (value.kind === "workspace") {
+    return isId(value.workspaceId) && isWorkspaceView(value.defaultView);
+  }
   if (value.kind === "window") {
     return isId(value.windowId)
       && isId(value.workspaceId)
