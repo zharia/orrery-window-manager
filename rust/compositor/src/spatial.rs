@@ -629,8 +629,7 @@ impl SpatialPointSnapshot {
             .iter()
             .filter_map(|record| {
                 let distance_squared = (record.position - center).dot(record.position - center);
-                (distance_squared <= radius_squared)
-                    .then_some((record, distance_squared))
+                (distance_squared <= radius_squared).then_some((record, distance_squared))
             })
             .collect();
         hits.sort_by(|left, right| {
@@ -962,7 +961,9 @@ mod tests {
         .unwrap();
         let hits = snapshot.nearest(12, Vec3::ZERO, 2.0, 2).unwrap();
         assert_eq!(
-            hits.iter().map(|(record, _)| record.entity_id()).collect::<Vec<_>>(),
+            hits.iter()
+                .map(|(record, _)| record.entity_id())
+                .collect::<Vec<_>>(),
             vec!["landmark-a", "landmark-b"]
         );
         assert_eq!(hits[0].1, 1.0);
