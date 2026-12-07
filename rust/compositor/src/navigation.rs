@@ -313,6 +313,20 @@ pub struct WorkspaceNavigationSnapshot {
     pub transitioning: bool,
 }
 
+fn is_workspace_id(value: &str) -> bool {
+    let mut bytes = value.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    let is_alphanumeric = |byte: u8| {
+        byte.is_ascii_alphanumeric()
+    };
+    is_alphanumeric(first)
+        && bytes.all(|byte| {
+            is_alphanumeric(byte) || matches!(byte, b'.' | b'_' | b':' | b'-')
+        })
+}
+
 /// A Workspace navigation request rejected before changing presentation state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkspaceNavigationError {
@@ -357,7 +371,7 @@ impl WorkspaceNavigationController {
         target_pose: CameraPose,
         duration_seconds: f64,
     ) -> Result<WorkspaceNavigationSnapshot, WorkspaceNavigationError> {
-        if workspace_id.trim().is_empty() {
+        if !is_workspace_id(workspace_id) {
             return Err(WorkspaceNavigationError::InvalidWorkspaceId);
         }
         if navigation_revision <= self.navigation_revision {
