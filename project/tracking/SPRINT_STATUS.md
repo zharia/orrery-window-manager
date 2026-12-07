@@ -361,3 +361,8 @@ The in-memory `WorkspaceRegistry` now retains the latest 4,096 domain events and
 - CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049) passed TypeScript and Rust for the ordered event-batch planner and Context ownership change. The new coordinator implementation is under subsequent CI.
 
 - Coordinator CI [47835216493](https://github.com/zharia/orrery-window-manager/actions/runs/47835216493) passed TypeScript and Rust, including ordered projection, partial acknowledgement, ambiguous-outcome blocking and history-gap recovery tests. Full-snapshot projection validation has been added in the next CI run.
+
+
+### S004-01 — OpenUSD domain snapshot reconciliation
+
+The Python stage adapter now merges a Node domain projection into the existing `UsdStage`: creates missing Workspace/Window prims, removes stale managed projections, updates Context/surface-binding/Workspace identity, and preserves existing USD-owned transforms and visibility. Reparenting preserves world-space placement. Workspace and runtime layer edits are atomic; stronger user/session opinions reject with rollback. The operation returns the authoritative scene snapshot for coordinator validation. Stage CI is pending.
