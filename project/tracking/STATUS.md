@@ -139,3 +139,11 @@ This does **not** yet include an OpenUSD runtime or `UsdStage` implementation. N
 - Fixed the scene coordinate contract to right-handed, Y-up, metre-based orrery-world-v1; matrix layout and vector convention explicitly match OpenUSD Gf (row-major, row-vector, translation in final row).
 - CI run [47823330332](https://github.com/zharia/orrery-window-manager/actions/runs/47823330332) passed TypeScript build/typecheck/tests and Rust format/Clippy/workspace tests/compositor build/live Wayland SHM/XDG client smoke.
 - OpenUSD v26.11.1 remains a candidate baseline for the native integration spike. No stage implementation or production dependency has yet been added.
+
+
+## S004-01 — OpenUSD stage evaluation (2026-12-07)
+
+- Added an isolated Python binding spike under `spikes/openusd-python/`, pinned to `usd-core==26.11` (OpenUSD v26.11.1 release line). It is not a production runtime dependency.
+- The adapter exercises stage creation, canonical metadata, Workspace/window prims, stable identity independent of SdfPath, layer composition/strength, runtime surface-projection non-persistence, durable Workspace round-trip, revision conflicts and rollback after invalid composition.
+- OpenUSD stage evaluation CI [47824674134](https://github.com/zharia/orrery-window-manager/actions/runs/47824674134) passed 12 tests and a 64-window benchmark smoke run. The benchmark is not a performance claim.
+- Python service, standalone C++ service and Rust FFI remain competing integration options. No production stage service, live Wayland projection or compositor hot-path dependency exists.
