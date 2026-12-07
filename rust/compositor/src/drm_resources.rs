@@ -17,7 +17,7 @@ use smithay::{
         allocator::{
             dmabuf::AsDmabuf,
             gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
-            Allocator, Buffer, Fourcc, Modifier,
+            Buffer, Fourcc, Modifier,
         },
         drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmSurface, GbmBufferedSurface},
         egl::{context::EGLContext, EGLDisplay},
