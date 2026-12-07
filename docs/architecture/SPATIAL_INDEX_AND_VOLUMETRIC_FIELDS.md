@@ -24,6 +24,18 @@ This architecture deliberately separates canonical scene description, derived sp
 
 OpenUSD remains canonical. OpenVDB and conventional spatial indexes are derived representations. Neither may create entity identity or semantic relationships.
 
+## Transport-neutral query contract
+
+`packages/contracts/src/spatial.ts` defines the public contract used by runtime services and future Hyrx messages:
+
+- A complete snapshot descriptor identifies the scene ID, scene revision, monotonically scoped index generation, canonical world frame, metre units and indexed entity/point/volume counts.
+- Query requests carry both the expected scene revision and expected index generation. A request is therefore tied to the exact derived snapshot it expects.
+- Supported query shapes are AABB range, unit-direction ray, six-plane frustum and nearest-points-within-radius.
+- Results contain stable ORRERY entity IDs and optional distances in metres. Stale/unavailable/error responses cannot carry matches.
+- Result counts are bounded; no USD prim path, OpenVDB object, native pointer or implementation-specific grid coordinate is exposed.
+
+Runtime validation rejects malformed bounds, non-unit rays/planes, unsafe revisions/generations, unbounded result limits, duplicate IDs and stale responses carrying matches. These are payload contracts only: no Hyrx transport binding or query service has yet been wired.
+
 ## Derived index model
 
 A derived index snapshot must carry at least:
