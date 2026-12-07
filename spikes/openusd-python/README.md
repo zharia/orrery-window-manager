@@ -44,3 +44,6 @@ The isolated stage spike has no Smithay output topology, so its snapshot deliber
 
 
 The adapter dispatcher supports the initial typed mutation set: `upsert-workspace`, `upsert-window`, `move-window-workspace` and `remove-presentation`. It enforces Workspace versus runtime layer ownership, preserves world-space placement on reparent, cleans empty runtime Workspace scopes after Window removal, and rejects Workspace deletion while assigned Windows remain or stronger user/session layers still own opinions. Duplicate Window IDs and duplicate opaque surface-binding IDs are rejected during composed-scene validation, with transaction rollback.
+
+
+Workspace deletion may require cleanup in both the transient runtime layer and durable Workspace layer. The adapter snapshots every touched layer and restores all of them if composition validation fails; it refuses deletion while stronger user/session opinions or live Window projections remain. This keeps the runtime parent over and durable Workspace prim within one revision publication boundary.
