@@ -311,8 +311,10 @@ pub fn report_connector_inventory(owner: &mut DrmResourceOwner) -> Result<(), Bo
     }
     report_primary_plane_compatibility(drm, &resources, &assignments)?;
 
-    // Convert the deterministic proposal into generation-owned Smithay surfaces.
-    // Surface creation claims primary planes in Smithay, but does not modeset.
+    // Resolve the complete plan while the DRM owner is immutably borrowed.
+    // The resolved handles/modes are owned values, so surface construction can
+    // begin after this discovery borrow has ended.
+    let mut planned_surfaces = Vec::with_capacity(assignments.len());
     for assignment in &assignments {
         let connector_handle = resources
             .connectors()
@@ -365,13 +367,34 @@ pub fn report_connector_inventory(owner: &mut DrmResourceOwner) -> Result<(), Bo
             })
             .ok_or("selected mode could not be resolved to kernel mode object")?;
 
-        owner.create_output_surface(connector_handle, encoder_handle, crtc_handle, mode)?;
-        println!(
-            "  retained output surface: connector={} encoder={} crtc={} mode={} generation={}",
+        planned_surfaces.push((
+            connector_handle,
+            encoder_handle,
+            crtc_handle,
+            mode,
             assignment.connector_id,
             assignment.encoder_id,
             assignment.crtc_id,
             selected.name,
+        ));
+    }
+
+    // All DRM snapshot reads are complete. The owner can now be mutably
+    // borrowed to claim Smithay primary planes and retain the surfaces.
+    for (
+        connector,
+        encoder,
+        crtc,
+        mode,
+        connector_id,
+        encoder_id,
+        crtc_id,
+        mode_name,
+    ) in planned_surfaces
+    {
+        owner.create_output_surface(connector, encoder, crtc, mode)?;
+        println!(
+            "  retained output surface: connector={connector_id} encoder={encoder_id} crtc={crtc_id} mode={mode_name} generation={}",
             owner.identity().generation()
         );
     }
