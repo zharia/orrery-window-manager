@@ -4,7 +4,7 @@
 //! Its sources can be registered into the DRM backend's event loop so protocol
 //! dispatch and device/session events share one compositor-owned dispatch domain.
 
-use std::{cell::RefCell, error::Error, rc::Rc, sync::Arc, time::Duration};
+use std::{cell::RefCell, collections::HashMap, error::Error, rc::Rc, sync::Arc, time::Duration};
 
 use calloop::{
     generic::Generic,
@@ -18,15 +18,15 @@ use smithay::{
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::wayland_server::{
         backend::{ClientData, ClientId, DisconnectReason},
-        protocol::{wl_buffer, wl_seat, wl_surface::WlSurface},
+        protocol::{wl_buffer, wl_callback, wl_seat, wl_surface::WlSurface},
         Client, Display, DisplayHandle, Resource,
     },
     utils::{Serial, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
-            with_states, BufferAssignment, CompositorClientState, CompositorHandler,
-            CompositorState, SurfaceAttributes,
+            with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState, CompositorHandler,
+            CompositorState, SurfaceAttributes, TraversalAction,
         },
         output::OutputHandler,
         shell::xdg::{
@@ -63,6 +63,7 @@ struct WaylandState {
     shm: ShmState,
     outputs: Vec<Output>,
     scene_toplevels: Vec<SceneToplevel>,
+    frame_callbacks: HashMap<u64, Vec<wl_callback::WlCallback>>,
     seat_state: SeatState<Self>,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
@@ -234,6 +235,7 @@ impl WaylandServer {
             shm,
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
+            frame_callbacks: HashMap::new(),
             seat_state,
             shutdown_requested: false,
             dispatch_error: None,
@@ -349,6 +351,53 @@ impl WaylandServer {
             state.outputs.len()
         );
         Ok(state.outputs.len())
+    }
+
+    /// Associate callbacks accumulated on the rendered surface trees with a
+    /// queued frame. They are completed only after that exact frame is retired.
+    pub fn capture_frame_callbacks(
+        &self,
+        frame_id: u64,
+        surfaces: &[WlSurface],
+    ) -> Result<usize, String> {
+        let mut captured = Vec::new();
+        for surface in surfaces {
+            with_surface_tree_downward(
+                surface,
+                (),
+                |_, _, _| TraversalAction::DoChildren(()),
+                |_, states, _| {
+                    let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+                    captured.extend(std::mem::take(
+                        &mut attributes.current().frame_callbacks,
+                    ));
+                },
+                |_, _, _| true,
+            );
+        }
+        let count = captured.len();
+        let mut state = self.state.borrow_mut();
+        if state.frame_callbacks.contains_key(&frame_id) {
+            return Err(format!("frame callbacks already registered for frame {frame_id}"));
+        }
+        state.frame_callbacks.insert(frame_id, captured);
+        Ok(count)
+    }
+
+    /// Send wl_callback.done only for callbacks associated with a frame that
+    /// has actually completed presentation.
+    pub fn complete_frame_callbacks(&self, frame_id: u64, time_ms: u32) -> usize {
+        let callbacks = self
+            .state
+            .borrow_mut()
+            .frame_callbacks
+            .remove(&frame_id)
+            .unwrap_or_default();
+        let count = callbacks.len();
+        for callback in callbacks {
+            callback.done(time_ms);
+        }
+        count
     }
 
     /// Snapshot mapped XDG toplevel roots for the compositor renderer.
