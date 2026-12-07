@@ -7,6 +7,37 @@ use std::{collections::BTreeSet, error::Error};
 
 use smithay::{backend::drm::DrmDevice, reexports::drm::control::Device as DrmControlDevice};
 
+/// Metadata used by the initial deterministic mode-selection heuristic.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModeCandidate {
+    pub name: String,
+    pub width: u16,
+    pub height: u16,
+    pub refresh_hz: u32,
+    pub preferred: bool,
+}
+
+/// Select a preferred mode, otherwise the largest pixel area, then highest
+/// refresh rate. Remaining ties are resolved by dimensions and mode name.
+/// This is a baseline heuristic, not a user-configurable display policy.
+pub fn select_mode(modes: &[ModeCandidate]) -> Option<ModeCandidate> {
+    let mut ordered: Vec<&ModeCandidate> = modes.iter().collect();
+    ordered.sort_by(|left, right| {
+        right
+            .preferred
+            .cmp(&left.preferred)
+            .then_with(|| {
+                (u64::from(right.width) * u64::from(right.height))
+                    .cmp(&(u64::from(left.width) * u64::from(left.height)))
+            })
+            .then_with(|| right.refresh_hz.cmp(&left.refresh_hz))
+            .then_with(|| right.width.cmp(&left.width))
+            .then_with(|| right.height.cmp(&left.height))
+            .then_with(|| left.name.cmp(&right.name))
+    });
+    ordered.first().map(|mode| (*mode).clone())
+}
+
 /// Hardware facts required by the deterministic, hardware-independent planner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EncoderCandidate {
@@ -133,6 +164,29 @@ pub fn report_connector_inventory(drm: &DrmDevice) -> Result<(), Box<dyn Error>>
             connector.current_encoder()
         );
 
+        let mode_candidates: Vec<ModeCandidate> = connector
+            .modes()
+            .iter()
+            .map(|mode| {
+                let (width, height) = mode.size();
+                ModeCandidate {
+                    name: mode.name().to_string_lossy().into_owned(),
+                    width,
+                    height,
+                    refresh_hz: mode.vrefresh(),
+                    preferred: mode
+                        .mode_type()
+                        .contains(smithay::reexports::drm::control::ModeTypeFlags::PREFERRED),
+                }
+            })
+            .collect();
+        if let Some(mode) = select_mode(&mode_candidates) {
+            println!(
+                "  proposed mode={} {}x{}@{}Hz preferred={}",
+                mode.name, mode.width, mode.height, mode.refresh_hz, mode.preferred
+            );
+        }
+
         if connector.state() != smithay::reexports::drm::control::connector::State::Connected
             || connector.modes().is_empty()
         {
@@ -193,6 +247,49 @@ mod tests {
             current_crtc_id: current,
             possible_crtc_ids: possible.to_vec(),
         }
+    }
+
+    fn mode(name: &str, width: u16, height: u16, refresh_hz: u32, preferred: bool) -> ModeCandidate {
+        ModeCandidate {
+            name: name.to_owned(),
+            width,
+            height,
+            refresh_hz,
+            preferred,
+        }
+    }
+
+    #[test]
+    fn mode_selection_prefers_explicitly_preferred_mode() {
+        let modes = vec![
+            mode("3840x2160", 3840, 2160, 60, false),
+            mode("1920x1080", 1920, 1080, 60, true),
+        ];
+        assert_eq!(select_mode(&modes).unwrap().name, "1920x1080");
+    }
+
+    #[test]
+    fn mode_selection_uses_resolution_then_refresh_when_no_preferred_mode_exists() {
+        let modes = vec![
+            mode("1920x1080@144", 1920, 1080, 144, false),
+            mode("2560x1440@60", 2560, 1440, 60, false),
+            mode("1920x1080@60", 1920, 1080, 60, false),
+        ];
+        assert_eq!(select_mode(&modes).unwrap().name, "2560x1440@60");
+    }
+
+    #[test]
+    fn mode_selection_is_deterministic_for_equal_timing_candidates() {
+        let modes = vec![
+            mode("z-mode", 1920, 1080, 60, false),
+            mode("a-mode", 1920, 1080, 60, false),
+        ];
+        assert_eq!(select_mode(&modes).unwrap().name, "a-mode");
+    }
+
+    #[test]
+    fn mode_selection_returns_none_for_empty_inventory() {
+        assert!(select_mode(&[]).is_none());
     }
 
     #[test]
