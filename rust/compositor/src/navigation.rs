@@ -73,7 +73,11 @@ impl UnitQuaternion {
 
     /// Shortest-arc spherical interpolation between two unit orientations.
     pub fn slerp(self, mut other: Self, amount: f64) -> Self {
-        let amount = amount.clamp(0.0, 1.0);
+        let amount = if amount.is_finite() {
+            amount.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let mut cosine = self.dot(other);
 
         // q and -q encode the same orientation. Choose the shorter arc.
@@ -213,7 +217,11 @@ impl CameraPose {
     }
 
     pub fn interpolate(self, target: Self, amount: f64) -> Self {
-        let amount = amount.clamp(0.0, 1.0);
+        let amount = if amount.is_finite() {
+            amount.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let eased = amount * amount * (3.0 - 2.0 * amount);
         Self {
             position: self.position + (target.position - self.position) * eased,
