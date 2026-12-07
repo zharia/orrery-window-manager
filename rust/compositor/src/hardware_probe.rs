@@ -25,6 +25,17 @@ use crate::{
 const DRM_FRAME_COMPLETION_TIMEOUT: Duration = Duration::from_secs(3);
 const DRM_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
+fn selected_output_extent(owner: &DrmResourceOwner) -> Option<(i32, i32)> {
+    owner
+        .output_surfaces()
+        .iter()
+        .find(|output| output.is_buffered())
+        .map(|output| {
+            let (width, height) = output.mode().size();
+            (i32::from(width), i32::from(height))
+        })
+}
+
 fn update_relative_cursor_position(
     position: (f64, f64),
     delta: (f64, f64),
@@ -633,6 +644,13 @@ fn run_internal(
         return Ok(());
     }
     let resource_generation = resources.identity().generation();
+    let initial_extent = selected_output_extent(&resources)
+        .ok_or("no buffered DRM output is available for pointer coordinate mapping")?;
+    cursor_extent.set(initial_extent);
+    println!(
+        "Software cursor coordinate extent: {}x{}",
+        initial_extent.0, initial_extent.1
+    );
     let resources = Rc::new(RefCell::new(Some(resources)));
     let session_active = {
         let owner = resources.borrow();
@@ -662,6 +680,7 @@ fn run_internal(
     let callback_handle = session_handle.clone();
     let callback_state = Rc::clone(&event_state);
     let callback_cursor_position = Rc::clone(&cursor_position);
+    let callback_cursor_extent = Rc::clone(&cursor_extent);
     event_loop
         .handle()
         .insert_source(session_notifier, move |event, _, _| match event {
@@ -720,6 +739,15 @@ fn run_internal(
                         println!(
                             "DRM/GBM resource generation {generation} reacquired successfully"
                         );
+                        if let Some(owner) = session_resources.borrow().as_ref() {
+                            if let Some(extent) = selected_output_extent(owner) {
+                                callback_cursor_extent.set(extent);
+                                println!(
+                                    "Software cursor coordinate extent refreshed: {}x{}",
+                                    extent.0, extent.1
+                                );
+                            }
+                        }
                         let render_result = session_resources
                             .borrow_mut()
                             .as_mut()
