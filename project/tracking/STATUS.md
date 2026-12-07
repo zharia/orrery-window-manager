@@ -114,3 +114,6 @@ New XDG toplevels receive deterministic cascade positions retained in the scene 
 
 
 Initial cascade placement is software-verified by [CI run 47806282965](https://github.com/zharia/orrery-window-manager/actions/runs/47806282965) on `84a0e28b5e62e8f450ebc1200423b413e6291dd1`: format, Clippy, Rust tests, compositor build, Wayland smoke and TypeScript checks passed. A prior compile error in callback traversal was corrected. No physical GPU visual test has been performed.
+
+
+Initial cascade placement is now fully software-verified: [CI run 47806812109](https://github.com/zharia/orrery-window-manager/actions/runs/47806812109) passed on `4b4a7d35a05da7bb954016a5479eb7d891d4330b`, including Rust formatting, Clippy, all workspace tests, compositor build, native Wayland client smoke and TypeScript build/typecheck/tests. The creation index remains monotonic after destruction, location arithmetic saturates, and tests cover cascade positions/overflow. The live protocol smoke asserts the first toplevel is at `(48, 48)`. This is not physical GPU verification.
