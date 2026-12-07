@@ -18,6 +18,7 @@ const coordinateConvention = {
   surfaceFrame: "wayland-surface-local",
   outputFrame: "wayland-output-logical",
   viewportFrame: "presentation-viewport",
+  workspaceFrame: "workspace-local",
 };
 const layers = [
   { layerId: "workspace-main", kind: "workspace", ownerId: "workspace-1", writable: true, persistent: true },
@@ -25,11 +26,23 @@ const layers = [
   { layerId: "overrides", kind: "user-override", ownerId: "user-1", writable: true, persistent: true },
   { layerId: "session", kind: "session", ownerId: "session-1", writable: true, persistent: false },
 ];
+const defaultView = {
+  transform: {
+    space: "parent-local",
+    matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 5, 1],
+  },
+  projection: "perspective",
+  focalLengthMm: 50,
+  horizontalApertureMm: 36,
+  verticalApertureMm: 24,
+  clippingRangeMeters: [0.1, 10000],
+};
 const workspace = {
   kind: "workspace",
   workspaceId: "workspace-1",
   presentationId: "presentation-workspace-1",
   transform,
+  defaultView,
   visible: true,
 };
 const windowNode = {
@@ -324,4 +337,25 @@ test("rejects incomplete or inconsistent domain projections", () => {
     ...sceneDomainProjectionFixture,
     domainRevision: Number.MAX_SAFE_INTEGER + 1,
   }), false);
+});
+
+
+test("rejects Workspace views with invalid camera optics or clipping ranges", () => {
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    nodes: [{ ...workspace, defaultView: { ...defaultView, focalLengthMm: 0 } }, windowNode],
+  }), false);
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    nodes: [{ ...workspace, defaultView: { ...defaultView, clippingRangeMeters: [10, 1] } }, windowNode],
+  }), false);
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    nodes: [{ ...workspace, defaultView: { ...defaultView, transform: { ...transform, space: "world" } } }, windowNode],
+  }), false);
+});
+
+test("rejects coordinate conventions without the Workspace-local frame", () => {
+  const { workspaceFrame: _workspaceFrame, ...incomplete } = coordinateConvention;
+  assert.equal(isSceneSnapshot({ ...snapshot, coordinateConvention: incomplete }), false);
 });
