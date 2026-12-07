@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { WorkspaceRegistry } from "../dist/workspaces.js";
 
 function createTwoWorkspaces(registry) {
-  assert.equal(registry.createWorkspace("workspace-a", "A", 0).accepted, true);
-  assert.equal(registry.createWorkspace("workspace-b", "B", 1).accepted, true);
+  assert.equal(registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0).accepted, true);
+  assert.equal(registry.createWorkspace("workspace-b", "presentation-workspace-b", "B", 1).accepted, true);
 }
 
 test("a Window has one canonical Workspace and moving it preserves Context and surface identity", () => {
@@ -12,6 +12,7 @@ test("a Window has one canonical Workspace and moving it preserves Context and s
   createTwoWorkspaces(registry);
   const registered = registry.registerWindow({
     windowId: "window-editor",
+    presentationId: "presentation-window-editor",
     workspaceId: "workspace-a",
     contextId: "context-rust",
     surfaceBindingId: "surface-editor",
@@ -29,6 +30,7 @@ test("a Window has one canonical Workspace and moving it preserves Context and s
     type: "window-moved",
     revision: 4,
     windowId: "window-editor",
+    presentationId: "presentation-window-editor",
     previousWorkspaceId: "workspace-a",
     workspaceId: "workspace-b",
     contextId: "context-rust",
@@ -45,6 +47,7 @@ test("switching Workspace changes navigation only, never assignment or Context",
   createTwoWorkspaces(registry);
   registry.registerWindow({
     windowId: "window-terminal",
+    presentationId: "presentation-window-terminal",
     workspaceId: "workspace-a",
     contextId: "context-python",
     surfaceBindingId: "surface-terminal",
@@ -68,22 +71,25 @@ test("switching Workspace changes navigation only, never assignment or Context",
 
 test("stale revisions, missing Workspaces and duplicate identities are rejected", () => {
   const registry = new WorkspaceRegistry();
-  assert.equal(registry.createWorkspace("workspace-a", "A", 0).accepted, true);
-  assert.equal(registry.createWorkspace("workspace-b", "B", 0).reason, "revision-conflict");
+  assert.equal(registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0).accepted, true);
+  assert.equal(registry.createWorkspace("workspace-b", "presentation-workspace-b", "B", 0).reason, "revision-conflict");
   assert.equal(registry.registerWindow({
     windowId: "window-orphan",
+    presentationId: "presentation-window-orphan",
     workspaceId: "workspace-missing",
     surfaceBindingId: "surface-orphan",
   }, 1).reason, "not-found");
 
   const first = registry.registerWindow({
     windowId: "window-one",
+    presentationId: "presentation-window-one",
     workspaceId: "workspace-a",
     surfaceBindingId: "surface-one",
   }, 1);
   assert.equal(first.accepted, true);
   assert.equal(registry.registerWindow({
     windowId: "window-two",
+    presentationId: "presentation-window-two",
     workspaceId: "workspace-a",
     surfaceBindingId: "surface-one",
   }, 2).reason, "already-exists");
@@ -92,9 +98,10 @@ test("stale revisions, missing Workspaces and duplicate identities are rejected"
 
 test("Workspace removal is blocked while assigned Windows remain", () => {
   const registry = new WorkspaceRegistry();
-  assert.equal(registry.createWorkspace("workspace-a", "A", 0).accepted, true);
+  assert.equal(registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0).accepted, true);
   registry.registerWindow({
     windowId: "window-one",
+    presentationId: "presentation-window-one",
     workspaceId: "workspace-a",
     surfaceBindingId: "surface-one",
   }, 1);
@@ -108,7 +115,7 @@ test("Workspace removal is blocked while assigned Windows remain", () => {
 
 test("snapshot collections and records are immutable projections", () => {
   const registry = new WorkspaceRegistry();
-  registry.createWorkspace("workspace-a", "A", 0);
+  registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
   const snapshot = registry.snapshot();
   assert.equal(Object.isFrozen(snapshot), true);
   assert.equal(Object.isFrozen(snapshot.workspaces), true);
