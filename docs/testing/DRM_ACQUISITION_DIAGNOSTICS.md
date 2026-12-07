@@ -34,7 +34,7 @@ The script runs the probes sequentially, each in a fresh libseat session:
 
 | Probe | What it establishes |
 |---|---|
-| `--probe-drm` | libseat session acquisition, seat device discovery, libseat device open, Smithay DRM device construction, DRM master acquisition and GBM device construction |
+| `--probe-drm` | libseat session acquisition, device open, Smithay `DrmDeviceFd` construction (which makes Smithay's initial master attempt), DRM device construction and GBM device construction |
 | `--probe-gbm-export` | The same acquisition path, followed by EGL/GLES initialisation, GBM BO allocation and DMA-BUF export |
 
 The probes do not intentionally modeset or disable connectors. The GBM export probe is not a wgpu import/render test and does not establish zero-copy.
@@ -45,8 +45,10 @@ The compositor prints a marker immediately before each critical operation. The t
 
 1. `libseat session.open`
 2. `Smithay DrmDevice::new`
-3. `DRM master acquisition/verification`
+3. `Smithay DrmDevice::new`
 4. `GBM device initialisation`
+
+Smithay 0.4.4 attempts `SET_MASTER` inside `DrmDeviceFd::new`. ORRERY deliberately does not issue a second `SET_MASTER`: a libseat FD may have been opened by the seat broker, and a second ioctl from the receiving process can fail with `EACCES`. A failed master attempt must not prevent independent GBM allocation/export diagnostics. KMS authority is established by actual modeset/commit operations, not by retrying the same ioctl.
 
 The GBM export probe then adds EGL/GLES, GBM allocation and DMA-BUF export stages. Preserve the complete output; do not report only “permission denied”. The failing operation determines whether the remedy belongs to session management, DRM master ownership, GBM or EGL.
 
@@ -56,12 +58,12 @@ The GBM export probe then adds EGL/GLES, GBM allocation and DMA-BUF export stage
 - **Device absent from seat inventory:** verify the selected node is the intended primary node and belongs to the active seat.
 - **libseat open fails:** inspect libseat debug output, logind device ACL/FD hand-off and whether the session is active.
 - **Smithay DRM construction fails:** preserve the underlying errno and investigate DRM device initialisation.
-- **DRM master acquisition fails:** another compositor or DRM client may own master. Check whether a desktop compositor is still active on the same GPU. Device-node read/write permission does not grant DRM master.
+- **Smithay's initial DRM master attempt is denied:** do not assume another compositor owns master. The new client-table report can show all clients with `master=n` while the broker-owned DRM file still retains an original tgid. The table does not expose the kernel's historical `was_master` bit, so it cannot by itself explain `SET_MASTER` returning `EACCES`. Compare the client-table `tgid` with the process that received the libseat FD, and use a real KMS commit as the authority test. Device-node read/write permission does not itself establish KMS master.
 - **GBM construction or allocation fails:** the DRM FD was acquired; investigate the GBM driver/device path rather than Unix ACLs.
 - **EGL/GLES initialisation fails:** the DRM/GBM owner was created; investigate EGL vendor/device selection and driver compatibility.
 - **DMA-BUF export fails:** preserve BO format, modifier and plane diagnostics; this is later than basic DRM acquisition.
 
-A VT login by itself does not prove that the desktop compositor has relinquished DRM master. Compare all sessions, processes using the device, and the kernel DRM client table when available. The presence of an open FD is not proof that a process owns DRM master; use the client table master indicator where the kernel exposes it. The script does not mount debugfs or change permissions. It attempts the client-table read with `sudo -n` if needed; if non-interactive sudo is unavailable or access is still denied, the report explicitly records that limitation. Do not terminate the desktop session merely to make a probe pass; first establish which stage is failing.
+A VT login by itself does not prove that the desktop compositor has relinquished DRM master. Compare all sessions, processes using the device, and the kernel DRM client table when available. The presence of an open FD is not proof that a process owns DRM master; use the client-table master indicator where the kernel exposes it. Conversely, `master=n` is only the current master state: it does not reveal the kernel's historical `was_master` flag or explain why a later `SET_MASTER` is denied. A related Smithay report describes deterministic `EACCES` when `DrmDeviceFd::new` attempts `SET_MASTER` on a libseat FD whose DRM file was opened by the seat broker: [Smithay issue #2167](https://github.com/Smithay/smithay/issues/2167). This is a strong lead, not yet a proven match for this machine. ORRERY now avoids repeating `SET_MASTER` and proceeds to GBM diagnostics; the first actual KMS modeset/commit remains the decisive authority test. The script does not mount debugfs or change permissions. It attempts the client-table read with `sudo -n` if needed; if non-interactive sudo is unavailable or access is still denied, the report explicitly records that limitation. Do not terminate the desktop session merely to make a probe pass; first establish which stage is failing.
 
 ## Returning and merging reports
 
