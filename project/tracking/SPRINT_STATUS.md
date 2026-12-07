@@ -371,3 +371,12 @@ The Python stage adapter now merges a Node domain projection into the existing `
 ### S004-01 — End-to-end process boundary
 
 `UnixSceneMutationPort` now implements the Node scene port over ORRERY's existing framed Unix IPC. `spikes/openusd-python/service.py` verifies the launching peer with `SO_PEERCRED`, enforces private socket permissions, handles protocol-v1 handshake and exposes mutation, domain reconciliation and snapshot operations. The end-to-end test confirms independent revision clocks, transform/visibility preservation through reconciliation, world placement preservation during Workspace movement and stale Window/Workspace cleanup. OpenUSD CI [47840756847](https://github.com/zharia/orrery-window-manager/actions/runs/47840756847) passed 29 Python tests and 1 Node process integration test; core CI [47840756437](https://github.com/zharia/orrery-window-manager/actions/runs/47840756437) passed Rust and TypeScript. This remains evaluation-only; production binding selection, runtime supervision, durable outbox and crash recovery are not complete.
+
+
+### S004-01 — Rust OpenUSD API and serialization smoke
+
+- Added `spikes/openusd-rust/` as a separate Cargo package using `openusd 0.9.0` and Rust 1.96.0. It is not joined to the Smithay workspace because the compositor remains on Rust 1.86.
+- The initial tests cover in-memory stage creation, ORRERY prim authoring, namespaced stable-ID attributes, composed traversal and USDA save/reopen identity persistence.
+- The first test run caught an invalid USD prim identifier: hyphens are not permitted in prim names. The test fixture now uses `Window_1`; the stable ORRERY identity remains a separate custom attribute.
+- Rust OpenUSD workflow [47845022990](https://github.com/zharia/orrery-window-manager/actions/runs/47845022990) passed fmt, Clippy (`-D warnings`) and both tests. Core CI [47845023104](https://github.com/zharia/orrery-window-manager/actions/runs/47845023104) passed TypeScript and compositor Rust jobs.
+- This is an API/serialization smoke test, not Rust/OpenUSD conformance. Next: snapshot fixture parity, composition/layer/edit-target/reparenting cases and reference-asset compatibility.
