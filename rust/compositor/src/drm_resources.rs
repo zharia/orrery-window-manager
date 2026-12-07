@@ -13,7 +13,7 @@ use smithay::{
         },
         drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmSurface, GbmBufferedSurface},
         egl::{context::EGLContext, EGLDisplay},
-        renderer::gles::GlesRenderer,
+        renderer::{gles::GlesRenderer, Bind, Color32F, Frame, Renderer, Unbind},
         session::{libseat::LibSeatSession, Session},
     },
     reexports::{
@@ -23,7 +23,7 @@ use smithay::{
         },
         rustix::fs::OFlags,
     },
-    utils::DeviceFd,
+    utils::{DeviceFd, Physical, Rectangle, Size, Transform},
 };
 
 /// Stable configured selector and transient identities for one resource generation.
@@ -74,7 +74,7 @@ impl SelectedDrmDevice {
 #[derive(Debug)]
 enum ManagedOutputSurface {
     Unbuffered(DrmSurface),
-    Buffered(GbmBufferedSurface<GbmAllocator<DrmDeviceFd>, ()>),
+    Buffered(GbmBufferedSurface<GbmAllocator<DrmDeviceFd>, u64>),
 }
 
 impl ManagedOutputSurface {
@@ -165,6 +165,7 @@ pub struct DrmResourceOwner {
     drm: DrmDevice,
     session: LibSeatSession,
     identity: SelectedDrmDevice,
+    next_frame_id: u64,
 }
 
 impl DrmResourceOwner {
@@ -206,6 +207,7 @@ impl DrmResourceOwner {
                 drm,
                 session,
                 identity,
+                next_frame_id: 1,
             },
             notifier,
         ))
@@ -241,6 +243,54 @@ impl DrmResourceOwner {
         &self.outputs
     }
 
+    /// Render and queue one deterministic diagnostic frame on every buffered output.
+    ///
+    /// The first queue on a newly-created Smithay surface applies its pending
+    /// modeset; later queues use page flips. Completion is retired by handle_vblank.
+    pub fn render_diagnostic_frames(&mut self) -> Result<usize, Box<dyn Error>> {
+        let renderer = self
+            .renderer
+            .as_mut()
+            .ok_or("cannot render diagnostic frames without an EGL/GLES renderer")?;
+        let mut submitted = 0;
+
+        for output in &mut self.outputs {
+            let ManagedOutputSurface::Buffered(surface) = &mut output.surface else {
+                continue;
+            };
+
+            let frame_id = self.next_frame_id;
+            self.next_frame_id = self
+                .next_frame_id
+                .checked_add(1)
+                .ok_or("diagnostic frame identifier exhausted")?;
+
+            let (dmabuf, _age) = surface.next_buffer()?;
+            renderer.bind(dmabuf.clone())?;
+            let size = Size::<i32, Physical>::from((
+                output.mode.size().0 as i32,
+                output.mode.size().1 as i32,
+            ));
+            let frame = renderer.render(size, Transform::Normal)?;
+            frame.clear(
+                Color32F::new(0.025, 0.055, 0.10, 1.0),
+                &[Rectangle::from_size(size)],
+            )?;
+            let sync = frame.finish()?;
+            renderer.unbind()?;
+
+            surface.queue_buffer(Some(sync), None, frame_id)?;
+            println!(
+                "DRM: queued diagnostic frame={frame_id} crtc={:?} size={}x{}",
+                output.crtc,
+                output.mode.size().0,
+                output.mode.size().1
+            );
+            submitted += 1;
+        }
+
+        Ok(submitted)
+    }
     /// Retire a queued GBM buffer after its matching DRM page-flip/vblank event.
     ///
     /// Returns the number of buffers that transitioned from pending to current.
