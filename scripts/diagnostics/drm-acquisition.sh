@@ -186,8 +186,8 @@ run_probe probe-gbm-export
     printf '| `%s` | %s | %s | %s |\n' "$mode" "${status:-unknown}" "${stage:-not reached}" "${error:-none}"
   done < "$OUT/summary.tsv"
   echo
-  echo "Machine-readable summary: `summary.tsv`."
-  echo "DRM client/master evidence: `drm-client-state.txt` (when debugfs is readable)."
+  echo "Machine-readable summary: \`summary.tsv\`."
+  echo "DRM client/master evidence: \`drm-client-state.txt\` (when debugfs is readable)."
 } >> "$OUT/REPORT.md"
 
 section "Completion"
