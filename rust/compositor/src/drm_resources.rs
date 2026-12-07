@@ -1,7 +1,8 @@
-//! Ownership boundary for the initial DRM/GBM resource graph.
+//! Ownership boundary for one generation of the DRM/GBM/EGL resource graph.
 //!
-//! The owner deliberately does not implement recovery yet. Its field order ensures
-//! GBM is dropped before DRM and both are dropped before the libseat session handle.
+//! This module owns generation-local outputs, renderer and pending-frame state.
+//! Cross-generation replacement is orchestrated by `hardware_probe`; field order
+//! ensures outputs and renderer are dropped before GBM and DRM resources.
 
 use std::{
     error::Error,
