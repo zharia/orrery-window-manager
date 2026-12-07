@@ -547,3 +547,14 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Controller tests cover initial movement, completion, interruption continuity, stale revision rejection, malformed IDs, invalid frame deltas, and immediate reduced-motion supersession.
 - **Not yet integrated:** connection to the live `WorkspaceRegistry` switch command, Hyrx delivery, persisted/recoverable active and in-flight camera session state, renderer frame loop, camera use in hit testing, user-configurable transition policy and hardware validation. Retargeting preserves pose but currently restarts the smoothstep velocity profile; velocity continuity remains open.
 - CI verification is pending. Recent Actions runs have repeatedly failed to start before job creation or remain queued; no Rust/TypeScript/Python test pass is claimed for this increment.
+
+
+## Spatial index and volumetric environment direction — ADR-0020 (2026-12-07)
+
+- Added [ADR-0020 — Spatial Indexing and Volumetric Fields](../../docs/decisions/ADR-0020-spatial-indexing-and-volumetric-fields.md) and [Spatial Index and Volumetric Fields architecture](../../docs/architecture/SPATIAL_INDEX_AND_VOLUMETRIC_FIELDS.md).
+- Reaffirmed OpenUSD as canonical composed scene description. Spatial indexes and OpenVDB grids are derived, revisioned, rebuildable representations; stable ORRERY IDs remain authoritative, never USD paths or voxel coordinates.
+- Separated query workloads: BVH/R-tree candidates for discrete object bounds and broad phase; OpenVDB PointIndexGrid/PointDataGrid candidates for point/landmark queries; OpenVDB sparse grids for volumetric density, occupancy and level-set fields. Selection remains benchmark-gated.
+- Added explicit support direction for clouds, smoke, fog, dust and mist as optional scene content. OpenUSD describes placement/assets/material parameters; OpenVDB stores sparse sampled fields; Presentation Engine performs sampling, compositing and rendering. NanoVDB remains an optional GPU evaluation candidate.
+- Initial volumetric target is bounded precomputed asset playback, not real-time simulation. Asset limits, coordinate transforms, scene/index revisions, asynchronous loading, LOD/streaming and 2D fallback are required.
+- Expanded M007 from three to five sprints: S007-04 Spatial Indexing and Scene-Derived Queries; S007-05 Sparse Volumes and Volumetric Presentation. No OpenVDB production dependency or runtime integration has been added. M007 remains planned; benchmark, plugin interoperability, wgpu rendering and hardware gates are outstanding.
+- Documentation-only change; no code or tests changed in this increment.
