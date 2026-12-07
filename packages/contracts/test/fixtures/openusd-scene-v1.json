@@ -10,7 +10,8 @@
     "worldFrame": "orrery-world-v1",
     "surfaceFrame": "wayland-surface-local",
     "outputFrame": "wayland-output-logical",
-    "viewportFrame": "presentation-viewport"
+    "viewportFrame": "presentation-viewport",
+    "workspaceFrame": "workspace-local"
   },
   "layers": [
     {
@@ -68,7 +69,38 @@
           1
         ]
       },
-      "visible": true
+      "visible": true,
+      "defaultView": {
+        "transform": {
+          "space": "parent-local",
+          "matrix": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            5,
+            1
+          ]
+        },
+        "projection": "perspective",
+        "focalLengthMm": 50,
+        "horizontalApertureMm": 36,
+        "verticalApertureMm": 24,
+        "clippingRangeMeters": [
+          0.1,
+          10000
+        ]
+      }
     },
     {
       "kind": "window",
