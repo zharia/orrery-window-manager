@@ -16,7 +16,7 @@ Deliver a Linux desktop combining Context-based containerised development-enviro
 
 **Context configuration:** selected Environment profile/source plus additive, namespaced ORRERY metadata/policy for persistent identity, lifecycle/data policy, isolation enforcement and mediated desktop integration. Standard Dev Container fields retain native semantics.
 
-**Workspace:** spatial presentation/navigation domain. Each native top-level window has exactly one Workspace assignment. Workspace operations do not affect container or process lifecycle.
+**Workspace:** a spatial work area in the shared 3D world. Each Workspace has a spatial frame, Window placements and a defined default view. Each native top-level window has exactly one Workspace assignment. Workspace operations do not affect container or process lifecycle.
 
 **LaunchAttempt:** durable record of invocation request and observable outcome. A request does not prove process creation or Context membership.
 
@@ -58,7 +58,11 @@ Wayland, portals, D-Bus, PipeWire, clipboard, notifications, GPU/devices, filesy
 
 ## 8. Workspace contract
 
-Every managed native top-level window has one Workspace assignment. Moving it explicitly changes the assignment. Switching Workspaces changes visibility/active presentation only. An ApplicationInstance may own multiple windows, each assigned to one Workspace. No window cloning.
+Every managed native top-level window has exactly one Workspace assignment. A Workspace is a spatial work area in the shared 3D world, with its own frame and default camera view. Windows are placed relative to that frame; optional region bounds describe the area but do not establish membership.
+
+Moving a Window explicitly changes its Workspace assignment and spatial placement. Switching Workspaces navigates the view continuously and smoothly from the current camera pose to the destination Workspace's default view. It does not replace the scene, teleport the view, hide/show windows by Workspace membership, move windows, or change process/container lifecycle. Workspaces and their Windows remain in the shared scene even when outside the current view frustum. The active Workspace is a navigation destination, not an execution scope or visibility filter.
+
+The camera transition is transient presentation/session state and does not overwrite durable Workspace view definitions or Window placement. An interrupted transition continues from its current interpolated pose. An ApplicationInstance may own multiple windows, each assigned to one Workspace. No window cloning.
 
 ## 9. Launch contract
 
@@ -82,7 +86,7 @@ Compositor/runtime protocol is versioned, bounded and asynchronous outside laten
 
 ## 13. Acceptance journey
 
-Select or create a reusable Environment profile/source containing standard `devcontainer.json`; create a Context that references it and adds ORRERY Context metadata/policy; resolve the execution plan; build/start its isolated container; launch an application inside it; confirm process membership; assign its window to one Workspace; switch Workspaces without affecting execution; then launch into a second Context and verify distinct container identities, process/filesystem isolation, explicit host integration and fail-closed behaviour.
+Select or create a reusable Environment profile/source containing standard `devcontainer.json`; create a Context that references it and adds ORRERY Context metadata/policy; resolve the execution plan; build/start its isolated container; launch an application inside it; confirm process membership; assign its window to one spatial Workspace; switch to another Workspace through a continuous camera transition while the first Workspace remains in the scene and its applications continue running; then launch into a second Context and verify distinct container identities, process/filesystem isolation, explicit host integration and fail-closed behaviour.
 
 ## 14. Non-goals
 
