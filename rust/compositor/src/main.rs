@@ -2,6 +2,7 @@
 
 mod drm_resources;
 mod hardware_probe;
+mod kms_discovery;
 
 fn main() {
     let result = match std::env::args().nth(1).as_deref() {
