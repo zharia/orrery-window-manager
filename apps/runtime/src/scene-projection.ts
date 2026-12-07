@@ -59,6 +59,11 @@ export function createWorkspaceSceneSnapshot(
     visible: true,
   }));
 
+  const immutableFrameMappings = frameMappings.map((mapping) => Object.freeze({
+    ...mapping,
+    matrix: Object.freeze([...mapping.matrix]) as unknown as SceneFrameMapping["matrix"],
+  }));
+
   const snapshot: SceneSnapshot = Object.freeze({
     contractVersion: 1,
     sceneId,
@@ -104,7 +109,7 @@ export function createWorkspaceSceneSnapshot(
       }),
     ]),
     nodes: Object.freeze([...workspaces, ...windows]),
-    frameMappings: Object.freeze([...frameMappings]),
+    frameMappings: Object.freeze(immutableFrameMappings),
   });
   if (!isSceneSnapshot(snapshot)) {
     throw new TypeError("Workspace registry snapshot cannot form a valid scene snapshot");
