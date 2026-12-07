@@ -439,8 +439,8 @@ pub struct SurfaceHit {
 /// for later acceleration-structure benchmarks.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SpatialAabb {
-    pub min: Vec3,
-    pub max: Vec3,
+    min: Vec3,
+    max: Vec3,
 }
 
 impl SpatialAabb {
@@ -455,6 +455,10 @@ impl SpatialAabb {
         }
         Some(Self { min, max })
     }
+
+    pub const fn min(self) -> Vec3 { self.min }
+
+    pub const fn max(self) -> Vec3 { self.max }
 
     pub fn intersects(self, other: Self) -> bool {
         self.min.x <= other.max.x
@@ -489,7 +493,6 @@ pub struct SpatialBoundsRecord {
 /// Failure while validating a derived spatial-index snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpatialIndexError {
-    InvalidSceneRevision,
     InvalidIndexGeneration,
     EmptyEntityId,
     EntityIdTooLong,
@@ -514,15 +517,12 @@ impl SpatialIndexSnapshot {
         index_generation: u64,
         mut records: Vec<SpatialBoundsRecord>,
     ) -> Result<Self, SpatialIndexError> {
-        if scene_revision == 0 {
-            return Err(SpatialIndexError::InvalidSceneRevision);
-        }
         if index_generation == 0 {
             return Err(SpatialIndexError::InvalidIndexGeneration);
         }
 
         for record in &records {
-            if record.entity_id.trim().is_empty() {
+            if record.entity_id.trim().is_empty() || record.entity_id.trim() != record.entity_id {
                 return Err(SpatialIndexError::EmptyEntityId);
             }
             if record.entity_id.len() > 256 {
@@ -662,15 +662,15 @@ mod tests {
             bounds: unit,
         };
         assert_eq!(
-            SpatialIndexSnapshot::new(0, 1, vec![]).unwrap_err(),
-            Error::InvalidSceneRevision
-        );
-        assert_eq!(
             SpatialIndexSnapshot::new(1, 0, vec![]).unwrap_err(),
             Error::InvalidIndexGeneration
         );
         assert_eq!(
             SpatialIndexSnapshot::new(1, 1, vec![record("  ")]).unwrap_err(),
+            Error::EmptyEntityId
+        );
+        assert_eq!(
+            SpatialIndexSnapshot::new(1, 1, vec![record(" padded ")]).unwrap_err(),
             Error::EmptyEntityId
         );
         assert_eq!(
