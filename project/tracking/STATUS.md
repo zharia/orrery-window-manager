@@ -190,3 +190,8 @@ The Workspace registry now assigns a stable `presentationId` independently of Wo
 
 
 The Node Workspace event mapper has been extended from move-only to the full initial lifecycle: Workspace create/remove and Window register/unregister/move. Each event maps to one typed scene mutation using a caller-supplied OpenUSD scene revision independent of the Node domain revision. Window registration requires Context identity and carries the opaque surface-binding ID. This is still a pure mapper; there is no scene-service transport, acknowledgement or replay coordinator. CI is pending.
+
+
+Window Context attribution is now optional in the scene contract and OpenUSD prim schema. If process membership is not reliably known, the Window projection omits `contextId`; it does not invent a Context. The Python adapter and TypeScript validator agree. OpenUSD CI [47833884217](https://github.com/zharia/orrery-window-manager/actions/runs/47833884217) passed 25 tests.
+
+The Node projection batch planner converts contiguous Workspace/Window domain events into ordered scene mutations, preserving the distinction between domain revision and scene revision. A journal retention gap or missing event requires a full snapshot rebuild. TypeScript tests in core CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049) have passed; the Rust job is pending.
