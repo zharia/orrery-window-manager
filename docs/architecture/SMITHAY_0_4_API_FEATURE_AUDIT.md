@@ -488,3 +488,6 @@ Frame callback CI is now verified: [run 47805425967](https://github.com/zharia/o
 
 
 Initial toplevel placement increment (2026-12-07): `SceneToplevel` now retains compositor-owned physical location. New roots receive a deterministic cascade position (48 px inset, 48 px offset per successive window, wrapping after five columns), and the mapped scene snapshot carries both `WlSurface` and location. Client render elements use this location rather than `(0, 0)`, so mapped roots no longer occupy the exact same origin. This is only provisional cascade placement; no configure-size negotiation, user-driven move/resize, workspace layout, output membership, stacking policy, or multi-output scene filtering exists. CI for the current code is pending.
+
+
+Initial cascade placement software verification: [CI run 47806282965](https://github.com/zharia/orrery-window-manager/actions/runs/47806282965) **passed** on code commit `84a0e28b5e62e8f450ebc1200423b413e6291dd1`. Rust formatting, Clippy (`-D warnings`), workspace tests, compositor build, native Wayland client smoke and TypeScript checks succeeded. The preceding run `47806100014` caught a compile mismatch in callback traversal; `84a0e28` corrects it by passing `&MappedToplevel.surface`. Physical GPU rendering and actual visible cascade placement remain untested.
