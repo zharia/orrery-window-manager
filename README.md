@@ -184,3 +184,10 @@ Every change traces to a requirement, ontology term, ADR, milestone or defect. C
 The current evaluation path is no longer a mocked boundary: the Node Workspace coordinator talks to a separately supervised Python/OpenUSD process over a private Unix-domain socket. It reuses ORRERY's length-prefixed protocol and version handshake; the service checks Linux peer credentials and enforces a private socket directory/file. Node sends revisioned mutations, requests domain-snapshot reconciliation and receives composed USD snapshots. The end-to-end test verifies Workspace/Window lifecycle delivery, independent Node/USD revisions, preservation of a user-authored transform and visibility through reconciliation, world-placement preservation during Workspace moves, and stale projection cleanup. This proves that OpenUSD can sit behind a process boundary without entering Smithay's compositor hot path.
 
 This is an evaluation harness, not a final production binding decision. The Python `usd-core` process remains a candidate against a native C++ service or a Rust/native adapter; process supervision, durable outbox/recovery, asset sandboxing, production resource limits and target-hardware integration remain gates.
+
+
+### wgpu / GBM / Smithay hardware gate
+
+The wgpu GLES software-rendering and DMA-BUF API compile checks are complete, but the physical-device interop experiment is not. ORRERY must render into an actual GBM allocation from its selected DRM device and have Smithay consume that same allocation with verified synchronization before zero-copy is claimed.
+
+See the [wgpu ↔ Smithay source audit](docs/architecture/WGPU_SMITHAY_INTEROP_AUDIT.md) and the [hardware experiment protocol](docs/testing/WGPU_GBM_HARDWARE_EXPERIMENT.md). The protocol is documented; the executable hardware harness and physical run remain outstanding.
