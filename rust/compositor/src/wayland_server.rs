@@ -52,6 +52,15 @@ impl ClientData for WaylandClientState {
     }
 }
 
+fn initial_toplevel_location(index: usize) -> (i32, i32) {
+    let column = (index % 5) as i32;
+    let row = i32::try_from(index / 5).unwrap_or(i32::MAX / 48);
+    (
+        48 + column * 48,
+        row.saturating_mul(48).saturating_add(48),
+    )
+}
+
 struct SceneToplevel {
     surface: WlSurface,
     location: (i32, i32),
@@ -72,6 +81,7 @@ struct WaylandState {
     outputs: Vec<Output>,
     scene_toplevels: Vec<SceneToplevel>,
     frame_callbacks: HashMap<u64, Vec<wl_callback::WlCallback>>,
+    next_toplevel_index: usize,
     seat_state: SeatState<Self>,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
@@ -161,8 +171,9 @@ impl XdgShellHandler for WaylandState {
         let wl_surface = surface.wl_surface().clone();
         // A temporary deterministic cascade keeps new roots distinguishable
         // until workspace layout and interactive placement are implemented.
-        let index = self.scene_toplevels.len();
-        let location = (48 + (index % 5) as i32 * 48, 48 + (index / 5) as i32 * 48);
+        let index = self.next_toplevel_index;
+        self.next_toplevel_index = self.next_toplevel_index.saturating_add(1);
+        let location = initial_toplevel_location(index);
         self.scene_toplevels.push(SceneToplevel {
             surface: wl_surface.clone(),
             location,
@@ -252,6 +263,7 @@ impl WaylandServer {
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
             frame_callbacks: HashMap::new(),
+            next_toplevel_index: 0,
             seat_state,
             shutdown_requested: false,
             dispatch_error: None,
@@ -477,4 +489,23 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     println!("Wayland core server stopped.");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::initial_toplevel_location;
+
+    #[test]
+    fn cascade_positions_are_deterministic_and_wrap_columns() {
+        assert_eq!(initial_toplevel_location(0), (48, 48));
+        assert_eq!(initial_toplevel_location(1), (96, 48));
+        assert_eq!(initial_toplevel_location(4), (240, 48));
+        assert_eq!(initial_toplevel_location(5), (48, 96));
+        assert_eq!(initial_toplevel_location(10), (48, 144));
+    }
+
+    #[test]
+    fn cascade_row_saturates_instead_of_overflowing() {
+        assert_eq!(initial_toplevel_location(usize::MAX).1, i32::MAX);
+    }
 }
