@@ -578,3 +578,10 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Query envelopes are revision/generation-bound and support AABB range, ray, frustum and nearest-point operations. Responses expose stable entity IDs and bounded metre distances only; stale responses cannot carry matches.
 - Added contract tests for snapshot completeness, coordinate-frame constraints, AABB ordering, unit ray/frustum planes, bounded limits, expected revision/generation and stale/duplicate result rejection.
 - These are transport-neutral contracts only. Hyrx transport wiring, OpenUSD extraction and asynchronous index-service publication remain outstanding.
+
+
+## OpenUSD stage v2 parity correction (2026-12-07)
+
+- The OpenUSD evaluation workflow exposed stale Python stage output (contractVersion 1) and v2 Workspace mutation fixtures that omitted the now-required default camera view.
+- Updated the isolated Python stage snapshot to emit contractVersion 2 and the existing `frameMappings` collection, updated valid mutation fixtures with the canonical Workspace default view, and normalised single-precision USD clipping values to six decimal places for deterministic JSON parity.
+- The OpenUSD stage unit suite then passed in run 80 through the scene snapshot test; the subsequent Node build in that run exposed a TypeScript narrowing error in the new spatial AABB contract validator. That validator has been corrected; run 81 is the current verification attempt.
