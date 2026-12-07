@@ -171,7 +171,7 @@ impl XdgShellHandler for WaylandState {
             location,
             mapped: false,
         });
-        println!("Scene toplevel created: {:?}", wl_surface.id());
+        println!("Scene toplevel created: {:?} location={location:?}", wl_surface.id());
 
         // Send the initial configure. Mapping is driven by the first non-null
         // buffer commit; placement and rendering remain separate responsibilities.
