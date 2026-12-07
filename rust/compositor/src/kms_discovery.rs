@@ -391,6 +391,20 @@ pub fn report_connector_inventory(owner: &mut DrmResourceOwner) -> Result<(), Bo
         );
     }
 
+    // Report the retained registry rather than merely the temporary plan.
+    // This exercises the owned surface handles that the renderer will consume.
+    for output in owner.output_surfaces() {
+        println!(
+            "  output registry: connector={} encoder={} crtc={} mode={} legacy={} primary_plane={:?}",
+            u32::from(output.connector()),
+            u32::from(output.encoder()),
+            u32::from(output.crtc()),
+            output.mode().name().to_string_lossy(),
+            output.surface().is_legacy(),
+            output.surface().plane()
+        );
+    }
+
     println!(
         "KMS connector summary: connected={connected}, disconnected={disconnected}, other={unknown}; output surfaces retained, no KMS modeset committed"
     );
