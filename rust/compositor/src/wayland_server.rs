@@ -167,8 +167,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         .handle()
         .insert_source(socket, move |stream, _, state| {
             match client_display.insert_client(stream, Arc::new(WaylandClientState::default())) {
-                Ok(client) => {
-                    println!("Wayland client accepted: {client:?}");
+                Ok(_client) => {
+                    println!("Wayland client accepted");
                 }
                 Err(error) => {
                     eprintln!("Wayland client insertion failed: {error}");
