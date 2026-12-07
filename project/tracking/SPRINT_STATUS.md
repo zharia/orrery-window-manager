@@ -460,3 +460,12 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added stage markers and contextual errors for libseat `session.open`, Smithay `DrmDevice::new`, DRM master acquisition and GBM device initialisation. This distinguishes device-open denial from a DRM-master conflict and later GBM failure.
 - Procedure: [DRM/libseat acquisition diagnostics](../../docs/testing/DRM_ACQUISITION_DIAGNOSTICS.md).
 - **Not yet verified:** these diagnostics have been committed but not run against the target workstation after this change. Physical acquisition and GBM export remain unverified until the generated report is reviewed.
+
+### S001-02 — Simp1e Nord cursor integration (2026-12-07)
+
+- Added the `xcursor 0.3.11` parser and theme resolver to the Rust compositor.
+- The compositor now resolves the installed `Simp1e Nord` Xcursor theme (overridable with `ORRERY_CURSOR_THEME`), reads the original `left_ptr` artwork, chooses the closest nominal image size at or above 48 px, imports the RGBA pixels into the generation-owned GLES renderer, and preserves the upstream hotspot.
+- The imported texture is retained by the DRM resource generation and composited by both diagnostic and mapped-client frame paths.
+- If the theme is absent, a warning is logged and the procedural pointer remains as a temporary fallback. A successful theme load must be explicit in the runtime log.
+- Procedure and licensing boundary: [Simp1e Nord cursor integration](../../docs/testing/SIMP1E_NORD_CURSOR.md).
+- CI is running for the implementation. Physical display visibility and pointer tracking remain unconfirmed. Animated frames, semantic cursor roles, client cursor-surface requests and pointer focus/button delivery remain out of scope.
