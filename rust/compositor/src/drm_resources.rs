@@ -8,10 +8,16 @@ use std::{error::Error, path::PathBuf};
 use smithay::{
     backend::{
         allocator::gbm::GbmDevice,
-        drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier},
+        drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmSurface},
         session::{libseat::LibSeatSession, Session},
     },
-    reexports::{drm::Device as DrmDeviceTrait, rustix::fs::OFlags},
+    reexports::{
+        drm::{
+            control::{connector, crtc, encoder, Mode},
+            Device as DrmDeviceTrait,
+        },
+        rustix::fs::OFlags,
+    },
     utils::DeviceFd,
 };
 
@@ -56,12 +62,63 @@ impl SelectedDrmDevice {
     }
 }
 
+/// One owned output surface within a DRM resource generation.
+///
+/// Constructing this object claims Smithay's primary plane but does not commit
+/// a modeset. The surface is dropped before GBM and DRM during generation teardown.
+#[derive(Debug)]
+pub struct ManagedDrmOutput {
+    connector: connector::Handle,
+    encoder: encoder::Handle,
+    crtc: crtc::Handle,
+    mode: Mode,
+    surface: DrmSurface,
+}
+
+impl ManagedDrmOutput {
+    pub fn connector(&self) -> connector::Handle {
+        self.connector
+    }
+
+    pub fn encoder(&self) -> encoder::Handle {
+        self.encoder
+    }
+
+    pub fn crtc(&self) -> crtc::Handle {
+        self.crtc
+    }
+
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    pub fn surface(&self) -> &DrmSurface {
+        &self.surface
+    }
+}
+
+fn output_surface_conflict(
+    existing: &[(u32, u32)],
+    connector_id: u32,
+    crtc_id: u32,
+) -> Option<&'static str> {
+    if existing.iter().any(|(existing_connector, _)| *existing_connector == connector_id) {
+        Some("connector already has an owned output surface")
+    } else if existing.iter().any(|(_, existing_crtc)| *existing_crtc == crtc_id) {
+        Some("CRTC already has an owned output surface")
+    } else {
+        None
+    }
+}
+
 /// Owns one initialised DRM/GBM resource generation.
 ///
 /// Fields are declared allocator → DRM → libseat weak handle. The calloop
 /// libseat notifier retains the strong session implementation and must outlive
 /// this owner during orderly teardown.
 pub struct DrmResourceOwner {
+    // Drop output surfaces before GBM/DRM resources.
+    outputs: Vec<ManagedDrmOutput>,
     gbm: GbmDevice<DrmDeviceFd>,
     drm: DrmDevice,
     session: LibSeatSession,
@@ -101,6 +158,7 @@ impl DrmResourceOwner {
 
         Ok((
             Self {
+                outputs: Vec::new(),
                 gbm,
                 drm,
                 session,
@@ -112,6 +170,76 @@ impl DrmResourceOwner {
 
     pub fn drm(&self) -> &DrmDevice {
         &self.drm
+    }
+
+    pub fn output_surfaces(&self) -> &[ManagedDrmOutput] {
+        &self.outputs
+    }
+
+    /// Construct and retain an output surface after validating the selected
+    /// connector/encoder/CRTC/mode tuple against the current DRM snapshot.
+    ///
+    /// This claims Smithay's primary plane in-process but does not call
+    /// DrmSurface::commit and therefore does not apply a KMS modeset.
+    pub fn create_output_surface(
+        &mut self,
+        connector: connector::Handle,
+        encoder: encoder::Handle,
+        crtc: crtc::Handle,
+        mode: Mode,
+    ) -> Result<(), Box<dyn Error>> {
+        if !self.drm.is_active() {
+            return Err("cannot create an output surface while DRM is inactive".into());
+        }
+
+        let existing: Vec<(u32, u32)> = self
+            .outputs
+            .iter()
+            .map(|output| (u32::from(output.connector), u32::from(output.crtc)))
+            .collect();
+        if let Some(reason) = output_surface_conflict(
+            &existing,
+            u32::from(connector),
+            u32::from(crtc),
+        ) {
+            return Err(reason.into());
+        }
+
+        let resources = self.drm.resource_handles()?;
+        if !resources.crtcs().contains(&crtc) {
+            return Err("selected CRTC is absent from the current DRM resource snapshot".into());
+        }
+
+        let connector_info = self.drm.get_connector(connector, false)?;
+        if connector_info.state()
+            != smithay::reexports::drm::control::connector::State::Connected
+        {
+            return Err("selected connector is not connected".into());
+        }
+        if !connector_info.encoders().contains(&encoder) {
+            return Err("selected encoder is not advertised by the connector".into());
+        }
+        if !connector_info.modes().contains(&mode) {
+            return Err("selected mode is not advertised by the connector".into());
+        }
+
+        let encoder_info = self.drm.get_encoder(encoder)?;
+        if !resources
+            .filter_crtcs(encoder_info.possible_crtcs())
+            .contains(&crtc)
+        {
+            return Err("selected encoder is not compatible with the CRTC".into());
+        }
+
+        let surface = self.drm.create_surface(crtc, mode, &[connector])?;
+        self.outputs.push(ManagedDrmOutput {
+            connector,
+            encoder,
+            crtc,
+            mode,
+            surface,
+        });
+        Ok(())
     }
 
     pub fn identity(&self) -> &SelectedDrmDevice {
@@ -141,6 +269,27 @@ impl DrmResourceOwner {
 mod tests {
     use super::SelectedDrmDevice;
     use std::path::PathBuf;
+
+    #[test]
+    fn output_surface_registry_rejects_duplicate_connector() {
+        assert_eq!(
+            super::output_surface_conflict(&[(10, 20)], 10, 30),
+            Some("connector already has an owned output surface")
+        );
+    }
+
+    #[test]
+    fn output_surface_registry_rejects_duplicate_crtc() {
+        assert_eq!(
+            super::output_surface_conflict(&[(10, 20)], 11, 20),
+            Some("CRTC already has an owned output surface")
+        );
+    }
+
+    #[test]
+    fn output_surface_registry_accepts_independent_connector_and_crtc() {
+        assert_eq!(super::output_surface_conflict(&[(10, 20)], 11, 21), None);
+    }
 
     #[test]
     fn configured_selector_is_preserved_separately_from_resolved_node() {
