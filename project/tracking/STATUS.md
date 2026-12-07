@@ -131,14 +131,14 @@ This includes an evaluation-only Python `UsdStage` adapter, real layer compositi
 - `packages/contracts/src/scene.ts` defines transport-neutral scene snapshots, stable ORRERY IDs, coordinate-frame declarations, layer descriptors, opaque surface bindings and revision-checked mutation envelopes.
 - Structural validation enforces unique layer/presentation/Workspace/window/surface-binding identities, valid Workspace references for projected windows, durable Workspace/user-override layers, non-persistent runtime/session layers, and mutation-result revision transitions.
 - CI run [47822942808](https://github.com/zharia/orrery-window-manager/actions/runs/47822942808) passed TypeScript build/typecheck/tests and Rust formatting, Clippy, tests, compositor build and live Wayland SHM/XDG smoke.
-- OpenUSD v26.11.1 is the candidate baseline for the native integration spike only. No OpenUSD runtime, native binding, stage persistence or live surface projection is implemented. No claim of hardware validation is made.
+- OpenUSD v26.11.1 is the candidate baseline for the integration spike only. The evaluation-only Python adapter creates real stages and persists the durable Workspace layer; no production binding/service or live surface projection is implemented. No claim of hardware validation is made.
 
 
 ## S004-01 — OpenUSD coordinate contract (2026-12-07)
 
-- Fixed the scene coordinate contract to right-handed, Y-up, metre-based orrery-world-v1; matrix layout and vector convention explicitly match OpenUSD Gf (row-major, row-vector, translation in final row).
+- Fixed the scene coordinate contract to right-handed, Y-up, metre-based orrery-world-v1; matrix layout and vector convention explicitly match OpenUSD Gf (row-major, row-vector, translation in final row). The later `frameMappings` contract makes source-to-world calibration explicit per output/frame owner and validates the matrix scale.
 - CI run [47823330332](https://github.com/zharia/orrery-window-manager/actions/runs/47823330332) passed TypeScript build/typecheck/tests and Rust format/Clippy/workspace tests/compositor build/live Wayland SHM/XDG client smoke.
-- OpenUSD v26.11.1 remains a candidate baseline for the native integration spike. No stage implementation or production dependency has yet been added.
+- OpenUSD v26.11.1 remains the candidate baseline for the evaluation spike; the Python adapter is not a production dependency.
 
 
 ## S004-01 — OpenUSD stage evaluation (2026-12-07)
@@ -153,4 +153,11 @@ This includes an evaluation-only Python `UsdStage` adapter, real layer compositi
 
 The OpenUSD stage adapter now supports a revisioned projection of a Workspace move already authorised by Node. It updates the runtime prim hierarchy and explicit Workspace reference while preserving stable IDs, Context and opaque surface-binding identity. It also preserves world-space placement when moving between Workspaces with different transforms; the resulting parent-local matrix is recalculated. The Workspace durable layer is unchanged.
 
-A typed `move-window-workspace` mutation variant has been added to the TypeScript scene contract. OpenUSD CI [47826817842](https://github.com/zharia/orrery-window-manager/actions/runs/47826817842) passed 15 stage tests; core CI [47826817981](https://github.com/zharia/orrery-window-manager/actions/runs/47826817981) passed the full Rust/TypeScript gates and live Wayland smoke. The follow-up transform-preservation change is awaiting CI [47827374669](https://github.com/zharia/orrery-window-manager/actions/runs/47827374669) and [47827374886](https://github.com/zharia/orrery-window-manager/actions/runs/47827374886).
+A typed `move-window-workspace` mutation variant has been added to the TypeScript scene contract. OpenUSD CI [47826817842](https://github.com/zharia/orrery-window-manager/actions/runs/47826817842) passed 15 stage tests; core CI [47826817981](https://github.com/zharia/orrery-window-manager/actions/runs/47826817981) passed the full Rust/TypeScript gates and live Wayland smoke. The follow-up transform-preservation change passed OpenUSD CI [47827374669](https://github.com/zharia/orrery-window-manager/actions/runs/47827374669) and core CI [47827374886](https://github.com/zharia/orrery-window-manager/actions/runs/47827374886).
+
+
+## S004-01 — Explicit frame calibration (2026-12-07)
+
+`SceneSnapshot` now includes `frameMappings`: per-owner source-to-world affine transforms with explicit source-units-per-metre calibration. The TypeScript validator rejects missing/invalid scale, non-affine matrices, X/Y basis lengths inconsistent with the declared calibration and duplicate mapping IDs. The Python stage spike emits an empty list because it has no authoritative output topology; it does not invent DPI.
+
+Core CI [47828070750](https://github.com/zharia/orrery-window-manager/actions/runs/47828070750) passed the TypeScript and Rust gates. OpenUSD CI [47828430440](https://github.com/zharia/orrery-window-manager/actions/runs/47828430440) passed all 15 stage tests and the 64-window harness. Its latest hosted-runner observation was approximately 23.4 ms stage startup/initial composition and 124,592 KiB peak RSS; this is a Python evaluation baseline, not production performance evidence.
