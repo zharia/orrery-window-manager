@@ -18,7 +18,7 @@ Changes affecting identity, relationship semantics, cardinality, information spa
 ## Reserved foundational meanings
 
 - **Context** is the persistent identity and lifecycle owner of a containerised execution environment. It is an execution/isolation domain and is non-spatial.
-- **Workspace** is a spatial presentation/navigation domain. It does not own execution, processes or container lifecycle.
+- **Workspace** is a spatial work area in the shared 3D world, with a local frame, Window placements and a defined default view. It does not own execution, processes or container lifecycle.
 - **Environment profile** is a reusable reference to standard Dev Container configuration. It is neither a running environment nor a parallel ORRERY schema.
 - **ApplicationInstance** is created only after process membership in a Context container is verified.
 - **Window** is a managed top-level presentation object. Each managed Window has exactly one Workspace assignment at a time.
