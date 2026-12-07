@@ -2,6 +2,7 @@
 
 mod drm_resources;
 mod hardware_probe;
+mod input;
 mod kms_discovery;
 mod wayland_server;
 
@@ -30,13 +31,16 @@ fn main() {
             println!("--monitor-drm runs a persistent event monitor until SIGINT/SIGTERM,");
             println!("but is not yet an interactive Wayland compositor.");
             println!(
-                "--wayland-smoke exposes wl_compositor, wl_subcompositor, wl_shm and xdg_wm_base."
+                "--wayland-smoke exposes compositor, SHM, XDG shell and a capability-empty wl_seat."
             );
             println!(
                 "--compositor-smoke combines the Wayland server and DRM diagnostic backend on one calloop event loop."
             );
             println!(
-                "It advertises wl_output only after initial DRM frame submission; it does not yet map or present client surfaces."
+                "It publishes wl_output after initial DRM frame submission and inventories libinput devices through libseat."
+            );
+            println!(
+                "The wl_seat advertises no input capabilities yet; input events are not routed to clients."
             );
             return;
         }
