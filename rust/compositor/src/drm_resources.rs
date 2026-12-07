@@ -46,7 +46,6 @@ use smithay::{
 struct CursorSprite {
     texture: GlesTexture,
     hotspot: (i32, i32),
-    size: (i32, i32),
 }
 
 /// Load the requested Xcursor theme's default arrow, preserving artwork and hotspot.
@@ -89,7 +88,6 @@ fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite
     Ok(Some(CursorSprite {
         texture,
         hotspot: (i32::try_from(image.xhot)?, i32::try_from(image.yhot)?),
-        size: (width, height),
     }))
 }
 
