@@ -188,3 +188,5 @@ export function negotiateProtocolVersion(
 }
 
 export * from "./semantic-records.js";
+
+export * from "./scene.js";
