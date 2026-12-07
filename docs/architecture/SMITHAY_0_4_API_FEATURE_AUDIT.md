@@ -410,3 +410,8 @@ Unit tests cover the deadline boundary and a clock value earlier than the queue 
 ## Diagnostic command boundary (2026-12-07)
 
 The two diagnostic modes have deliberately different side effects. `--probe-drm` is the bounded 100 ms source-registration smoke test: it does not create buffered output surfaces, commit a modeset or present a buffer. `--monitor-drm` is the persistent renderer path: after DRM/GBM/EGL initialisation and buffered-surface test-only validation, it queues the initial diagnostic frame (thereby applying the pending modeset), then uses matching vblank completions to drive steady-state page flips. Neither path is an interactive Wayland compositor or presents client content. Older general statements that the DRM diagnostics never modeset refer only to the bounded probe and are superseded for `--monitor-drm`.
+
+
+## Pending-frame identity tests (2026-12-07)
+
+The output owner delegates completion reconciliation to a hardware-independent function. Tests cover the exact match case (clear pending and return the completed ID), an unrelated vblank (preserve pending state), mismatched completion ID (reject), completion without an owned pending frame (reject), and an empty vblank with no pending frame (no-op). Together with the deadline-boundary tests, this exercises the software state invariants without requiring a DRM device. Driver-level event injection remains a hardware/integration test.
