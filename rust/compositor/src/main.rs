@@ -36,7 +36,7 @@ fn main() {
                 "--compositor-smoke combines the Wayland server and DRM diagnostic backend on one calloop event loop."
             );
             println!(
-                "It still advertises no seat or output and does not map, render or present client surfaces."
+                "It advertises wl_output only after initial DRM frame submission; it does not yet map or present client surfaces."
             );
             return;
         }
