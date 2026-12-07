@@ -6,6 +6,7 @@ const transform = { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
 const coordinateConvention = {
   linearUnit: "meters",
   upAxis: "Y",
+  matrixConvention: "openusd-gf-row-major-row-vector",
   handedness: "right",
   worldFrame: "orrery-world-v1",
   surfaceFrame: "wayland-surface-local",
@@ -160,5 +161,17 @@ test("rejected mutation results preserve revision and carry a reason", () => {
     sceneId: "scene-main",
     previousRevision: 4,
     revision: 4,
+  }), false);
+});
+
+
+test("rejects coordinate conventions that diverge from the canonical Y-up OpenUSD matrix convention", () => {
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    coordinateConvention: { ...coordinateConvention, upAxis: "Z" },
+  }), false);
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    coordinateConvention: { ...coordinateConvention, matrixConvention: "column-major-column-vector" },
   }), false);
 });
