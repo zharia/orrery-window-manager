@@ -89,10 +89,10 @@ impl ManagedOutputSurface {
         matches!(self, Self::Buffered(_))
     }
 
-    fn frame_submitted(&mut self) -> Result<bool, Box<dyn Error>> {
+    fn frame_submitted(&mut self) -> Result<Option<u64>, Box<dyn Error>> {
         match self {
-            Self::Unbuffered(_) => Ok(false),
-            Self::Buffered(surface) => Ok(surface.frame_submitted()?.is_some()),
+            Self::Unbuffered(_) => Ok(None),
+            Self::Buffered(surface) => Ok(surface.frame_submitted()?),
         }
     }
 }
@@ -293,12 +293,14 @@ impl DrmResourceOwner {
     }
     /// Retire a queued GBM buffer after its matching DRM page-flip/vblank event.
     ///
-    /// Returns the number of buffers that transitioned from pending to current.
+    /// Returns the frame identifiers that transitioned from pending to current.
     /// A vblank without a queued buffer is valid and does not advance the swapchain.
-    pub fn handle_vblank(&mut self, crtc: crtc::Handle) -> Result<usize, Box<dyn Error>> {
-        let mut completed = 0;
+    pub fn handle_vblank(&mut self, crtc: crtc::Handle) -> Result<Vec<u64>, Box<dyn Error>> {
+        let mut completed = Vec::new();
         for output in self.outputs.iter_mut().filter(|output| output.crtc == crtc) {
-            completed += usize::from(output.surface.frame_submitted()?);
+            if let Some(frame_id) = output.surface.frame_submitted()? {
+                completed.push(frame_id);
+            }
         }
         Ok(completed)
     }
