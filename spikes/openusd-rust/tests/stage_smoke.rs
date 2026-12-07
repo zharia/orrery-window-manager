@@ -38,8 +38,8 @@ fn stronger_root_layer_opinion_composes_over_sublayer() {
     )
     .expect("root layer should be written");
 
-    let stage = usd::Stage::open(root.to_string_lossy().as_ref())
-        .expect("composed stage should open");
+    let stage =
+        usd::Stage::open(root.to_string_lossy().as_ref()).expect("composed stage should open");
     let label = stage
         .prim("/ORRERY/Workspace")
         .expect("Workspace prim should compose")
