@@ -1,0 +1,324 @@
+import type {
+  ContextId,
+  WindowId,
+  WorkspaceId,
+} from "@orrery/contracts";
+
+export type SurfaceBindingId = string & {
+  readonly __brand: "SurfaceBindingId";
+};
+
+export interface WorkspaceRecord {
+  readonly workspaceId: WorkspaceId;
+  readonly label: string;
+}
+
+export interface WindowAssignment {
+  readonly windowId: WindowId;
+  readonly workspaceId: WorkspaceId;
+  readonly contextId?: ContextId;
+  readonly surfaceBindingId: SurfaceBindingId;
+}
+
+export type WorkspaceDomainEvent =
+  | {
+      readonly type: "workspace-created";
+      readonly revision: number;
+      readonly workspaceId: WorkspaceId;
+    }
+  | {
+      readonly type: "workspace-removed";
+      readonly revision: number;
+      readonly workspaceId: WorkspaceId;
+    }
+  | {
+      readonly type: "window-registered";
+      readonly revision: number;
+      readonly windowId: WindowId;
+      readonly workspaceId: WorkspaceId;
+    }
+  | {
+      readonly type: "window-moved";
+      readonly revision: number;
+      readonly windowId: WindowId;
+      readonly previousWorkspaceId: WorkspaceId;
+      readonly workspaceId: WorkspaceId;
+      readonly contextId?: ContextId;
+    }
+  | {
+      readonly type: "window-unregistered";
+      readonly revision: number;
+      readonly windowId: WindowId;
+    };
+
+export type WorkspaceCommandFailure =
+  | "revision-conflict"
+  | "invalid-identity"
+  | "already-exists"
+  | "not-found"
+  | "in-use"
+  | "already-assigned";
+
+export type WorkspaceCommandResult<T> =
+  | {
+      readonly accepted: true;
+      readonly revision: number;
+      readonly value: T;
+      readonly event: WorkspaceDomainEvent;
+    }
+  | {
+      readonly accepted: false;
+      readonly revision: number;
+      readonly reason: WorkspaceCommandFailure;
+    };
+
+export interface WorkspaceRegistrySnapshot {
+  readonly revision: number;
+  readonly navigationRevision: number;
+  readonly activeWorkspaceId?: WorkspaceId;
+  readonly workspaces: readonly WorkspaceRecord[];
+  readonly windows: readonly WindowAssignment[];
+}
+
+export interface WorkspaceSwitchResult {
+  readonly accepted: boolean;
+  readonly revision: number;
+  readonly navigationRevision: number;
+  readonly activeWorkspaceId?: WorkspaceId;
+  readonly changed: boolean;
+  readonly reason?: "not-found";
+}
+
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+function isId(value: unknown): value is string {
+  return typeof value === "string" && ID_PATTERN.test(value);
+}
+
+function freezeAssignment(value: WindowAssignment): WindowAssignment {
+  return Object.freeze({ ...value });
+}
+
+/**
+ * Node-owned Workspace identity and assignment registry.
+ *
+ * This is an in-memory domain service, not a persistence adapter. It owns
+ * canonical Workspace assignment; OpenUSD receives revisioned projections
+ * only after these domain operations have been accepted.
+ */
+export class WorkspaceRegistry {
+  readonly #workspaces = new Map<WorkspaceId, WorkspaceRecord>();
+  readonly #windows = new Map<WindowId, WindowAssignment>();
+  readonly #surfaceBindings = new Map<SurfaceBindingId, WindowId>();
+  #revision = 0;
+  #navigationRevision = 0;
+  #activeWorkspaceId: WorkspaceId | undefined;
+
+  get revision(): number {
+    return this.#revision;
+  }
+
+  get navigationRevision(): number {
+    return this.#navigationRevision;
+  }
+
+  createWorkspace(
+    workspaceId: WorkspaceId,
+    label: string,
+    expectedRevision: number,
+  ): WorkspaceCommandResult<WorkspaceRecord> {
+    const conflict = this.#checkRevision(expectedRevision);
+    if (conflict) return conflict;
+    if (!isId(workspaceId) || typeof label !== "string" || label.trim().length === 0) {
+      return this.#reject("invalid-identity");
+    }
+    if (this.#workspaces.has(workspaceId)) return this.#reject("already-exists");
+
+    const workspace = Object.freeze({ workspaceId, label: label.trim() });
+    this.#workspaces.set(workspaceId, workspace);
+    this.#revision += 1;
+    return this.#accept(workspace, {
+      type: "workspace-created",
+      revision: this.#revision,
+      workspaceId,
+    });
+  }
+
+  removeWorkspace(
+    workspaceId: WorkspaceId,
+    expectedRevision: number,
+  ): WorkspaceCommandResult<WorkspaceId> {
+    const conflict = this.#checkRevision(expectedRevision);
+    if (conflict) return conflict;
+    if (!isId(workspaceId)) return this.#reject("invalid-identity");
+    if (!this.#workspaces.has(workspaceId)) return this.#reject("not-found");
+    if ([...this.#windows.values()].some((window) => window.workspaceId === workspaceId)) {
+      return this.#reject("in-use");
+    }
+
+    this.#workspaces.delete(workspaceId);
+    this.#revision += 1;
+    if (this.#activeWorkspaceId === workspaceId) {
+      this.#activeWorkspaceId = undefined;
+      this.#navigationRevision += 1;
+    }
+    return this.#accept(workspaceId, {
+      type: "workspace-removed",
+      revision: this.#revision,
+      workspaceId,
+    });
+  }
+
+  registerWindow(
+    assignment: WindowAssignment,
+    expectedRevision: number,
+  ): WorkspaceCommandResult<WindowAssignment> {
+    const conflict = this.#checkRevision(expectedRevision);
+    if (conflict) return conflict;
+    if (
+      !assignment
+      || !isId(assignment.windowId)
+      || !isId(assignment.workspaceId)
+      || !isId(assignment.surfaceBindingId)
+      || (assignment.contextId !== undefined && !isId(assignment.contextId))
+    ) return this.#reject("invalid-identity");
+    if (!this.#workspaces.has(assignment.workspaceId)) return this.#reject("not-found");
+    if (this.#windows.has(assignment.windowId)
+      || this.#surfaceBindings.has(assignment.surfaceBindingId)) {
+      return this.#reject("already-exists");
+    }
+
+    const frozen = freezeAssignment(assignment);
+    this.#windows.set(frozen.windowId, frozen);
+    this.#surfaceBindings.set(frozen.surfaceBindingId, frozen.windowId);
+    this.#revision += 1;
+    return this.#accept(frozen, {
+      type: "window-registered",
+      revision: this.#revision,
+      windowId: frozen.windowId,
+      workspaceId: frozen.workspaceId,
+    });
+  }
+
+  moveWindow(
+    windowId: WindowId,
+    targetWorkspaceId: WorkspaceId,
+    expectedRevision: number,
+  ): WorkspaceCommandResult<WindowAssignment> {
+    const conflict = this.#checkRevision(expectedRevision);
+    if (conflict) return conflict;
+    if (!isId(windowId) || !isId(targetWorkspaceId)) {
+      return this.#reject("invalid-identity");
+    }
+    const current = this.#windows.get(windowId);
+    if (!current || !this.#workspaces.has(targetWorkspaceId)) {
+      return this.#reject("not-found");
+    }
+    if (current.workspaceId === targetWorkspaceId) return this.#reject("already-assigned");
+
+    const moved = freezeAssignment({ ...current, workspaceId: targetWorkspaceId });
+    this.#windows.set(windowId, moved);
+    this.#revision += 1;
+    return this.#accept(moved, {
+      type: "window-moved",
+      revision: this.#revision,
+      windowId,
+      previousWorkspaceId: current.workspaceId,
+      workspaceId: targetWorkspaceId,
+      ...(current.contextId === undefined ? {} : { contextId: current.contextId }),
+    });
+  }
+
+  unregisterWindow(
+    windowId: WindowId,
+    expectedRevision: number,
+  ): WorkspaceCommandResult<WindowAssignment> {
+    const conflict = this.#checkRevision(expectedRevision);
+    if (conflict) return conflict;
+    if (!isId(windowId)) return this.#reject("invalid-identity");
+    const current = this.#windows.get(windowId);
+    if (!current) return this.#reject("not-found");
+
+    this.#windows.delete(windowId);
+    this.#surfaceBindings.delete(current.surfaceBindingId);
+    this.#revision += 1;
+    return this.#accept(current, {
+      type: "window-unregistered",
+      revision: this.#revision,
+      windowId,
+    });
+  }
+
+  /**
+   * Navigation is deliberately orthogonal to domain assignment and revision.
+   * Switching Workspace cannot move windows or alter Context membership.
+   */
+  switchWorkspace(workspaceId: WorkspaceId): WorkspaceSwitchResult {
+    if (!isId(workspaceId) || !this.#workspaces.has(workspaceId)) {
+      return {
+        accepted: false,
+        revision: this.#revision,
+        navigationRevision: this.#navigationRevision,
+        ...(this.#activeWorkspaceId === undefined
+          ? {}
+          : { activeWorkspaceId: this.#activeWorkspaceId }),
+        changed: false,
+        reason: "not-found",
+      };
+    }
+    if (this.#activeWorkspaceId === workspaceId) {
+      return {
+        accepted: true,
+        revision: this.#revision,
+        navigationRevision: this.#navigationRevision,
+        activeWorkspaceId: workspaceId,
+        changed: false,
+      };
+    }
+
+    this.#activeWorkspaceId = workspaceId;
+    this.#navigationRevision += 1;
+    return {
+      accepted: true,
+      revision: this.#revision,
+      navigationRevision: this.#navigationRevision,
+      activeWorkspaceId: workspaceId,
+      changed: true,
+    };
+  }
+
+  snapshot(): WorkspaceRegistrySnapshot {
+    const workspaces = [...this.#workspaces.values()]
+      .sort((left, right) => left.workspaceId.localeCompare(right.workspaceId));
+    const windows = [...this.#windows.values()]
+      .sort((left, right) => left.windowId.localeCompare(right.windowId));
+    return Object.freeze({
+      revision: this.#revision,
+      navigationRevision: this.#navigationRevision,
+      ...(this.#activeWorkspaceId === undefined
+        ? {}
+        : { activeWorkspaceId: this.#activeWorkspaceId }),
+      workspaces: Object.freeze(workspaces),
+      windows: Object.freeze(windows),
+    });
+  }
+
+  #checkRevision(expectedRevision: number): WorkspaceCommandResult<never> | undefined {
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+      return this.#reject("invalid-identity");
+    }
+    if (expectedRevision !== this.#revision) return this.#reject("revision-conflict");
+    return undefined;
+  }
+
+  #reject<T = never>(reason: WorkspaceCommandFailure): WorkspaceCommandResult<T> {
+    return { accepted: false, revision: this.#revision, reason };
+  }
+
+  #accept<T>(
+    value: T,
+    event: WorkspaceDomainEvent,
+  ): WorkspaceCommandResult<T> {
+    return { accepted: true, revision: this.#revision, value, event: Object.freeze(event) };
+  }
+}
