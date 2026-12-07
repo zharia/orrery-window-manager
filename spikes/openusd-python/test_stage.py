@@ -102,6 +102,18 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertEqual(UsdGeom.GetStageUpAxis(reopened.stage), UsdGeom.Tokens.y)
         self.assertEqual(reopened.scene_id, "scene-main")
 
+    def test_runtime_projection_and_surface_binding_are_not_persisted(self) -> None:
+        self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        self.scene.define_window(
+            "window-terminal", "workspace-a", "presentation-window-terminal",
+            "surface-binding-ephemeral", "context-python",
+        )
+        self.scene.save()
+        runtime_path = self.root_path.with_name(self.root_path.stem + ".runtime.usda")
+        runtime_contents = runtime_path.read_text(encoding="utf-8")
+        self.assertNotIn("window-terminal", runtime_contents)
+        self.assertNotIn("surface-binding-ephemeral", runtime_contents)
+
     def test_unknown_workspace_and_duplicate_presentation_are_rejected(self) -> None:
         with self.assertRaises(ValueError):
             self.scene.define_window(
