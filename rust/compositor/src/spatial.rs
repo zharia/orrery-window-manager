@@ -431,7 +431,6 @@ pub struct SurfaceHit {
     pub v: f64,
 }
 
-
 /// Axis-aligned bounds in canonical ORRERY world space (metres).
 ///
 /// Bounds are deliberately independent of OpenUSD and OpenVDB types so they
@@ -556,9 +555,21 @@ impl FrustumPlane {
 
     fn intersects_aabb(self, bounds: SpatialAabb) -> bool {
         let positive = Vec3::new(
-            if self.normal.x >= 0.0 { bounds.max.x } else { bounds.min.x },
-            if self.normal.y >= 0.0 { bounds.max.y } else { bounds.min.y },
-            if self.normal.z >= 0.0 { bounds.max.z } else { bounds.min.z },
+            if self.normal.x >= 0.0 {
+                bounds.max.x
+            } else {
+                bounds.min.x
+            },
+            if self.normal.y >= 0.0 {
+                bounds.max.y
+            } else {
+                bounds.min.y
+            },
+            if self.normal.z >= 0.0 {
+                bounds.max.z
+            } else {
+                bounds.min.z
+            },
         );
         self.normal.dot(positive) + self.distance >= 0.0
     }
