@@ -162,16 +162,16 @@ impl XdgShellHandler for WaylandState {
         // A temporary deterministic cascade keeps new roots distinguishable
         // until workspace layout and interactive placement are implemented.
         let index = self.scene_toplevels.len();
-        let location = (
-            48 + (index % 5) as i32 * 48,
-            48 + (index / 5) as i32 * 48,
-        );
+        let location = (48 + (index % 5) as i32 * 48, 48 + (index / 5) as i32 * 48);
         self.scene_toplevels.push(SceneToplevel {
             surface: wl_surface.clone(),
             location,
             mapped: false,
         });
-        println!("Scene toplevel created: {:?} location={location:?}", wl_surface.id());
+        println!(
+            "Scene toplevel created: {:?} location={location:?}",
+            wl_surface.id()
+        );
 
         // Send the initial configure. Mapping is driven by the first non-null
         // buffer commit; placement and rendering remain separate responsibilities.
