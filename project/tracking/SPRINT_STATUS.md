@@ -199,3 +199,12 @@ The first CI run for pending-frame identity tests, [47737021317](https://github.
 
 
 Pending-frame identity verification reconciliation: [CI run 47737184899](https://github.com/zharia/orrery-window-manager/actions/runs/47737184899) **passed** on code commit `2268ad8`. Rust formatting, Clippy with warnings denied, all Rust workspace tests, TypeScript build, typecheck and tests all passed. The previous run `47737021317` failed only at rustfmt and did not reach compile/tests; `2268ad8` corrected those formatter differences. The five completion-state tests and three monotonic deadline assertions are now CI-verified.
+
+
+## S001-03 — Live Wayland client registry smoke (2026-12-07)
+
+- Added `scripts/test-wayland-smoke.sh`: launches `--wayland-smoke` under an isolated mode-0700 runtime directory, discovers the generated socket, connects with the external `wayland-info` client, asserts the four intended globals (`wl_compositor`, `wl_subcompositor`, `wl_shm`, `xdg_wm_base`), then verifies SIGTERM shutdown.
+- CI now installs `wayland-utils`, builds the compositor executable and runs the live socket/client smoke after the Rust unit suite.
+- Removed the server's unbounded retained `Vec<Client>`; accepted handles are not retained unnecessarily, and disconnect observation remains in `ClientData::disconnected`.
+- This is deliberately only registry discovery and connection/shutdown integration. It does not yet exercise SHM pool/buffer requests, XDG configure/ack, buffer attachment, surface mapping or resource reclamation. S001-03 remains in progress pending those protocol lifecycle tests and later output/seat/input integration.
+- Verification: pending the first CI run for this harness; no passing result is claimed yet.
