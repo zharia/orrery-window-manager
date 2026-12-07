@@ -73,6 +73,25 @@ export interface SceneFrameMapping {
   readonly matrix: SceneMatrix4x4;
 }
 
+export interface SceneDomainProjection {
+  readonly contractVersion: typeof SCENE_CONTRACT_VERSION;
+  readonly sceneId: SceneId;
+  readonly domainRevision: number;
+  /** Node-owned Workspace identity only; spatial opinions remain in USD. */
+  readonly workspaces: readonly {
+    readonly workspaceId: WorkspaceId;
+    readonly presentationId: PresentationId;
+  }[];
+  /** Node-owned Window assignment only; no transforms, visibility or layer opinions. */
+  readonly windows: readonly {
+    readonly windowId: WindowId;
+    readonly workspaceId: WorkspaceId;
+    readonly contextId: ContextId;
+    readonly presentationId: PresentationId;
+    readonly surfaceBindingId: string;
+  }[];
+}
+
 export interface SceneWorkspaceNode {
   readonly kind: "workspace";
   readonly workspaceId: WorkspaceId;
@@ -276,6 +295,48 @@ export function isSceneSnapshot(value: unknown): value is SceneSnapshot {
     && new Set(windowIds).size === windowIds.length
     && new Set(surfaceBindingIds).size === surfaceBindingIds.length
     && windows.every((window) => knownWorkspaceIds.has(window.workspaceId));
+}
+
+/**
+ * Structural guard for Node-to-scene domain reconciliation. This deliberately
+ * validates identity/assignment only; USD transforms and layer opinions are
+ * not part of this payload.
+ */
+export function isSceneDomainProjection(value: unknown): value is SceneDomainProjection {
+  if (!isRecord(value)
+    || value.contractVersion !== SCENE_CONTRACT_VERSION
+    || !isId(value.sceneId)
+    || !Number.isSafeInteger(value.domainRevision)
+    || (value.domainRevision as number) < 0
+    || !Array.isArray(value.workspaces)
+    || !Array.isArray(value.windows)) return false;
+
+  const workspaces = value.workspaces;
+  const windows = value.windows;
+  if (!workspaces.every((workspace) => isRecord(workspace)
+    && isId(workspace.workspaceId)
+    && isId(workspace.presentationId))) return false;
+  if (!windows.every((window) => isRecord(window)
+    && isId(window.windowId)
+    && isId(window.workspaceId)
+    && isId(window.contextId)
+    && isId(window.presentationId)
+    && isId(window.surfaceBindingId))) return false;
+
+  const workspaceIds = workspaces.map((workspace) => (workspace as Record<string, unknown>).workspaceId);
+  const presentationIds = [
+    ...workspaces.map((workspace) => (workspace as Record<string, unknown>).presentationId),
+    ...windows.map((window) => (window as Record<string, unknown>).presentationId),
+  ];
+  const windowIds = windows.map((window) => (window as Record<string, unknown>).windowId);
+  const surfaceBindingIds = windows.map((window) => (window as Record<string, unknown>).surfaceBindingId);
+  const knownWorkspaceIds = new Set(workspaceIds);
+  return new Set(workspaceIds).size === workspaceIds.length
+    && new Set(presentationIds).size === presentationIds.length
+    && new Set(windowIds).size === windowIds.length
+    && new Set(surfaceBindingIds).size === surfaceBindingIds.length
+    && windows.every((window) =>
+      knownWorkspaceIds.has((window as Record<string, unknown>).workspaceId));
 }
 
 export function isSceneMutation(value: unknown): value is SceneMutation {
