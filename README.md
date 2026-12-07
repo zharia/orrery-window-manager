@@ -46,7 +46,7 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - React + TypeScript: used for ORRERY-specific graphical interfaces and composition where existing software is insufficient; it is not a mandatory framework for desktop components and does not own native surface lifecycle or placement.
 - OpenTUI: preferred framework for independent terminal applications, not the graphical desktop renderer.
 - Existing terminal emulator behind an ORRERY-owned host adapter; Ghostty/libghostty is the embedded-backend candidate, while Ghostty, Kitty and compatible terminals can host applications externally. ORRERY does not implement terminal emulation.
-- Three.js: candidate for the first spatial-renderer prototype, subject to host/workload validation.
+- OpenUSD: canonical composed scene-description and scene graph; the stage is consumed through an isolated, versioned scene-service boundary. Three.js, Hydra and native renderers are consumers/adapters, not competing scene authorities.
 - Embedded SurrealDB/SurrealKV: persistence candidate, accessed only by Node and subject to a technical gate.
 - Hyrx: standard application messaging and service-contract framework. The target topology uses a global broker plus one broker per Context, connected through host-controlled gateways; HyrxMQ is a candidate broker implementation subject to the M002 feasibility spike.
 - Versioned Unix-domain-socket protocol between compositor and runtime.
@@ -150,7 +150,7 @@ project/milestones/ project/sprints/ project/templates/ project/tracking/
 
 ### Current status
 
-This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration, terminal-host integration or UI is implemented. M001 and M002 are the active engineering foundation; the ontology registry and semantic-record envelope foundations in M003 are already implemented, while registry-aware graph validation remains outstanding. Follow the delivery plan for the corrected dependency order. Runtime adapter conformance, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
+This repository is an early-stage implementation, not yet a usable desktop. The Rust/Smithay foundation now includes a live Wayland client smoke path, XDG/SHM lifecycle handling, client-buffer rendering and a diagnostic DRM/KMS output path; target-hardware modeset, VT recovery and sustained presentation remain unverified. The Node runtime and compositor IPC foundations are implemented as bounded protocol primitives, but the complete supervised Rust/Node endpoint is not yet wired. M003's ontology and semantic-record foundations are implemented, with registry-aware graph validation outstanding. M004 has an evaluation-only OpenUSD stage adapter, layer/persistence tests and a shared Python/TypeScript scene snapshot contract; production scene-service binding and live Wayland projection remain outstanding. Follow the delivery plan for the corrected dependency order. Container runtime integration, terminal-host integration, renderer host, production OpenUSD binding/process, and final persistence backend remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
 
 ### Delivery plan
 
