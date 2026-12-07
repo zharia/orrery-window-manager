@@ -165,7 +165,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let mut client_display = display_handle.clone();
     event_loop
         .handle()
-        .insert_source(socket, move |stream, _, state| {
+        .insert_source(socket, move |stream, _, _state| {
             match client_display.insert_client(stream, Arc::new(WaylandClientState::default())) {
                 Ok(_client) => {
                     println!("Wayland client accepted");
