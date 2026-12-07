@@ -47,3 +47,8 @@ The wgpu GLES probe now compiles a WGSL shader, draws a triangle into a 64×64 o
 
 
 The Rust adapter also enables `openusd-schemas/geom` and tests standard `UsdGeomXform` authoring plus nested local-to-world composition with `XformCache`. The wgpu probe now compiles WGSL, draws a triangle, copies the 64×64 target into a mapped buffer and checks the centre pixel. CI [47850740230](https://github.com/zharia/orrery-window-manager/actions/runs/47850740230) passed on Mesa llvmpipe; core CI [47850740020](https://github.com/zharia/orrery-window-manager/actions/runs/47850740020) passed. Neither is target-GPU or Smithay interop validation.
+
+
+## Smithay EGL/GBM interoperability gate
+
+The wgpu 31 source audit is documented in [WGPU ↔ Smithay Interoperability Audit](../../docs/architecture/WGPU_SMITHAY_INTEROP_AUDIT.md). The GLES HAL has a native EGL DMA-BUF import path, but the stock wgpu-owned EGL display is not explicitly pinned to ORRERY's selected GBM device. Its external-current-context adapter path does not carry an EGL display and therefore cannot use that stock DMA-BUF import helper. The next integration prototype must prove same-device identity, import and rendering into the same GBM allocation, synchronization, and subsequent Smithay/KMS consumption. The existing llvmpipe shader test is not a substitute.
