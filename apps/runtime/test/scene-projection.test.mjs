@@ -43,6 +43,7 @@ function sceneSnapshotFor(projection, revision, { omitWindows = false } = {}) {
       surfaceFrame: "wayland-surface-local",
       outputFrame: "wayland-output-logical",
       viewportFrame: "presentation-viewport",
+      workspaceFrame: "workspace-local",
     },
     layers: [
       { layerId: "layer-workspace", kind: "workspace", ownerId: projection.sceneId, writable: true, persistent: true },
@@ -57,6 +58,17 @@ function sceneSnapshotFor(projection, revision, { omitWindows = false } = {}) {
         workspaceId: workspace.workspaceId,
         presentationId: workspace.presentationId,
         transform,
+        defaultView: {
+          transform: {
+            space: "parent-local",
+            matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 5, 1],
+          },
+          projection: "perspective",
+          focalLengthMm: 50,
+          horizontalApertureMm: 36,
+          verticalApertureMm: 24,
+          clippingRangeMeters: [0.1, 10000],
+        },
         visible: true,
       })),
       ...(omitWindows ? [] : projection.windows.map((window) => ({
