@@ -547,7 +547,7 @@ mod tests {
             0.0,
             std::f64::consts::FRAC_1_SQRT_2,
         )
-            .expect("workspace rotation");
+        .expect("workspace rotation");
         let workspace =
             CameraPose::new(Vec3::new(10.0, 0.0, 0.0), quarter_turn).expect("workspace pose");
         let world = local_view
