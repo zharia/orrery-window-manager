@@ -89,8 +89,8 @@
       "label": "Workspace",
       "kind": "entity",
       "status": "accepted",
-      "definition": "A spatial presentation and navigation domain that organises managed windows without owning their process execution or Context lifecycle.",
-      "scope": "Spatial presentation; independent of execution isolation.",
+      "definition": "A spatial work area in ORRERY's shared 3D world. It establishes a spatial frame, organises managed Window placements within that area and has a defined default view into it, without owning process execution or Context lifecycle.",
+      "scope": "Spatial work area, presentation and navigation; independent of execution isolation.",
       "properties": {
         "identity": {
           "type": "stable-identifier",
@@ -105,7 +105,9 @@
         "Every managed native top-level Window has exactly one Workspace assignment at a time.",
         "A Workspace may present windows associated with multiple Contexts.",
         "A Context may be represented in multiple Workspaces through different windows.",
-        "Moving or switching Workspaces does not change Context membership or container lifecycle.",
+        "Switching Workspaces navigates continuously between their default views in the shared world; it does not replace the scene or semantically hide other Workspaces.",
+        "Workspace switching does not change Window assignment, Context membership, process execution or container lifecycle.",
+        "Moving a Window is a separate explicit assignment operation.",
         "A Window is not cloned into multiple Workspaces."
       ],
       "examples": [
@@ -114,7 +116,9 @@
       "nonExamples": [
         "A container.",
         "A Context.",
-        "A compositor output."
+        "A compositor output.",
+        "A virtual desktop whose contents are swapped on activation.",
+        "A visibility filter."
       ],
       "owner": "Node/TypeScript semantic runtime for canonical identity and policy; Rust/Smithay for native presentation enforcement"
     },
