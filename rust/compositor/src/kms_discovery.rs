@@ -10,6 +10,8 @@ use std::{
 
 use smithay::{backend::drm::DrmDevice, reexports::drm::control::Device as DrmControlDevice};
 
+use crate::drm_resources::DrmResourceOwner;
+
 /// Metadata used by the initial deterministic mode-selection heuristic.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModeCandidate {
@@ -209,7 +211,8 @@ fn report_primary_plane_compatibility(
 ///
 /// Connector queries use force_probe=false. This is a read-only snapshot and
 /// may reflect cached metadata; it is not hotplug reconciliation.
-pub fn report_connector_inventory(drm: &DrmDevice) -> Result<(), Box<dyn Error>> {
+pub fn report_connector_inventory(owner: &mut DrmResourceOwner) -> Result<(), Box<dyn Error>> {
+    let drm = owner.drm();
     let resources = drm.resource_handles()?;
     let connectors = resources.connectors();
     let available_crtcs: Vec<u32> = resources.crtcs().iter().copied().map(u32::from).collect();
@@ -308,8 +311,73 @@ pub fn report_connector_inventory(drm: &DrmDevice) -> Result<(), Box<dyn Error>>
     }
     report_primary_plane_compatibility(drm, &resources, &assignments)?;
 
+    // Convert the deterministic proposal into generation-owned Smithay surfaces.
+    // Surface creation claims primary planes in Smithay, but does not modeset.
+    for assignment in &assignments {
+        let connector_handle = resources
+            .connectors()
+            .iter()
+            .copied()
+            .find(|handle| u32::from(*handle) == assignment.connector_id)
+            .ok_or("planned connector disappeared from resource snapshot")?;
+        let connector = drm.get_connector(connector_handle, false)?;
+        let encoder_handle = connector
+            .encoders()
+            .iter()
+            .copied()
+            .find(|handle| u32::from(*handle) == assignment.encoder_id)
+            .ok_or("planned encoder disappeared from connector")?;
+        let crtc_handle = resources
+            .crtcs()
+            .iter()
+            .copied()
+            .find(|handle| u32::from(*handle) == assignment.crtc_id)
+            .ok_or("planned CRTC disappeared from resource snapshot")?;
+
+        let candidates: Vec<ModeCandidate> = connector
+            .modes()
+            .iter()
+            .map(|mode| {
+                let (width, height) = mode.size();
+                ModeCandidate {
+                    name: mode.name().to_string_lossy().into_owned(),
+                    width,
+                    height,
+                    refresh_hz: mode.vrefresh(),
+                    preferred: mode.mode_type().contains(
+                        smithay::reexports::drm::control::ModeTypeFlags::PREFERRED,
+                    ),
+                }
+            })
+            .collect();
+        let selected = select_mode(&candidates)
+            .ok_or("planned connector has no selectable mode")?;
+        let mode = connector
+            .modes()
+            .iter()
+            .copied()
+            .find(|mode| {
+                let (width, height) = mode.size();
+                mode.name().to_string_lossy() == selected.name
+                    && width == selected.width
+                    && height == selected.height
+                    && mode.vrefresh() == selected.refresh_hz
+            })
+            .ok_or("selected mode could not be resolved to kernel mode object")?;
+
+        owner.create_output_surface(connector_handle, encoder_handle, crtc_handle, mode)?;
+        println!(
+            "  retained output surface: connector={} encoder={} crtc={} mode={} generation={}",
+            assignment.connector_id,
+            assignment.encoder_id,
+            assignment.crtc_id,
+            selected.name,
+            owner.identity().generation()
+        );
+    }
+
     println!(
-        "KMS connector summary: connected={connected}, disconnected={disconnected}, other={unknown}; no output configuration changed"
+        "KMS connector summary: connected={connected}, disconnected={disconnected}, other={unknown}; output surfaces retained, no KMS modeset committed"
     );
     Ok(())
 }
