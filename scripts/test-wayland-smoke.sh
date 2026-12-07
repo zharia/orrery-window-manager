@@ -89,7 +89,15 @@ if (( disconnects_after <= disconnects_before )); then
   exit 1
 fi
 
+for scene_event in "Scene toplevel created" "Scene toplevel mapped" "Scene toplevel unmapped" "Scene toplevel destroyed"; do
+  if ! grep -Fq "$scene_event" "$server_log"; then
+    cat "$server_log" >&2
+    echo "Wayland server did not report expected scene lifecycle event: $scene_event" >&2
+    exit 1
+  fi
+done
+
 kill -TERM "$server_pid"
 wait "$server_pid"
 server_pid=""
-echo "Wayland smoke passed: global discovery, XDG configure/ack, SHM pool/buffer, attach/commit and orderly shutdown"
+echo "Wayland smoke passed: global discovery, empty seat capabilities, XDG configure/ack, SHM attach/detach, scene map/unmap/destroy and orderly shutdown"
