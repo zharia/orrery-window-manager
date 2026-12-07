@@ -481,7 +481,7 @@ const DEFAULT_WORKSPACE_VIEW = Object.freeze({
       0, 1, 0, 0,
       0, 0, 1, 0,
       0, 0, 5, 1,
-    ]),
+    ]) as SceneTransform["matrix"],
   }),
   projection: "perspective",
   focalLengthMm: 50,
