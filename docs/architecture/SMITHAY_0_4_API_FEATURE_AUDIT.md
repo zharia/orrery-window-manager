@@ -191,6 +191,22 @@ The pinned implementation exposes a critical lifecycle caveat:
 
 Source references: [Smithay DRM device implementation](https://github.com/Smithay/smithay/blob/v0.4.4/src/backend/drm/device/mod.rs) and [DRM FD implementation](https://github.com/Smithay/smithay/blob/v0.4.4/src/backend/drm/device/fd.rs).
 
+
+## 4.3 DRM resource ownership and event generations
+
+The diagnostic backend now groups one initialised device generation in `DrmResourceOwner` (`rust/compositor/src/drm_resources.rs`). It owns the GBM device, Smithay DRM device, weak `LibSeatSession` handle and selected-device identity. The identity deliberately distinguishes:
+
+- Configured selector path: the stable administrator-selected path, which may be a `/dev/dri/by-path` symlink.
+- Resolved node path: the canonical DRM node path opened through libseat.
+- Discovered `dev_t`: the transient udev device identity for the current discovery.
+- Resource generation: a monotonically intended generation label; the current diagnostic implementation initialises generation 1.
+
+Smithay 0.4.4's `LibSeatSession` contains a weak reference to the session implementation. The registered `LibSeatSessionNotifier` owns the strong reference. Therefore the monitor retains the notifier through dispatch and releases the DRM/GBM owner before dropping the event loop and notifier sources. The resource owner does not keep the session alive independently.
+
+Session, udev and DRM callbacks capture the generation for which they were registered and compare it with the monitor's current generation before mutating state. This establishes the stale-event rejection rule required by future replacement. It does **not** yet replace a notifier or resource generation: the current monitor has only generation 1 and still fails closed on session activation or selected-device removal.
+
+Future replacement must remove the old DRM notifier registration using its calloop registration token before retiring the old device graph, reacquire through the still-live libseat session, register the replacement notifier with its new generation, and publish that generation only after the replacement resources and event source are ready. A partial replacement must remain failed/paused and must never report Active.
+
 ## 5. Specific findings and corrections to the protocol reference
 
 1. **XDG Output is supported by a first-party Smithay helper** in `wayland::output::xdg`; it should be classified as helper-present, not as an unknown external integration.
