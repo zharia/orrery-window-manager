@@ -161,18 +161,34 @@ function isTransform(value: unknown): value is SceneTransform {
 }
 
 function isFrameMapping(value: unknown): value is SceneFrameMapping {
-  return isRecord(value)
-    && isId(value.mappingId)
-    && [
+  if (!isRecord(value)
+    || !isId(value.mappingId)
+    || ![
       "wayland-surface-local",
       "wayland-output-logical",
       "presentation-viewport",
     ].includes(String(value.sourceFrame))
-    && value.targetFrame === "orrery-world-v1"
-    && typeof value.sourceUnitsPerMeter === "number"
-    && Number.isFinite(value.sourceUnitsPerMeter)
-    && value.sourceUnitsPerMeter > 0
-    && isMatrix4x4(value.matrix);
+    || value.targetFrame !== "orrery-world-v1"
+    || typeof value.sourceUnitsPerMeter !== "number"
+    || !Number.isFinite(value.sourceUnitsPerMeter)
+    || value.sourceUnitsPerMeter <= 0
+    || !isMatrix4x4(value.matrix)) return false;
+
+  const matrix = value.matrix;
+  // OpenUSD Gf row-vector affine matrix: X/Y basis vectors occupy rows 0/1,
+  // translation occupies row 3, and the final column is [0, 0, 0, 1].
+  const expectedScale = 1 / value.sourceUnitsPerMeter;
+  const xScale = Math.hypot(matrix[0], matrix[1], matrix[2]);
+  const yScale = Math.hypot(matrix[4], matrix[5], matrix[6]);
+  const xyDot = matrix[0] * matrix[4] + matrix[1] * matrix[5] + matrix[2] * matrix[6];
+  const tolerance = Math.max(1e-12, expectedScale * 1e-6);
+  return Math.abs(xScale - expectedScale) <= tolerance
+    && Math.abs(yScale - expectedScale) <= tolerance
+    && Math.abs(xyDot) <= tolerance * expectedScale
+    && Math.abs(matrix[3]) <= tolerance
+    && Math.abs(matrix[7]) <= tolerance
+    && Math.abs(matrix[11]) <= tolerance
+    && Math.abs(matrix[15] - 1) <= 1e-12;
 }
 
 function isCoordinateConvention(value: unknown): value is SceneCoordinateConvention {
