@@ -112,6 +112,24 @@ fn pending_frame_expired(queued_at: Instant, now: Instant, timeout: Duration) ->
     now.saturating_duration_since(queued_at) >= timeout
 }
 
+fn reconcile_pending_frame(
+    pending: Option<PendingFrame>,
+    completed: Option<u64>,
+) -> Result<(Option<PendingFrame>, Option<u64>), String> {
+    match (pending, completed) {
+        (Some(pending), Some(frame_id)) if frame_id == pending.id => Ok((None, Some(frame_id))),
+        (Some(pending), Some(frame_id)) => Err(format!(
+            "GBM completion identifier mismatch: surface={frame_id}, owner={}",
+            pending.id
+        )),
+        (None, Some(frame_id)) => Err(format!(
+            "GBM returned unexpected completed frame {frame_id}"
+        )),
+        (Some(pending), None) => Ok((Some(pending), None)),
+        (None, None) => Ok((None, None)),
+    }
+}
+
 #[derive(Debug)]
 pub struct ManagedDrmOutput {
     connector: connector::Handle,
@@ -149,24 +167,11 @@ impl ManagedDrmOutput {
 
     fn frame_submitted(&mut self) -> Result<Option<u64>, Box<dyn Error>> {
         let completed = self.surface.frame_submitted()?;
-        match (completed, self.pending_frame.take()) {
-            (Some(frame_id), Some(pending)) if frame_id == pending.id => Ok(Some(frame_id)),
-            (Some(frame_id), Some(pending)) => Err(format!(
-                "GBM completion identifier mismatch for CRTC {:?}: surface={frame_id}, owner={}",
-                self.crtc, pending.id
-            )
-            .into()),
-            (Some(frame_id), None) => Err(format!(
-                "GBM returned unexpected completed frame {frame_id} for CRTC {:?}",
-                self.crtc
-            )
-            .into()),
-            (None, Some(pending)) => {
-                self.pending_frame = Some(pending);
-                Ok(None)
-            }
-            (None, None) => Ok(None),
-        }
+        let (pending, completed) =
+            reconcile_pending_frame(self.pending_frame, completed)
+                .map_err(|error| format!("{error} for CRTC {:?}", self.crtc))?;
+        self.pending_frame = pending;
+        Ok(completed)
     }
 }
 
@@ -598,6 +603,59 @@ mod tests {
     #[test]
     fn output_surface_registry_accepts_independent_connector_and_crtc() {
         assert_eq!(super::output_surface_conflict(&[(10, 20)], 11, 21), None);
+    }
+
+    #[test]
+    fn matching_frame_completion_clears_pending_identity() {
+        use std::time::Instant;
+
+        let pending = super::PendingFrame {
+            id: 42,
+            queued_at: Instant::now(),
+        };
+        let (remaining, completed) =
+            super::reconcile_pending_frame(Some(pending), Some(42)).unwrap();
+
+        assert!(remaining.is_none());
+        assert_eq!(completed, Some(42));
+    }
+
+    #[test]
+    fn unrelated_vblank_preserves_pending_identity() {
+        use std::time::Instant;
+
+        let pending = super::PendingFrame {
+            id: 42,
+            queued_at: Instant::now(),
+        };
+        let (remaining, completed) =
+            super::reconcile_pending_frame(Some(pending), None).unwrap();
+
+        assert_eq!(remaining.map(|frame| frame.id), Some(42));
+        assert!(completed.is_none());
+    }
+
+    #[test]
+    fn mismatched_completion_identifier_is_rejected() {
+        use std::time::Instant;
+
+        let pending = super::PendingFrame {
+            id: 42,
+            queued_at: Instant::now(),
+        };
+        assert!(super::reconcile_pending_frame(Some(pending), Some(43)).is_err());
+    }
+
+    #[test]
+    fn completion_without_an_owned_pending_frame_is_rejected() {
+        assert!(super::reconcile_pending_frame(None, Some(42)).is_err());
+    }
+
+    #[test]
+    fn empty_vblank_without_pending_frame_is_a_noop() {
+        let (remaining, completed) = super::reconcile_pending_frame(None, None).unwrap();
+        assert!(remaining.is_none());
+        assert!(completed.is_none());
     }
 
     #[test]
