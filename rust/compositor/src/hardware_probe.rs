@@ -1,9 +1,11 @@
-//! Opt-in native DRM/GBM hardware preflight.
+//! Opt-in native DRM/GBM diagnostics.
 //!
-//! These diagnostics deliberately stop before modesetting or changing connector state.
-//! They verify libseat access and Smithay DRM/GBM initialisation. The bounded probe
-//! dispatches briefly; the persistent monitor runs until shutdown or a fatal device event.
-//! Neither mode is an interactive compositor or presents Wayland client buffers.
+//! The bounded `--probe-drm` path verifies libseat access and DRM/GBM source
+//! registration without modesetting or presenting buffers. The persistent
+//! `--monitor-drm` path owns a generation-scoped EGL/GLES renderer and GBM
+//! swapchains, performs an initial diagnostic modeset, then submits a refresh-paced
+//! diagnostic frame sequence through page flips. Both paths remain diagnostics:
+//! neither is an interactive compositor nor presents Wayland client buffers.
 
 use std::{
     cell::RefCell,
