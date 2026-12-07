@@ -240,3 +240,8 @@ Client-render CI reconciliation: run [47803849110](https://github.com/zharia/orr
 
 
 Client render CI verification: [run 47804091667](https://github.com/zharia/orrery-window-manager/actions/runs/47804091667) **passed** on `a94391b8f915068718111630cd5dda1a0a89c2db`: Rust format, Clippy (`-D warnings`), all Rust workspace tests, compositor build, native Wayland smoke, and TypeScript build/typecheck/tests. The earlier run `47803849110` failed only at rustfmt and was corrected by `a94391b`. Hardware validation remains outstanding.
+
+
+## S001-03 — Wayland frame callback scheduling (2026-12-07)
+
+Added a frame-ID keyed callback queue to WaylandServer. The compositor extracts callback objects from mapped surface trees when a client scene frame is queued and sends done events only after the matching page-flip completion. The timestamp is sourced from CLOCK_MONOTONIC. This avoids completing callbacks merely because a client committed, or because an unrelated output produced a vblank. CI run [47804559187](https://github.com/zharia/orrery-window-manager/actions/runs/47804559187) is pending. Actual callback delivery on a physical GPU remains unverified.
