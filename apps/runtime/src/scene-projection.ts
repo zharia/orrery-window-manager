@@ -1,6 +1,8 @@
 import {
+  isSceneDomainProjection,
   isSceneMutationResult,
   isSceneSnapshot,
+  type SceneDomainProjection,
   type SceneId,
   type SceneMutation,
   type SceneRevision,
@@ -13,19 +15,6 @@ import {
   type WorkspaceRegistrySnapshot,
 } from "./workspaces.js";
 
-export interface WorkspaceSceneDomainProjection {
-  readonly sceneId: SceneId;
-  readonly domainRevision: number;
-  readonly workspaces: readonly Pick<
-    WorkspaceRegistrySnapshot["workspaces"][number],
-    "workspaceId" | "presentationId"
-  >[];
-  readonly windows: readonly Pick<
-    WorkspaceRegistrySnapshot["windows"][number],
-    "windowId" | "workspaceId" | "contextId" | "presentationId" | "surfaceBindingId"
-  >[];
-}
-
 /**
  * Build a domain-only projection from Node's authoritative Workspace snapshot.
  * It deliberately contains no transforms, visibility, frame mappings or USD
@@ -35,11 +24,12 @@ export interface WorkspaceSceneDomainProjection {
 export function createWorkspaceDomainProjection(
   domainSnapshot: WorkspaceRegistrySnapshot,
   sceneId: SceneId,
-): WorkspaceSceneDomainProjection {
+): SceneDomainProjection {
   if (!Number.isSafeInteger(domainSnapshot.revision) || domainSnapshot.revision < 0) {
     throw new RangeError("Workspace domain snapshot revision is invalid");
   }
-  return Object.freeze({
+  const projection: SceneDomainProjection = Object.freeze({
+    contractVersion: 1,
     sceneId,
     domainRevision: domainSnapshot.revision,
     workspaces: Object.freeze(domainSnapshot.workspaces.map((workspace) => Object.freeze({
@@ -64,7 +54,7 @@ export interface SceneMutationPort {
    * Implementations must preserve OpenUSD-owned spatial opinions.
    */
   reconcileDomainProjection?(
-    projection: WorkspaceSceneDomainProjection,
+    projection: SceneDomainProjection,
   ): Promise<unknown>;
 }
 
@@ -97,7 +87,7 @@ export type SceneProjectionCoordinatorResult =
     });
 
 function containsDomainProjection(
-  projection: WorkspaceSceneDomainProjection,
+  projection: SceneDomainProjection,
   snapshot: SceneSnapshot,
 ): boolean {
   const requiredLayers = [
