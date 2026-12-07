@@ -101,6 +101,7 @@ ORRERY is an integration and orchestration project, not an attempt to recreate a
 - [ORRERY Ontology](docs/ontology/ORRERY_ONTOLOGY.md) · [Machine-readable ontology registry](packages/ontology/ontology.json) · [Ontology Governance](docs/ontology/ONTOLOGY_GOVERNANCE.md) · [Ontology Changelog](docs/ontology/ONTOLOGY_CHANGELOG.md)
 - [Design Principles](docs/architecture/DESIGN_PRINCIPLES.md)
 - [Architecture and Separation of Duties](docs/architecture/ARCHITECTURE.md)
+- [Spatial Input Model](docs/architecture/SPATIAL_INPUT_MODEL.md)
 - [Wayland Protocol Reference](docs/architecture/WAYLAND_PROTOCOL_REFERENCE.md) · [Smithay 0.4.4 API and Feature Audit](docs/architecture/SMITHAY_0_4_API_FEATURE_AUDIT.md)
 - [Context Execution Model](docs/architecture/CONTEXT_EXECUTION_MODEL.md)
 - [Dev Container Architecture](docs/architecture/DEV_CONTAINER_ARCHITECTURE.md)
