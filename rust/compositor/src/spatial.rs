@@ -313,6 +313,18 @@ pub fn resolve_spatial_target<T: Ord>(
     nearest.interactive.then_some(nearest)
 }
 
+impl SurfaceHit {
+    /// Convert a rectangular surface hit into the common spatial intersection
+    /// representation used by modality-independent target arbitration.
+    pub fn intersection(self) -> SpatialIntersection {
+        SpatialIntersection {
+            world_position: self.world_position,
+            local_position: Vec3::new(self.logical_x, self.logical_y, 0.0),
+            distance: self.distance,
+        }
+    }
+}
+
 /// Opaque identity for one live Wayland surface binding.
 ///
 /// The generation scopes the token to one compositor-server lifetime. The
