@@ -3,7 +3,7 @@
 //! This module never applies a KMS configuration. Connector queries are
 //! non-forced and may therefore reflect cached kernel connector metadata.
 
-use std::{collections::BTreeSet, error::Error};
+use std::{collections::{BTreeMap, BTreeSet}, error::Error};
 
 use smithay::{backend::drm::DrmDevice, reexports::drm::control::Device as DrmControlDevice};
 
@@ -84,6 +84,29 @@ pub fn plan_independent_outputs(
     let mut ordered: Vec<&OutputCandidate> = candidates.iter().collect();
     ordered.sort_by_key(|candidate| candidate.connector_id);
 
+    // Reserve every compatible existing assignment before considering any
+    // fallback. Otherwise an earlier connector could steal a later connector's
+    // current CRTC merely because its own fallback handle sorts lower.
+    let mut reserved_current_crtcs = BTreeMap::new();
+    for candidate in &ordered {
+        if candidate.mode_count == 0 {
+            continue;
+        }
+        let mut encoders: Vec<&EncoderCandidate> = candidate.encoders.iter().collect();
+        encoders.sort_by_key(|encoder| encoder.encoder_id);
+        for encoder in encoders {
+            if let Some(crtc_id) = encoder.current_crtc_id {
+                if available.contains(&crtc_id)
+                    && encoder.possible_crtc_ids.contains(&crtc_id)
+                {
+                    reserved_current_crtcs
+                        .entry(crtc_id)
+                        .or_insert(candidate.connector_id);
+                }
+            }
+        }
+    }
+
     let mut assignments = Vec::new();
     for candidate in ordered {
         if candidate.mode_count == 0 {
@@ -107,7 +130,13 @@ pub fn plan_independent_outputs(
                     .possible_crtc_ids
                     .iter()
                     .copied()
-                    .filter(|crtc| available.contains(crtc) && !used.contains(crtc))
+                    .filter(|crtc| {
+                        available.contains(crtc)
+                            && !used.contains(crtc)
+                            && reserved_current_crtcs
+                                .get(crtc)
+                                .map_or(true, |owner| *owner == candidate.connector_id)
+                    })
                     .min()
                     .map(|crtc_id| (encoder.encoder_id, crtc_id))
             })
@@ -378,6 +407,29 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn planner_does_not_steal_a_later_connectors_current_crtc() {
+        let candidates = vec![
+            OutputCandidate {
+                connector_id: 10,
+                mode_count: 1,
+                encoders: vec![encoder(1, None, &[2, 3])],
+            },
+            OutputCandidate {
+                connector_id: 20,
+                mode_count: 1,
+                encoders: vec![encoder(2, Some(2), &[2])],
+            },
+        ];
+
+        let assignments = plan_independent_outputs(&candidates, &[2, 3]);
+        assert_eq!(assignments.len(), 2);
+        assert_eq!(assignments[0].connector_id, 10);
+        assert_eq!(assignments[0].crtc_id, 3);
+        assert_eq!(assignments[1].connector_id, 20);
+        assert_eq!(assignments[1].crtc_id, 2);
     }
 
     #[test]
