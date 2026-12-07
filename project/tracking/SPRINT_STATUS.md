@@ -178,3 +178,6 @@ Commit `2c1d31a` extracts completion reconciliation into a deterministic helper 
 
 
 The first CI run for pending-frame identity tests, [47737021317](https://github.com/zharia/orrery-window-manager/actions/runs/47737021317), failed only at `cargo fmt --check`; the Rust and TypeScript implementation had not yet reached Clippy/tests. Commit `2268ad8` applies the formatter's two exact layout corrections. The replacement CI run will determine compilation, lint and test status.
+
+
+Pending-frame identity verification reconciliation: [CI run 47737184899](https://github.com/zharia/orrery-window-manager/actions/runs/47737184899) **passed** on code commit `2268ad8`. Rust formatting, Clippy with warnings denied, all Rust workspace tests, TypeScript build, typecheck and tests all passed. The previous run `47737021317` failed only at rustfmt and did not reach compile/tests; `2268ad8` corrected those formatter differences. The five completion-state tests and three monotonic deadline assertions are now CI-verified.
