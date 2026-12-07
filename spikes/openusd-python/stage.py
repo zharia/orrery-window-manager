@@ -532,6 +532,7 @@ class OpenUsdStage:
             isinstance(domain_revision, bool)
             or not isinstance(domain_revision, int)
             or domain_revision < 0
+            or domain_revision > 9_007_199_254_740_991
         ):
             raise ValueError("domain projection revision is invalid")
 
@@ -645,6 +646,7 @@ class OpenUsdStage:
                     self.rebuild_identity_index()
                     metadata = _metadata(existing)
 
+                self.stage.SetEditTarget(self.runtime_layer)
                 existing.SetCustomDataByKey("orrery", {
                     **metadata,
                     "workspaceId": node["workspaceId"],
@@ -672,6 +674,7 @@ class OpenUsdStage:
                     or self.stage.GetSessionLayer().GetPrimAtPath(workspace_path)
                     or self.user_layer.GetPrimAtPath(runtime_scope_path)
                     or self.stage.GetSessionLayer().GetPrimAtPath(runtime_scope_path)
+                    or self.workspace_layer.GetPrimAtPath(runtime_scope_path)
                 ):
                     raise ValueError("cannot remove a Workspace with stronger-layer opinions")
 
