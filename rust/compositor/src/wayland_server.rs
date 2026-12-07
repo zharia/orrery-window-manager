@@ -52,11 +52,7 @@ impl ClientData for WaylandClientState {
     }
 }
 
-fn initial_toplevel_size(
-    mode: Mode,
-    scale: Scale,
-    transform: Transform,
-) -> Option<(i32, i32)> {
+fn initial_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Option<(i32, i32)> {
     let scale = match scale {
         Scale::Integer(value) => f64::from(value),
         Scale::Fractional(value) => value,
