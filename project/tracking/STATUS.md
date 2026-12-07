@@ -231,3 +231,14 @@ Extended the probe from resource allocation to a real render submission: it crea
 ### wgpu GLES shader draw and readback verification
 
 The offscreen probe now compiles a WGSL vertex/fragment shader, creates a render pipeline, draws a triangle into a 64×64 RGBA texture, copies the texture to a MAP_READ buffer, waits for GPU completion and asserts the centre pixel contains the expected red output. OpenUSD/wgpu CI [47849138909](https://github.com/zharia/orrery-window-manager/actions/runs/47849138909) passed fmt, Clippy, the GLES draw/readback test and all Rust tests; the selected adapter was llvmpipe (LLVM 20.1.2). Core CI [47849138866](https://github.com/zharia/orrery-window-manager/actions/runs/47849138866) passed TypeScript and compositor Rust. This establishes deterministic offscreen shader execution and readback on Mesa software GLES. It still does not establish physical GPU execution or any sharing/import of resources into Smithay.
+
+
+## S004-01 — Rust OpenUSD schemas and renderer smoke verified (2026-12-07)
+
+Expanded the isolated Rust evaluation to include `openusd-schemas 0.9.0` with its `geom` feature. A schema-aware stage now authors a standard `UsdGeomXform` translate op and verifies the resulting local matrix; a nested Window Xform verifies parent-plus-child local-to-world composition through `UsdGeomXformCache`. This replaces reliance on custom transform attributes with the standard OpenUSD geometry schema.
+
+The wgpu 31 GLES probe now compiles a WGSL vertex/fragment shader, creates a render pipeline, draws a triangle into a 64×64 RGBA texture, copies it into a mapped readback buffer, waits for completion and asserts the centre pixel's red/green channels. Adapter reported: **llvmpipe (LLVM 20.1.2, 256 bits), Backend::Gl**.
+
+OpenUSD/wgpu CI [47850740230](https://github.com/zharia/orrery-window-manager/actions/runs/47850740230) **passed** formatting, Clippy, the explicit GLES shader draw/readback probe and all Rust tests. Core CI [47850740020](https://github.com/zharia/orrery-window-manager/actions/runs/47850740020) **passed** TypeScript and compositor Rust.
+
+Evidence boundary: this proves Rust OpenUSD schema authoring/composition and deterministic wgpu GLES rendering on Mesa llvmpipe. It does not prove full OpenUSD conformance, asset-resolver safety, target-GPU behaviour, shared EGL context/device, DMA-BUF export/import, explicit sync or actual Smithay presentation.
