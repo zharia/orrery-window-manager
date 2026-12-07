@@ -9,7 +9,7 @@ use std::{cell::RefCell, error::Error, rc::Rc, sync::Arc, time::Duration};
 use calloop::{
     generic::Generic,
     signals::{Signal, Signals},
-    EventLoop, Interest, Mode, PostAction,
+    EventLoop, Interest, Mode as PollMode, PostAction,
 };
 use smithay::{
     backend::renderer::utils::on_commit_buffer_handler,
@@ -193,7 +193,7 @@ impl WaylandServer {
         // The Display's poll fd is the backend's readiness descriptor. Dispatch
         // protocol requests only when readable, then flush client replies. The
         // Display remains owned by this registered Generic source.
-        let display_source = Generic::new(display, Interest::READ, Mode::Level);
+        let display_source = Generic::new(display, Interest::READ, PollMode::Level);
         let callback_state = Rc::clone(&state);
         event_loop
             .handle()
