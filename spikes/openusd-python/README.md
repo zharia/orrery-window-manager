@@ -18,3 +18,14 @@ python -m unittest discover -s spikes/openusd-python -p 'test_*.py' -v
 ```
 
 The spike uses temporary directories and does not write scene data into the repository.
+
+
+## Benchmark
+
+Run the synthetic stage benchmark on the target host (not as a CI performance gate):
+
+```sh
+python spikes/openusd-python/benchmark.py --windows 1000 --workspaces 8
+```
+
+It reports stage startup/composition, workspace and window authoring, traversal, stable-ID lookup, user-override edits, durable-layer save and peak process RSS. Results are environment-specific; compare Python bindings with equivalent C++ service and Rust FFI workloads on the same machine. No timing threshold is inferred from hosted CI.
