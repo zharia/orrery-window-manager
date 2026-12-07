@@ -370,7 +370,8 @@ impl WaylandServer {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos();
-        let binding_generation = clock_generation.wrapping_add(u128::from(generation_counter) << 64);
+        let binding_generation =
+            clock_generation.wrapping_add(u128::from(generation_counter) << 64);
         let state = Rc::new(RefCell::new(WaylandState {
             compositor,
             xdg_shell,
