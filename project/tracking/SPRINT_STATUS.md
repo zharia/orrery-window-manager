@@ -237,3 +237,6 @@ Commits abd5052 (mapped surface snapshot), a5c9ed2 (client surface-tree renderin
 
 
 Client-render CI reconciliation: run [47803849110](https://github.com/zharia/orrery-window-manager/actions/runs/47803849110) failed at rustfmt only; it identified two import/line-wrap corrections in drm_resources.rs, applied in `a94391b`. The replacement full CI run is [47804091667](https://github.com/zharia/orrery-window-manager/actions/runs/47804091667) and is pending. Do not treat the render path as verified until Rust formatting, Clippy, workspace tests, compositor build and the live Wayland harness pass.
+
+
+Client render CI verification: [run 47804091667](https://github.com/zharia/orrery-window-manager/actions/runs/47804091667) **passed** on `a94391b8f915068718111630cd5dda1a0a89c2db`: Rust format, Clippy (`-D warnings`), all Rust workspace tests, compositor build, native Wayland smoke, and TypeScript build/typecheck/tests. The earlier run `47803849110` failed only at rustfmt and was corrected by `a94391b`. Hardware validation remains outstanding.
