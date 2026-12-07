@@ -47,7 +47,7 @@ The query rejects non-finite or degenerate input, parallel rays, intersections b
 
 `SurfacePlane::from_frame_mapping` consumes an explicit OpenUSD Gf row-vector affine mapping from one surface-local logical-pixel frame to the canonical world. It checks the mapping owner, affine final column, finite values, declared source-units-per-metre, equal X/Y basis scale and orthogonality before deriving the plane origin, axes and physical extent. The mapping must already represent the composed source-to-world transform; this function does not compose USD hierarchy transforms or query the stage. Missing calibration is a hard miss, not a licence to infer DPI.
 
-The result is geometric evidence only. It does not itself establish that a surface is mapped, visible, eligible, topmost, authorized or interactive.
+The result is geometric evidence only. It does not itself establish that a surface is mapped, visible, eligible, topmost, authorized or interactive. `SurfaceHit::intersection` adapts a surface hit into the common spatial-intersection representation.
 
 ## Live surface identity
 
@@ -71,6 +71,24 @@ joined to that runtime identity through the future Hyrx registration contract.
 The two are not silently assumed to be the same identifier. That Hyrx
 registration, acknowledgement and disconnect/reconnect reconciliation are not
 implemented yet.
+
+## Target arbitration and occlusion
+
+`SpatialTargetCandidate<T>` represents a geometric candidate independently
+of its target type, allowing a surface plane or a future native 3D collider to
+participate in the same arbitration function. The resolver:
+
+- discards invisible candidates and invalid/negative distances;
+- ignores non-interactive candidates that do not occlude input;
+- chooses the nearest remaining intersection;
+- resolves equal-distance candidates by descending stacking order, then stable
+  target identity;
+- returns no target when the nearest candidate is a visible, non-interactive
+  occluder, rather than allowing input to pass through it.
+
+This is geometric arbitration only. The scene adapter must supply composed
+visibility, input eligibility, occlusion policy and stacking order. Those
+values are not inferred from prim existence or from a hit alone.
 
 ## Interaction state is not one focus variable
 
@@ -97,4 +115,4 @@ A conventional 2D desktop policy may coordinate these relationships, but the und
 
 Unit tests cover normalized ray construction, front-facing intersection, surface-local coordinate mapping, inclusive edges, rotated plane basis, parallel rays, behind-origin rays, out-of-bounds hits, invalid geometry, explicit frame-mapping calibration/owner validation and generation-scoped surface-binding lifecycle.
 
-These tests do not yet prove USD transform extraction, output calibration, multi-target arbitration, occlusion, input device delivery, Wayland focus/capture semantics, physical hardware behaviour or Hyrx performance.
+These tests do not yet prove USD transform extraction, output calibration, production scene-snapshot ingestion, native 3D collider intersection, input device delivery, Wayland focus/capture semantics, physical hardware behaviour or Hyrx performance.
