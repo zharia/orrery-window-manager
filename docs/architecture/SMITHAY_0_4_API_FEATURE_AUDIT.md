@@ -151,9 +151,9 @@ The exact required traits differ by module. The API is not simply a list of glob
 | Session | `backend::session`, libseat adapter behind features | No | Select direct TTY/session strategy; prefer explicit session ownership, VT switching and device release/reacquire |
 | Device discovery | `backend::udev` | No | Enable only with selected DRM/udev deployment; handle hotplug and device removal |
 | DRM/KMS | `backend::drm` | No | Needed for direct hardware output; select atomic/legacy policy and output lifecycle |
-| GBM allocator | `backend::allocator::gbm` | No | Candidate allocator for DRM/EGL path; test import/export and format modifiers |
-| EGL | `backend::egl` | No | Needed for GLES/EGL path; driver/context lifecycle and GPU reset handling |
-| GLES renderer | `backend::renderer::gles` | No | Candidate first accelerated renderer; not a project commitment until spike |
+| GBM allocator | `backend::allocator::gbm` | Module enabled; allocator not instantiated | Create per-output `GbmAllocator`; test import/export and format modifiers |
+| EGL | `backend::egl` | EGL display/context initialised in persistent monitor | Validate target driver; handle EGL context loss and GPU reset; rebuild per generation |
+| GLES renderer | `backend::renderer::gles` | `GlesRenderer` initialised in persistent monitor | Integrate renderer formats with GBM allocator and buffered outputs; add render/presentation loop |
 | Pixman renderer | `backend::renderer::pixman` | No | Candidate software fallback; assess performance and supported element path |
 | Vulkan | `backend::vulkan` and Vulkan allocator | No | Defer unless a measured requirement justifies it |
 | libinput | `backend::libinput` | No | Candidate physical input backend; must integrate with session/device lifecycle |
