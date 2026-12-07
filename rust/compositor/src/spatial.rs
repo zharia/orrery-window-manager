@@ -162,6 +162,63 @@ impl SurfacePlane {
         })
     }
 
+    /// Build a physical surface plane from an explicit logical-pixel-to-world
+    /// affine mapping. The mapping owner must be the expected live surface
+    /// owner; no global DPI or implicit output calibration is inferred.
+    ///
+    /// Matrix layout follows OpenUSD Gf row-vector convention. The first two
+    /// rows are the logical X/Y basis vectors and the final row is translation.
+    /// Sheared or non-uniformly calibrated surface frames are rejected.
+    pub fn from_frame_mapping(
+        owner_id: &str,
+        expected_owner_id: &str,
+        source_units_per_meter: f64,
+        source_to_world: [f64; 16],
+        logical_width: u32,
+        logical_height: u32,
+    ) -> Option<Self> {
+        if owner_id.is_empty()
+            || owner_id != expected_owner_id
+            || !source_units_per_meter.is_finite()
+            || source_units_per_meter <= 0.0
+            || !source_to_world.iter().all(|value| value.is_finite())
+            || logical_width == 0
+            || logical_height == 0
+        {
+            return None;
+        }
+
+        // Affine row-vector matrix: the final column is [0, 0, 0, 1].
+        if source_to_world[3].abs() > EPSILON
+            || source_to_world[7].abs() > EPSILON
+            || source_to_world[11].abs() > EPSILON
+            || (source_to_world[15] - 1.0).abs() > EPSILON
+        {
+            return None;
+        }
+
+        let expected_scale = 1.0 / source_units_per_meter;
+        let u_axis = Vec3::new(source_to_world[0], source_to_world[1], source_to_world[2]);
+        let v_axis = Vec3::new(source_to_world[4], source_to_world[5], source_to_world[6]);
+        let tolerance = (expected_scale * 1.0e-6).max(1.0e-12);
+        if (u_axis.length() - expected_scale).abs() > tolerance
+            || (v_axis.length() - expected_scale).abs() > tolerance
+            || u_axis.dot(v_axis).abs() > tolerance * expected_scale
+        {
+            return None;
+        }
+
+        Self::new(
+            Vec3::new(source_to_world[12], source_to_world[13], source_to_world[14]),
+            u_axis,
+            v_axis,
+            f64::from(logical_width) / source_units_per_meter,
+            f64::from(logical_height) / source_units_per_meter,
+            logical_width,
+            logical_height,
+        )
+    }
+
     /// Intersect a world-space ray with the finite surface rectangle.
     ///
     /// Returns None for parallel rays, intersections behind the origin, or
@@ -326,6 +383,53 @@ mod tests {
             600,
         )
         .expect("valid test plane")
+    }
+
+    #[test]
+    fn explicit_frame_mapping_produces_calibrated_world_plane() {
+        let matrix = [
+            0.001, 0.0, 0.0, 0.0,
+            0.0, -0.001, 0.0, 0.0,
+            0.0, 0.0, 0.001, 0.0,
+            2.0, 3.0, 4.0, 1.0,
+        ];
+        let plane = SurfacePlane::from_frame_mapping(
+            "surface-owner-a",
+            "surface-owner-a",
+            1000.0,
+            matrix,
+            1600,
+            900,
+        )
+        .expect("valid explicit calibration");
+        assert_eq!(plane.origin, Vec3::new(2.0, 3.0, 4.0));
+        assert!((plane.width_metres - 1.6).abs() < 1.0e-9);
+        assert!((plane.height_metres - 0.9).abs() < 1.0e-9);
+        assert_eq!(plane.u_axis, Vec3::new(1.0, 0.0, 0.0));
+        assert_eq!(plane.v_axis, Vec3::new(0.0, -1.0, 0.0));
+    }
+
+    #[test]
+    fn frame_mapping_rejects_wrong_owner_shear_and_scale_mismatch() {
+        let identity = [
+            0.001, 0.0, 0.0, 0.0,
+            0.0, -0.001, 0.0, 0.0,
+            0.0, 0.0, 0.001, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ];
+        assert!(SurfacePlane::from_frame_mapping(
+            "surface-a", "surface-b", 1000.0, identity, 1000, 500
+        ).is_none());
+
+        let mut sheared = identity;
+        sheared[4] = 0.0001;
+        assert!(SurfacePlane::from_frame_mapping(
+            "surface-a", "surface-a", 1000.0, sheared, 1000, 500
+        ).is_none());
+
+        assert!(SurfacePlane::from_frame_mapping(
+            "surface-a", "surface-a", 500.0, identity, 1000, 500
+        ).is_none());
     }
 
     #[test]
