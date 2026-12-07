@@ -19,7 +19,7 @@ use smithay::{
     reexports::wayland_server::{
         backend::{ClientData, ClientId, DisconnectReason},
         protocol::{wl_buffer, wl_seat, wl_surface::WlSurface},
-        Client, Display, DisplayHandle,
+        Client, Display, DisplayHandle, Resource,
     },
     utils::{Serial, Transform},
     wayland::{
