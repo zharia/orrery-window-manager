@@ -394,3 +394,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 
 - The wgpu GLES probe now compiles WGSL, creates a render pipeline, draws a triangle into a 64×64 RGBA target, copies the image to a mapped buffer and asserts the centre pixel's red/green channels. Rust OpenUSD CI [47849138909](https://github.com/zharia/orrery-window-manager/actions/runs/47849138909) passed fmt, Clippy and all tests on llvmpipe; core CI [47849138866](https://github.com/zharia/orrery-window-manager/actions/runs/47849138866) passed TypeScript and compositor Rust. This is software-renderer evidence only; target GPU and Smithay EGL/GBM interop remain untested.
+
+
+### S004-01 — typed UsdGeom and shader/readback proof
+
+- Added `openusd-schemas 0.9.0` with `geom`; schema-aware Rust tests author standard `UsdGeomXform` translate ops, resolve the local transform and verify nested Workspace/Window local-to-world composition through `XformCache`.
+- The wgpu GLES test now compiles WGSL, builds a render pipeline, draws a triangle to a 64×64 RGBA texture, maps a readback buffer and checks the centre pixel output. Mesa adapter: llvmpipe (LLVM 20.1.2), backend `Gl`.
+- Rust OpenUSD CI [47850740230](https://github.com/zharia/orrery-window-manager/actions/runs/47850740230) passed fmt, Clippy, GLES draw/readback and all tests. Core CI [47850740020](https://github.com/zharia/orrery-window-manager/actions/runs/47850740020) passed TypeScript and compositor Rust.
+- Hardware execution, OpenUSD reference-suite parity, DMA-BUF/EGL interoperability, explicit synchronization and Smithay presentation remain unverified.
