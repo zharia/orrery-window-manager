@@ -43,7 +43,7 @@
 - Added `rust/compositor/src/wayland_server.rs` using the pinned Smithay 0.4.4 APIs: `Display`, `ListeningSocketSource`, `CompositorState`, `CompositorHandler` and `delegate_compositor!`.
 - Added a `Generic<Display<_>>` calloop source which dispatches client requests on display-fd readiness and flushes client replies. A separate listening-socket source inserts authenticated-by-kernel Unix socket clients into the display; this is protocol transport bootstrap, not the ORRERY compositor/runtime IPC channel.
 - Added opt-in `--wayland-smoke` mode. It exposes only `wl_compositor` and `wl_subcompositor`; no XDG Shell, SHM, seat, output globals, input, buffer attachment or presentation is implemented.
-- Initial CI run [47738419306](https://github.com/zharia/orrery-window-manager/actions/runs/47738419306) passed the complete TypeScript job and failed Rust formatting only. The two rustfmt changes are committed in `a5bd7ea`; follow-up Rust CI verification is pending.
+- Initial CI run [47738419306](https://github.com/zharia/orrery-window-manager/actions/runs/47738419306) passed the complete TypeScript job and failed Rust formatting; formatting was corrected in `a5bd7ea`. The next run [47738517567](https://github.com/zharia/orrery-window-manager/actions/runs/47738517567) passed formatting but exposed a calloop `Generic` callback return-type error, corrected in `7918775`. Follow-up run [47738611323](https://github.com/zharia/orrery-window-manager/actions/runs/47738611323) is pending.
 - **Exit remains unmet:** no client surface lifecycle, configure/ack, shell roles, output/seat announcement, input or client presentation. This scaffold does not make S001-03 complete.
 
 ## S002-01 — Runtime Shell and Typed Contracts
