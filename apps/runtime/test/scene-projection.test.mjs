@@ -18,8 +18,8 @@ function createLifecycle(registry) {
   registry.removeWorkspace("workspace-a", 5);
 }
 
-function acceptingPort(sceneId = "scene-test") {
-  let revision = 0;
+function acceptingPort(sceneId = "scene-test", initialRevision = 0) {
+  let revision = initialRevision;
   const mutations = [];
   return {
     mutations,
@@ -35,7 +35,7 @@ function acceptingPort(sceneId = "scene-test") {
 test("coordinator applies ordered domain events and advances independent cursors only on acknowledgement", async () => {
   const registry = new WorkspaceRegistry();
   createLifecycle(registry);
-  const port = acceptingPort();
+  const port = acceptingPort("scene-test", 40);
   const coordinator = new SceneProjectionCoordinator({
     registry,
     port,
