@@ -1,0 +1,451 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `rust/target/debug/orrery-compositor --monitor-drm`
+Starting persistent DRM event monitor; press Ctrl-C to stop.
+Shutdown is handled from libinput because the compositor owns the VT keyboard.
+libseat session acquired: seat0; active=true
+selected DRM node: card1 (/dev/dri/card1)
+DRM acquisition stage: libseat open path=/dev/dri/card1
+DRM acquisition stage: Smithay DrmDeviceFd::new (includes initial master attempt)
+DRM acquisition stage: Smithay DrmDevice::new
+DRM acquisition stage: GBM device initialisation
+DRM acquisition stage: EGL display initialisation
+DRM acquisition stage: EGL context initialisation
+DRM acquisition stage: Smithay GLES renderer initialisation
+Cursor theme loaded: theme="Simp1e Nord" asset=/home/zharia/.local/share/icons/Simp1e Nord/cursors/left_ptr image=48x48 nominal=48 hotspot=44,5
+EGL/GLES renderer initialised: dmabuf_render_formats=516
+Smithay DRM device initialised: atomic_modesetting=true, crtcs=4, generation=1, selector=/dev/dri/card1, resolved_node=/dev/dri/card1, dev_t=57857
+KMS connector inventory: 3 connector(s)
+  connector=connector::Handle(828) interface=DVID-1 state=Disconnected modes=0 encoders=1 current_encoder=None
+  connector=connector::Handle(830) interface=HDMIA-1 state=Connected modes=34 encoders=1 current_encoder=Some(encoder::Handle(829))
+  proposed mode=3840x2160 3840x2160@60Hz preferred=true
+  connector=connector::Handle(835) interface=DisplayPort-1 state=Disconnected modes=0 encoders=2 current_encoder=None
+KMS independent-output plan: 1 assignment(s); proposal only, no KMS state changed
+  proposed connector=830 encoder=829 crtc=205 advertised_modes=34
+KMS primary-plane compatibility:
+  connector=830 crtc=205 primary_planes=1 cursor_planes=1 overlay_planes=1 usable_primary=true
+    primary_plane=plane::Handle(59) formats=176
+  retained output surface: connector=830 encoder=829 crtc=205 mode=3840x2160 generation=1
+  output registry: connector=830 encoder=829 crtc=205 mode=3840x2160 legacy=false primary_plane=plane::Handle(59)
+    output buffer pipeline: gbm_buffered_surface=true
+KMS connector summary: connected=1, disconnected=2, other=0; output surfaces retained, no KMS modeset committed
+Software cursor enabled: output_extent=3840x2160 initial_position=50%,50%
+Software cursor coordinate extent: 3840x2160
+Smithay GBM device initialised successfully; libseat_active=true
+DRM: queued diagnostic frame=1 crtc=crtc::Handle(205) size=3840x2160
+Initial diagnostic frames queued: 1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[1] generation=1
+DRM: queued diagnostic frame=2 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=2 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[2] generation=1
+DRM: queued diagnostic frame=3 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=3 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[3] generation=1
+DRM: queued diagnostic frame=4 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=4 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[4] generation=1
+DRM: queued diagnostic frame=5 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=5 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[5] generation=1
+DRM: queued diagnostic frame=6 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=6 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[6] generation=1
+DRM: queued diagnostic frame=7 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=7 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[7] generation=1
+DRM: queued diagnostic frame=8 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=8 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[8] generation=1
+DRM: queued diagnostic frame=9 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=9 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[9] generation=1
+DRM: queued diagnostic frame=10 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=10 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[10] generation=1
+DRM: queued diagnostic frame=11 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=11 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[11] generation=1
+DRM: queued diagnostic frame=12 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=12 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[12] generation=1
+DRM: queued diagnostic frame=13 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=13 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[13] generation=1
+DRM: queued diagnostic frame=14 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=14 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[14] generation=1
+DRM: queued diagnostic frame=15 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=15 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[15] generation=1
+DRM: queued diagnostic frame=16 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=16 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[16] generation=1
+DRM: queued diagnostic frame=17 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=17 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[17] generation=1
+DRM: queued diagnostic frame=18 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=18 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[18] generation=1
+DRM: queued diagnostic frame=19 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=19 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[19] generation=1
+DRM: queued diagnostic frame=20 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=20 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[20] generation=1
+DRM: queued diagnostic frame=21 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=21 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[21] generation=1
+DRM: queued diagnostic frame=22 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=22 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[22] generation=1
+DRM: queued diagnostic frame=23 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=23 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[23] generation=1
+DRM: queued diagnostic frame=24 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=24 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[24] generation=1
+DRM: queued diagnostic frame=25 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=25 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[25] generation=1
+DRM: queued diagnostic frame=26 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=26 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[26] generation=1
+DRM: queued diagnostic frame=27 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=27 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[27] generation=1
+DRM: queued diagnostic frame=28 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=28 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[28] generation=1
+DRM: queued diagnostic frame=29 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=29 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[29] generation=1
+DRM: queued diagnostic frame=30 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=30 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[30] generation=1
+DRM: queued diagnostic frame=31 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=31 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[31] generation=1
+DRM: queued diagnostic frame=32 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=32 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[32] generation=1
+DRM: queued diagnostic frame=33 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=33 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[33] generation=1
+DRM: queued diagnostic frame=34 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=34 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[34] generation=1
+DRM: queued diagnostic frame=35 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=35 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[35] generation=1
+DRM: queued diagnostic frame=36 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=36 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[36] generation=1
+DRM: queued diagnostic frame=37 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=37 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[37] generation=1
+DRM: queued diagnostic frame=38 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=38 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[38] generation=1
+DRM: queued diagnostic frame=39 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=39 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[39] generation=1
+DRM: queued diagnostic frame=40 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=40 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[40] generation=1
+DRM: queued diagnostic frame=41 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=41 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[41] generation=1
+DRM: queued diagnostic frame=42 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=42 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[42] generation=1
+DRM: queued diagnostic frame=43 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=43 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[43] generation=1
+DRM: queued diagnostic frame=44 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=44 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[44] generation=1
+DRM: queued diagnostic frame=45 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=45 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[45] generation=1
+DRM: queued diagnostic frame=46 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=46 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[46] generation=1
+DRM: queued diagnostic frame=47 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=47 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[47] generation=1
+DRM: queued diagnostic frame=48 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=48 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[48] generation=1
+DRM: queued diagnostic frame=49 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=49 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[49] generation=1
+DRM: queued diagnostic frame=50 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=50 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[50] generation=1
+DRM: queued diagnostic frame=51 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=51 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[51] generation=1
+DRM: queued diagnostic frame=52 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=52 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[52] generation=1
+DRM: queued diagnostic frame=53 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=53 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[53] generation=1
+DRM: queued diagnostic frame=54 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=54 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[54] generation=1
+DRM: queued diagnostic frame=55 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=55 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[55] generation=1
+DRM: queued diagnostic frame=56 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=56 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[56] generation=1
+DRM: queued diagnostic frame=57 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=57 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[57] generation=1
+DRM: queued diagnostic frame=58 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=58 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[58] generation=1
+DRM: queued diagnostic frame=59 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=59 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[59] generation=1
+DRM: queued diagnostic frame=60 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=60 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[60] generation=1
+DRM: queued diagnostic frame=61 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=61 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[61] generation=1
+DRM: queued diagnostic frame=62 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=62 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[62] generation=1
+DRM: queued diagnostic frame=63 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=63 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[63] generation=1
+DRM: queued diagnostic frame=64 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=64 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[64] generation=1
+DRM: queued diagnostic frame=65 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=65 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[65] generation=1
+DRM: queued diagnostic frame=66 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=66 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[66] generation=1
+DRM: queued diagnostic frame=67 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=67 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[67] generation=1
+DRM: queued diagnostic frame=68 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=68 after vblank crtc=crtc::Handle(205) generation=1
+libinput device added: id=event2 name="2.4G Dongle" keyboard=true pointer=false touch=false
+libinput device added: id=event3 name="2.4G Dongle" keyboard=false pointer=true touch=false
+libinput device added: id=event4 name="2.4G Dongle Consumer Control" keyboard=true pointer=true touch=false
+libinput device added: id=event5 name="2.4G Dongle System Control" keyboard=true pointer=false touch=false
+libinput device added: id=event6 name="2.4G Dongle Keyboard" keyboard=true pointer=false touch=false
+libinput device added: id=event9 name="PixArt USB Optical Mouse" keyboard=false pointer=true touch=false
+libinput device added: id=event11 name="2.4G Wireless Device" keyboard=true pointer=false touch=false
+libinput device added: id=event12 name="2.4G Wireless Device" keyboard=false pointer=true touch=false
+libinput device added: id=event13 name="2.4G Wireless Device System Control" keyboard=true pointer=false touch=false
+libinput device added: id=event14 name="2.4G Wireless Device Consumer Control" keyboard=true pointer=true touch=false
+libinput device added: id=event15 name="2.4G Wireless Device" keyboard=true pointer=false touch=false
+libinput device added: id=event1 name="Power Button" keyboard=true pointer=false touch=false
+libinput device added: id=event0 name="Power Button" keyboard=true pointer=false touch=false
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[68] generation=1
+DRM: queued diagnostic frame=69 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=69 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[69] generation=1
+DRM: queued diagnostic frame=70 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=70 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[70] generation=1
+DRM: queued diagnostic frame=71 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=71 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[71] generation=1
+DRM: queued diagnostic frame=72 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=72 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[72] generation=1
+DRM: queued diagnostic frame=73 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=73 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[73] generation=1
+DRM: queued diagnostic frame=74 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=74 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[74] generation=1
+DRM: queued diagnostic frame=75 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=75 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[75] generation=1
+DRM: queued diagnostic frame=76 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=76 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[76] generation=1
+DRM: queued diagnostic frame=77 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=77 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[77] generation=1
+DRM: queued diagnostic frame=78 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=78 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[78] generation=1
+DRM: queued diagnostic frame=79 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=79 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[79] generation=1
+DRM: queued diagnostic frame=80 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=80 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[80] generation=1
+DRM: queued diagnostic frame=81 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=81 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[81] generation=1
+DRM: queued diagnostic frame=82 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=82 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[82] generation=1
+DRM: queued diagnostic frame=83 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=83 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[83] generation=1
+DRM: queued diagnostic frame=84 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=84 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[84] generation=1
+DRM: queued diagnostic frame=85 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=85 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[85] generation=1
+DRM: queued diagnostic frame=86 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=86 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[86] generation=1
+DRM: queued diagnostic frame=87 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=87 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[87] generation=1
+DRM: queued diagnostic frame=88 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=88 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[88] generation=1
+DRM: queued diagnostic frame=89 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=89 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[89] generation=1
+DRM: queued diagnostic frame=90 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=90 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[90] generation=1
+DRM: queued diagnostic frame=91 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=91 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[91] generation=1
+DRM: queued diagnostic frame=92 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=92 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[92] generation=1
+DRM: queued diagnostic frame=93 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=93 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[93] generation=1
+DRM: queued diagnostic frame=94 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=94 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[94] generation=1
+DRM: queued diagnostic frame=95 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=95 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[95] generation=1
+DRM: queued diagnostic frame=96 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=96 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[96] generation=1
+DRM: queued diagnostic frame=97 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=97 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[97] generation=1
+DRM: queued diagnostic frame=98 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=98 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[98] generation=1
+DRM: queued diagnostic frame=99 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=99 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[99] generation=1
+DRM: queued diagnostic frame=100 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=100 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[100] generation=1
+DRM: queued diagnostic frame=101 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=101 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[101] generation=1
+DRM: queued diagnostic frame=102 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=102 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[102] generation=1
+DRM: queued diagnostic frame=103 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=103 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[103] generation=1
+DRM: queued diagnostic frame=104 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=104 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[104] generation=1
+DRM: queued diagnostic frame=105 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=105 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[105] generation=1
+DRM: queued diagnostic frame=106 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=106 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[106] generation=1
+DRM: queued diagnostic frame=107 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=107 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[107] generation=1
+DRM: queued diagnostic frame=108 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=108 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[108] generation=1
+DRM: queued diagnostic frame=109 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=109 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[109] generation=1
+DRM: queued diagnostic frame=110 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=110 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[110] generation=1
+DRM: queued diagnostic frame=111 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=111 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[111] generation=1
+DRM: queued diagnostic frame=112 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=112 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[112] generation=1
+DRM: queued diagnostic frame=113 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=113 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[113] generation=1
+DRM: queued diagnostic frame=114 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=114 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[114] generation=1
+DRM: queued diagnostic frame=115 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=115 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[115] generation=1
+DRM: queued diagnostic frame=116 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=116 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[116] generation=1
+DRM: queued diagnostic frame=117 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=117 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[117] generation=1
+DRM: queued diagnostic frame=118 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=118 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[118] generation=1
+DRM: queued diagnostic frame=119 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=119 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[119] generation=1
+DRM: queued diagnostic frame=120 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=120 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[120] generation=1
+DRM: queued diagnostic frame=121 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=121 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[121] generation=1
+DRM: queued diagnostic frame=122 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=122 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[122] generation=1
+DRM: queued diagnostic frame=123 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=123 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[123] generation=1
+DRM: queued diagnostic frame=124 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=124 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[124] generation=1
+DRM: queued diagnostic frame=125 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=125 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[125] generation=1
+DRM: queued diagnostic frame=126 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=126 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[126] generation=1
+DRM: queued diagnostic frame=127 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=127 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[127] generation=1
+DRM: queued diagnostic frame=128 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=128 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[128] generation=1
+DRM: queued diagnostic frame=129 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=129 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[129] generation=1
+DRM: queued diagnostic frame=130 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=130 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[130] generation=1
+DRM: queued diagnostic frame=131 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=131 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[131] generation=1
+DRM: queued diagnostic frame=132 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=132 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[132] generation=1
+DRM: queued diagnostic frame=133 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=133 after vblank crtc=crtc::Handle(205) generation=1
+DRM: vblank crtc=crtc::Handle(205) sequence=0 completed_frame_ids=[133] generation=1
+DRM: queued diagnostic frame=134 crtc=crtc::Handle(205) size=3840x2160
+DRM: queued compositor frame=134 after vblank crtc=crtc::Handle(205) generation=1
+Shutdown shortcut received from libinput: Ctrl+C
+Input monitor stopped: devices=13, keyboards=10, pointers=5, touchscreens=0, non-device_events_observed=943
+DRM/GBM monitor stopped: lifecycle=Stopping, session_events=0, udev_events=0, drm_events=133, drm_vblanks=133, submitted_frames=134, completed_frames=133, selected_device_removed=false, drm_active=true
+EXIT_STATUS=0
