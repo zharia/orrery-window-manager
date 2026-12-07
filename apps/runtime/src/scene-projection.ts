@@ -44,6 +44,10 @@ export function createWorkspaceDomainProjection(
       surfaceBindingId: window.surfaceBindingId,
     }))),
   });
+  if (!isSceneDomainProjection(projection)) {
+    throw new TypeError("Workspace registry snapshot cannot form a valid scene domain projection");
+  }
+  return projection;
 }
 
 export interface SceneMutationPort {
