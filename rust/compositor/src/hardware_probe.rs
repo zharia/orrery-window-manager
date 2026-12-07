@@ -229,7 +229,11 @@ fn register_drm_notifier(
                                     Some(owner) => match wayland_server.as_ref() {
                                         Some(server) => {
                                             let surfaces = server.mapped_toplevels();
-                                            let result = owner.render_client_frame_for_crtc(crtc, &surfaces);
+                                            let result = owner.render_client_frame_for_crtc(
+                                                crtc,
+                                                &surfaces,
+                                                cursor_position.get(),
+                                            );
                                             if result.is_ok() {
                                                 callback_capture = Some((server.clone(), surfaces));
                                             }
