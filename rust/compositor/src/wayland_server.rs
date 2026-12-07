@@ -505,6 +505,23 @@ impl WaylandServer {
         frame_id: u64,
         surfaces: &[MappedToplevel],
     ) -> Result<usize, String> {
+        // Reject snapshots that outlived their native toplevel. The opaque
+        // binding token is the compositor-local authority for this lookup.
+        {
+            let state = self.state.borrow();
+            for toplevel in surfaces {
+                match state.surface_bindings.get(toplevel.binding_id) {
+                    Some(surface) if surface == &toplevel.surface => {}
+                    _ => {
+                        return Err(format!(
+                            "stale or mismatched surface binding: {}",
+                            toplevel.binding_id
+                        ));
+                    }
+                }
+            }
+        }
+
         // Check before taking callbacks out of Smithay's committed surface
         // state. A duplicate frame ID must not consume callbacks and then fail.
         if self.state.borrow().frame_callbacks.contains_key(&frame_id) {
