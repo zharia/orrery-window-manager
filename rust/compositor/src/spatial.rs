@@ -209,7 +209,11 @@ impl SurfacePlane {
         }
 
         Self::new(
-            Vec3::new(source_to_world[12], source_to_world[13], source_to_world[14]),
+            Vec3::new(
+                source_to_world[12],
+                source_to_world[13],
+                source_to_world[14],
+            ),
             u_axis,
             v_axis,
             f64::from(logical_width) / source_units_per_meter,
@@ -388,10 +392,7 @@ mod tests {
     #[test]
     fn explicit_frame_mapping_produces_calibrated_world_plane() {
         let matrix = [
-            0.001, 0.0, 0.0, 0.0,
-            0.0, -0.001, 0.0, 0.0,
-            0.0, 0.0, 0.001, 0.0,
-            2.0, 3.0, 4.0, 1.0,
+            0.001, 0.0, 0.0, 0.0, 0.0, -0.001, 0.0, 0.0, 0.0, 0.0, 0.001, 0.0, 2.0, 3.0, 4.0, 1.0,
         ];
         let plane = SurfacePlane::from_frame_mapping(
             "surface-owner-a",
@@ -412,24 +413,39 @@ mod tests {
     #[test]
     fn frame_mapping_rejects_wrong_owner_shear_and_scale_mismatch() {
         let identity = [
-            0.001, 0.0, 0.0, 0.0,
-            0.0, -0.001, 0.0, 0.0,
-            0.0, 0.0, 0.001, 0.0,
-            0.0, 0.0, 0.0, 1.0,
+            0.001, 0.0, 0.0, 0.0, 0.0, -0.001, 0.0, 0.0, 0.0, 0.0, 0.001, 0.0, 0.0, 0.0, 0.0, 1.0,
         ];
         assert!(SurfacePlane::from_frame_mapping(
-            "surface-a", "surface-b", 1000.0, identity, 1000, 500
-        ).is_none());
+            "surface-a",
+            "surface-b",
+            1000.0,
+            identity,
+            1000,
+            500
+        )
+        .is_none());
 
         let mut sheared = identity;
         sheared[4] = 0.0001;
         assert!(SurfacePlane::from_frame_mapping(
-            "surface-a", "surface-a", 1000.0, sheared, 1000, 500
-        ).is_none());
+            "surface-a",
+            "surface-a",
+            1000.0,
+            sheared,
+            1000,
+            500
+        )
+        .is_none());
 
         assert!(SurfacePlane::from_frame_mapping(
-            "surface-a", "surface-a", 500.0, identity, 1000, 500
-        ).is_none());
+            "surface-a",
+            "surface-a",
+            500.0,
+            identity,
+            1000,
+            500
+        )
+        .is_none());
     }
 
     #[test]
