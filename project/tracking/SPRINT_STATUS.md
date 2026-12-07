@@ -201,10 +201,11 @@ The first CI run for pending-frame identity tests, [47737021317](https://github.
 Pending-frame identity verification reconciliation: [CI run 47737184899](https://github.com/zharia/orrery-window-manager/actions/runs/47737184899) **passed** on code commit `2268ad8`. Rust formatting, Clippy with warnings denied, all Rust workspace tests, TypeScript build, typecheck and tests all passed. The previous run `47737021317` failed only at rustfmt and did not reach compile/tests; `2268ad8` corrected those formatter differences. The five completion-state tests and three monotonic deadline assertions are now CI-verified.
 
 
-## S001-03 — Live Wayland client registry smoke (2026-12-07)
+## S001-03 — Live Wayland client and initial surface lifecycle (2026-12-07)
 
-- Added `scripts/test-wayland-smoke.sh`: launches `--wayland-smoke` under an isolated mode-0700 runtime directory, discovers the generated socket, connects with the external `wayland-info` client, asserts the four intended globals (`wl_compositor`, `wl_subcompositor`, `wl_shm`, `xdg_wm_base`), then verifies SIGTERM shutdown.
-- CI now installs `wayland-utils`, builds the compositor executable and runs the live socket/client smoke after the Rust unit suite.
-- Removed the server's unbounded retained `Vec<Client>`; accepted handles are not retained unnecessarily, and disconnect observation remains in `ClientData::disconnected`.
-- This is deliberately only registry discovery and connection/shutdown integration. It does not yet exercise SHM pool/buffer requests, XDG configure/ack, buffer attachment, surface mapping or resource reclamation. S001-03 remains in progress pending those protocol lifecycle tests and later output/seat/input integration.
-- Verification: pending the first CI run for this harness; no passing result is claimed yet.
+- Added `scripts/test-wayland-smoke.sh`: launches `--wayland-smoke` under an isolated mode-0700 runtime directory, discovers the generated socket, and first uses the external `wayland-info` client to assert the four intended globals (`wl_compositor`, `wl_subcompositor`, `wl_shm`, `xdg_wm_base`).
+- Added `scripts/wayland-client-smoke.c`, a native `libwayland-client` test client. It binds compositor, SHM and XDG globals; creates a wl_surface and xdg_toplevel; commits the initial empty surface; receives and acknowledges the initial xdg_surface configure; creates a 64×64 XRGB8888 SHM pool/buffer; attaches and commits the buffer; destroys protocol objects and disconnects.
+- CI installs `libwayland-dev`, `wayland-protocols` and `wayland-utils`; generates the stable xdg-shell client bindings with `wayland-scanner`; compiles the native test client; builds ORRERY; and runs both registry discovery and the XDG/SHM lifecycle against a real local Wayland socket.
+- Removed the server's unbounded retained `Vec<Client>`; accepted handles are not retained unnecessarily. Disconnect observation remains in `ClientData::disconnected`.
+- The harness exercises protocol request handling and orderly server shutdown, but it does not prove renderer import, scene mapping, visible presentation, frame callbacks, resize/configure policy, input, or output/seat interoperability. S001-03 remains in progress.
+- Verification: the first CI attempt on `ab4b058` stopped at a pre-existing rustfmt discrepancy in `wayland_server.rs` and did not reach Clippy, tests or the live harness. The formatting correction is `2456765`; its CI result is pending.
