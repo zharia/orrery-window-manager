@@ -245,3 +245,6 @@ Client render CI verification: [run 47804091667](https://github.com/zharia/orrer
 ## S001-03 — Wayland frame callback scheduling (2026-12-07)
 
 Added a frame-ID keyed callback queue to WaylandServer. The compositor extracts callback objects from mapped surface trees when a client scene frame is queued and sends done events only after the matching page-flip completion. The timestamp is sourced from CLOCK_MONOTONIC. This avoids completing callbacks merely because a client committed, or because an unrelated output produced a vblank. CI run [47804559187](https://github.com/zharia/orrery-window-manager/actions/runs/47804559187) is pending. Actual callback delivery on a physical GPU remains unverified.
+
+
+Frame callback correction: the initial CI run [47804559187](https://github.com/zharia/orrery-window-manager/actions/runs/47804559187) failed only rustfmt. Formatting corrections were applied in `abd0ff9` and `84b3fa8`. A further correctness guard in `1a8665e` checks frame-ID uniqueness before draining callback objects from Smithay surface state, preventing callbacks being consumed on duplicate registration. Latest CI [47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) is pending; do not mark callback work verified yet.
