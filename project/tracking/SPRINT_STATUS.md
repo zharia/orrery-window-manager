@@ -420,3 +420,6 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The source audit selects wgpu-owned EGL + import of the exact Smithay GBM BO as the first prototype route, conditional on proving EGL/DRM device identity. Producer/consumer synchronization and GBM BO lifetime remain explicit gates.
 - Rust OpenUSD CI [47853281937](https://github.com/zharia/orrery-window-manager/actions/runs/47853281937) passed fmt, Clippy, GLES shader/readback and DMA-BUF API compile coverage. Core CI [47853282044](https://github.com/zharia/orrery-window-manager/actions/runs/47853282044) passed TypeScript and compositor Rust.
 - Hardware import, target-device identity, fence hand-off and KMS presentation remain unverified.
+
+
+- Added a compile-time bridge check for the native wgpu GLES HAL DMA-BUF import and high-level `Texture` wrapper. OpenUSD CI [47853281937](https://github.com/zharia/orrery-window-manager/actions/runs/47853281937) passed fmt, Clippy, the bridge API compilation, llvmpipe shader draw/readback and all Rust tests. Core CI [47853282044](https://github.com/zharia/orrery-window-manager/actions/runs/47853282044) passed compositor Rust and TypeScript. The helper deliberately does not fabricate a DMA-BUF; actual import, device matching and synchronization remain hardware-gated.
