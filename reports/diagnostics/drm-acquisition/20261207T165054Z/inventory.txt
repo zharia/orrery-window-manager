@@ -1,0 +1,17 @@
+UTC: 20261207T165054Z
+UID: 1000
+GID: 1000
+User: zharia
+Groups: zharia sys network libvirt docker nopasswdlogin rfkill users video storage lp audio wheel
+Kernel: Linux sneaky-bat 7.2.6-1-cachyos #1 SMP PREEMPT_DYNAMIC Thu, 17 Sep 2026 10:26:35 +0000 x86_64 GNU/Linux
+Git revision: 87c708e40a8ef2ac4b5e60983894156f8b24d54b
+ORRERY_DRM_DEVICE: /dev/dri/card1
+XDG_SESSION_ID=5
+XDG_SESSION_TYPE=tty
+XDG_SEAT=seat0
+XDG_VTNR=4
+XDG_RUNTIME_DIR=/run/user/1000
+WAYLAND_DISPLAY=<unset>
+DISPLAY=<unset>
+LIBSEAT_BACKEND=<unset>
+LIBSEAT_LOGLEVEL=<unset>

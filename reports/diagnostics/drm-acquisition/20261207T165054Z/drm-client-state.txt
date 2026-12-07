@@ -1,0 +1,10 @@
+Device: /dev/dri/card1
+DRM minor: 1
+Debugfs directory: /sys/kernel/debug/dri/1
+CLIENT_TABLE=unavailable
+Readable: no
+Debugfs mount:
+TARGET            SOURCE  FSTYPE  OPTIONS
+/sys/kernel/debug debugfs debugfs rw,nosuid,nodev,noexec,relatime
+Directory listing:
+ls: cannot access '/sys/kernel/debug/dri/1': Permission denied
