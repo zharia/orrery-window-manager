@@ -4,7 +4,7 @@
 
 | Milestone | Sprint count | Status |
 |---|---:|---|
-| M001 | 5 | S001-01 In progress; S001-02 In progress; S001-03–05 Planned |
+| M001 | 5 | S001-01 In progress; S001-02 In progress; S001-03 In progress (core server scaffold); S001-04/05 Planned |
 | M002 | 4 | S002-01 In progress; S002-02 In progress; S002-03/04 Planned |
 | M003 | 3 | S003-01 Complete; S003-02 Complete; S003-03 Planned |
 | M004 | 3 | Planned |
