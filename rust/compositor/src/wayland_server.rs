@@ -16,7 +16,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use crate::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
+use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
 
 use calloop::{
     generic::Generic,
