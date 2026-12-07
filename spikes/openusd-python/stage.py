@@ -301,34 +301,34 @@ class OpenUsdStage:
 
         layer_before = target.ExportToString()
         metadata_before = dict(self.root_layer.customLayerData)
-        failure_detail = None
         try:
-            with Sdf.ChangeBlock():
-                try:
-                    self.stage.SetEditTarget(target)
-                    edit()
-                    self._validate_composed_scene()
-                    scene_metadata = dict(metadata_before.get("orrery", {}))
-                    scene_metadata["revision"] = current_revision + 1
-                    self.root_layer.customLayerData = {
-                        **metadata_before,
-                        "orrery": scene_metadata,
-                    }
-                except Exception:
-                    if not target.ImportFromString(layer_before):
-                        raise RuntimeError("failed to roll back OpenUSD edit layer")
-                    self.root_layer.customLayerData = metadata_before
-                    self.rebuild_identity_index()
-                    raise
+            # This evaluation adapter is single-owner. No snapshot is published
+            # until this method returns, so readers cannot observe intermediate
+            # layer opinions; rollback restores the target layer on failure.
+            self.stage.SetEditTarget(target)
+            edit()
+            self._validate_composed_scene()
+            scene_metadata = dict(metadata_before.get("orrery", {}))
+            scene_metadata["revision"] = current_revision + 1
+            self.root_layer.customLayerData = {
+                **metadata_before,
+                "orrery": scene_metadata,
+            }
         except Exception as error:
-            failure_detail = f"{type(error).__name__}: {error}"
+            try:
+                if not target.ImportFromString(layer_before):
+                    raise RuntimeError("failed to roll back OpenUSD edit layer")
+                self.root_layer.customLayerData = metadata_before
+                self.rebuild_identity_index()
+            except Exception as rollback_error:
+                raise RuntimeError("OpenUSD transaction rollback failed") from rollback_error
             return {
                 "accepted": False,
                 "sceneId": self.scene_id,
                 "previousRevision": current_revision,
                 "revision": current_revision,
                 "reason": "composition-failed",
-                "diagnostic": failure_detail,
+                "diagnostic": f"{type(error).__name__}: {error}",
             }
 
         return {
