@@ -229,6 +229,19 @@ The source audit establishes:
 
 This is an acquisition gate, not a perpetual guarantee: master can subsequently be revoked or handed to another session. The event-driven lifecycle transitions away from Active on pause and either reacquires a fresh generation on session activation or fails closed. Device removal remains fatal. Real-device VT/session-resume and hotplug validation remain outstanding.
 
+### 4.5 Read-only KMS connector discovery
+
+The diagnostic preflight now performs an initial connector inventory after DrmResourceOwner has acquired and explicitly master-verified the selected DRM device. rust/compositor/src/kms_discovery.rs queries the current resource handles and calls get_connector(handle, false) for each connector. It reports the connector handle, interface and interface ID, connection state, advertised mode count, encoder count and current encoder.
+
+This is intentionally a read-only discovery pass:
+
+- It does not force-probe connectors. Smithay's pinned drm-rs API documents forced probing as potentially blocking and capable of causing display flicker. The current inventory therefore reports the kernel's available/cached metadata and must not be treated as a guaranteed fresh hotplug snapshot.
+- It does not choose an output, encoder, CRTC or mode.
+- It does not create a DrmSurface, disable a connector, change a CRTC, commit KMS state or present a frame.
+- It does not yet subscribe to connector-specific hotplug changes or reconcile output objects after a udev event.
+
+This is the first evidence-producing KMS discovery slice, not output configuration. The next backend step must define deterministic output selection and compatible encoder/CRTC assignment, then create and own DrmSurface instances as part of a complete compositor backend resource graph. Startup and hotplug refresh policy must explicitly decide when a forced probe is justified rather than performing it indiscriminately.
+
 ## 5. Specific findings and corrections to the protocol reference
 
 1. **XDG Output is supported by a first-party Smithay helper** in `wayland::output::xdg`; it should be classified as helper-present, not as an unknown external integration.
