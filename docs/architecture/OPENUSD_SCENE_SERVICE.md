@@ -115,3 +115,6 @@ The adapter is single-owner and serializes edits. It publishes no snapshots unti
 CI workflow [OpenUSD stage evaluation](https://github.com/zharia/orrery-window-manager/actions/workflows/openusd-stage-spike.yml) run [47824674134](https://github.com/zharia/orrery-window-manager/actions/runs/47824674134) passed all 12 tests and a 64-window benchmark smoke run. The benchmark is a harness check only; hosted-runner timings are not performance evidence.
 
 Still unselected: Python service process, native C++ service process, or Rust FFI. The Python spike has not been promoted into the ORRERY runtime. No Hydra/imaging dependency, compositor integration, live Wayland surface binding, or production asset resolver has been added.
+
+
+The normative prim, custom-data, transform, layer, persistence and revision mapping is specified in [OPENUSD_PRIM_SCHEMA.md](OPENUSD_PRIM_SCHEMA.md).
