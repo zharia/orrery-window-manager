@@ -147,6 +147,9 @@ class OpenUsdStage:
         stage = Usd.Stage.Open(root_layer)
         if stage is None:
             raise RuntimeError("failed to compose OpenUSD stage")
+        metadata = root_layer.customLayerData.get("orrery", {})
+        if metadata.get("contractVersion") != 2:
+            raise ValueError("unsupported OpenUSD scene contract version")
         return cls(root_path, root_layer, workspace_layer, runtime_layer, user_layer, stage)
 
     @property
