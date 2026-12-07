@@ -4,7 +4,7 @@
 
 The normative domain model is defined in [Context Execution Model](CONTEXT_EXECUTION_MODEL.md).
 
-- **Workspace:** spatial presentation/navigation; each top-level window belongs to one Workspace at a time.
+- **Workspace:** a spatial work area in the shared 3D world, with a Workspace-local frame, managed Window placements and a defined default view; each top-level window belongs to one Workspace at a time.
 - **Context:** persistent owner of a containerised execution environment, its lifecycle and persistent data.
 - **Environment profile:** reusable reference to a standard Dev Container configuration source; may be shared across Contexts.
 - **Context configuration:** selected profile/source plus additive ORRERY metadata/policy; an ORRERY Context is its superset.
@@ -60,7 +60,11 @@ The container boundary must coexist with desktop usability through explicit medi
 
 ## Workspace and presentation
 
-Workspace owns spatial presentation, layout and navigation. Every managed native top-level window has exactly one Workspace assignment. Explicitly moving a window changes that assignment; switching Workspaces only changes the presented set. No window cloning or simultaneous multi-Workspace placement is supported.
+A Workspace is a spatial work area in the persistent shared 3D world, not a virtual desktop whose contents are swapped in and out. Its USD Xform establishes the work-area origin/orientation; its Window placements are expressed relative to that frame; and it has a defined default view represented by a Workspace-local USD camera. Optional region bounds may describe the work area's extent but do not determine membership.
+
+Every managed native top-level window has exactly one canonical Workspace assignment. Explicitly moving a window changes that assignment and relocates its presentation into the target work area while preserving its world-space placement unless the move operation explicitly requests a new local placement. Switching Workspaces changes the navigation destination: the presentation camera travels continuously and smoothly from its current pose to the destination Workspace's default view. It does not swap desktop contents, teleport the camera, hide/show Windows by Workspace membership, move Windows, or alter Context/process/container state. Workspaces and their Windows remain part of the shared scene; those outside the current view are naturally outside the view frustum, not semantically hidden. No window cloning or simultaneous multi-Workspace placement is supported.
+
+The active Workspace is the current navigation destination/area, not an execution scope or visibility filter. Active-Workspace identity and navigation revision remain separate from the durable Workspace/window domain revision. The transition itself is transient session/presentation state: it must not overwrite the saved Workspace camera pose or durable Window arrangement. A new navigation request may supersede an in-flight transition from its current interpolated camera pose.
 
 An ApplicationInstance may own multiple windows, each independently assigned to one Workspace. A Workspace may contain windows from multiple Contexts. One Context may appear in multiple Workspaces through different windows/instances.
 
