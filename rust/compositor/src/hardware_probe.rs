@@ -617,6 +617,15 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
             .map(|error| error.to_string())
     };
 
+    let wayland_dispatch_error = wayland_server
+        .as_ref()
+        .and_then(crate::wayland_server::WaylandServer::dispatch_error);
+    if wayland_dispatch_error.is_some() {
+        let mut state = event_state.borrow_mut();
+        state.lifecycle.fail();
+        state.shutdown_requested = true;
+    }
+
     let state = event_state.borrow();
     let session_callback_error = state.session_callback_error.clone();
     let drm_callback_error = state.drm_callback_error.clone();
@@ -638,13 +647,6 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
             .unwrap_or(false)
     );
     drop(state);
-
-    let wayland_dispatch_error = wayland_server
-        .as_ref()
-        .and_then(crate::wayland_server::WaylandServer::dispatch_error);
-    if wayland_dispatch_error.is_some() {
-        event_state.borrow_mut().lifecycle.fail();
-    }
 
     // Stop dispatching before teardown. The owner releases GBM first; the DRM
     // notifier and libseat notifier remain in calloop until the event loop drops.
