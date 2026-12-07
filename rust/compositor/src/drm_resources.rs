@@ -138,10 +138,38 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
     // Diagnostic fallback only. This path is deliberately unreachable whenever
     // the requested Xcursor theme has loaded successfully.
     const SPANS: [(i32, i32); 32] = [
-        (0, 1), (0, 3), (0, 4), (0, 6), (0, 7), (0, 9), (0, 10), (0, 12),
-        (0, 14), (0, 15), (0, 17), (0, 18), (0, 20), (0, 22), (0, 24), (0, 24),
-        (0, 12), (0, 12), (0, 11), (0, 10), (0, 10), (0, 9), (0, 8), (0, 8),
-        (7, 9), (8, 10), (9, 11), (10, 12), (11, 13), (12, 14), (13, 15), (14, 16),
+        (0, 1),
+        (0, 3),
+        (0, 4),
+        (0, 6),
+        (0, 7),
+        (0, 9),
+        (0, 10),
+        (0, 12),
+        (0, 14),
+        (0, 15),
+        (0, 17),
+        (0, 18),
+        (0, 20),
+        (0, 22),
+        (0, 24),
+        (0, 24),
+        (0, 12),
+        (0, 12),
+        (0, 11),
+        (0, 10),
+        (0, 10),
+        (0, 9),
+        (0, 8),
+        (0, 8),
+        (7, 9),
+        (8, 10),
+        (9, 11),
+        (10, 12),
+        (11, 13),
+        (12, 14),
+        (13, 15),
+        (14, 16),
     ];
     let scale = (size.w / 1920).clamp(1, 4);
     let cursor_width = 24 * scale;
@@ -157,11 +185,17 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
         let width = (last - first + 1) * scale;
         frame.clear(
             Color32F::new(0.0, 0.0, 0.0, 0.58),
-            &[Rectangle::new((left + scale, row_y + scale).into(), (width + 2 * scale, scale).into())],
+            &[Rectangle::new(
+                (left + scale, row_y + scale).into(),
+                (width + 2 * scale, scale).into(),
+            )],
         )?;
         frame.clear(
             Color32F::new(0.012, 0.025, 0.045, 1.0),
-            &[Rectangle::new((left - scale, row_y - scale).into(), (width + 2 * scale, 3 * scale).into())],
+            &[Rectangle::new(
+                (left - scale, row_y - scale).into(),
+                (width + 2 * scale, 3 * scale).into(),
+            )],
         )?;
         frame.clear(
             Color32F::new(0.94, 0.97, 1.0, 1.0),
@@ -170,7 +204,10 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
         if (3..=18).contains(&row) {
             frame.clear(
                 Color32F::new(0.18, 0.82, 1.0, 1.0),
-                &[Rectangle::new((left + 3 * scale, row_y).into(), (scale, scale).into())],
+                &[Rectangle::new(
+                    (left + 3 * scale, row_y).into(),
+                    (scale, scale).into(),
+                )],
             )?;
         }
     }
