@@ -15,7 +15,7 @@ fn wgpu_selects_gles_backend_and_creates_device_resources() {
     println!("wgpu adapter: {} ({:?})", info.name, info.backend);
     assert_eq!(info.backend, wgpu::Backend::Gl);
 
-    let (device, _queue) =
+    let (device, queue) =
         pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
             .expect("wgpu should create a GLES device");
 
@@ -34,5 +34,27 @@ fn wgpu_selects_gles_backend_and_creates_device_resources() {
         view_formats: &[],
         texture_binding_view_dimension: None,
     });
-    let _view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("orrery-gles-offscreen-clear"),
+    });
+    {
+        let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("orrery-gles-offscreen-clear-pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+    }
+    queue.submit(Some(encoder.finish()));
 }
