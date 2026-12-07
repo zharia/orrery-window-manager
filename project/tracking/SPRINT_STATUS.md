@@ -7,7 +7,7 @@
 | M001 | 5 | S001-01 In progress; S001-02 In progress; S001-03 In progress (core server scaffold); S001-04/05 Planned |
 | M002 | 4 | S002-01 In progress; S002-02 In progress; S002-03/04 Planned |
 | M003 | 3 | S003-01 Complete; S003-02 Complete; S003-03 Planned |
-| M004 | 3 | Planned |
+| M004 | 3 | S004-01 In progress; S004-02/03 Planned |
 | M005 | 3 | Planned |
 | M006 | 5 | Planned |
 | M007 | 3 | Planned |
@@ -293,9 +293,10 @@ Initial XDG roots now derive an output logical extent from the active output mod
 
 - Status: In progress; first transport-neutral contract slice committed.
 - Added `packages/contracts/src/scene.ts`, exported through `@orrery/contracts`. It defines stable scene/presentation/Workspace/window IDs, revisioned snapshots, four layer kinds, explicit coordinate-frame conventions, opaque surface-binding IDs and expected-revision mutation envelopes.
-- Structural guards reject malformed transforms, invalid revisions, duplicate layer/presentation IDs and unsafe runtime/session layer policy. Tests cover valid snapshots, duplicate identity, layer policy, coordinate convention and mutation variants.
+- Structural guards reject malformed transforms, invalid revisions, duplicate layer/presentation/Workspace/window/surface-binding IDs, windows that reference absent Workspaces, and invalid layer persistence policy. Mutation-result validation requires exactly one revision advance on acceptance and an unchanged revision plus machine-readable reason on rejection. Tests cover these invariants and mutation variants.
 - Added `docs/architecture/OPENUSD_SCENE_SERVICE.md` specifying service responsibilities, transactional mutation protocol, layer policy, coordinate boundary, native binding invalidation, resolver/resource security and binding/deployment gate.
 - This is deliberately a TypeScript contract baseline, not an OpenUSD runtime. No `UsdStage`, native adapter, resolver, persistence or live surface projection has been implemented.
 - Commits: `e2c5070` scene contract types/guards; `b110d18` public exports; `e8e323d` contract tests; `ffedbc6` scene-service boundary specification.
 - CI run [47822703050](https://github.com/zharia/orrery-window-manager/actions/runs/47822703050) passed both jobs: TypeScript install/build/typecheck/tests and Rust format/Clippy/workspace tests/compositor build/live Wayland SHM/XDG client smoke. This validates the contract package and guards; it does not validate an OpenUSD runtime.
-- Next: verify the TypeScript/Rust CI run, then implement a minimal native OpenUSD stage-service spike behind this contract. Keep binding choice evidence-driven and do not add USD to the compositor hot path.
+- CI run [47822942808](https://github.com/zharia/orrery-window-manager/actions/runs/47822942808) passed both jobs on `367c57e`: TypeScript build/typecheck/tests and Rust format/Clippy/workspace tests/compositor build/live Wayland client smoke. The added scene invariants and mutation-result tests are therefore verified; no OpenUSD runtime or hardware rendering is implied.
+- The native integration spike will use OpenUSD v26.11.1 as its reproducible candidate baseline and compare a standalone C++ service process against Rust FFI and Python embedding. A separate process is a candidate, not yet an accepted implementation choice. See `docs/architecture/OPENUSD_SCENE_SERVICE.md`.
