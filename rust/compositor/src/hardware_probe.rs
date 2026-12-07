@@ -17,7 +17,10 @@ use std::{
 
 use calloop::{LoopHandle, RegistrationToken};
 
-use crate::drm_resources::{DrmResourceOwner, SelectedDrmDevice};
+use crate::{
+    drm_resources::{DrmResourceOwner, SelectedDrmDevice},
+    input::{DeviceCapabilities, InputDeviceRegistry},
+};
 
 const DRM_FRAME_COMPLETION_TIMEOUT: Duration = Duration::from_secs(3);
 const DRM_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
@@ -25,10 +28,12 @@ const DRM_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
 use smithay::{
     backend::{
         drm::{DrmDeviceNotifier, DrmEvent, DrmNode},
+        input::{Device as InputDevice, DeviceCapability, InputEvent},
+        libinput::{LibinputInputBackend, LibinputSessionInterface},
         session::{libseat::LibSeatSession, Event as SessionEvent, Session},
         udev::{UdevBackend, UdevEvent},
     },
-    reexports::calloop::EventLoop,
+    reexports::{calloop::EventLoop, input::Libinput},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -363,6 +368,53 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
         return Err("libseat session is not active; refusing DRM device acquisition".into());
     }
 
+    // Libinput uses the same libseat session as DRM. It opens input nodes
+    // through the session interface, never through direct process permissions.
+    let input_registry = Rc::new(RefCell::new(InputDeviceRegistry::default()));
+    let input_events_seen = Rc::new(std::cell::Cell::new(0_u64));
+    let input_context = if with_wayland {
+        let mut context = Libinput::new_with_udev::<LibinputSessionInterface<LibSeatSession>>(
+            session.clone().into(),
+        );
+        context
+            .udev_assign_seat(&seat)
+            .map_err(|_| format!("libinput could not be assigned to libseat seat {seat}"))?;
+
+        let context = Rc::new(RefCell::new(context));
+        let registry = Rc::clone(&input_registry);
+        let event_counter = Rc::clone(&input_events_seen);
+        event_loop.handle().insert_source(
+            LibinputInputBackend::new(context.borrow().clone()),
+            move |event, _, _| match event {
+                InputEvent::DeviceAdded { device } => {
+                    let id = device.id();
+                    let capabilities = DeviceCapabilities {
+                        keyboard: device.has_capability(DeviceCapability::Keyboard),
+                        pointer: device.has_capability(DeviceCapability::Pointer),
+                        touch: device.has_capability(DeviceCapability::Touch),
+                    };
+                    registry.borrow_mut().add(id.clone(), capabilities);
+                    println!(
+                        "libinput device added: id={id} name={:?} keyboard={} pointer={} touch={}",
+                        device.name(),
+                        capabilities.keyboard,
+                        capabilities.pointer,
+                        capabilities.touch
+                    );
+                }
+                InputEvent::DeviceRemoved { device } => {
+                    let id = device.id();
+                    let removed = registry.borrow_mut().remove(&id);
+                    println!("libinput device removed: id={id} tracked={removed}");
+                }
+                _ => event_counter.set(event_counter.get().saturating_add(1)),
+            },
+        )?;
+        Some(context)
+    } else {
+        None
+    };
+
     // UdevBackend supplies only subsequent changes after registration. Its initial
     // device snapshot must be inspected before insertion into calloop.
     let udev = UdevBackend::new(&seat)?;
@@ -430,7 +482,10 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
         .handle()
         .insert_source(session_notifier, move |event, _, _| match event {
             SessionEvent::PauseSession => {
-                println!("libseat event: session paused; suspending DRM device access");
+                println!("libseat event: session paused; suspending input and DRM device access");
+                if let Some(context) = input_context.as_ref() {
+                    context.borrow_mut().suspend();
+                }
                 if let Some(owner) = session_resources.borrow_mut().as_mut() {
                     owner.pause();
                 }
@@ -439,7 +494,17 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
                 state.lifecycle.pause();
             }
             SessionEvent::ActivateSession => {
-                println!("libseat event: session activated; rebuilding DRM/GBM resources");
+                println!("libseat event: session activated; resuming input and rebuilding DRM/GBM resources");
+                if let Some(context) = input_context.as_ref() {
+                    if let Err(error) = context.borrow_mut().resume() {
+                        let mut state = session_state.borrow_mut();
+                        state.lifecycle.fail();
+                        state.session_callback_error =
+                            Some(format!("libinput resume failed: {error}"));
+                        state.shutdown_requested = true;
+                        return;
+                    }
+                }
                 {
                     let mut state = session_state.borrow_mut();
                     state.session_events += 1;
@@ -666,6 +731,16 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
         state.lifecycle.fail();
         state.shutdown_requested = true;
     }
+
+    let input_capabilities = input_registry.borrow().capabilities();
+    println!(
+        "Input monitor stopped: devices={}, keyboards={}, pointers={}, touchscreens={}, non-device_events_observed={}",
+        input_capabilities.devices,
+        input_capabilities.keyboards,
+        input_capabilities.pointers,
+        input_capabilities.touchscreens,
+        input_events_seen.get()
+    );
 
     let state = event_state.borrow();
     let session_callback_error = state.session_callback_error.clone();
