@@ -175,10 +175,8 @@ impl WaylandServer {
         event_loop
             .handle()
             .insert_source(socket, move |stream, _, _| {
-                match client_display.insert_client(
-                    stream,
-                    Arc::new(WaylandClientState::default()),
-                ) {
+                match client_display.insert_client(stream, Arc::new(WaylandClientState::default()))
+                {
                     Ok(_client) => println!("Wayland client accepted"),
                     Err(error) => eprintln!("Wayland client insertion failed: {error}"),
                 }
@@ -198,14 +196,12 @@ impl WaylandServer {
                 let display = unsafe { display.get_mut() };
                 let mut state = callback_state.borrow_mut();
                 if let Err(error) = display.dispatch_clients(&mut *state) {
-                    state.dispatch_error =
-                        Some(format!("Wayland client dispatch failed: {error}"));
+                    state.dispatch_error = Some(format!("Wayland client dispatch failed: {error}"));
                     state.shutdown_requested = true;
                     return Ok(PostAction::Remove);
                 }
                 if let Err(error) = display.flush_clients() {
-                    state.dispatch_error =
-                        Some(format!("Wayland client flush failed: {error}"));
+                    state.dispatch_error = Some(format!("Wayland client flush failed: {error}"));
                     state.shutdown_requested = true;
                     return Ok(PostAction::Remove);
                 }
