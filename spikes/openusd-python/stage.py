@@ -119,7 +119,7 @@ class OpenUsdStage:
         stage.SetDefaultPrim(root_prim)
         root_layer.customLayerData = {
             "orrery": {
-                "contractVersion": 1,
+                "contractVersion": 2,
                 "sceneId": scene_id,
                 "worldFrame": "orrery-world-v1",
                 "linearUnit": "meters",
