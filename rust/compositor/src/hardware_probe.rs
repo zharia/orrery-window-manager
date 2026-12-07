@@ -389,14 +389,14 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
                 InputEvent::DeviceAdded { device } => {
                     let id = device.id();
                     let capabilities = DeviceCapabilities {
-                        keyboard: device.has_capability(DeviceCapability::Keyboard),
-                        pointer: device.has_capability(DeviceCapability::Pointer),
-                        touch: device.has_capability(DeviceCapability::Touch),
+                        keyboard: InputDevice::has_capability(&device, DeviceCapability::Keyboard),
+                        pointer: InputDevice::has_capability(&device, DeviceCapability::Pointer),
+                        touch: InputDevice::has_capability(&device, DeviceCapability::Touch),
                     };
                     registry.borrow_mut().add(id.clone(), capabilities);
                     println!(
                         "libinput device added: id={id} name={:?} keyboard={} pointer={} touch={}",
-                        device.name(),
+                        InputDevice::name(&device),
                         capabilities.keyboard,
                         capabilities.pointer,
                         capabilities.touch
