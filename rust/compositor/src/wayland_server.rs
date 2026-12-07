@@ -1,10 +1,10 @@
-//! Minimal Smithay Wayland protocol server bootstrap.
+//! Smithay Wayland protocol server bootstrap and reusable calloop registration.
 //!
-//! This diagnostic server exposes compositor, subcompositor, SHM and XDG Shell
-//! globals. It remains separate from the DRM monitor until both are integrated
-//! into one compositor-owned event loop and backend state.
+//! The server exposes compositor, subcompositor, SHM and XDG Shell globals.
+//! Its sources can be registered into the DRM backend's event loop so protocol
+//! dispatch and device/session events share one compositor-owned dispatch domain.
 
-use std::{error::Error, sync::Arc, time::Duration};
+use std::{cell::RefCell, error::Error, rc::Rc, sync::Arc, time::Duration};
 
 use calloop::{
     generic::Generic,
@@ -142,80 +142,118 @@ delegate_compositor!(WaylandState);
 delegate_shm!(WaylandState);
 delegate_xdg_shell!(WaylandState);
 
+/// A Wayland server whose socket and display sources are registered on a calloop
+/// event loop owned by the caller. This permits DRM, libseat, udev and Wayland
+/// events to share one dispatch loop without making Wayland own the loop.
+#[derive(Clone)]
+pub struct WaylandServer {
+    state: Rc<RefCell<WaylandState>>,
+    socket_name: String,
+}
+
+impl WaylandServer {
+    pub fn register(event_loop: &mut EventLoop<()>) -> Result<Self, Box<dyn Error>> {
+        let display = Display::<WaylandState>::new()?;
+        let display_handle = display.handle();
+
+        let compositor = CompositorState::new::<WaylandState>(&display_handle);
+        let xdg_shell = XdgShellState::new::<WaylandState>(&display_handle);
+        let shm = ShmState::new::<WaylandState>(&display_handle, vec![]);
+        let seat_state = SeatState::new();
+        let state = Rc::new(RefCell::new(WaylandState {
+            compositor,
+            xdg_shell,
+            shm,
+            seat_state,
+            shutdown_requested: false,
+            dispatch_error: None,
+        }));
+
+        let socket = ListeningSocketSource::new_auto()?;
+        let socket_name = socket.socket_name().to_string_lossy().into_owned();
+        let mut client_display = display_handle.clone();
+        event_loop
+            .handle()
+            .insert_source(socket, move |stream, _, _| {
+                match client_display.insert_client(
+                    stream,
+                    Arc::new(WaylandClientState::default()),
+                ) {
+                    Ok(_client) => println!("Wayland client accepted"),
+                    Err(error) => eprintln!("Wayland client insertion failed: {error}"),
+                }
+            })?;
+
+        // The Display's poll fd is the backend's readiness descriptor. Dispatch
+        // protocol requests only when readable, then flush client replies. The
+        // Display remains owned by this registered Generic source.
+        let display_source = Generic::new(display, Interest::READ, Mode::Level);
+        let callback_state = Rc::clone(&state);
+        event_loop
+            .handle()
+            .insert_source(display_source, move |_, display, _| {
+                // SAFETY: the Display remains owned by this registered Generic
+                // source; this callback only dispatches/flushes it and never moves
+                // or drops it.
+                let display = unsafe { display.get_mut() };
+                let mut state = callback_state.borrow_mut();
+                if let Err(error) = display.dispatch_clients(&mut *state) {
+                    state.dispatch_error =
+                        Some(format!("Wayland client dispatch failed: {error}"));
+                    state.shutdown_requested = true;
+                    return Ok(PostAction::Remove);
+                }
+                if let Err(error) = display.flush_clients() {
+                    state.dispatch_error =
+                        Some(format!("Wayland client flush failed: {error}"));
+                    state.shutdown_requested = true;
+                    return Ok(PostAction::Remove);
+                }
+                Ok(PostAction::Continue)
+            })?;
+
+        println!("Wayland core server registered: socket={socket_name}");
+        println!("Globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base");
+        println!("No seat, outputs, scene placement, renderer import or client presentation are enabled yet.");
+
+        Ok(Self { state, socket_name })
+    }
+
+    pub fn socket_name(&self) -> &str {
+        &self.socket_name
+    }
+
+    pub fn shutdown_requested(&self) -> bool {
+        self.state.borrow().shutdown_requested
+    }
+
+    pub fn request_shutdown(&self) {
+        self.state.borrow_mut().shutdown_requested = true;
+    }
+
+    pub fn dispatch_error(&self) -> Option<String> {
+        self.state.borrow().dispatch_error.clone()
+    }
+}
+
 pub fn run() -> Result<(), Box<dyn Error>> {
-    let mut event_loop = EventLoop::<WaylandState>::try_new()?;
-    let display = Display::<WaylandState>::new()?;
-    let display_handle = display.handle();
+    let mut event_loop = EventLoop::<()>::try_new()?;
+    let server = WaylandServer::register(&mut event_loop)?;
 
-    let compositor = CompositorState::new::<WaylandState>(&display_handle);
-    let xdg_shell = XdgShellState::new::<WaylandState>(&display_handle);
-    let shm = ShmState::new::<WaylandState>(&display_handle, vec![]);
-    let seat_state = SeatState::new();
-    let mut state = WaylandState {
-        compositor,
-        xdg_shell,
-        shm,
-        seat_state,
-        shutdown_requested: false,
-        dispatch_error: None,
-    };
-
-    let socket = ListeningSocketSource::new_auto()?;
-    let socket_name = socket.socket_name().to_string_lossy().into_owned();
-    let mut client_display = display_handle.clone();
-    event_loop
-        .handle()
-        .insert_source(socket, move |stream, _, _state| {
-            match client_display.insert_client(stream, Arc::new(WaylandClientState::default())) {
-                Ok(_client) => {
-                    println!("Wayland client accepted");
-                }
-                Err(error) => {
-                    eprintln!("Wayland client insertion failed: {error}");
-                }
-            }
-        })?;
-
-    // The Display's poll fd is the backend's readiness descriptor. Dispatch
-    // protocol requests only when it becomes readable; flush replies directly
-    // after each dispatch. The Display itself remains owned by this source.
-    let display_source = Generic::new(display, Interest::READ, Mode::Level);
-    event_loop
-        .handle()
-        .insert_source(display_source, |_, display, state| {
-            // SAFETY: the Display remains owned by this registered Generic source;
-            // this callback only dispatches/flushes it and never moves or drops it.
-            let display = unsafe { display.get_mut() };
-            if let Err(error) = display.dispatch_clients(state) {
-                state.dispatch_error = Some(format!("Wayland client dispatch failed: {error}"));
-                state.shutdown_requested = true;
-                return Ok(PostAction::Remove);
-            }
-            if let Err(error) = display.flush_clients() {
-                state.dispatch_error = Some(format!("Wayland client flush failed: {error}"));
-                state.shutdown_requested = true;
-                return Ok(PostAction::Remove);
-            }
-            Ok(PostAction::Continue)
-        })?;
-
+    let signal_server = server.clone();
     event_loop.handle().insert_source(
         Signals::new(&[Signal::SIGINT, Signal::SIGTERM])?,
-        |event, _, state| {
+        move |event, _, _| {
             println!("Wayland server shutdown signal: {:?}", event.signal());
-            state.shutdown_requested = true;
+            signal_server.request_shutdown();
         },
     )?;
 
-    println!("Wayland core server ready: socket={socket_name}");
-    println!("Globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base");
-    println!("No seat, outputs, scene placement, renderer import or client presentation are enabled yet.");
-
-    while !state.shutdown_requested {
-        event_loop.dispatch(Some(Duration::from_millis(250)), &mut state)?;
+    while !server.shutdown_requested() {
+        event_loop.dispatch(Some(Duration::from_millis(250)), &mut ())?;
     }
 
-    if let Some(error) = state.dispatch_error.take() {
+    if let Some(error) = server.dispatch_error() {
         return Err(error.into());
     }
 
