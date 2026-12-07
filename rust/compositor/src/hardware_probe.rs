@@ -212,14 +212,6 @@ fn replace_drm_generation(
             Ok(())
         },
         || {
-            let mut state = state.borrow_mut();
-            if !state.lifecycle.activate() {
-                state.lifecycle.fail();
-                return Err(
-                    "backend lifecycle rejected activation of replacement resources".to_owned(),
-                );
-            }
-
             let replacement = pending_owner
                 .borrow_mut()
                 .take()
@@ -228,6 +220,14 @@ fn replace_drm_generation(
                 .borrow_mut()
                 .take()
                 .ok_or_else(|| "replacement notifier registration was not acquired".to_owned())?;
+
+            let mut state = state.borrow_mut();
+            if !state.lifecycle.activate() {
+                state.lifecycle.fail();
+                return Err(
+                    "backend lifecycle rejected activation of replacement resources".to_owned(),
+                );
+            }
 
             *resources.borrow_mut() = Some(replacement);
             *drm_registration.borrow_mut() = Some(token);
