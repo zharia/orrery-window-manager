@@ -103,3 +103,6 @@ Frame callbacks are associated with exact queued client frame IDs and are comple
 
 
 Frame callback status: frame-ID uniqueness is now checked before callback objects are taken from Smithay surface state, preventing a duplicate-registration error from losing callbacks. Previous CI [47804559187](https://github.com/zharia/orrery-window-manager/actions/runs/47804559187) failed only formatting; corrections are committed. Current verification run [47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) is pending. No hardware validation has been performed.
+
+
+Frame callback software verification is complete: [run 47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) passed all Rust and TypeScript CI, compositor build and live Wayland protocol smoke on `1a8665e02b11b9cab57de01c1f8a0f7f9df9be59`. The callback identity guard now precedes draining callbacks. Hardware delivery remains unverified.
