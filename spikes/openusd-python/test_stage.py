@@ -594,10 +594,10 @@ class OpenUsdStageTests(unittest.TestCase):
         workspace_path = workspace.GetPath()
 
         def partially_remove_then_fail() -> None:
-            self.scene.SetEditTarget(self.scene.runtime_layer)
-            self.scene.RemovePrim(workspace_path)
-            self.scene.SetEditTarget(self.scene.workspace_layer)
-            self.scene.RemovePrim(workspace_path)
+            self.scene.stage.SetEditTarget(self.scene.runtime_layer)
+            self.scene.stage.RemovePrim(workspace_path)
+            self.scene.stage.SetEditTarget(self.scene.workspace_layer)
+            self.scene.stage.RemovePrim(workspace_path)
             raise RuntimeError("injected failure after cross-layer cleanup")
 
         result = self.scene.apply_revisioned_edit(
