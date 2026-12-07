@@ -29,9 +29,12 @@ The initial presentation hierarchy is:
 ```text
 /ORRERY                         UsdGeomXform
 └── Workspaces                  UsdGeomScope
-    ├── <workspace-token>       UsdGeomXform
-    │   └── Windows             UsdGeomScope
-    │       └── <window-token>  UsdGeomXform
+    ├── <workspace-token>       UsdGeomXform (work-area anchor/frame)
+    │   ├── Views                UsdGeomScope
+    │   │   └── Default           UsdGeomCamera (Workspace's default view)
+    │   ├── Region               optional spatial bounds/guide geometry
+    │   └── Windows              UsdGeomScope
+    │       └── <window-token>   UsdGeomXform
     └── ...
 ```
 
@@ -50,6 +53,12 @@ Each prim stores an `orrery` custom-data dictionary.
 | `kind` | `"workspace"` |
 | `workspaceId` | stable Workspace ID |
 | `presentationId` | stable presentation ID |
+| `defaultViewPath` | scene address of the Workspace's default `UsdGeomCamera`; not a durable identity |
+| `regionBounds` | optional Workspace-local bounds/extent; descriptive/navigation geometry, not membership authority |
+
+The Workspace Xform is the origin and orientation frame for a spatial work area. Its Window children are placed in that area using parent-local transforms. The optional Region geometry/bounds can describe an extent or navigable boundary; it does not determine which Windows belong to the Workspace. Membership remains Node-authoritative.
+
+Each Workspace has one default view represented by a `UsdGeomCamera` beneath its `Views` scope. The camera transform is Workspace-local and defines the default viewpoint into that work area; standard USD camera attributes define its projection and clipping. The camera prim path is a mutable scene address. The Workspace ID is the identity, and the default-view association is resolved through explicit Workspace metadata/indexing. Alternate named views may be added later without creating a new Workspace or changing Window assignment.
 
 ### Window prim
 
@@ -66,7 +75,7 @@ The Context and Workspace fields are references for projection, filtering and pi
 
 ## 4. Transform and visibility
 
-Workspace and Window prims use `UsdGeomXform` and `xformOp:transform`.
+Workspace and Window prims use `UsdGeomXform` and `xformOp:transform`; the Workspace default view uses `UsdGeomCamera`. Workspace transforms establish the work-area frame, Window transforms place surfaces within it, and the camera transform establishes the view relative to that frame.
 
 The contract matrix is row-major and uses OpenUSD Gf's row-vector convention; translation occupies the final row. Node transforms are **parent-local**, not implicit world transforms. World transforms are composed through the USD hierarchy.
 
@@ -75,6 +84,8 @@ The canonical stage is right-handed, Y-up and metre-based. Wayland surface-local
 The TypeScript transform contract is a fixed-size 16-element matrix tuple and explicitly declares `space: "parent-local"`. Visibility in a scene snapshot is the composed authored visibility opinion on that prim, not an implicit existence flag. Invisible does not mean deleted, unmapped, unauthorised or semantically absent; effective visibility is composed through the hierarchy.
 
 ## 5. Layer stack and persistence
+
+Workspace camera definitions and spatial anchors are durable Workspace-layer opinions. The currently active Workspace and any in-flight camera/navigation transform are transient session-layer state; switching Workspaces MUST NOT rewrite durable Workspace camera poses or Window placements.
 
 The initial composition strength, strongest to weakest, is:
 
