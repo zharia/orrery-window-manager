@@ -51,6 +51,8 @@ jobs:
             libseat-dev \
             libudev-dev \
             libxkbcommon-dev \
+            libwayland-dev \
+            wayland-protocols \
             wayland-utils
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -66,5 +68,5 @@ jobs:
       - run: cargo test --manifest-path rust/Cargo.toml --workspace
       - name: Build compositor for live Wayland client smoke
         run: cargo build --manifest-path rust/Cargo.toml --package orrery-compositor
-      - name: Verify live Wayland global discovery and orderly shutdown
+      - name: Verify live Wayland globals and SHM/XDG lifecycle
         run: bash scripts/test-wayland-smoke.sh rust/target/debug/orrery-compositor
