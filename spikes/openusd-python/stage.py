@@ -254,12 +254,75 @@ class OpenUsdStage:
 
     def _validate_composed_scene(self) -> None:
         self.rebuild_identity_index()
+        window_ids: set[str] = set()
+        surface_binding_ids: set[str] = set()
         for prim in self.stage.Traverse():
             data = _metadata(prim)
-            if data.get("kind") == "window":
+            kind = data.get("kind")
+            if kind == "workspace":
+                _require_id(data.get("workspaceId"), "Workspace ID")
+                _require_id(data.get("presentationId"), "presentation ID")
+            elif kind == "window":
+                window_id = _require_id(data.get("windowId"), "window ID")
                 workspace_id = _require_id(data.get("workspaceId"), "Workspace ID")
+                _require_id(data.get("contextId"), "Context ID")
+                presentation_id = _require_id(data.get("presentationId"), "presentation ID")
+                surface_binding_id = _require_id(
+                    data.get("surfaceBindingId"), "surface binding ID"
+                )
+                if window_id in window_ids:
+                    raise ValueError(f"duplicate window ID: {window_id}")
+                if surface_binding_id in surface_binding_ids:
+                    raise ValueError(
+                        f"duplicate surface binding ID: {surface_binding_id}"
+                    )
+                window_ids.add(window_id)
+                surface_binding_ids.add(surface_binding_id)
+                if presentation_id not in self._presentation_paths:
+                    raise ValueError(f"window presentation index missing: {presentation_id}")
                 if workspace_id not in self._workspace_paths:
                     raise ValueError(f"window references missing Workspace: {workspace_id}")
+
+    def project_window_workspace_move(
+        self,
+        expected_revision: int,
+        presentation_id: str,
+        target_workspace_id: str,
+    ) -> dict:
+        """Project an already-authorised Node Workspace move into the USD stage.
+
+        This method does not decide or authorise the domain move. Node remains
+        canonical; this is the revisioned scene projection of its accepted event.
+        """
+        presentation_id = _require_id(presentation_id, "presentation ID")
+        target_workspace_id = _require_id(target_workspace_id, "Workspace ID")
+
+        def edit() -> None:
+            window = self.find_by_presentation_id(presentation_id)
+            if window is None or _metadata(window).get("kind") != "window":
+                raise ValueError("presentation does not identify a projected window")
+            target_workspace = self.find_workspace(target_workspace_id)
+            if target_workspace is None:
+                raise ValueError("target Workspace does not exist")
+
+            old_path = window.GetPath()
+            target_parent = target_workspace.GetPath().AppendChild("Windows")
+            UsdGeom.Scope.Define(self.stage, target_parent)
+            new_path = target_parent.AppendChild(old_path.name)
+            if old_path != new_path:
+                namespace_edit = Sdf.BatchNamespaceEdit()
+                namespace_edit.Add(old_path, new_path)
+                if not self.runtime_layer.Apply(namespace_edit):
+                    raise RuntimeError("failed to reparent runtime window projection")
+
+            moved = self.stage.GetPrimAtPath(new_path)
+            if not moved or not moved.IsValid():
+                raise RuntimeError("reparented window projection is unavailable")
+            metadata = _metadata(moved)
+            metadata["workspaceId"] = target_workspace_id
+            moved.SetCustomDataByKey("orrery", metadata)
+
+        return self.apply_revisioned_edit(expected_revision, "runtime", edit)
 
     def apply_revisioned_edit(
         self,
