@@ -3,7 +3,11 @@
 //! The owner deliberately does not implement recovery yet. Its field order ensures
 //! GBM is dropped before DRM and both are dropped before the libseat session handle.
 
-use std::{error::Error, path::PathBuf};
+use std::{
+    error::Error,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use smithay::{
     backend::{
@@ -97,6 +101,16 @@ impl ManagedOutputSurface {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+struct PendingFrame {
+    id: u64,
+    queued_at: Instant,
+}
+
+fn pending_frame_expired(queued_at: Instant, now: Instant, timeout: Duration) -> bool {
+    now.saturating_duration_since(queued_at) >= timeout
+}
+
 #[derive(Debug)]
 pub struct ManagedDrmOutput {
     connector: connector::Handle,
@@ -104,6 +118,7 @@ pub struct ManagedDrmOutput {
     crtc: crtc::Handle,
     mode: Mode,
     surface: ManagedOutputSurface,
+    pending_frame: Option<PendingFrame>,
 }
 
 impl ManagedDrmOutput {
@@ -129,6 +144,28 @@ impl ManagedDrmOutput {
 
     pub fn is_buffered(&self) -> bool {
         self.surface.is_buffered()
+    }
+
+    fn frame_submitted(&mut self) -> Result<Option<u64>, Box<dyn Error>> {
+        let completed = self.surface.frame_submitted()?;
+        match (completed, self.pending_frame.take()) {
+            (Some(frame_id), Some(pending)) if frame_id == pending.id => Ok(Some(frame_id)),
+            (Some(frame_id), Some(pending)) => Err(format!(
+                "GBM completion identifier mismatch for CRTC {:?}: surface={frame_id}, owner={}",
+                self.crtc, pending.id
+            )
+            .into()),
+            (Some(frame_id), None) => Err(format!(
+                "GBM returned unexpected completed frame {frame_id} for CRTC {:?}",
+                self.crtc
+            )
+            .into()),
+            (None, Some(pending)) => {
+                self.pending_frame = Some(pending);
+                Ok(None)
+            }
+            (None, None) => Ok(None),
+        }
     }
 }
 
@@ -286,6 +323,14 @@ impl DrmResourceOwner {
                 .checked_add(1)
                 .ok_or("diagnostic frame identifier exhausted")?;
 
+            if output.pending_frame.is_some() {
+                return Err(format!(
+                    "refusing to queue a second diagnostic frame before CRTC {:?} completes its pending frame",
+                    output.crtc
+                )
+                .into());
+            }
+
             let (dmabuf, _age) = surface.next_buffer()?;
             renderer.bind(dmabuf.clone())?;
             let size = Size::<i32, Physical>::from((
@@ -368,6 +413,10 @@ impl DrmResourceOwner {
             renderer.unbind()?;
 
             surface.queue_buffer(Some(sync), None, frame_id)?;
+            output.pending_frame = Some(PendingFrame {
+                id: frame_id,
+                queued_at: Instant::now(),
+            });
             println!(
                 "DRM: queued diagnostic frame={frame_id} crtc={:?} size={}x{}",
                 output.crtc,
@@ -386,11 +435,28 @@ impl DrmResourceOwner {
     pub fn handle_vblank(&mut self, crtc: crtc::Handle) -> Result<Vec<u64>, Box<dyn Error>> {
         let mut completed = Vec::new();
         for output in self.outputs.iter_mut().filter(|output| output.crtc == crtc) {
-            if let Some(frame_id) = output.surface.frame_submitted()? {
+            if let Some(frame_id) = output.frame_submitted()? {
                 completed.push(frame_id);
             }
         }
         Ok(completed)
+    }
+
+    /// Return queued frames that have exceeded the allowed completion interval.
+    pub fn expired_pending_frames(
+        &self,
+        now: Instant,
+        timeout: Duration,
+    ) -> Vec<(crtc::Handle, u64)> {
+        self.outputs
+            .iter()
+            .filter_map(|output| {
+                output.pending_frame.and_then(|pending| {
+                    pending_frame_expired(pending.queued_at, now, timeout)
+                        .then_some((output.crtc, pending.id))
+                })
+            })
+            .collect()
     }
 
     /// Construct and retain an output surface after validating the selected
@@ -479,6 +545,7 @@ impl DrmResourceOwner {
             crtc,
             mode,
             surface,
+            pending_frame: None,
         });
         Ok(())
     }
