@@ -18,8 +18,43 @@ use smithay::{
     utils::DeviceFd,
 };
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum BackendLifecycle {
+    #[default]
+    Acquiring,
+    Active,
+    Paused,
+    Stopping,
+    Failed,
+}
+
+impl BackendLifecycle {
+    fn pause(&mut self) {
+        if matches!(self, Self::Active) {
+            *self = Self::Paused;
+        }
+    }
+
+    fn activate(&mut self, succeeded: bool) {
+        if matches!(self, Self::Paused | Self::Acquiring) {
+            *self = if succeeded { Self::Active } else { Self::Failed };
+        }
+    }
+
+    fn stop(&mut self) {
+        if !matches!(self, Self::Failed) {
+            *self = Self::Stopping;
+        }
+    }
+
+    fn fail(&mut self) {
+        *self = Self::Failed;
+    }
+}
+
 #[derive(Default)]
 struct ProbeEventState {
+    lifecycle: BackendLifecycle,
     session_events: u64,
     udev_events: u64,
     drm_events: u64,
@@ -100,12 +135,16 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
                 SessionEvent::PauseSession => {
                     println!("libseat event: session paused; suspending DRM device access");
                     session_drm.borrow_mut().pause();
+                    state.lifecycle.pause();
                 }
                 SessionEvent::ActivateSession => {
                     println!("libseat event: session activated; attempting DRM reactivation");
                     if let Err(error) = session_drm.borrow_mut().activate(false) {
                         state.session_callback_error = Some(error.to_string());
+                        state.lifecycle.fail();
                         state.shutdown_requested = true;
+                    } else {
+                        state.lifecycle.activate(true);
                     }
                 }
             }
@@ -128,6 +167,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
                     println!("udev: DRM device removed: {device_id}");
                     if device_id == selected_device {
                         state.selected_device_removed = true;
+                        state.lifecycle.fail();
                         state.shutdown_requested = true;
                     }
                 }
@@ -160,7 +200,9 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
             Signals::new(&[Signal::SIGINT, Signal::SIGTERM])?,
             move |event, _, _| {
                 println!("Shutdown signal received: {:?}", event.signal());
-                signal_state.borrow_mut().shutdown_requested = true;
+                let mut state = signal_state.borrow_mut();
+                state.lifecycle.stop();
+                state.shutdown_requested = true;
             },
         )?;
 
@@ -184,7 +226,8 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     let session_callback_error = state.session_callback_error.clone();
     let selected_device_removed = state.selected_device_removed;
     println!(
-        "DRM/GBM monitor stopped: session_events={}, udev_events={}, drm_events={}, selected_device_removed={}, drm_active={}",
+        "DRM/GBM monitor stopped: lifecycle={:?}, session_events={}, udev_events={}, drm_events={}, selected_device_removed={}, drm_active={}",
+        state.lifecycle,
         state.session_events,
         state.udev_events,
         state.drm_events,
@@ -210,4 +253,57 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BackendLifecycle;
+
+    #[test]
+    fn lifecycle_tracks_pause_and_successful_reactivation() {
+        let mut lifecycle = BackendLifecycle::Active;
+        lifecycle.pause();
+        assert_eq!(lifecycle, BackendLifecycle::Paused);
+
+        lifecycle.activate(true);
+        assert_eq!(lifecycle, BackendLifecycle::Active);
+    }
+
+    #[test]
+    fn failed_reactivation_is_terminal() {
+        let mut lifecycle = BackendLifecycle::Active;
+        lifecycle.pause();
+        lifecycle.activate(false);
+        assert_eq!(lifecycle, BackendLifecycle::Failed);
+
+        lifecycle.stop();
+        assert_eq!(lifecycle, BackendLifecycle::Failed);
+    }
+
+    #[test]
+    fn selected_device_failure_is_terminal() {
+        let mut lifecycle = BackendLifecycle::Active;
+        lifecycle.fail();
+        assert_eq!(lifecycle, BackendLifecycle::Failed);
+    }
+
+    #[test]
+    fn orderly_shutdown_transitions_active_or_paused_state() {
+        let mut lifecycle = BackendLifecycle::Active;
+        lifecycle.stop();
+        assert_eq!(lifecycle, BackendLifecycle::Stopping);
+
+        lifecycle = BackendLifecycle::Paused;
+        lifecycle.stop();
+        assert_eq!(lifecycle, BackendLifecycle::Stopping);
+    }
+
+    #[test]
+    fn invalid_or_repeated_transitions_do_not_resurrect_failed_state() {
+        let mut lifecycle = BackendLifecycle::Failed;
+        lifecycle.activate(true);
+        lifecycle.pause();
+        lifecycle.stop();
+        assert_eq!(lifecycle, BackendLifecycle::Failed);
+    }
 }
