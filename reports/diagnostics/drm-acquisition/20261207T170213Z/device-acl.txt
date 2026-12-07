@@ -1,0 +1,10 @@
+# file: /dev/dri/card1
+# owner: root
+# group: video
+user::rw-
+user:zharia:rw-
+group::rw-
+mask::rw-
+other::---
+
+EXIT_STATUS=0
