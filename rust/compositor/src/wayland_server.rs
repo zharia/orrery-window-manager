@@ -18,7 +18,7 @@ use smithay::{
     reexports::wayland_server::{
         backend::{ClientData, ClientId, DisconnectReason},
         protocol::{wl_buffer, wl_seat, wl_surface::WlSurface},
-        Client, Display,
+        Display,
     },
     utils::Serial,
     wayland::{
@@ -52,7 +52,6 @@ struct WaylandState {
     xdg_shell: XdgShellState,
     shm: ShmState,
     seat_state: SeatState<Self>,
-    clients: Vec<Client>,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
 }
@@ -157,7 +156,6 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         xdg_shell,
         shm,
         seat_state,
-        clients: Vec::new(),
         shutdown_requested: false,
         dispatch_error: None,
     };
@@ -171,7 +169,6 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             match client_display.insert_client(stream, Arc::new(WaylandClientState::default())) {
                 Ok(client) => {
                     println!("Wayland client accepted: {client:?}");
-                    state.clients.push(client);
                 }
                 Err(error) => {
                     eprintln!("Wayland client insertion failed: {error}");
@@ -223,8 +220,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     }
 
     println!(
-        "Wayland core server stopped: clients={}",
-        state.clients.len()
+        "Wayland core server stopped."
     );
     Ok(())
 }
