@@ -103,6 +103,10 @@ test("rejects malformed matrices, negative revisions and mismatched node variant
     ...snapshot,
     nodes: [{ ...windowNode, transform: { matrix: [1, 2] } }],
   }), false);
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    nodes: [{ ...windowNode, contextId: undefined }],
+  }), false);
 });
 
 
