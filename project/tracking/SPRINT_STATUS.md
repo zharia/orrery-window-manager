@@ -28,7 +28,17 @@
 - Outstanding: generate and review `flake.lock` on a Nix-capable host; evaluate `nix develop` from a clean checkout; record clean-checkout bootstrap evidence.
 - Exit evidence: exact Node/pnpm/Rust checks pass; Nix flake is locked and evaluates; clean checkout bootstrap succeeds; CI passes on the resulting code commit.
 
-### S002-01 — Runtime Shell and Typed Contracts
+#### S001-02 — Current diagnostic-output increment (2026-12-07)
+
+- The persistent `--monitor-drm` path now constructs generation-owned EGL/GLES and GBM buffered output surfaces, queues an initial diagnostic modeset, and continuously submits one successor frame per output only after that output's vblank retires the exact pending frame identifier.
+- Pending-frame ownership is explicit. A mismatched completion, unexpected completion, rendering/queue error or three-second monotonic deadline fails the backend closed. The event loop polls at 250 ms so a missing page-flip event cannot block the watchdog indefinitely.
+- Session resume rebuilds the DRM/GBM/EGL/output graph and initial diagnostic frame in a fresh generation. Old resources are retired before reacquisition; the replacement is published only after master verification, renderer/output reconstruction and notifier registration.
+- Software verification: CI run [47737184899](https://github.com/zharia/orrery-window-manager/actions/runs/47737184899) passed Rust formatting, Clippy with warnings denied, all Rust workspace tests, TypeScript build, typecheck and tests on code commit `b946381f89af4b7b377f8793202d3d45291b6156`.
+- Documentation reconciled in commits `f8e7312` (project status), `8585da5` (delivery plan) and `4a1f15f` (Smithay API audit).
+- **Not verified:** no physical GPU/driver run has yet confirmed modeset, visible output, sustained page flips, VT pause/resume or failure behaviour. CI is not hardware evidence.
+- **Still outstanding:** Wayland `Display`/socket and core globals, XDG Shell lifecycle, libinput dispatch, client-buffer import/presentation, compositor scene/focus/frame scheduling, hotplug re-resolution and hardware validation. S001-02 remains in progress; diagnostic monitor completion does not satisfy its interactive-compositor exit criterion.
+
+## S002-01 — Runtime Shell and Typed Contracts
 - Status: In progress.
 - Existing: Node start/stop scaffold, workspace, base protocol envelope and ontology-derived types.
 - Implemented: ordered service composition/lifecycle coordinator; serialised concurrent start/stop; reverse-order shutdown; rollback after partial startup; retryable cleanup; structured JSON logging and validated log-level configuration; command/query/event/error/snapshot protocol envelope variants with structural validation; runtime and protocol tests.
