@@ -1,0 +1,389 @@
+//! Deterministic Workspace camera-pose composition and navigation.
+//!
+//! Camera transforms arrive in OpenUSD Gf row-vector form. Navigation itself
+//! operates on world-space poses and is clock-agnostic: the renderer supplies
+//! frame deltas, while this module supplies deterministic interpolation.
+
+use crate::spatial::Vec3;
+
+const EPSILON: f64 = 1.0e-6;
+
+/// A normalised quaternion mapping a camera-local orientation into its parent frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UnitQuaternion {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub w: f64,
+}
+
+impl UnitQuaternion {
+    pub const IDENTITY: Self = Self {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+        w: 1.0,
+    };
+
+    pub fn new(x: f64, y: f64, z: f64, w: f64) -> Option<Self> {
+        if !x.is_finite() || !y.is_finite() || !z.is_finite() || !w.is_finite() {
+            return None;
+        }
+        let length = (x * x + y * y + z * z + w * w).sqrt();
+        if !length.is_finite() || length <= f64::EPSILON {
+            return None;
+        }
+        Some(Self {
+            x: x / length,
+            y: y / length,
+            z: z / length,
+            w: w / length,
+        })
+    }
+
+    fn dot(self, other: Self) -> f64 {
+        self.x * other.x + self.y * other.y + self.z * other.z + self.w * other.w
+    }
+
+    fn negated(self) -> Self {
+        Self {
+            x: -self.x,
+            y: -self.y,
+            z: -self.z,
+            w: -self.w,
+        }
+    }
+
+    pub fn multiply(self, other: Self) -> Self {
+        Self::new(
+            self.w * other.x + self.x * other.w + self.y * other.z - self.z * other.y,
+            self.w * other.y - self.x * other.z + self.y * other.w + self.z * other.x,
+            self.w * other.z + self.x * other.y - self.y * other.x + self.z * other.w,
+            self.w * other.w - self.x * other.x - self.y * other.y - self.z * other.z,
+        )
+        .unwrap_or(Self::IDENTITY)
+    }
+
+    /// Rotate a vector from camera-local coordinates into the parent frame.
+    pub fn rotate_vector(self, vector: Vec3) -> Vec3 {
+        let q = Vec3::new(self.x, self.y, self.z);
+        let twice_cross = q.cross(vector) * 2.0;
+        vector + twice_cross * self.w + q.cross(twice_cross)
+    }
+
+    /// Shortest-arc spherical interpolation between two unit orientations.
+    pub fn slerp(self, mut other: Self, amount: f64) -> Self {
+        let amount = amount.clamp(0.0, 1.0);
+        let mut cosine = self.dot(other);
+
+        // q and -q encode the same orientation. Choose the shorter arc.
+        if cosine < 0.0 {
+            other = other.negated();
+            cosine = -cosine;
+        }
+
+        if cosine > 0.9995 {
+            return Self::new(
+                self.x + (other.x - self.x) * amount,
+                self.y + (other.y - self.y) * amount,
+                self.z + (other.z - self.z) * amount,
+                self.w + (other.w - self.w) * amount,
+            )
+            .unwrap_or(self);
+        }
+
+        let angle = cosine.clamp(-1.0, 1.0).acos();
+        let sine = angle.sin();
+        if sine.abs() <= f64::EPSILON {
+            return self;
+        }
+        let from_weight = ((1.0 - amount) * angle).sin() / sine;
+        let to_weight = (amount * angle).sin() / sine;
+        Self::new(
+            self.x * from_weight + other.x * to_weight,
+            self.y * from_weight + other.y * to_weight,
+            self.z * from_weight + other.z * to_weight,
+            self.w * from_weight + other.w * to_weight,
+        )
+        .unwrap_or(self)
+    }
+
+    /// Decode the rotational part of an OpenUSD Gf row-vector affine matrix.
+    pub fn from_openusd_matrix(matrix: [f64; 16]) -> Option<Self> {
+        if !matrix.iter().all(|value| value.is_finite())
+            || matrix[3].abs() > EPSILON
+            || matrix[7].abs() > EPSILON
+            || matrix[11].abs() > EPSILON
+            || (matrix[15] - 1.0).abs() > EPSILON
+        {
+            return None;
+        }
+
+        // Gf uses row vectors; transpose its 3x3 basis to the conventional
+        // column-vector rotation matrix used by quaternion extraction.
+        let r00 = matrix[0];
+        let r01 = matrix[4];
+        let r02 = matrix[8];
+        let r10 = matrix[1];
+        let r11 = matrix[5];
+        let r12 = matrix[9];
+        let r20 = matrix[2];
+        let r21 = matrix[6];
+        let r22 = matrix[10];
+
+        let x_axis = Vec3::new(matrix[0], matrix[1], matrix[2]);
+        let y_axis = Vec3::new(matrix[4], matrix[5], matrix[6]);
+        let z_axis = Vec3::new(matrix[8], matrix[9], matrix[10]);
+        if (x_axis.length() - 1.0).abs() > EPSILON
+            || (y_axis.length() - 1.0).abs() > EPSILON
+            || (z_axis.length() - 1.0).abs() > EPSILON
+            || x_axis.dot(y_axis).abs() > EPSILON
+            || x_axis.dot(z_axis).abs() > EPSILON
+            || y_axis.dot(z_axis).abs() > EPSILON
+            || (x_axis.dot(y_axis.cross(z_axis)) - 1.0).abs() > EPSILON
+        {
+            return None;
+        }
+
+        let trace = r00 + r11 + r22;
+        if trace > 0.0 {
+            let scale = (trace + 1.0).sqrt() * 2.0;
+            Self::new(
+                (r21 - r12) / scale,
+                (r02 - r20) / scale,
+                (r10 - r01) / scale,
+                0.25 * scale,
+            )
+        } else if r00 > r11 && r00 > r22 {
+            let scale = (1.0 + r00 - r11 - r22).sqrt() * 2.0;
+            Self::new(
+                0.25 * scale,
+                (r01 + r10) / scale,
+                (r02 + r20) / scale,
+                (r21 - r12) / scale,
+            )
+        } else if r11 > r22 {
+            let scale = (1.0 + r11 - r00 - r22).sqrt() * 2.0;
+            Self::new(
+                (r01 + r10) / scale,
+                0.25 * scale,
+                (r12 + r21) / scale,
+                (r02 - r20) / scale,
+            )
+        } else {
+            let scale = (1.0 + r22 - r00 - r11).sqrt() * 2.0;
+            Self::new(
+                (r02 + r20) / scale,
+                (r12 + r21) / scale,
+                0.25 * scale,
+                (r10 - r01) / scale,
+            )
+        }
+    }
+}
+
+/// A rigid camera pose in canonical ORRERY world coordinates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CameraPose {
+    pub position: Vec3,
+    pub orientation: UnitQuaternion,
+}
+
+impl CameraPose {
+    pub fn new(position: Vec3, orientation: UnitQuaternion) -> Option<Self> {
+        position.is_finite().then_some(Self {
+            position,
+            orientation,
+        })
+    }
+
+    /// Decode a rigid OpenUSD Gf row-vector transform into a camera pose.
+    pub fn from_openusd_matrix(matrix: [f64; 16]) -> Option<Self> {
+        let orientation = UnitQuaternion::from_openusd_matrix(matrix)?;
+        let position = Vec3::new(matrix[12], matrix[13], matrix[14]);
+        Self::new(position, orientation)
+    }
+
+    /// Compose this child-local pose with its Workspace-to-world parent pose.
+    pub fn compose_with_parent(self, parent: Self) -> Self {
+        Self {
+            position: parent.position + parent.orientation.rotate_vector(self.position),
+            orientation: parent.orientation.multiply(self.orientation),
+        }
+    }
+
+    pub fn interpolate(self, target: Self, amount: f64) -> Self {
+        let amount = amount.clamp(0.0, 1.0);
+        let eased = amount * amount * (3.0 - 2.0 * amount);
+        Self {
+            position: self.position + (target.position - self.position) * eased,
+            orientation: self.orientation.slerp(target.orientation, eased),
+        }
+    }
+}
+
+/// Clock-agnostic, interruptible camera transition with smoothstep easing.
+///
+/// The renderer advances this state using its frame delta. Retargeting samples
+/// the current interpolated pose and uses it as the next transition's origin.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CameraTransition {
+    start: CameraPose,
+    target: CameraPose,
+    duration_seconds: f64,
+    elapsed_seconds: f64,
+}
+
+impl CameraTransition {
+    pub fn new(start: CameraPose, target: CameraPose, duration_seconds: f64) -> Option<Self> {
+        if !duration_seconds.is_finite() || duration_seconds <= 0.0 {
+            return None;
+        }
+        Some(Self {
+            start,
+            target,
+            duration_seconds,
+            elapsed_seconds: 0.0,
+        })
+    }
+
+    pub fn sample(&self) -> CameraPose {
+        self.start.interpolate(self.target, self.progress())
+    }
+
+    pub fn advance(&mut self, delta_seconds: f64) -> Option<CameraPose> {
+        if !delta_seconds.is_finite() || delta_seconds < 0.0 {
+            return None;
+        }
+        self.elapsed_seconds =
+            (self.elapsed_seconds + delta_seconds).min(self.duration_seconds);
+        Some(self.sample())
+    }
+
+    pub fn retarget(&self, target: CameraPose, duration_seconds: f64) -> Option<Self> {
+        Self::new(self.sample(), target, duration_seconds)
+    }
+
+    pub fn is_complete(&self) -> bool {
+        self.elapsed_seconds >= self.duration_seconds
+    }
+
+    pub fn progress(&self) -> f64 {
+        (self.elapsed_seconds / self.duration_seconds).clamp(0.0, 1.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CameraPose, CameraTransition, UnitQuaternion};
+    use crate::spatial::Vec3;
+
+    fn pose(x: f64, orientation: UnitQuaternion) -> CameraPose {
+        CameraPose::new(Vec3::new(x, 0.0, 0.0), orientation).expect("finite camera pose")
+    }
+
+    fn close(left: f64, right: f64) {
+        assert!((left - right).abs() < 1.0e-6, "{left} != {right}");
+    }
+
+    #[test]
+    fn transition_uses_smoothstep_and_reaches_both_endpoints() {
+        let start = pose(0.0, UnitQuaternion::IDENTITY);
+        let target = pose(10.0, UnitQuaternion::IDENTITY);
+        let mut transition = CameraTransition::new(start, target, 2.0).expect("valid transition");
+
+        assert_eq!(transition.sample(), start);
+        let middle = transition.advance(1.0).expect("valid frame delta");
+        close(middle.position.x, 5.0);
+        assert!(!transition.is_complete());
+
+        let end = transition.advance(1.0).expect("valid frame delta");
+        assert_eq!(end, target);
+        assert!(transition.is_complete());
+        assert_eq!(transition.advance(1.0), Some(target));
+    }
+
+    #[test]
+    fn retargeting_starts_at_the_current_interpolated_pose() {
+        let start = pose(0.0, UnitQuaternion::IDENTITY);
+        let first_target = pose(10.0, UnitQuaternion::IDENTITY);
+        let second_target = pose(20.0, UnitQuaternion::IDENTITY);
+        let mut first = CameraTransition::new(start, first_target, 2.0).expect("valid transition");
+        first.advance(1.0).expect("valid frame delta");
+        let current = first.sample();
+
+        let second = first.retarget(second_target, 3.0).expect("valid retarget");
+        assert_eq!(second.sample(), current);
+        close(second.sample().position.x, 5.0);
+    }
+
+    #[test]
+    fn quaternion_slerp_uses_the_shortest_equivalent_orientation() {
+        let identity = UnitQuaternion::IDENTITY;
+        let antipodal = UnitQuaternion::new(0.0, 0.0, 0.0, -1.0).expect("valid quaternion");
+        let middle = identity.slerp(antipodal, 0.5);
+        close(middle.x, 0.0);
+        close(middle.y, 0.0);
+        close(middle.z, 0.0);
+        close(middle.w, 1.0);
+    }
+
+    #[test]
+    fn camera_pose_decodes_openusd_row_vector_transform() {
+        let matrix = [
+            0.0, 0.0, -1.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            1.0, 0.0, 0.0, 0.0,
+            3.0, 4.0, 5.0, 1.0,
+        ];
+        let camera = CameraPose::from_openusd_matrix(matrix).expect("rigid camera matrix");
+        close(camera.position.x, 3.0);
+        close(camera.position.y, 4.0);
+        close(camera.position.z, 5.0);
+        let forward = camera.orientation.rotate_vector(Vec3::new(0.0, 0.0, -1.0));
+        close(forward.x, -1.0);
+        close(forward.y, 0.0);
+        close(forward.z, 0.0);
+    }
+
+    #[test]
+    fn camera_pose_composes_workspace_local_view_into_world() {
+        let local_view = CameraPose::new(
+            Vec3::new(0.0, 0.0, 5.0),
+            UnitQuaternion::IDENTITY,
+        )
+        .expect("local view");
+        let quarter_turn = UnitQuaternion::new(0.0, 0.7071067811865476, 0.0, 0.7071067811865476)
+            .expect("workspace rotation");
+        let workspace = CameraPose::new(Vec3::new(10.0, 0.0, 0.0), quarter_turn)
+            .expect("workspace pose");
+        let world = local_view.compose_with_parent(workspace);
+        close(world.position.x, 15.0);
+        close(world.position.y, 0.0);
+        close(world.position.z, 0.0);
+    }
+
+    #[test]
+    fn invalid_camera_matrices_and_transition_durations_are_rejected() {
+        let mut scaled = [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 5.0, 1.0,
+        ];
+        scaled[0] = 2.0;
+        assert!(CameraPose::from_openusd_matrix(scaled).is_none());
+        assert!(CameraTransition::new(
+            pose(0.0, UnitQuaternion::IDENTITY),
+            pose(1.0, UnitQuaternion::IDENTITY),
+            0.0,
+        )
+        .is_none());
+        assert!(CameraTransition::new(
+            pose(0.0, UnitQuaternion::IDENTITY),
+            pose(1.0, UnitQuaternion::IDENTITY),
+            f64::NAN,
+        )
+        .is_none());
+    }
+}
