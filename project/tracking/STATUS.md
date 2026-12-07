@@ -175,3 +175,8 @@ The mutation dispatcher checks expected revision before layer/operation validati
 
 
 The initial OpenUSD mutation set passed 21 tests in [run 47830819054](https://github.com/zharia/orrery-window-manager/actions/runs/47830819054). Multi-layer Workspace cleanup and injected rollback then passed 24 tests in [run 47831496795](https://github.com/zharia/orrery-window-manager/actions/runs/47831496795). Core CI [47831496885](https://github.com/zharia/orrery-window-manager/actions/runs/47831496885) passed both TypeScript and Rust jobs.
+
+
+## S004-01 — Node Workspace domain registry (2026-12-07)
+
+Added `apps/runtime/src/workspaces.ts`, a Node-owned in-memory registry for Workspace identity and Window assignment. It enforces one Workspace per Window, stable Context and surface-binding association across moves, unique identities, and Workspace deletion guards. Domain commands are expected-revision checked. `switchWorkspace` updates a separate navigation revision only; it does not change the domain revision, window assignments or Context membership. TypeScript build/typecheck/tests passed in [CI run 47832331342](https://github.com/zharia/orrery-window-manager/actions/runs/47832331342); the Rust job is still running. This is not yet persistence or runtime service-graph integration.
