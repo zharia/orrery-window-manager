@@ -25,6 +25,8 @@ It defines:
 - opaque runtime-issued surface binding IDs;
 - expected-revision scene mutations and typed mutation outcomes, including Workspace-move projections that Node has already authorised.
 
+The current scene snapshot contract includes a Workspace-local `defaultView` camera transform, projection, focal length, aperture and near/far clipping range. Workspace upsert projections carry an explicit default camera; the OpenUSD evaluation adapter authors it as a durable `UsdGeomCamera` under the Workspace's `Views` scope and returns the composed values in snapshots. This is the initial single-view contract; transient camera interpolation and active-view session state remain a separate Presentation Engine concern.
+
 The TypeScript validators are intentionally structural. They now enforce unique layer, presentation, Workspace, window and opaque surface-binding identities; require each projected window to reference a Workspace in the same snapshot; enforce the persistence constraints of generated/session versus durable layers; and validate mutation-result revision transitions (one-step advance on success, unchanged revision on rejection). The service must additionally enforce caller identity, canonical Workspace authority, layer ownership, USD composition validity, path/asset policy, native binding liveness and transactional publication. Structural validation is not authorisation.
 
 ## Initial layer policy
