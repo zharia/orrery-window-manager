@@ -84,3 +84,6 @@ Added an external `wayland-info` client smoke test driven by `scripts/test-wayla
 
 
 2026-12-07 verification: [CI run 47757888876](https://github.com/zharia/orrery-window-manager/actions/runs/47757888876) passed on `421032c`, including Rust formatting, Clippy, Rust tests, compositor build, native Wayland seat/XDG/SHM smoke, and TypeScript checks. The native client confirms `wl_seat` advertises an empty capability set. Libinput device discovery is software-verified; real input devices, event delivery, and VT switching remain untested.
+
+
+2026-12-07: Added XDG toplevel scene lifecycle tracking: create, map on non-null buffer commit, unmap on null-buffer removal, destroy. The live native Wayland client now exercises attach/detach and the CI script asserts all four transitions. [CI run 47758442328](https://github.com/zharia/orrery-window-manager/actions/runs/47758442328) passed Rust formatting, Clippy, Rust tests, compositor build, native Wayland smoke, and TypeScript checks on `3583d1b`. This is lifecycle bookkeeping only; workspace placement, focus, client buffer import, and presentation remain outstanding.
