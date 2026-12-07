@@ -29,12 +29,18 @@ fn measure(mut operation: impl FnMut() -> usize) -> (u128, usize) {
 fn main() {
     println!("spatial_baseline,iterations={ITERATIONS},unit=ns_per_query");
     for count in [100_usize, 1_000, 10_000] {
+        let side = (count as f64).sqrt().ceil() as usize;
+        let spacing = 100.0 / side as f64;
+        let center_offset = (side as f64 - 1.0) * 0.5;
+        let center_coordinate = if side % 2 == 0 { -0.5 * spacing } else { 0.0 };
         let mut bounds_records = Vec::with_capacity(count);
         let mut point_records = Vec::with_capacity(count);
         for index in 0..count {
-            let x = (index % 100) as f64 - 50.0;
-            let y = ((index / 100) % 100) as f64 - 50.0;
-            let z = (index / 10_000) as f64;
+            let x = (index % side) as f64 - center_offset;
+            let y = (index / side) as f64 - center_offset;
+            let x = x * spacing;
+            let y = y * spacing;
+            let z = 0.0;
             let position = Vec3::new(x, y, z);
             bounds_records.push(SpatialBoundsRecord {
                 entity_id: format!("entity-{index:08}"),
@@ -63,7 +69,10 @@ fn main() {
         });
         println!("query=aabb,entities={count},ns={nanos},aggregate_hits={hits}");
 
-        let ray = SpatialRay::new(Vec3::new(0.0, 0.0, 100.0), Vec3::new(0.0, 0.0, -1.0))
+        let ray = SpatialRay::new(
+            Vec3::new(center_coordinate, center_coordinate, 100.0),
+            Vec3::new(0.0, 0.0, -1.0),
+        )
             .expect("valid benchmark ray");
         let (nanos, hits) = measure(|| {
             bounds_index
@@ -71,7 +80,7 @@ fn main() {
                 .expect("matching revision")
                 .len()
         });
-        println!("query=ray,entities={count},ns={nanos},observed_hits={hits}");
+        println!("query=ray,entities={count},ns={nanos},aggregate_hits={hits}");
 
         let frustum = SpatialFrustum::new([
             FrustumPlane::new(Vec3::new(1.0, 0.0, 0.0), 25.0).unwrap(),
@@ -87,7 +96,7 @@ fn main() {
                 .expect("matching revision")
                 .len()
         });
-        println!("query=frustum,entities={count},ns={nanos},observed_hits={hits}");
+        println!("query=frustum,entities={count},ns={nanos},aggregate_hits={hits}");
 
         let (nanos, hits) = measure(|| {
             point_index
@@ -95,6 +104,6 @@ fn main() {
                 .expect("matching revision")
                 .len()
         });
-        println!("query=nearest_points,entities={count},ns={nanos},observed_hits={hits}");
+        println!("query=nearest_points,entities={count},ns={nanos},aggregate_hits={hits}");
     }
 }
