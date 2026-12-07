@@ -48,10 +48,10 @@ The compositor's `spatial` module now contains a technology-neutral discrete-bou
 - `SpatialBoundsRecord` associates bounds with an opaque stable ORRERY entity ID.
 - `SpatialIndexSnapshot` is immutable and carries a source `scene_revision` plus `index_generation`.
 - Construction validates non-empty bounded IDs and rejects duplicates; records are sorted by stable ID for deterministic lookup/results.
-- AABB-range and ray broad-phase queries require the caller's expected scene revision. A mismatch returns no result rather than silently serving stale spatial data.
-- Ray queries use a bounded slab intersection and order hits by entry distance, then stable ID.
+- AABB-range, ray and six-plane frustum broad-phase queries require the caller's expected scene revision. A mismatch returns no result rather than silently serving stale spatial data.
+- Ray queries use a bounded slab intersection and order hits by entry distance, then stable ID. Frustum queries use the positive-vertex AABB/plane test.
 
-This is deliberately a **linear-scan reference implementation**, not a production acceleration structure. It supplies a correctness oracle and establishes the revision/identity/query contract before BVH, R-tree or OpenVDB candidates are introduced. Its immutable ownership makes it suitable for off-thread construction and atomic publication by a future index service; publication/concurrency orchestration is not yet implemented. The API does not yet provide frustum queries, nearest-neighbour point queries, a scene extractor, a benchmark harness or OpenVDB bindings.
+This is deliberately a **linear-scan reference implementation**, not a production acceleration structure. It supplies a correctness oracle and establishes the revision/identity/query contract before BVH, R-tree or OpenVDB candidates are introduced. Its immutable ownership makes it suitable for off-thread construction and atomic publication by a future index service; publication/concurrency orchestration is not yet implemented. The API does not yet provide nearest-neighbour point queries, a scene extractor, a benchmark harness or OpenVDB bindings.
 
 ## Query classes
 
