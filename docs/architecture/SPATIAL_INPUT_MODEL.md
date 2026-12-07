@@ -96,6 +96,8 @@ values are not inferred from prim existence or from a hit alone.
 
 ## Workspace navigation is not input focus
 
+The Rust compositor support layer now provides a clock-agnostic `CameraTransition`: it interpolates world-space position with smoothstep easing and orientation with shortest-arc quaternion slerp. The renderer supplies frame deltas; retargeting starts from the current interpolated pose. `CameraPose::from_openusd_matrix` decodes rigid OpenUSD Gf row-vector transforms, and `compose_with_parent` composes a Workspace-local camera pose into its Workspace world pose. This is a deterministic math primitive, not yet connected to Workspace-switch commands, Hyrx, the session layer or the live renderer.
+
 The active Workspace identifies the current spatial navigation destination. It is not a visibility filter and does not determine pointer hover, keyboard focus, pointer capture or activation target. During a Workspace transition, the Presentation Engine moves the view through the shared world; the spatial input layer resolves against the current composed scene generation and active camera pose. A hit or pick produced against a superseded view/scene generation must be rejected or re-resolved.
 
 ## Interaction state is not one focus variable
