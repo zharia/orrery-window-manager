@@ -507,7 +507,7 @@ class OpenUsdStageTests(unittest.TestCase):
                 "presentationId": "presentation-workspace-unattributed",
                 "transform": {
                     "space": "parent-local",
-                    "matrix": list(Gf.Matrix4d(1.0)),
+                    "matrix": list(translation_matrix(0, 0, 0)),
                 },
                 "visible": True,
             },
@@ -526,7 +526,7 @@ class OpenUsdStageTests(unittest.TestCase):
                 "surfaceBindingId": "surface-binding-unattributed",
                 "transform": {
                     "space": "parent-local",
-                    "matrix": list(Gf.Matrix4d(1.0)),
+                    "matrix": list(translation_matrix(0, 0, 0)),
                 },
                 "visible": True,
             },
