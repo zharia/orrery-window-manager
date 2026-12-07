@@ -428,3 +428,12 @@ The two diagnostic modes have deliberately different side effects. `--probe-drm`
 ## Pending-frame identity tests (2026-12-07)
 
 The output owner delegates completion reconciliation to a hardware-independent function. Tests cover the exact match case (clear pending and return the completed ID), an unrelated vblank (preserve pending state), mismatched completion ID (reject), completion without an owned pending frame (reject), and an empty vblank with no pending frame (no-op). Together with the deadline-boundary tests, this exercises the software state invariants without requiring a DRM device. Driver-level event injection remains a hardware/integration test.
+
+
+## Live Wayland client registry smoke (2026-12-07)
+
+The `--wayland-smoke` bootstrap now has an external client-level CI check. `scripts/test-wayland-smoke.sh` launches the compositor in an isolated mode-0700 `XDG_RUNTIME_DIR`, discovers its dynamically allocated Wayland socket, runs the system `wayland-info` client against that socket, and asserts discovery of `wl_compositor`, `wl_subcompositor`, `wl_shm` and `xdg_wm_base`. It then sends SIGTERM and requires orderly server exit. CI installs `wayland-utils`, builds the compositor binary and runs this harness after Rust unit tests.
+
+The server no longer retains cloned `Client` handles in an unbounded vector; the display/backend owns connection lifetime, while `ClientData::disconnected` remains the disconnect observation hook. This avoids an unnecessary server-side collection whose entries would otherwise accumulate after clients disconnect.
+
+**Evidence boundary:** this is a real Wayland client/socket/registry integration test, not yet an XDG/SHM lifecycle test. `wayland-info` proves registry discovery and successful connection, but does not establish SHM pool/buffer creation, XDG configure/ack, surface commit, buffer attachment, frame callbacks or disconnect resource reclamation. Those remain explicit follow-up tests. The CI run associated with this increment must pass before this harness is considered verified.
