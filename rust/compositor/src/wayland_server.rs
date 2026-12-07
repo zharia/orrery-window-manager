@@ -218,10 +218,18 @@ impl WaylandServer {
 
         println!("Wayland core server registered: socket={socket_name}");
         println!("Initial globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base");
-        println!("KMS-backed wl_output globals are published only after initial DRM frame submission.");
-        println!("No seat, scene placement, renderer import or client presentation are enabled yet.");
+        println!(
+            "KMS-backed wl_output globals are published only after initial DRM frame submission."
+        );
+        println!(
+            "No seat, scene placement, renderer import or client presentation are enabled yet."
+        );
 
-        Ok(Self { state, display_handle, socket_name })
+        Ok(Self {
+            state,
+            display_handle,
+            socket_name,
+        })
     }
 
     /// Publish KMS outputs after their initial buffered frame has been queued.
