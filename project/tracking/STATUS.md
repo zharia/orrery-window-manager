@@ -124,3 +124,11 @@ Initial cascade placement is now fully software-verified: [CI run 47806812109](h
 S004-01 has begun with transport-neutral scene contracts in `packages/contracts/src/scene.ts`: revisioned snapshots, stable presentation IDs, layer descriptors, explicit coordinate conventions, opaque native-surface bindings and expected-revision mutations. Structural tests and the scene-service boundary specification are committed. See [OpenUSD Scene Service Boundary](../../docs/architecture/OPENUSD_SCENE_SERVICE.md).
 
 This does **not** yet include an OpenUSD runtime or `UsdStage` implementation. Native adapter/binding selection, stage composition, persistence, resolver sandboxing and round-trip tests remain open. Smithay and Node ownership boundaries remain unchanged.
+
+
+## S004-01 — OpenUSD scene contract baseline (2026-12-07)
+
+- `packages/contracts/src/scene.ts` defines transport-neutral scene snapshots, stable ORRERY IDs, coordinate-frame declarations, layer descriptors, opaque surface bindings and revision-checked mutation envelopes.
+- Structural validation enforces unique layer/presentation/Workspace/window/surface-binding identities, valid Workspace references for projected windows, durable Workspace/user-override layers, non-persistent runtime/session layers, and mutation-result revision transitions.
+- CI run [47822942808](https://github.com/zharia/orrery-window-manager/actions/runs/47822942808) passed TypeScript build/typecheck/tests and Rust formatting, Clippy, tests, compositor build and live Wayland SHM/XDG smoke.
+- OpenUSD v26.11.1 is the candidate baseline for the native integration spike only. No OpenUSD runtime, native binding, stage persistence or live surface projection is implemented. No claim of hardware validation is made.
