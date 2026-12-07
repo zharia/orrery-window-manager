@@ -21,6 +21,9 @@ fn main() {
             println!(
                 "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --monitor-drm"
             );
+            println!(
+                "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --compositor-smoke"
+            );
             println!();
             println!("The DRM probe acquires a libseat session and initialises Smithay DRM/GBM");
             println!("without modesetting or changing connector state.");
