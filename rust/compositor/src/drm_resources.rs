@@ -298,6 +298,7 @@ impl DrmResourceOwner {
                 .egl_context()
                 .dmabuf_render_formats()
                 .iter()
+                .copied()
                 .collect::<Vec<_>>();
             let allocator = GbmAllocator::new(
                 self.gbm.clone(),
