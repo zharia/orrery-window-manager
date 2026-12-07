@@ -125,6 +125,61 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertEqual(UsdGeom.GetStageUpAxis(reopened.stage), UsdGeom.Tokens.y)
         self.assertEqual(reopened.scene_id, "scene-main")
 
+    def test_revisioned_edit_advances_once_and_rejects_stale_revision(self) -> None:
+        accepted = self.scene.apply_revisioned_edit(
+            0,
+            "workspace",
+            lambda: self.scene.define_workspace("workspace-a", "presentation-workspace-a"),
+        )
+        self.assertEqual(accepted, {
+            "accepted": True,
+            "sceneId": "scene-main",
+            "previousRevision": 0,
+            "revision": 1,
+        })
+        self.assertEqual(self.scene.revision, 1)
+
+        invoked = False
+
+        def stale_edit() -> None:
+            nonlocal invoked
+            invoked = True
+
+        rejected = self.scene.apply_revisioned_edit(0, "workspace", stale_edit)
+        self.assertFalse(invoked)
+        self.assertEqual(rejected["reason"], "revision-conflict")
+        self.assertEqual(rejected["previousRevision"], 1)
+        self.assertEqual(rejected["revision"], 1)
+        self.assertEqual(self.scene.revision, 1)
+
+    def test_failed_composition_rolls_back_layer_and_revision(self) -> None:
+        self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        initial_revision = self.scene.revision
+
+        def invalid_edit() -> None:
+            path = "/ORRERY/Windows/id_77696e646f772d626164"
+            prim = UsdGeom.Xform.Define(self.scene.stage, path).GetPrim()
+            prim.SetCustomDataByKey("orrery", {
+                "kind": "window",
+                "windowId": "window-bad",
+                "workspaceId": "missing-workspace",
+                "presentationId": "presentation-window-bad",
+                "surfaceBindingId": "surface-binding-bad",
+                "contextId": "context-bad",
+            })
+
+        result = self.scene.apply_revisioned_edit(initial_revision, "runtime", invalid_edit)
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["reason"], "composition-failed")
+        self.assertEqual(self.scene.revision, initial_revision)
+        self.assertIsNone(self.scene.find_by_presentation_id("presentation-window-bad"))
+
+    def test_unknown_layer_is_rejected_without_revision_change(self) -> None:
+        result = self.scene.apply_revisioned_edit(0, "unknown", lambda: None)
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["reason"], "unauthorised-layer")
+        self.assertEqual(self.scene.revision, 0)
+
     def test_runtime_projection_and_surface_binding_are_not_persisted(self) -> None:
         self.scene.define_workspace("workspace-a", "presentation-workspace-a")
         self.scene.define_window(
