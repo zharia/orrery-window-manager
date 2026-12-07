@@ -259,3 +259,6 @@ Added a compositor-owned location to each scene toplevel and a deterministic cas
 
 
 Placement CI correction: run [47806100014](https://github.com/zharia/orrery-window-manager/actions/runs/47806100014) failed during compilation after Rust formatting passed. The error was in the frame-callback collector, which had not been updated to dereference the new `MappedToplevel` wrapper. Corrected in `84a0e28`; current CI [47806282965](https://github.com/zharia/orrery-window-manager/actions/runs/47806282965) is in progress. The placement increment is not verified until this run passes.
+
+
+Initial cascade placement verified: [CI run 47806282965](https://github.com/zharia/orrery-window-manager/actions/runs/47806282965) passed Rust formatting, Clippy, all Rust workspace tests, compositor build, live Wayland smoke and TypeScript build/typecheck/tests on `84a0e28b5e62e8f450ebc1200423b413e6291dd1`. Run `47806100014` failed compilation because callback traversal still passed the wrapper type; fixed in `84a0e28`. Hardware visual validation remains outstanding.
