@@ -54,7 +54,15 @@ impl ClientData for WaylandClientState {
 
 struct SceneToplevel {
     surface: WlSurface,
+    location: (i32, i32),
     mapped: bool,
+}
+
+/// Mapped XDG toplevel and its compositor-owned physical position.
+#[derive(Clone)]
+pub struct MappedToplevel {
+    pub surface: WlSurface,
+    pub location: (i32, i32),
 }
 
 struct WaylandState {
@@ -151,8 +159,16 @@ impl XdgShellHandler for WaylandState {
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         let wl_surface = surface.wl_surface().clone();
+        // A temporary deterministic cascade keeps new roots distinguishable
+        // until workspace layout and interactive placement are implemented.
+        let index = self.scene_toplevels.len();
+        let location = (
+            48 + (index % 5) as i32 * 48,
+            48 + (index / 5) as i32 * 48,
+        );
         self.scene_toplevels.push(SceneToplevel {
             surface: wl_surface.clone(),
+            location,
             mapped: false,
         });
         println!("Scene toplevel created: {:?}", wl_surface.id());
@@ -408,13 +424,16 @@ impl WaylandServer {
     /// Snapshot mapped XDG toplevel roots for the compositor renderer.
     /// The returned protocol objects keep surfaces alive while a frame is built;
     /// scene geometry and workspace assignment are intentionally not implied.
-    pub fn mapped_toplevels(&self) -> Vec<WlSurface> {
+    pub fn mapped_toplevels(&self) -> Vec<MappedToplevel> {
         self.state
             .borrow()
             .scene_toplevels
             .iter()
             .filter(|toplevel| toplevel.mapped)
-            .map(|toplevel| toplevel.surface.clone())
+            .map(|toplevel| MappedToplevel {
+                surface: toplevel.surface.clone(),
+                location: toplevel.location,
+            })
             .collect()
     }
 
