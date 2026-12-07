@@ -324,7 +324,27 @@ fn replace_drm_generation(
 }
 
 pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
+    run_internal(persistent, false)
+}
+
+/// Run the DRM diagnostic backend and Wayland protocol server on one calloop
+/// event loop. This is an integration smoke path, not yet client presentation.
+pub fn run_with_wayland() -> Result<(), Box<dyn Error>> {
+    run_internal(true, true)
+}
+
+fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Error>> {
     let mut event_loop = EventLoop::<()>::try_new()?;
+    let wayland_server = if with_wayland {
+        let server = crate::wayland_server::WaylandServer::register(&mut event_loop)?;
+        println!(
+            "Wayland protocol server shares the DRM event loop: socket={}",
+            server.socket_name()
+        );
+        Some(server)
+    } else {
+        None
+    };
 
     if persistent {
         println!("Starting persistent DRM event monitor; press Ctrl-C to stop.");
@@ -556,7 +576,11 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         }
 
         let mut dispatch_error = None;
-        while !event_state.borrow().shutdown_requested {
+        while !event_state.borrow().shutdown_requested
+            && !wayland_server
+                .as_ref()
+                .is_some_and(crate::wayland_server::WaylandServer::shutdown_requested)
+        {
             if let Err(error) = event_loop.dispatch(Some(DRM_MONITOR_POLL_INTERVAL), &mut ()) {
                 dispatch_error = Some(error.to_string());
                 break;
@@ -615,13 +639,25 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     );
     drop(state);
 
+    let wayland_dispatch_error = wayland_server
+        .as_ref()
+        .and_then(crate::wayland_server::WaylandServer::dispatch_error);
+    if wayland_dispatch_error.is_some() {
+        event_state.borrow_mut().lifecycle.fail();
+    }
+
     // Stop dispatching before teardown. The owner releases GBM first; the DRM
     // notifier and libseat notifier remain in calloop until the event loop drops.
     // This matters because Smithay's LibSeatSession is a Weak handle while its
-    // notifier owns the strong session implementation.
+    // notifier owns the strong session implementation. The Wayland state handle
+    // is released before the event loop drops its registered display/socket sources.
+    drop(wayland_server);
     drop(resources);
     drop(event_loop);
 
+    if let Some(error) = wayland_dispatch_error {
+        return Err(format!("Wayland protocol dispatch failed: {error}").into());
+    }
     if let Some(error) = dispatch_error {
         return Err(format!("calloop dispatch failed: {error}").into());
     }
