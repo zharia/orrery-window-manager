@@ -245,10 +245,7 @@ impl DrmResourceOwner {
     ///
     /// Returns the number of buffers that transitioned from pending to current.
     /// A vblank without a queued buffer is valid and does not advance the swapchain.
-    pub fn handle_vblank(
-        &mut self,
-        crtc: crtc::Handle,
-    ) -> Result<usize, Box<dyn Error>> {
+    pub fn handle_vblank(&mut self, crtc: crtc::Handle) -> Result<usize, Box<dyn Error>> {
         let mut completed = 0;
         for output in self.outputs.iter_mut().filter(|output| output.crtc == crtc) {
             completed += usize::from(output.surface.frame_submitted()?);
