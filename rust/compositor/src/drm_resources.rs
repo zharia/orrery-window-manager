@@ -52,11 +52,20 @@ struct CursorSprite {
 fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite>, Box<dyn Error>> {
     let theme_name = std::env::var("ORRERY_CURSOR_THEME")
         .unwrap_or_else(|_| "Simp1e Nord".to_owned());
-    let theme = xcursor::CursorTheme::load(&theme_name);
-    let icon_path = ["left_ptr", "default", "arrow"]
-        .iter()
-        .find_map(|name| theme.load_icon(name));
-    let Some(icon_path) = icon_path else {
+    let theme_candidates = [
+        theme_name.as_str(),
+        "Simp1e-Nord",
+        "Simp1e Nord Dark",
+        "Simp1e-Nord-Dark",
+    ];
+    let resolved = theme_candidates.iter().find_map(|candidate| {
+        let theme = xcursor::CursorTheme::load(candidate);
+        ["left_ptr", "default", "arrow"]
+            .iter()
+            .find_map(|name| theme.load_icon(name))
+            .map(|path| ((*candidate).to_owned(), path))
+    });
+    let Some((theme_name, icon_path)) = resolved else {
         eprintln!(
             "Cursor theme unavailable: {theme_name:?}; install Simp1e Nord or set ORRERY_CURSOR_THEME"
         );
