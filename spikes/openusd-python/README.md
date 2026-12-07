@@ -2,7 +2,7 @@
 
 This directory is an isolated evaluation harness, not a production runtime or a decision to embed Python in ORRERY.
 
-It exercises the official OpenUSD Python bindings against the v26.11 release line (the v26.11.1 source release) to validate stage metadata, layer composition, stable-ID lookup, runtime window projection and persistence boundaries. The `usd-core` wheel contains the core USD libraries; it does not include Hydra or the optional imaging stack.
+It exercises the official OpenUSD Python bindings against the v26.11 release line (the v26.11.1 source release) to validate stage metadata, layer composition, stable-ID lookup, runtime window projection, Workspace-local default `UsdGeomCamera` authoring and persistence boundaries. The `usd-core` wheel contains the core USD libraries; it does not include Hydra or the optional imaging stack.
 
 The production binding/process decision remains open. The results must be compared with a native C++ service process and Rust FFI before selecting the deployment model.
 
