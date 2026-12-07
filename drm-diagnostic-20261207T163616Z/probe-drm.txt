@@ -1,0 +1,10 @@
+   Compiling orrery-compositor v0.1.0 (/home/zharia/Projects/orrery-window-manager/rust/compositor)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.84s
+     Running `rust/target/debug/orrery-compositor --probe-drm`
+libseat session acquired: seat0; active=true
+selected DRM node: card1 (/dev/dri/card1)
+DRM acquisition stage: libseat open path=/dev/dri/card1
+DRM acquisition stage: Smithay DrmDevice::new
+DRM acquisition stage: DRM master acquisition/verification
+ORRERY DRM backend failed: DRM acquisition stage 'DRM master acquisition/verification' failed: Permission denied (os error 13)
+EXIT_STATUS=1

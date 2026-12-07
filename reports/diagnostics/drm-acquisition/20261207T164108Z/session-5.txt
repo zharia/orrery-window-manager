@@ -1,0 +1,23 @@
+5 - zharia (1000)
+  Since: Mon 2026-12-07 18:16:26 SAST; 24min ago
+  State: active
+ Leader: 821585 (login)
+   Seat: seat0; vc4
+    TTY: tty4
+ Remote: no
+Service: login
+   Type: tty
+  Class: user
+   Idle: no
+   Unit: session-5.scope
+         ├─821585 "login -- zharia"
+         ├─821644 -fish
+         ├─828502 /bin/sh ./diag.sh
+         ├─828505 bash scripts/diagnostics/drm-acquisition.sh
+         ├─828510 tee /home/zharia/Projects/orrery-window-manager/reports/diagnostics/drm-acquisition/20261207T164108Z/collection.txt
+         ├─828566 loginctl session-status 5
+         └─828567 tee /home/zharia/Projects/orrery-window-manager/reports/diagnostics/drm-acquisition/20261207T164108Z/session-5.txt
+
+Dec 07 18:16:26 sneaky-bat systemd[1]: Started Session 5 of User zharia.
+Dec 07 18:16:26 sneaky-bat login[821585]: LOGIN ON tty4 BY zharia
+EXIT_STATUS=0

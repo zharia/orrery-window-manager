@@ -1,0 +1,35 @@
+owner=root group=video mode=660 device=/dev/dri/card1
+# file: /dev/dri/card1
+# owner: root
+# group: video
+user::rw-
+user:zharia:rw-
+group::rw-
+mask::rw-
+other::---
+
+
+--- Active login session ---
+5 - zharia (1000)
+  Since: Mon 2026-12-07 18:16:26 SAST; 9min ago
+  State: active
+ Leader: 821585 (login)
+   Seat: seat0; vc4
+    TTY: tty4
+ Remote: no
+Service: login
+   Type: tty
+  Class: user
+   Idle: no
+   Unit: session-5.scope
+         ├─821585 "login -- zharia"
+         ├─821644 -fish
+         ├─825319 /bin/sh ./diag.sh
+         └─825322 loginctl session-status 5
+
+Dec 07 18:16:26 sneaky-bat systemd[1]: Started Session 5 of User zharia.
+Dec 07 18:16:26 sneaky-bat login[821585]: LOGIN ON tty4 BY zharia
+
+--- libseat diagnostic ---
+libseat session acquired: seat0; active=true
+selected DRM node: card1 (/dev/dri/card1)

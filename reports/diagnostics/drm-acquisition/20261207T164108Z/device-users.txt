@@ -1,0 +1,4 @@
+                     USER        PID ACCESS COMMAND
+/dev/dri/card1:      zharia     2320 F.... cosmic-comp
+                     zharia     2356 F.... Xwayland
+EXIT_STATUS=0

@@ -1,0 +1,14 @@
+DEVPATH=/devices/pci0000:00/0000:00:03.1/0000:26:00.0/drm/card1
+DEVNAME=/dev/dri/card1
+DEVTYPE=drm_minor
+MAJOR=226
+MINOR=1
+SUBSYSTEM=drm
+USEC_INITIALIZED=21893933
+ID_PATH=pci-0000:26:00.0
+ID_PATH_TAG=pci-0000_26_00_0
+ID_FOR_SEAT=drm-pci-0000_26_00_0
+DEVLINKS=/dev/dri/by-path/pci-0000:26:00.0-card
+TAGS=:uaccess:seat:master-of-seat:switcheroo-discrete-gpu:
+CURRENT_TAGS=:uaccess:seat:master-of-seat:switcheroo-discrete-gpu:
+EXIT_STATUS=0
