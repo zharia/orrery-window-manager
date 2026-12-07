@@ -52,7 +52,11 @@ class OpenUsdStageTests(unittest.TestCase):
             / "packages/contracts/test/fixtures/openusd-scene-v2.json"
         )
         expected = json.loads(fixture_path.read_text(encoding="utf-8"))
-        self.assertEqual(self.scene.snapshot(), expected)
+        actual = self.scene.snapshot()
+        self.assertEqual(set(actual), set(expected))
+        for key in expected:
+            with self.subTest(snapshot_field=key):
+                self.assertEqual(actual[key], expected[key])
 
     def test_each_workspace_has_a_durable_default_camera_in_its_local_frame(self) -> None:
         workspace = self.scene.define_workspace("workspace-camera", "presentation-workspace-camera")
