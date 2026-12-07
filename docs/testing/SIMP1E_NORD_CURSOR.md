@@ -10,13 +10,24 @@ ORRERY's software cursor uses the original Xcursor artwork from the **Simp1e Nor
 
 ## Install
 
-Install/extract the Simp1e Nord theme into a standard Xcursor theme search directory. Preferred user-local location:
+Run the repository installer:
+
+```bash
+bash scripts/install-simp1e-nord-cursor.sh
+```
+
+The installer downloads the **compiled theme artifacts** from the upstream GitLab `build-tag` job for tag `20250223`. The source-code archive is not sufficient: it contains theme-generation sources rather than the compiled Xcursor files. The installer therefore unpacks the CI artifact and its nested theme archives, then locates a Nord theme by its `index.theme` metadata and `cursors/left_ptr` payload.
+
+The theme is installed user-locally at:
 
 `~/.local/share/icons/Simp1e Nord/`
 
-The directory must contain `index.theme` and `cursors/`. A system installation under `/usr/share/icons/` is also discovered by the Xcursor theme resolver.
+No `sudo`, package-manager changes, or system-wide writes are used. If a previous installation exists, it is preserved as a timestamped backup before replacement.
 
-The exact internal directory name is significant. If the archive uses another name, set `ORRERY_CURSOR_THEME` to that directory name.
+Optional overrides:
+
+- `ORRERY_CURSOR_THEME_TAG`: upstream GitLab tag (default: `20250223`)
+- `ORRERY_CURSOR_THEME`: installed directory and runtime theme name (default: `Simp1e Nord`)
 
 ## Runtime selection
 
