@@ -111,7 +111,7 @@
         "A Window is not cloned into multiple Workspaces."
       ],
       "examples": [
-        "A user-defined spatial desktop workspace containing windows from several Contexts."
+        "A spatial work area with a local frame, a default camera view and windows from several Contexts."
       ],
       "nonExamples": [
         "A container.",
@@ -521,6 +521,8 @@
     "Environment profile is a reusable Dev Container configuration source, not a running environment or parallel schema.",
     "ApplicationInstance membership in Context requires positive process-membership evidence.",
     "Every managed Window has exactly one Workspace assignment at a time.",
+    "Each Workspace is a spatial work area with a local frame and a default view in the shared world.",
+    "Workspace switching continuously navigates the camera and does not hide/show Workspace members or replace the composed scene.",
     "Window placement never changes ApplicationInstance Context membership.",
     "The compositor owns native presentation; the semantic runtime owns canonical domain identity and policy.",
     "React is a rendering framework and does not own native surface lifecycle or presentation.",
