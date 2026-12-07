@@ -12,7 +12,7 @@ The root layer carries a namespaced `customLayerData.orrery` dictionary:
 
 | Key | Type | Meaning |
 |---|---|---|
-| `contractVersion` | integer | Scene contract version; initially 1 |
+| `contractVersion` | integer | Scene contract version; currently 2 |
 | `sceneId` | string | Stable ORRERY scene identity |
 | `revision` | integer | Monotonic composed-scene revision |
 | `worldFrame` | string | `orrery-world-v1` |
