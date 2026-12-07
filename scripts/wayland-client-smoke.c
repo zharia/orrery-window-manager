@@ -1,0 +1,151 @@
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <wayland-client.h>
+#include "xdg-shell-client-protocol.h"
+
+struct state {
+    struct wl_compositor *compositor;
+    struct wl_shm *shm;
+    struct xdg_wm_base *wm_base;
+    struct wl_surface *surface;
+    struct xdg_surface *xdg_surface;
+    struct xdg_toplevel *toplevel;
+    int configured;
+    int closed;
+};
+
+static void wm_ping(void *data, struct xdg_wm_base *wm, uint32_t serial) {
+    (void)data;
+    xdg_wm_base_pong(wm, serial);
+}
+static const struct xdg_wm_base_listener wm_listener = { .ping = wm_ping };
+
+static void xdg_configure(void *data, struct xdg_surface *surface, uint32_t serial) {
+    struct state *s = data;
+    xdg_surface_ack_configure(surface, serial);
+    s->configured = 1;
+}
+static const struct xdg_surface_listener xdg_surface_events = {
+    .configure = xdg_configure,
+};
+
+static void toplevel_configure(void *data, struct xdg_toplevel *toplevel,
+                               int32_t width, int32_t height, struct wl_array *states) {
+    (void)data; (void)toplevel; (void)width; (void)height; (void)states;
+}
+static void toplevel_close(void *data, struct xdg_toplevel *toplevel) {
+    (void)toplevel;
+    ((struct state *)data)->closed = 1;
+}
+static const struct xdg_toplevel_listener toplevel_events = {
+    .configure = toplevel_configure,
+    .close = toplevel_close,
+};
+
+static void global(void *data, struct wl_registry *registry, uint32_t name,
+                   const char *interface, uint32_t version) {
+    struct state *s = data;
+    if (!strcmp(interface, wl_compositor_interface.name))
+        s->compositor = wl_registry_bind(registry, name, &wl_compositor_interface,
+                                         version < 4 ? version : 4);
+    else if (!strcmp(interface, wl_shm_interface.name))
+        s->shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
+    else if (!strcmp(interface, xdg_wm_base_interface.name))
+        s->wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface,
+                                      version < 5 ? version : 5);
+}
+static void global_remove(void *data, struct wl_registry *registry, uint32_t name) {
+    (void)data; (void)registry; (void)name;
+}
+static const struct wl_registry_listener registry_events = {
+    .global = global,
+    .global_remove = global_remove,
+};
+
+static int shm_file(size_t length) {
+    char path[] = "/tmp/orrery-shm-XXXXXX";
+    int fd = mkstemp(path);
+    if (fd < 0) return -1;
+    unlink(path);
+    if (ftruncate(fd, (off_t)length) < 0) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+int main(void) {
+    struct state s = {0};
+    struct wl_display *display = wl_display_connect(NULL);
+    if (!display) {
+        fprintf(stderr, "wl_display_connect: %s\n", strerror(errno));
+        return 1;
+    }
+    struct wl_registry *registry = wl_display_get_registry(display);
+    wl_registry_add_listener(registry, &registry_events, &s);
+    if (wl_display_roundtrip(display) < 0 ||
+        !s.compositor || !s.shm || !s.wm_base) {
+        fprintf(stderr, "required compositor, SHM or XDG global missing\n");
+        goto fail;
+    }
+    xdg_wm_base_add_listener(s.wm_base, &wm_listener, &s);
+
+    s.surface = wl_compositor_create_surface(s.compositor);
+    s.xdg_surface = xdg_wm_base_get_xdg_surface(s.wm_base, s.surface);
+    xdg_surface_add_listener(s.xdg_surface, &xdg_surface_events, &s);
+    s.toplevel = xdg_surface_get_toplevel(s.xdg_surface);
+    xdg_toplevel_add_listener(s.toplevel, &toplevel_events, &s);
+    wl_surface_commit(s.surface);
+    if (wl_display_roundtrip(display) < 0 || !s.configured) {
+        fprintf(stderr, "initial xdg_surface configure was not received\n");
+        goto fail;
+    }
+
+    const int32_t width = 64, height = 64, stride = width * 4;
+    const size_t length = (size_t)stride * (size_t)height;
+    int fd = shm_file(length);
+    if (fd < 0) goto fail;
+    void *mapping = mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (mapping == MAP_FAILED) { close(fd); goto fail; }
+    memset(mapping, 0x55, length);
+    struct wl_shm_pool *pool = wl_shm_create_pool(s.shm, fd, (int32_t)length);
+    struct wl_buffer *buffer = wl_shm_pool_create_buffer(
+        pool, 0, width, height, stride, WL_SHM_FORMAT_XRGB8888);
+    wl_shm_pool_destroy(pool);
+    munmap(mapping, length);
+    close(fd);
+    if (!buffer) goto fail;
+
+    wl_surface_attach(s.surface, buffer, 0, 0);
+    wl_surface_damage(s.surface, 0, 0, width, height);
+    wl_surface_commit(s.surface);
+    if (wl_display_roundtrip(display) < 0 || s.closed) {
+        fprintf(stderr, "SHM buffer attachment/commit failed\n");
+        goto fail;
+    }
+
+    wl_buffer_destroy(buffer);
+    xdg_toplevel_destroy(s.toplevel);
+    xdg_surface_destroy(s.xdg_surface);
+    wl_surface_destroy(s.surface);
+    xdg_wm_base_destroy(s.wm_base);
+    wl_shm_destroy(s.shm);
+    wl_compositor_destroy(s.compositor);
+    wl_registry_destroy(registry);
+    if (wl_display_roundtrip(display) < 0) goto fail;
+    wl_display_disconnect(display);
+    puts("Wayland client lifecycle passed: globals, XDG configure/ack, SHM pool/buffer, attach/commit, teardown");
+    return 0;
+
+fail:
+    wl_display_disconnect(display);
+    return 1;
+}
