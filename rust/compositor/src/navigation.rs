@@ -619,7 +619,9 @@ mod tests {
         let reduced_motion_target = pose(-2.0, UnitQuaternion::IDENTITY);
         let mut navigation = WorkspaceNavigationController::new(initial);
 
-        navigation.request("workspace-b", 1, first_target, 4.0).unwrap();
+        navigation
+            .request("workspace-b", 1, first_target, 4.0)
+            .unwrap();
         navigation.advance(1.0).unwrap();
         let result = navigation
             .request("workspace-c", 2, reduced_motion_target, 0.0)
