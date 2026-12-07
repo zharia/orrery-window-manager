@@ -374,7 +374,7 @@ impl WaylandServer {
     pub fn capture_frame_callbacks(
         &self,
         frame_id: u64,
-        surfaces: &[WlSurface],
+        surfaces: &[MappedToplevel],
     ) -> Result<usize, String> {
         // Check before taking callbacks out of Smithay's committed surface
         // state. A duplicate frame ID must not consume callbacks and then fail.
