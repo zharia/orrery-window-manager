@@ -195,7 +195,16 @@ pub struct CameraPose {
 
 impl CameraPose {
     pub fn new(position: Vec3, orientation: UnitQuaternion) -> Option<Self> {
-        position.is_finite().then_some(Self {
+        if !position.is_finite() {
+            return None;
+        }
+        let orientation = UnitQuaternion::new(
+            orientation.x,
+            orientation.y,
+            orientation.z,
+            orientation.w,
+        )?;
+        Some(Self {
             position,
             orientation,
         })
@@ -247,6 +256,8 @@ impl CameraTransition {
         if !duration_seconds.is_finite() || duration_seconds <= 0.0 {
             return None;
         }
+        let start = CameraPose::new(start.position, start.orientation)?;
+        let target = CameraPose::new(target.position, target.orientation)?;
         Some(Self {
             start,
             target,
@@ -389,6 +400,26 @@ mod tests {
         close(world.position.x, 15.0);
         close(world.position.y, 0.0);
         close(world.position.z, 0.0);
+    }
+
+    #[test]
+    fn camera_pose_revalidates_public_quaternion_fields() {
+        let invalid = UnitQuaternion {
+            x: f64::NAN,
+            y: 0.0,
+            z: 0.0,
+            w: 1.0,
+        };
+        assert!(CameraPose::new(Vec3::ZERO, invalid).is_none());
+
+        let unnormalised = UnitQuaternion {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            w: 2.0,
+        };
+        let pose = CameraPose::new(Vec3::ZERO, unnormalised).expect("normalised pose");
+        close(pose.orientation.w, 1.0);
     }
 
     #[test]
