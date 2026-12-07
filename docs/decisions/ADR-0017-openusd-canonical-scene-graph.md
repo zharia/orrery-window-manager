@@ -32,7 +32,9 @@ The initial implementation shall distinguish at least:
 - **Workspace scene layer:** durable, Workspace-owned spatial arrangement and anchors.
 - **Runtime projection layer:** generated, replaceable representation of current windows, applications and other runtime facts. It is not hand-edited or treated as authoritative for those facts.
 - **User override layer:** durable user-authored presentation overrides with explicit precedence over generated defaults, but never over native security or lifecycle facts.
-- **Session layer:** transient navigation, selection, preview and temporary visibility state; never implicitly persisted as durable Workspace state.
+- **Session layer:** transient active-Workspace navigation target, in-flight camera pose, selection and previews; never implicitly persisted as durable Workspace state.
+
+A Workspace is a spatial work area in the shared world. Its durable Workspace-layer prim carries the work-area frame and a child `UsdGeomCamera` that defines its default view. The session layer carries the active navigation target and the camera pose while moving between Workspace views. Switching Workspaces is continuous camera navigation, not scene replacement or a Workspace-membership visibility toggle.
 
 The exact file layout, layer stack order, edit-target policy, asset resolver and persistence backend are implementation details to be fixed by the S004/S006 OpenUSD integration spike. Layer strength must be documented and tested; stronger opinions must not be used to bypass runtime authority.
 
@@ -40,6 +42,9 @@ The exact file layout, layer stack order, edit-target policy, asset resolver and
 
 - Stable ORRERY IDs are stored as explicit custom data/attributes and mapped through a validated index; USD paths may change during reparenting or composition.
 - Every managed window has exactly one canonical Workspace assignment in Node. A USD representation cannot create a second assignment.
+- Each Workspace has a durable spatial frame and one default `UsdGeomCamera` view in the initial model. The camera transform is Workspace-local; its scene path is not identity.
+- Switching Workspaces changes the transient navigation destination and camera pose only. It does not hide/show Workspace members, mutate assignments, or alter execution state.
+- All Workspaces remain in the composed scene; being outside the active camera frustum is not semantic invisibility or non-existence.
 - Each scene snapshot and pick result carries stage/scene revision and stable presentation ID. Stale picks and mutations are rejected or re-resolved.
 - Coordinate systems, units, up-axis, handedness, time codes and transform conventions are explicitly declared at stage boundaries. Per-output source-to-world affine mappings carry explicit logical-units-per-metre calibration and are validated against their matrix scale. Wayland surface-local, output-logical and USD world coordinates are never implicitly interchangeable.
 - Scene hierarchy is presentational. Semantic relationships remain in the ontology/runtime graph.
