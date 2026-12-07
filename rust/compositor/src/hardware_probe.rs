@@ -661,6 +661,7 @@ fn run_internal(
     let callback_drm_registration = Rc::clone(&drm_registration);
     let callback_handle = session_handle.clone();
     let callback_state = Rc::clone(&event_state);
+    let callback_cursor_position = Rc::clone(&cursor_position);
     event_loop
         .handle()
         .insert_source(session_notifier, move |event, _, _| match event {
@@ -708,7 +709,7 @@ fn run_internal(
                     &callback_drm_registration,
                     &callback_state,
                     callback_wayland_server.clone(),
-                    Rc::clone(&cursor_position),
+                    Rc::clone(&callback_cursor_position),
                 ) {
                     Ok(()) => {
                         let generation = session_resources
