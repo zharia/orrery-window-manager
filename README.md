@@ -191,3 +191,6 @@ This is an evaluation harness, not a final production binding decision. The Pyth
 The wgpu GLES software-rendering and DMA-BUF API compile checks are complete, but the physical-device interop experiment is not. ORRERY must render into an actual GBM allocation from its selected DRM device and have Smithay consume that same allocation with verified synchronization before zero-copy is claimed.
 
 See the [wgpu ↔ Smithay source audit](docs/architecture/WGPU_SMITHAY_INTEROP_AUDIT.md) and the [hardware experiment protocol](docs/testing/WGPU_GBM_HARDWARE_EXPERIMENT.md). The protocol is documented; the executable hardware harness and physical run remain outstanding.
+
+
+The first selected-device GBM hardware increment is implemented as `--probe-gbm-export`: it allocates and exports a real single-plane BO through the existing generation-owned DRM/GBM resource owner and reports the allocation metadata. See the [hardware experiment protocol](docs/testing/WGPU_GBM_HARDWARE_EXPERIMENT.md). This is allocation/export groundwork only; wgpu import, rendering, synchronization and same-BO Smithay consumption remain unverified.
