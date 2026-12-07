@@ -41,6 +41,8 @@ export interface SceneCoordinateConvention {
 }
 
 export interface SceneTransform {
+  /** USD xformOp transform relative to the parent prim. */
+  readonly space: "parent-local";
   /** OpenUSD Gf-compatible row-major 4x4 affine transform; translation occupies the final row. */
   readonly matrix: readonly number[];
 }
@@ -117,6 +119,7 @@ function isId(value: unknown): value is string {
 
 function isTransform(value: unknown): value is SceneTransform {
   return isRecord(value)
+    && value.space === "parent-local"
     && Array.isArray(value.matrix)
     && value.matrix.length === 16
     && value.matrix.every((entry) => typeof entry === "number" && Number.isFinite(entry));
