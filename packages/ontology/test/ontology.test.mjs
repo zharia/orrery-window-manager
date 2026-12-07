@@ -8,7 +8,7 @@ import { renderOntologyTypes } from "../scripts/generate-types.mjs";
 test("canonical ontology is valid", async () => {
   const ontology = await loadOntology();
   assert.equal(ontology.ontology, "orrery");
-  assert.equal(ontology.ontologyVersion, "1.0.0");
+  assert.equal(ontology.ontologyVersion, "1.0.1");
   assert.equal(ontology.terms.length, 17);
 });
 
