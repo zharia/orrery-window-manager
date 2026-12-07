@@ -397,24 +397,31 @@ fn replace_drm_generation(
 }
 
 pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
-    run_internal(persistent, false, false)
+    run_internal(persistent, false, false, false)
 }
 
 /// Allocate and export a real GBM buffer through ORRERY's selected DRM owner.
 pub fn run_gbm_export_probe() -> Result<(), Box<dyn Error>> {
-    run_internal(false, false, true)
+    run_internal(false, false, true, false)
 }
 
 /// Run the DRM diagnostic backend and Wayland protocol server on one calloop
 /// event loop. This is an integration smoke path, not yet client presentation.
 pub fn run_with_wayland() -> Result<(), Box<dyn Error>> {
-    run_internal(true, true, false)
+    run_internal(true, true, false, false)
+}
+
+/// Validate the current connector/CRTC/primary-plane atomic state with
+/// DRM_MODE_ATOMIC_TEST_ONLY. This never applies a display-state change.
+pub fn run_kms_test_only_probe() -> Result<(), Box<dyn Error>> {
+    run_internal(false, false, false, true)
 }
 
 fn run_internal(
     persistent: bool,
     with_wayland: bool,
     gbm_export_probe: bool,
+    kms_test_only_probe: bool,
 ) -> Result<(), Box<dyn Error>> {
     let mut event_loop = EventLoop::<()>::try_new()?;
     let wayland_server = if with_wayland {
@@ -527,6 +534,11 @@ fn run_internal(
         resources.identity().discovered_device_id()
     );
     crate::kms_discovery::report_connector_inventory(&mut resources)?;
+    if kms_test_only_probe {
+        crate::kms_discovery::probe_atomic_test_only(&resources)?;
+        println!("KMS TEST_ONLY probe complete: no display-state changes were applied.");
+        return Ok(());
+    }
     if gbm_export_probe {
         resources.initialize_renderer()?;
         resources.probe_gbm_export()?;
