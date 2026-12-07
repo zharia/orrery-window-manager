@@ -412,3 +412,8 @@ The DRM vblank path now returns the exact frame identifier attached to each queu
 ## Diagnostic geometry and visible frame counter (2026-12-07)
 
 The diagnostic frame now includes a centred 3x5 bitmap numeral for the queued frame identifier, four corner orientation markers and a central reticle. These are drawn as bounded rectangles using the existing GLES frame clear operation, avoiding new font/texture/shader dependencies. The numeral uses the same identifier attached to the GBM queue and returned by the matching vblank retirement callback. This makes stale/repeated frames, gross clipping and orientation errors easier to inspect during first-light testing. It is still a single diagnostic frame per initialisation/resume; continuous animation and a compositor scene graph are not part of this increment.
+
+
+## Vblank-paced diagnostic page flips (2026-12-07)
+
+After a matching CRTC vblank retires a submitted frame, the monitor now renders and queues the next diagnostic frame for that CRTC only. This exercises both the initial pending modeset commit and the steady-state page-flip path without a separate timer or cross-output scheduling. It queues no next frame when no ORRERY frame was retired. Submission and completion totals are reported separately. A failed follow-up render/queue fails the generation closed. This is an opt-in diagnostic loop, not the compositor's eventual damage-driven frame scheduler; sustained hardware behaviour remains unverified.
