@@ -141,3 +141,58 @@ test("snapshot collections and records are immutable projections", () => {
   assert.equal(Object.isFrozen(snapshot.workspaces), true);
   assert.equal(Object.isFrozen(snapshot.workspaces[0]), true);
 });
+
+
+test("domain events are readable in revision order and exclude navigation changes", () => {
+  const registry = new WorkspaceRegistry();
+  registry.createWorkspace("workspace-a", "presentation-workspace-a", "A", 0);
+  registry.switchWorkspace("workspace-a");
+  registry.createWorkspace("workspace-b", "presentation-workspace-b", "B", 1);
+  const batch = registry.readEvents(0);
+  assert.equal(batch.gap, false);
+  assert.equal(batch.oldestAvailableRevision, 1);
+  assert.equal(batch.latestRevision, 2);
+  assert.deepEqual(batch.events.map((event) => event.type), [
+    "workspace-created",
+    "workspace-created",
+  ]);
+  assert.deepEqual(batch.events.map((event) => event.revision), [1, 2]);
+  assert.equal(Object.isFrozen(batch), true);
+  assert.equal(Object.isFrozen(batch.events), true);
+});
+
+test("bounded event history reports a gap rather than silently omitting mutations", () => {
+  const registry = new WorkspaceRegistry();
+  let revision = 0;
+  for (let index = 0; index < 2049; index += 1) {
+    const created = registry.createWorkspace(
+      "workspace-reused",
+      "presentation-reused",
+      "Reusable",
+      revision,
+    );
+    assert.equal(created.accepted, true);
+    revision = created.revision;
+    const removed = registry.removeWorkspace("workspace-reused", revision);
+    assert.equal(removed.accepted, true);
+    revision = removed.revision;
+  }
+
+  const stale = registry.readEvents(0);
+  assert.equal(stale.gap, true);
+  assert.equal(stale.events.length, WorkspaceRegistry.EVENT_HISTORY_LIMIT);
+  assert.equal(stale.oldestAvailableRevision, 3);
+  assert.equal(stale.latestRevision, 4098);
+
+  const current = registry.readEvents(3);
+  assert.equal(current.gap, false);
+  assert.equal(current.events[0].revision, 4);
+  assert.equal(current.events.at(-1).revision, 4098);
+});
+
+test("event cursors reject negative, unsafe and future revisions", () => {
+  const registry = new WorkspaceRegistry();
+  assert.throws(() => registry.readEvents(-1), /non-negative safe integer/);
+  assert.throws(() => registry.readEvents(Number.MAX_SAFE_INTEGER + 1), /non-negative safe integer/);
+  assert.throws(() => registry.readEvents(1), /ahead of the domain revision/);
+});
