@@ -40,6 +40,27 @@ class OpenUsdStageTests(unittest.TestCase):
         expected = json.loads(fixture_path.read_text(encoding="utf-8"))
         self.assertEqual(self.scene.snapshot(), expected)
 
+    def test_each_workspace_has_a_durable_default_camera_in_its_local_frame(self) -> None:
+        workspace = self.scene.define_workspace("workspace-camera", "presentation-workspace-camera")
+        data = workspace.GetCustomDataByKey("orrery")
+        camera_path = Sdf.Path(data["defaultViewPath"])
+        camera_prim = self.scene.stage.GetPrimAtPath(camera_path)
+        camera = UsdGeom.Camera(camera_prim)
+
+        self.assertTrue(camera)
+        self.assertEqual(camera_path.GetParentPath(), workspace.GetPath().AppendChild("Views"))
+        self.assertEqual(camera.GetProjectionAttr().Get(), UsdGeom.Tokens.perspective)
+        self.assertAlmostEqual(camera.GetFocalLengthAttr().Get(), 50.0)
+        self.assertAlmostEqual(camera.GetHorizontalApertureAttr().Get(), 36.0)
+        self.assertAlmostEqual(camera.GetVerticalApertureAttr().Get(), 24.0)
+        clipping = camera.GetClippingRangeAttr().Get()
+        self.assertAlmostEqual(clipping[0], 0.1)
+        self.assertAlmostEqual(clipping[1], 10000.0)
+        matrix = camera.GetPrim().GetAttribute("xformOp:transform").Get()
+        self.assertAlmostEqual(matrix.ExtractTranslation()[2], 5.0)
+        self.assertIsNotNone(self.scene.workspace_layer.GetPrimAtPath(camera_path))
+        self.assertFalse(self.scene.runtime_layer.GetPrimAtPath(camera_path))
+
     def test_stage_metadata_and_default_prim_follow_canonical_convention(self) -> None:
         self.assertEqual(UsdGeom.GetStageUpAxis(self.scene.stage), UsdGeom.Tokens.y)
         self.assertEqual(UsdGeom.GetStageMetersPerUnit(self.scene.stage), 1.0)
