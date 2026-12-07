@@ -1,0 +1,83 @@
+//! Ownership boundary for the initial DRM/GBM resource graph.
+//!
+//! The owner deliberately does not implement recovery yet. Its field order ensures
+//! GBM is dropped before DRM and both are dropped before the libseat session.
+
+use std::{error::Error, path::PathBuf};
+
+use smithay::{
+    backend::{
+        allocator::gbm::GbmDevice,
+        drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier},
+        session::{libseat::LibSeatSession, Session},
+    },
+    reexports::rustix::fs::OFlags,
+    utils::DeviceFd,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectedDrmDevice {
+    configured_path: PathBuf,
+    resolved_node_path: PathBuf,
+    discovered_device_id: libc::dev_t,
+    generation: u64,
+}
+
+impl SelectedDrmDevice {
+    pub fn new(configured_path: PathBuf, resolved_node_path: PathBuf, discovered_device_id: libc::dev_t, generation: u64) -> Self {
+        Self { configured_path, resolved_node_path, discovered_device_id, generation }
+    }
+    pub fn configured_path(&self) -> &std::path::Path { &self.configured_path }
+    pub fn resolved_node_path(&self) -> &std::path::Path { &self.resolved_node_path }
+    pub fn discovered_device_id(&self) -> libc::dev_t { self.discovered_device_id }
+    pub fn generation(&self) -> u64 { self.generation }
+}
+
+/// Owns one initialised DRM/GBM resource generation.
+/// Fields are declared allocator → DRM → session to enforce teardown order.
+pub struct DrmResourceOwner {
+    gbm: GbmDevice<DrmDeviceFd>,
+    drm: DrmDevice,
+    session: LibSeatSession,
+    identity: SelectedDrmDevice,
+}
+
+impl DrmResourceOwner {
+    pub fn acquire(mut session: LibSeatSession, identity: SelectedDrmDevice) -> Result<(Self, DrmDeviceNotifier), Box<dyn Error>> {
+        if !session.is_active() {
+            return Err("libseat session became inactive before DRM acquisition".into());
+        }
+        let fd = session.open(
+            &identity.resolved_node_path,
+            OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
+        )?;
+        let drm_fd = DrmDeviceFd::new(DeviceFd::from(fd));
+        // Do not disable connectors in the diagnostic path.
+        let (drm, notifier) = DrmDevice::new(drm_fd.clone(), false)?;
+        let gbm = GbmDevice::new(drm_fd)?;
+        Ok((Self { gbm, drm, session, identity }, notifier))
+    }
+    pub fn drm(&self) -> &DrmDevice { &self.drm }
+    pub fn identity(&self) -> &SelectedDrmDevice { &self.identity }
+    pub fn pause(&mut self) { self.drm.pause(); }
+    pub fn session_is_active(&self) -> bool { self.session.is_active() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SelectedDrmDevice;
+    use std::path::PathBuf;
+    #[test]
+    fn configured_selector_is_preserved_separately_from_resolved_node() {
+        let identity = SelectedDrmDevice::new(
+            PathBuf::from("/dev/dri/by-path/pci-0000:01:00.0-card"),
+            PathBuf::from("/dev/dri/card1"),
+            0x1234,
+            7,
+        );
+        assert_eq!(identity.configured_path(), std::path::Path::new("/dev/dri/by-path/pci-0000:01:00.0-card"));
+        assert_eq!(identity.resolved_node_path(), std::path::Path::new("/dev/dri/card1"));
+        assert_eq!(identity.discovered_device_id(), 0x1234);
+        assert_eq!(identity.generation(), 7);
+    }
+}
