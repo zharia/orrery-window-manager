@@ -71,8 +71,12 @@ fn logical_output_size(mode: Mode, scale: Scale, transform: Transform) -> Option
     };
     let width = (f64::from(width) / scale).floor();
     let height = (f64::from(height) / scale).floor();
-    if !width.is_finite() || !height.is_finite() || width < 1.0 || height < 1.0
-        || width > f64::from(i32::MAX) || height > f64::from(i32::MAX)
+    if !width.is_finite()
+        || !height.is_finite()
+        || width < 1.0
+        || height < 1.0
+        || width > f64::from(i32::MAX)
+        || height > f64::from(i32::MAX)
     {
         return None;
     }
@@ -119,10 +123,22 @@ fn initial_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Opti
     ))
 }
 
-fn bounded_toplevel_location(index: usize, output_size: (i32, i32), window_size: (i32, i32)) -> (i32, i32) {
+fn bounded_toplevel_location(
+    index: usize,
+    output_size: (i32, i32),
+    window_size: (i32, i32),
+) -> (i32, i32) {
     let cascade = initial_toplevel_location(index);
-    let max_x = output_size.0.saturating_sub(window_size.0).saturating_sub(48).max(48);
-    let max_y = output_size.1.saturating_sub(window_size.1).saturating_sub(48).max(48);
+    let max_x = output_size
+        .0
+        .saturating_sub(window_size.0)
+        .saturating_sub(48)
+        .max(48);
+    let max_y = output_size
+        .1
+        .saturating_sub(window_size.1)
+        .saturating_sub(48)
+        .max(48);
     (cascade.0.min(max_x), cascade.1.min(max_y))
 }
 
@@ -598,16 +614,34 @@ mod tests {
 
     #[test]
     fn bounded_cascade_stays_inside_output_with_suggested_window_size() {
-        assert_eq!(bounded_toplevel_location(4, (1920, 1080), (1536, 864)), (240, 48));
-        assert_eq!(bounded_toplevel_location(10, (800, 600), (640, 480)), (48, 48));
-        assert_eq!(bounded_toplevel_location(0, (320, 240), (256, 192)), (48, 48));
+        assert_eq!(
+            bounded_toplevel_location(4, (1920, 1080), (1536, 864)),
+            (240, 48)
+        );
+        assert_eq!(
+            bounded_toplevel_location(10, (800, 600), (640, 480)),
+            (48, 48)
+        );
+        assert_eq!(
+            bounded_toplevel_location(0, (320, 240), (256, 192)),
+            (48, 48)
+        );
     }
 
     #[test]
     fn logical_output_size_handles_scale_and_rotation() {
-        let mode = Mode { size: (1920, 1080).into(), refresh: 60_000 };
-        assert_eq!(logical_output_size(mode, Scale::Integer(2), Transform::_90), Some((540, 960)));
-        assert_eq!(logical_output_size(mode, Scale::Fractional(1.5), Transform::Normal), Some((1280, 720)));
+        let mode = Mode {
+            size: (1920, 1080).into(),
+            refresh: 60_000,
+        };
+        assert_eq!(
+            logical_output_size(mode, Scale::Integer(2), Transform::_90),
+            Some((540, 960))
+        );
+        assert_eq!(
+            logical_output_size(mode, Scale::Fractional(1.5), Transform::Normal),
+            Some((1280, 720))
+        );
     }
 
     #[test]
