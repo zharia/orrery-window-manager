@@ -314,6 +314,9 @@ pub struct WorkspaceNavigationSnapshot {
 }
 
 fn is_workspace_id(value: &str) -> bool {
+    if value.is_empty() || value.len() > 128 {
+        return false;
+    }
     let mut bytes = value.bytes();
     let Some(first) = bytes.next() else {
         return false;
@@ -332,6 +335,7 @@ fn is_workspace_id(value: &str) -> bool {
 pub enum WorkspaceNavigationError {
     InvalidWorkspaceId,
     StaleRevision,
+    InvalidRevision,
     InvalidDuration,
 }
 
@@ -373,6 +377,9 @@ impl WorkspaceNavigationController {
     ) -> Result<WorkspaceNavigationSnapshot, WorkspaceNavigationError> {
         if !is_workspace_id(workspace_id) {
             return Err(WorkspaceNavigationError::InvalidWorkspaceId);
+        }
+        if navigation_revision > 9_007_199_254_740_991 {
+            return Err(WorkspaceNavigationError::InvalidRevision);
         }
         if navigation_revision <= self.navigation_revision {
             return Err(WorkspaceNavigationError::StaleRevision);
@@ -657,6 +664,14 @@ mod tests {
         assert_eq!(
             navigation.request("!workspace", 1, target, 1.0),
             Err(WorkspaceNavigationError::InvalidWorkspaceId),
+        );
+        assert_eq!(
+            navigation.request(&"w".repeat(129), 1, target, 1.0),
+            Err(WorkspaceNavigationError::InvalidWorkspaceId),
+        );
+        assert_eq!(
+            navigation.request("workspace-b", 9_007_199_254_740_992, target, 1.0),
+            Err(WorkspaceNavigationError::InvalidRevision),
         );
         assert_eq!(
             navigation.request("workspace-b", 1, target, f64::NAN),
