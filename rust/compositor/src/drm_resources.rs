@@ -110,17 +110,14 @@ fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite
     }))
 }
 
-/// Draw the selected Xcursor image; use the procedural diagnostic pointer only
-/// when the requested theme is not installed.
+/// Draw the selected Xcursor image. The procedural diagnostic arrow is used
+/// only when the requested theme cannot be loaded; it must never cover theme art.
 fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
     frame: &mut F,
     size: Size<i32, Physical>,
     position: (f64, f64),
     sprite: Option<&CursorSprite>,
 ) -> Result<(), F::Error> {
-    // Draw the imported theme artwork first. Retain the known-working clear-based
-    // pointer on top as a visibility guarantee until texture compositing is
-    // verified on the target DRM/GLES driver.
     if let Some(sprite) = sprite {
         let pointer_x = (position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32;
         let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
@@ -135,44 +132,16 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
             &[],
             1.0,
         )?;
+        return Ok(());
     }
 
-    // Inclusive horizontal spans for a 24x32 pointer silhouette. The wider
-    // head narrows into a swept handle, giving the cursor a recognisable arrow
-    // shape without relying on texture uploads or renderer-specific primitives.
+    // Diagnostic fallback only. This path is deliberately unreachable whenever
+    // the requested Xcursor theme has loaded successfully.
     const SPANS: [(i32, i32); 32] = [
-        (0, 1),
-        (0, 3),
-        (0, 4),
-        (0, 6),
-        (0, 7),
-        (0, 9),
-        (0, 10),
-        (0, 12),
-        (0, 14),
-        (0, 15),
-        (0, 17),
-        (0, 18),
-        (0, 20),
-        (0, 22),
-        (0, 24),
-        (0, 24),
-        (0, 12),
-        (0, 12),
-        (0, 11),
-        (0, 10),
-        (0, 10),
-        (0, 9),
-        (0, 8),
-        (0, 8),
-        (7, 9),
-        (8, 10),
-        (9, 11),
-        (10, 12),
-        (11, 13),
-        (12, 14),
-        (13, 15),
-        (14, 16),
+        (0, 1), (0, 3), (0, 4), (0, 6), (0, 7), (0, 9), (0, 10), (0, 12),
+        (0, 14), (0, 15), (0, 17), (0, 18), (0, 20), (0, 22), (0, 24), (0, 24),
+        (0, 12), (0, 12), (0, 11), (0, 10), (0, 10), (0, 9), (0, 8), (0, 8),
+        (7, 9), (8, 10), (9, 11), (10, 12), (11, 13), (12, 14), (13, 15), (14, 16),
     ];
     let scale = (size.w / 1920).clamp(1, 4);
     let cursor_width = 24 * scale;
@@ -186,41 +155,25 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
         let row_y = y + row as i32 * scale;
         let left = x + first * scale;
         let width = (last - first + 1) * scale;
-
-        // Soft-offset shadow separates the pointer from both light and dark
-        // content; the graphite keyline preserves its silhouette.
         frame.clear(
             Color32F::new(0.0, 0.0, 0.0, 0.58),
-            &[Rectangle::new(
-                (left + scale, row_y + scale).into(),
-                (width + 2 * scale, scale).into(),
-            )],
+            &[Rectangle::new((left + scale, row_y + scale).into(), (width + 2 * scale, scale).into())],
         )?;
         frame.clear(
             Color32F::new(0.012, 0.025, 0.045, 1.0),
-            &[Rectangle::new(
-                (left - scale, row_y - scale).into(),
-                (width + 2 * scale, 3 * scale).into(),
-            )],
+            &[Rectangle::new((left - scale, row_y - scale).into(), (width + 2 * scale, 3 * scale).into())],
         )?;
         frame.clear(
             Color32F::new(0.94, 0.97, 1.0, 1.0),
             &[Rectangle::new((left, row_y).into(), (width, scale).into())],
         )?;
-
-        // A fine cyan inlay follows the arrow's inner spine. It is intentionally
-        // short enough not to compete with the cursor's white leading edge.
         if (3..=18).contains(&row) {
             frame.clear(
                 Color32F::new(0.18, 0.82, 1.0, 1.0),
-                &[Rectangle::new(
-                    (left + 3 * scale, row_y).into(),
-                    (scale, scale).into(),
-                )],
+                &[Rectangle::new((left + 3 * scale, row_y).into(), (scale, scale).into())],
             )?;
         }
     }
-
     Ok(())
 }
 
