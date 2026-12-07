@@ -370,7 +370,7 @@ The persistent monitor now has an explicit diagnostic submission path. For each 
 
 The initial diagnostic frame is queued only after the DRM notifier has been registered, so the event source exists before Smithay's first commit. On session resume, the replacement notifier is registered and the new generation published before its first diagnostic frame is queued. Smithay's `GbmBufferedSurface::submit` performs the initial pending commit (modeset) and subsequent page flips; ORRERY does not call a competing low-level commit path.
 
-This implementation is hardware-dependent and CI only validates compilation/tests. No physical GPU run has confirmed EGL DMA-BUF binding, rendering, atomic commit, page-flip completion or VT resume. The current frame is a deterministic solid-colour diagnostic field; geometric overlays and an on-screen frame counter remain future refinements.
+This implementation is hardware-dependent and CI only validates compilation/tests. No physical GPU run has confirmed EGL DMA-BUF binding, rendering, atomic commit, page-flip completion or VT resume. The later sections document the added geometric markers, visible frame identifier and vblank-paced redraw loop.
 
 
 ## Exact diagnostic frame completion correlation (2026-12-07)
