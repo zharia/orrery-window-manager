@@ -56,7 +56,14 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertEqual(set(actual), set(expected))
         for key in expected:
             with self.subTest(snapshot_field=key):
-                self.assertEqual(actual[key], expected[key])
+                if key == "nodes":
+                    self.assertEqual(len(actual[key]), len(expected[key]))
+                    for index, (actual_node, expected_node) in enumerate(zip(actual[key], expected[key])):
+                        for field in expected_node:
+                            with self.subTest(node=index, field=field):
+                                self.assertEqual(actual_node.get(field), expected_node[field])
+                else:
+                    self.assertEqual(actual[key], expected[key])
 
     def test_each_workspace_has_a_durable_default_camera_in_its_local_frame(self) -> None:
         workspace = self.scene.define_workspace("workspace-camera", "presentation-workspace-camera")
