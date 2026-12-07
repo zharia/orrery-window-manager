@@ -1,0 +1,527 @@
+{
+  "ontology": "orrery",
+  "ontologyVersion": "1.0.0",
+  "status": "accepted-foundational-vocabulary",
+  "canonicalSource": "packages/ontology/ontology.json",
+  "governance": "docs/ontology/ONTOLOGY_GOVERNANCE.md",
+  "terms": [
+    {
+      "id": "orrery:entity/context",
+      "label": "Context",
+      "kind": "entity",
+      "status": "accepted",
+      "definition": "A persistent identity and lifecycle owner of a containerised execution environment, including its adopted Dev Container configuration source, isolated execution domain, process population, security policy and explicitly persistent data.",
+      "scope": "Execution and isolation domain; non-spatial.",
+      "properties": {
+        "identity": {
+          "type": "stable-identifier",
+          "cardinality": "1"
+        },
+        "configurationSource": {
+          "type": "orrery:entity/environment-profile",
+          "cardinality": "1"
+        },
+        "adoptedRevision": {
+          "type": "revision-or-snapshot",
+          "cardinality": "1"
+        },
+        "containerExecutionDomain": {
+          "type": "container-instance-reference",
+          "cardinality": "0..1",
+          "note": "At most one active container execution domain at a time; absence is valid while stopped or not yet created."
+        }
+      },
+      "invariants": [
+        "A Context definition persists independently of its running container instance.",
+        "Every running Context has one container execution domain.",
+        "Separate Contexts have distinct container execution domains by default.",
+        "Required isolation failure prevents launch; host-process fallback is forbidden.",
+        "Context identity and explicitly persistent data survive container recreation.",
+        "Context is not a Workspace, Environment profile, process group, systemd scope or visual grouping."
+      ],
+      "examples": [
+        "A named development environment backed by a container and persistent project data."
+      ],
+      "nonExamples": [
+        "The currently focused application.",
+        "A desktop workspace.",
+        "A temporary filter over applications."
+      ],
+      "owner": "Node/TypeScript semantic runtime",
+      "introducedIn": "ORR-SPEC-001"
+    },
+    {
+      "id": "orrery:entity/environment-profile",
+      "label": "Environment profile",
+      "kind": "entity",
+      "status": "accepted",
+      "definition": "A reusable reference to a standard Dev Container configuration source, normally a directory containing devcontainer.json and its referenced files.",
+      "scope": "Reusable configuration source; not an execution instance.",
+      "properties": {
+        "source": {
+          "type": "uri-or-local-source-reference",
+          "cardinality": "1"
+        },
+        "revision": {
+          "type": "revision-or-snapshot",
+          "cardinality": "1"
+        }
+      },
+      "invariants": [
+        "The Dev Container specification defines the semantics of standard configuration fields.",
+        "Multiple Contexts may reference the same Environment profile.",
+        "Each Context records the revision or resolved snapshot it has adopted.",
+        "Publishing a new profile revision does not silently mutate an existing Context.",
+        "An Environment profile is not a parallel ORRERY schema for Dev Container concepts."
+      ],
+      "examples": [
+        "A repository directory containing devcontainer.json and supporting configuration."
+      ],
+      "nonExamples": [
+        "A running container.",
+        "A Context identity.",
+        "A collection of environment variables detached from a Dev Container source."
+      ],
+      "owner": "Node/TypeScript semantic runtime"
+    },
+    {
+      "id": "orrery:entity/workspace",
+      "label": "Workspace",
+      "kind": "entity",
+      "status": "accepted",
+      "definition": "A spatial presentation and navigation domain that organises managed windows without owning their process execution or Context lifecycle.",
+      "scope": "Spatial presentation; independent of execution isolation.",
+      "properties": {
+        "identity": {
+          "type": "stable-identifier",
+          "cardinality": "1"
+        },
+        "presentationState": {
+          "type": "workspace-presentation-state",
+          "cardinality": "1"
+        }
+      },
+      "invariants": [
+        "Every managed native top-level Window has exactly one Workspace assignment at a time.",
+        "A Workspace may present windows associated with multiple Contexts.",
+        "A Context may be represented in multiple Workspaces through different windows.",
+        "Moving or switching Workspaces does not change Context membership or container lifecycle.",
+        "A Window is not cloned into multiple Workspaces."
+      ],
+      "examples": [
+        "A user-defined spatial desktop workspace containing windows from several Contexts."
+      ],
+      "nonExamples": [
+        "A container.",
+        "A Context.",
+        "A compositor output."
+      ],
+      "owner": "Node/TypeScript semantic runtime for canonical identity and policy; Rust/Smithay for native presentation enforcement"
+    },
+    {
+      "id": "orrery:entity/launch-attempt",
+      "label": "LaunchAttempt",
+      "kind": "entity",
+      "status": "accepted",
+      "definition": "A durable record of an application invocation request, its selected target and the observable outcome of attempting that invocation.",
+      "scope": "Invocation intent and outcome; does not itself prove process creation.",
+      "properties": {
+        "targetContext": {
+          "type": "orrery:entity/context",
+          "cardinality": "1"
+        },
+        "outcome": {
+          "type": "string",
+          "cardinality": "1",
+          "valueSet": "launch-outcome"
+        },
+        "requestedApplication": {
+          "type": "application-reference",
+          "cardinality": "1"
+        }
+      },
+      "invariants": [
+        "A LaunchAttempt exists independently of whether invocation succeeds.",
+        "A successful hand-off or activation response does not prove process membership in the selected Context.",
+        "Only verified process membership may produce a Context-bound ApplicationInstance."
+      ],
+      "examples": [
+        "A request to launch an editor in a selected Context that later fails or is confirmed."
+      ],
+      "nonExamples": [
+        "A process.",
+        "A confirmed ApplicationInstance."
+      ],
+      "owner": "Node/TypeScript semantic runtime"
+    },
+    {
+      "id": "orrery:entity/application-instance",
+      "label": "ApplicationInstance",
+      "kind": "entity",
+      "status": "accepted",
+      "definition": "A confirmed application invocation whose process membership within a Context container execution domain has been established.",
+      "scope": "Runtime process identity and Context attribution.",
+      "properties": {
+        "context": {
+          "type": "orrery:entity/context",
+          "cardinality": "1"
+        },
+        "processMembershipEvidence": {
+          "type": "runtime-process-membership-evidence",
+          "cardinality": "1"
+        }
+      },
+      "invariants": [
+        "An ApplicationInstance has exactly one immutable Context association for its lifetime.",
+        "It is created only after process membership in the selected Context container is confirmed.",
+        "An unattributed delegated activation remains a LaunchAttempt and is not promoted by assumption.",
+        "An ApplicationInstance may own zero or more Windows."
+      ],
+      "examples": [
+        "An editor process tree confirmed inside a Context container."
+      ],
+      "nonExamples": [
+        "A desktop launcher request.",
+        "A Wayland surface without verified process attribution.",
+        "An application catalogue entry."
+      ],
+      "owner": "Node/TypeScript semantic runtime"
+    },
+    {
+      "id": "orrery:entity/window",
+      "label": "Window",
+      "kind": "entity",
+      "status": "accepted",
+      "definition": "A managed top-level presentation object representing an application's native window within ORRERY's spatial desktop.",
+      "scope": "Window-system and Workspace presentation identity.",
+      "properties": {
+        "workspace": {
+          "type": "orrery:entity/workspace",
+          "cardinality": "1"
+        },
+        "applicationInstance": {
+          "type": "orrery:entity/application-instance",
+          "cardinality": "0..1",
+          "note": "Optional when reliable process attribution is unavailable."
+        },
+        "rootSurface": {
+          "type": "orrery:protocol/wayland-surface",
+          "cardinality": "1"
+        }
+      },
+      "invariants": [
+        "A managed Window has exactly one Workspace assignment at a time.",
+        "A Window's Workspace assignment does not determine or alter its Context.",
+        "ApplicationInstance attribution is optional until reliable evidence exists.",
+        "A Window is not synonymous with a Wayland Surface object."
+      ],
+      "examples": [
+        "An XDG toplevel managed by the compositor."
+      ],
+      "nonExamples": [
+        "A panel's visual widget.",
+        "A Wayland subsurface considered independently.",
+        "A Workspace."
+      ],
+      "owner": "Rust/Smithay for native window facts and presentation; Node runtime for canonical Workspace association"
+    },
+    {
+      "id": "orrery:role/desktop-component",
+      "label": "Desktop component",
+      "kind": "presentation-role",
+      "status": "accepted",
+      "definition": "A role played by a client or native surface when it participates in desktop-level presentation, such as a launcher, panel, dock, dashboard or status indicator.",
+      "scope": "Presentation classification and policy, not a universal standalone domain entity.",
+      "properties": {
+        "nativeSurface": {
+          "type": "orrery:protocol/wayland-surface",
+          "cardinality": "1..n"
+        },
+        "presentationScope": {
+          "type": "string",
+          "cardinality": "1",
+          "valueSet": "presentation-scope"
+        }
+      },
+      "invariants": [
+        "The compositor owns native surface lifecycle, placement, geometry, visibility, stacking, focus and input arbitration.",
+        "A desktop-component role does not grant access to compositor internals.",
+        "Existing Wayland clients and standard protocols are preferred.",
+        "A component need not be a separate process, registry record or canonical domain entity.",
+        "React may render ORRERY-specific graphical content but does not own native presentation or lifecycle."
+      ],
+      "examples": [
+        "A layer-shell panel client.",
+        "An ORRERY launcher surface.",
+        "A status indicator hosted by an existing desktop service."
+      ],
+      "nonExamples": [
+        "A mandatory universal plugin abstraction.",
+        "A React-owned window manager.",
+        "A broker or domain service."
+      ],
+      "owner": "Rust/Smithay compositor"
+    },
+    {
+      "id": "orrery:protocol/wayland-surface",
+      "label": "Wayland Surface",
+      "kind": "protocol-object",
+      "status": "accepted",
+      "definition": "A native Wayland protocol surface with client-owned content and compositor-managed protocol state, buffers and presentation.",
+      "scope": "Native display protocol object.",
+      "invariants": [
+        "The compositor is authoritative for native surface lifecycle and presentation.",
+        "Surface geometry or visual adjacency does not establish semantic ownership or association.",
+        "A surface may be associated with a Window or desktop-component presentation role according to its protocol role."
+      ],
+      "examples": [
+        "An XDG toplevel root surface.",
+        "A layer-shell surface."
+      ],
+      "nonExamples": [
+        "A Workspace.",
+        "An ApplicationInstance.",
+        "A React component in isolation."
+      ],
+      "owner": "Rust/Smithay compositor"
+    },
+    {
+      "id": "orrery:entity/display-output",
+      "label": "Display output",
+      "kind": "entity",
+      "status": "accepted",
+      "definition": "A compositor-managed physical or virtual display target on which native surfaces may be presented.",
+      "scope": "Display topology and output presentation.",
+      "invariants": [
+        "An output is not a Workspace or Context.",
+        "Output membership and geometry are native compositor facts.",
+        "Presentation scope may refer to one or more outputs without creating a new domain entity."
+      ],
+      "examples": [
+        "A connected monitor exposed as a Wayland output."
+      ],
+      "nonExamples": [
+        "A virtual desktop Workspace.",
+        "A container display namespace."
+      ],
+      "owner": "Rust/Smithay compositor"
+    },
+    {
+      "id": "orrery:infrastructure/hyrx-broker",
+      "label": "Hyrx broker",
+      "kind": "infrastructure",
+      "status": "accepted",
+      "definition": "A messaging infrastructure instance that routes messages within one trust domain; ORRERY's target topology has one host-global broker and an independent broker per Context.",
+      "scope": "Transport and routing infrastructure, not canonical domain state.",
+      "invariants": [
+        "A broker is not authoritative for Context identity, Workspace state or application identity.",
+        "Each Context broker is isolated from other Context brokers.",
+        "A host-controlled Context Gateway mediates explicit allowlisted forwarding between a Context broker and the global broker.",
+        "Context-to-Context access is denied by default.",
+        "Hyrx does not replace Wayland surface, buffer, input or window-system protocols."
+      ],
+      "examples": [
+        "The host-global Hyrx broker.",
+        "A Context-local Hyrx broker."
+      ],
+      "nonExamples": [
+        "A Context entity.",
+        "A semantic domain database.",
+        "A Wayland compositor."
+      ],
+      "owner": "Hyrx infrastructure; topology and policy owned by ORRERY runtime/security architecture"
+    },
+    {
+      "id": "orrery:infrastructure/context-gateway",
+      "label": "Context Gateway",
+      "kind": "infrastructure",
+      "status": "accepted",
+      "definition": "A host-controlled mediation component that forwards explicitly authorised, directional and allowlisted messages between one Context-local broker and the host-global broker.",
+      "scope": "Cross-trust-domain messaging mediation.",
+      "invariants": [
+        "Context identity is derived from trusted host provisioning and runtime evidence, not Context-supplied claims.",
+        "Forwarding is bounded, authenticated, audited and subject to global-service re-authorisation.",
+        "The gateway does not make a Context broker authoritative for host policy.",
+        "Gateway failure must not impair unrelated Context brokers."
+      ],
+      "examples": [
+        "The host-side gateway paired with a particular Context broker."
+      ],
+      "nonExamples": [
+        "A general-purpose unrestricted broker federation.",
+        "A direct Context-to-Context link."
+      ],
+      "owner": "Host runtime/security boundary"
+    },
+    {
+      "id": "orrery:relation/uses-environment-profile",
+      "label": "uses environment profile",
+      "kind": "relationship",
+      "status": "accepted",
+      "domain": "orrery:entity/context",
+      "range": "orrery:entity/environment-profile",
+      "cardinality": {
+        "domainToRange": {
+          "min": 1,
+          "max": 1
+        },
+        "rangeToDomain": {
+          "min": 0,
+          "max": null
+        }
+      },
+      "direction": "Context to Environment profile",
+      "semantics": "Identifies the reusable configuration source selected by a Context; the adopted revision is recorded by that Context.",
+      "inverse": "is-used-by-context",
+      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
+      "definition": "Identifies the reusable configuration source selected by a Context; the adopted revision is recorded by that Context."
+    },
+    {
+      "id": "orrery:relation/contains-application-instance",
+      "label": "contains application instance",
+      "kind": "relationship",
+      "status": "accepted",
+      "domain": "orrery:entity/context",
+      "range": "orrery:entity/application-instance",
+      "cardinality": {
+        "domainToRange": {
+          "min": 0,
+          "max": null
+        },
+        "rangeToDomain": {
+          "min": 1,
+          "max": 1
+        }
+      },
+      "direction": "Context to ApplicationInstance",
+      "semantics": "Represents verified execution membership, not merely a requested launch.",
+      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
+      "definition": "Represents verified execution membership, not merely a requested launch."
+    },
+    {
+      "id": "orrery:relation/presents-window",
+      "label": "presents window",
+      "kind": "relationship",
+      "status": "accepted",
+      "domain": "orrery:entity/workspace",
+      "range": "orrery:entity/window",
+      "cardinality": {
+        "domainToRange": {
+          "min": 0,
+          "max": null
+        },
+        "rangeToDomain": {
+          "min": 1,
+          "max": 1
+        }
+      },
+      "direction": "Workspace to Window",
+      "semantics": "Assigns a managed Window to exactly one Workspace at a time.",
+      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
+      "definition": "Assigns a managed Window to exactly one Workspace at a time."
+    },
+    {
+      "id": "orrery:relation/owns-window",
+      "label": "owns window",
+      "kind": "relationship",
+      "status": "accepted",
+      "domain": "orrery:entity/application-instance",
+      "range": "orrery:entity/window",
+      "cardinality": {
+        "domainToRange": {
+          "min": 0,
+          "max": null
+        },
+        "rangeToDomain": {
+          "min": 0,
+          "max": 1
+        }
+      },
+      "direction": "ApplicationInstance to Window",
+      "semantics": "Associates a Window with its ApplicationInstance only when attribution is reliable.",
+      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
+      "definition": "Associates a Window with its ApplicationInstance only when attribution is reliable."
+    },
+    {
+      "id": "orrery:relation/realised-by-surface",
+      "label": "realised by surface",
+      "kind": "relationship",
+      "status": "accepted",
+      "domain": "orrery:entity/window",
+      "range": "orrery:protocol/wayland-surface",
+      "cardinality": {
+        "domainToRange": {
+          "min": 1,
+          "max": 1
+        },
+        "rangeToDomain": {
+          "min": 1,
+          "max": 1
+        }
+      },
+      "direction": "Window to root Surface",
+      "semantics": "Connects the managed top-level Window to its native protocol root surface.",
+      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
+      "definition": "Connects the managed top-level Window to its native protocol root surface."
+    },
+    {
+      "id": "orrery:relation/adjacent-to",
+      "label": "adjacent to",
+      "kind": "relationship",
+      "status": "accepted",
+      "cardinality": {
+        "domainToRange": {
+          "min": 0,
+          "max": null
+        },
+        "rangeToDomain": {
+          "min": 0,
+          "max": null
+        }
+      },
+      "direction": "symmetric",
+      "semantics": "Describes spatial/geometric adjacency only. It MUST NOT be interpreted as ownership, containment, dependency or semantic association.",
+      "owner": "ORRERY semantic ontology; enforcement follows the owning subsystem",
+      "domainKind": "entity",
+      "rangeKind": "entity",
+      "definition": "Describes spatial/geometric adjacency only. It MUST NOT be interpreted as ownership, containment, dependency or semantic association."
+    }
+  ],
+  "controlledValues": {
+    "launch-outcome": [
+      "requested",
+      "handed_off",
+      "confirmed",
+      "delegated_unattributed",
+      "failed",
+      "timed_out",
+      "unknown"
+    ],
+    "presentation-scope": [
+      "output",
+      "workspace",
+      "global-desktop",
+      "compositor-defined"
+    ],
+    "assertion-mode": [
+      "observed",
+      "explicitly-asserted",
+      "externally-sourced",
+      "deterministically-derived",
+      "inferred",
+      "predicted"
+    ]
+  },
+  "globalInvariants": [
+    "Context is an execution/isolation domain; Workspace is a spatial presentation/navigation domain.",
+    "Environment profile is a reusable Dev Container configuration source, not a running environment or parallel schema.",
+    "ApplicationInstance membership in Context requires positive process-membership evidence.",
+    "Every managed Window has exactly one Workspace assignment at a time.",
+    "Window placement never changes ApplicationInstance Context membership.",
+    "The compositor owns native presentation; the semantic runtime owns canonical domain identity and policy.",
+    "React is a rendering framework and does not own native surface lifecycle or presentation.",
+    "Hyrx is messaging infrastructure, not canonical state or a replacement for Wayland.",
+    "Semantic association, visual adjacency, process membership and protocol-surface ownership are distinct claims.",
+    "Unknown or unverified attribution remains unknown; it is never filled by inference for convenience."
+  ]
+}

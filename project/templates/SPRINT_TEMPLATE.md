@@ -5,7 +5,7 @@
 - Owner:
 - Timebox/capacity:
 - Dependencies:
-- Branch/PR:
+- Commit/reference (work directly on `main` unless explicitly directed otherwise):
 
 ## Sprint goal
 ## Work items
@@ -13,6 +13,12 @@
 |---|---|---|---|---|
 
 ## Non-goals
+## Integration and reuse assessment
+- Existing applications/services considered:
+- Protocols/APIs/libraries/frameworks considered:
+- Adopt/integrate/compose/build decision:
+- Reuse gap (required if building conventional desktop functionality):
+- Compatibility evidence and follow-up:
 ## Design and ontology impact
 ## Risks and blockers
 ## Verification plan

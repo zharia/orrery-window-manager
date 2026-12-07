@@ -1,43 +1,10 @@
-# M002 Sprint Definitions
+# M002 Sprint Plan
 
-All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and dependencies. At completion record exact commands, commit references, evidence, defects, ontology/ADR/doc changes and follow-up.
+The canonical sprint definitions for this milestone are maintained in [project/DELIVERY_PLAN.md](../DELIVERY_PLAN.md). This file is retained as a stable project navigation path.
 
-## S002-01 Runtime Shell and Typed Contracts
+- Sprint count: 4
+- Milestone dependencies, sprint goals, work items and exit criteria: see the corresponding M002 section in the canonical plan.
+- Status and evidence: [SPRINT_STATUS.md](../tracking/SPRINT_STATUS.md).
+- Roadmap and dependency graph: [ROADMAP.md](../ROADMAP.md).
 
-**Goal:** Create strict TS workspace and runtime composition root.
-
-### Work
-- [ ] Node/pnpm workspace
-- [ ] strict TS
-- [ ] runtime lifecycle
-- [ ] opaque IDs
-- [ ] typed command/event/error/snapshot envelopes
-- [ ] validation/logging.
-
-### Acceptance
-- [ ] Runtime deterministic
-- [ ] positive/negative contracts tested
-- [ ] no undocumented any in public contracts.
-
-## S002-02 IPC Transport and Reconciliation
-
-**Goal:** Implement asynchronous versioned local protocol.
-
-### Work
-- [ ] UDS framing
-- [ ] reconnect/backoff
-- [ ] bounded queues
-- [ ] acknowledgements/errors/sequences
-- [ ] snapshots
-- [ ] Rust/TS fixtures.
-
-### Acceptance
-- [ ] Unsupported versions rejected
-- [ ] retry/idempotency defined
-- [ ] reconnect deterministic
-- [ ] frame/input path never blocked.
-
-
-## Milestone integration review
-
-Record delivered/not delivered, tests and exact commands, evidence/PR, defects/follow-up, ontology/ADR/docs updated.
+Do not add a competing sprint breakdown here. Update the canonical plan and this navigation page only if the milestone's sprint inventory changes.

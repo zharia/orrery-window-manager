@@ -1,0 +1,1058 @@
+//! Opt-in native DRM/GBM diagnostics.
+//!
+//! The bounded `--probe-drm` path verifies libseat access and DRM/GBM source
+//! registration without modesetting or presenting buffers. The persistent
+//! `--monitor-drm` path owns a generation-scoped EGL/GLES renderer and GBM
+//! swapchains, performs an initial diagnostic modeset, then submits a refresh-paced
+//! diagnostic frame sequence through page flips. Both paths remain diagnostics:
+//! neither is an interactive compositor nor presents Wayland client buffers.
+
+use std::{
+    cell::RefCell,
+    error::Error,
+    path::PathBuf,
+    rc::Rc,
+    time::{Duration, Instant},
+};
+
+use calloop::{LoopHandle, RegistrationToken};
+
+use crate::{
+    drm_resources::{DrmResourceOwner, SelectedDrmDevice},
+    input::{DeviceCapabilities, InputDeviceRegistry},
+};
+
+const DRM_FRAME_COMPLETION_TIMEOUT: Duration = Duration::from_secs(3);
+const DRM_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
+
+fn monotonic_millis() -> Result<u32, String> {
+    let mut time = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: clock_gettime writes one timespec to the valid pointer provided.
+    let result = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut time) };
+    if result != 0 {
+        return Err(format!(
+            "CLOCK_MONOTONIC read failed: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+    let milliseconds = (time.tv_sec as u64)
+        .saturating_mul(1000)
+        .saturating_add((time.tv_nsec as u64) / 1_000_000);
+    Ok(milliseconds as u32)
+}
+
+use smithay::{
+    backend::{
+        drm::{DrmDeviceNotifier, DrmEvent, DrmNode},
+        input::{Device as InputDevice, DeviceCapability, InputEvent},
+        libinput::{LibinputInputBackend, LibinputSessionInterface},
+        session::{libseat::LibSeatSession, Event as SessionEvent, Session},
+        udev::{UdevBackend, UdevEvent},
+    },
+    reexports::{calloop::EventLoop, input::Libinput},
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum BackendLifecycle {
+    #[default]
+    Acquiring,
+    Active,
+    Paused,
+    Stopping,
+    Failed,
+}
+
+impl BackendLifecycle {
+    fn pause(&mut self) {
+        if matches!(self, Self::Active) {
+            *self = Self::Paused;
+        }
+    }
+
+    fn begin_reacquire(&mut self) -> bool {
+        if matches!(self, Self::Paused) {
+            *self = Self::Acquiring;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn activate(&mut self) -> bool {
+        if matches!(self, Self::Acquiring) {
+            *self = Self::Active;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn stop(&mut self) {
+        if !matches!(self, Self::Failed) {
+            *self = Self::Stopping;
+        }
+    }
+
+    fn fail(&mut self) {
+        *self = Self::Failed;
+    }
+}
+
+#[derive(Default)]
+struct ProbeEventState {
+    lifecycle: BackendLifecycle,
+    session_events: u64,
+    udev_events: u64,
+    drm_events: u64,
+    drm_vblanks: u64,
+    submitted_frames: u64,
+    completed_frames: u64,
+    selected_device_removed: bool,
+    session_callback_error: Option<String>,
+    drm_callback_error: Option<String>,
+    shutdown_requested: bool,
+    resource_generation: u64,
+}
+
+impl ProbeEventState {
+    fn accepts_generation(&self, generation: u64) -> bool {
+        self.resource_generation == generation
+    }
+}
+
+fn validate_resource_generation(owner: u64, monitor: u64) -> Result<(), String> {
+    if owner == monitor {
+        Ok(())
+    } else {
+        Err(format!(
+            "DRM resource generation invariant violated: owner={owner}, monitor={monitor}"
+        ))
+    }
+}
+
+fn next_resource_generation(current: u64) -> Result<u64, String> {
+    current
+        .checked_add(1)
+        .ok_or_else(|| "DRM resource generation counter exhausted".to_owned())
+}
+
+fn register_drm_notifier(
+    handle: &LoopHandle<'_, ()>,
+    notifier: DrmDeviceNotifier,
+    state: Rc<RefCell<ProbeEventState>>,
+    resources: Rc<RefCell<Option<DrmResourceOwner>>>,
+    generation: u64,
+    wayland_server: Option<crate::wayland_server::WaylandServer>,
+) -> Result<RegistrationToken, String> {
+    handle
+        .insert_source(notifier, move |event, metadata, _| {
+            if !state.borrow().accepts_generation(generation) {
+                return;
+            }
+
+            match event {
+                DrmEvent::VBlank(crtc) => {
+                    let completed = match resources.borrow_mut().as_mut() {
+                        Some(owner) => owner.handle_vblank(crtc),
+                        None => Err("DRM resource owner absent while processing vblank".into()),
+                    };
+                    match completed {
+                        Ok(completed) => {
+                            {
+                                let mut state = state.borrow_mut();
+                                state.drm_events += 1;
+                                state.drm_vblanks += 1;
+                                state.completed_frames += completed.len() as u64;
+                            }
+                            if let Some(server) = wayland_server.as_ref() {
+                                match monotonic_millis() {
+                                    Ok(time_ms) => {
+                                        for frame_id in &completed {
+                                            let callbacks = server.complete_frame_callbacks(*frame_id, time_ms);
+                                            if callbacks > 0 {
+                                                println!("Wayland: completed {callbacks} frame callbacks for presented frame={frame_id}");
+                                            }
+                                        }
+                                    }
+                                    Err(error) => {
+                                        let mut state = state.borrow_mut();
+                                        state.drm_callback_error = Some(error);
+                                        state.lifecycle.fail();
+                                        state.shutdown_requested = true;
+                                        return;
+                                    }
+                                }
+                            }
+                            if let Some(metadata) = metadata.as_ref() {
+                                println!(
+                                    "DRM: vblank crtc={crtc:?} sequence={} completed_frame_ids={completed:?} generation={generation}",
+                                    metadata.sequence
+                                );
+                            } else {
+                                println!(
+                                    "DRM: vblank crtc={crtc:?} completed_frame_ids={completed:?} generation={generation}"
+                                );
+                            }
+
+                            // Drive the diagnostic swapchain from the matching
+                            // output's vblank. This exercises the steady-state
+                            // page-flip path without queuing against other CRTCs.
+                            if !completed.is_empty() {
+                                let mut callback_capture = None;
+                                let next_frame = match resources.borrow_mut().as_mut() {
+                                    Some(owner) => match wayland_server.as_ref() {
+                                        Some(server) => {
+                                            let surfaces = server.mapped_toplevels();
+                                            let result = owner.render_client_frame_for_crtc(crtc, &surfaces);
+                                            if result.is_ok() {
+                                                callback_capture = Some((server.clone(), surfaces));
+                                            }
+                                            result
+                                        }
+                                        None => owner.render_diagnostic_frame_for_crtc(crtc),
+                                    },
+                                    None => Err("DRM resource owner absent while queuing next frame".into()),
+                                };
+                                match next_frame {
+                                    Ok(Some(frame_id)) => {
+                                        if let Some((server, surfaces)) = callback_capture {
+                                            match server.capture_frame_callbacks(frame_id, &surfaces) {
+                                                Ok(count) => {
+                                                    if count > 0 {
+                                                        println!("Wayland: associated {count} frame callbacks with frame={frame_id}");
+                                                    }
+                                                }
+                                                Err(error) => {
+                                                    let mut state = state.borrow_mut();
+                                                    state.drm_callback_error = Some(error);
+                                                    state.lifecycle.fail();
+                                                    state.shutdown_requested = true;
+                                                    return;
+                                                }
+                                            }
+                                        }
+                                        state.borrow_mut().submitted_frames += 1;
+                                        println!(
+                                            "DRM: queued compositor frame={frame_id} after vblank crtc={crtc:?} generation={generation}"
+                                        );
+                                    }
+                                    Ok(None) => {}
+                                    Err(error) => {
+                                        let mut state = state.borrow_mut();
+                                        eprintln!(
+                                            "DRM diagnostic page-flip submission failed for CRTC {crtc:?}: {error}"
+                                        );
+                                        state.drm_callback_error = Some(error.to_string());
+                                        state.lifecycle.fail();
+                                        state.shutdown_requested = true;
+                                    }
+                                }
+                            }
+                        }
+                        Err(error) => {
+                            let mut state = state.borrow_mut();
+                            eprintln!("DRM buffer retirement failed for CRTC {crtc:?}: {error}");
+                            state.drm_callback_error = Some(error.to_string());
+                            state.lifecycle.fail();
+                            state.shutdown_requested = true;
+                        }
+                    }
+                }
+                DrmEvent::Error(error) => {
+                    let mut state = state.borrow_mut();
+                    state.drm_events += 1;
+                    eprintln!("DRM notifier reported a fatal event-processing error: {error}");
+                    state.drm_callback_error = Some(error.to_string());
+                    state.lifecycle.fail();
+                    state.shutdown_requested = true;
+                }
+            }
+        })
+        .map_err(|error| format!("could not register DRM notifier: {error:?}"))
+}
+/// Replace a paused resource generation transactionally.
+///
+/// The old notifier is removed before its owner is dropped, releasing its DRM
+/// master reference. A new FD is then opened through the still-live libseat
+/// session. The new generation is published only after its notifier is registered.
+fn execute_replacement_transaction<E>(
+    retire_old_notifier: impl FnOnce() -> Result<(), E>,
+    release_old_owner: impl FnOnce() -> Result<(), E>,
+    acquire_replacement: impl FnOnce() -> Result<(), E>,
+    register_replacement_notifier: impl FnOnce() -> Result<(), E>,
+    publish_replacement: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    retire_old_notifier()?;
+    release_old_owner()?;
+    acquire_replacement()?;
+    register_replacement_notifier()?;
+    publish_replacement()
+}
+
+/// Replace a paused resource generation transactionally.
+///
+/// Each fallible stage is sequenced by execute_replacement_transaction. The
+/// pending owner and notifier remain unpublished until registration succeeds.
+fn replace_drm_generation(
+    handle: &LoopHandle<'_, ()>,
+    resources: &Rc<RefCell<Option<DrmResourceOwner>>>,
+    drm_registration: &Rc<RefCell<Option<RegistrationToken>>>,
+    state: &Rc<RefCell<ProbeEventState>>,
+    wayland_server: Option<crate::wayland_server::WaylandServer>,
+) -> Result<(), String> {
+    let (session, previous_identity) = {
+        let owner = resources.borrow();
+        let owner = owner
+            .as_ref()
+            .ok_or_else(|| "no DRM resource owner is available for replacement".to_owned())?;
+        (owner.session_handle(), owner.identity().clone())
+    };
+    let state_generation = state.borrow().resource_generation;
+    validate_resource_generation(previous_identity.generation(), state_generation)?;
+    let generation = next_resource_generation(state_generation)?;
+
+    let pending_owner = Rc::new(RefCell::new(None));
+    let pending_notifier = Rc::new(RefCell::new(None));
+    let pending_registration = Rc::new(RefCell::new(None));
+
+    execute_replacement_transaction(
+        || {
+            if let Some(token) = drm_registration.borrow_mut().take() {
+                handle.remove(token);
+            }
+            Ok(())
+        },
+        || {
+            // Release GBM and the old DRM FD before opening a replacement FD.
+            // The old FD may still own the device's DRM master lock.
+            drop(resources.borrow_mut().take());
+            Ok(())
+        },
+        || {
+            let identity = SelectedDrmDevice::new(
+                previous_identity.configured_path().to_path_buf(),
+                previous_identity.resolved_node_path().to_path_buf(),
+                previous_identity.discovered_device_id(),
+                generation,
+            );
+            let (mut replacement, notifier) = DrmResourceOwner::acquire(session, identity)
+                .map_err(|error| {
+                    format!("DRM resource generation {generation} acquisition failed: {error}")
+                })?;
+            replacement.initialize_renderer().map_err(|error| {
+                format!(
+                    "DRM resource generation {generation} EGL/GLES initialisation failed: {error}"
+                )
+            })?;
+            crate::kms_discovery::report_connector_inventory(&mut replacement).map_err(|error| {
+                format!("DRM resource generation {generation} output reconstruction failed: {error}")
+            })?;
+            *pending_owner.borrow_mut() = Some(replacement);
+            *pending_notifier.borrow_mut() = Some(notifier);
+            Ok(())
+        },
+        || {
+            let notifier = pending_notifier
+                .borrow_mut()
+                .take()
+                .ok_or_else(|| "replacement notifier was not acquired".to_owned())?;
+            let token = register_drm_notifier(
+                handle,
+                notifier,
+                Rc::clone(state),
+                Rc::clone(&pending_owner),
+                generation,
+                wayland_server.clone(),
+            )?;
+            *pending_registration.borrow_mut() = Some(token);
+            Ok(())
+        },
+        || {
+            let replacement = pending_owner
+                .borrow_mut()
+                .take()
+                .ok_or_else(|| "replacement resource owner was not acquired".to_owned())?;
+            let token = pending_registration
+                .borrow_mut()
+                .take()
+                .ok_or_else(|| "replacement notifier registration was not acquired".to_owned())?;
+
+            let mut state = state.borrow_mut();
+            if !state.lifecycle.activate() {
+                state.lifecycle.fail();
+                return Err(
+                    "backend lifecycle rejected activation of replacement resources".to_owned(),
+                );
+            }
+
+            *resources.borrow_mut() = Some(replacement);
+            *drm_registration.borrow_mut() = Some(token);
+            state.resource_generation = generation;
+            Ok(())
+        },
+    )
+}
+
+pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
+    run_internal(persistent, false, false)
+}
+
+/// Allocate and export a real GBM buffer through ORRERY's selected DRM owner.
+pub fn run_gbm_export_probe() -> Result<(), Box<dyn Error>> {
+    run_internal(false, false, true)
+}
+
+/// Run the DRM diagnostic backend and Wayland protocol server on one calloop
+/// event loop. This is an integration smoke path, not yet client presentation.
+pub fn run_with_wayland() -> Result<(), Box<dyn Error>> {
+    run_internal(true, true, false)
+}
+
+fn run_internal(
+    persistent: bool,
+    with_wayland: bool,
+    gbm_export_probe: bool,
+) -> Result<(), Box<dyn Error>> {
+    let mut event_loop = EventLoop::<()>::try_new()?;
+    let wayland_server = if with_wayland {
+        let server = crate::wayland_server::WaylandServer::register(&mut event_loop)?;
+        println!(
+            "Wayland protocol server shares the DRM event loop: socket={}",
+            server.socket_name()
+        );
+        Some(server)
+    } else {
+        None
+    };
+
+    if persistent {
+        println!("Starting persistent DRM event monitor; press Ctrl-C to stop.");
+    }
+
+    let configured_path = std::env::var_os("ORRERY_DRM_DEVICE")
+        .map(PathBuf::from)
+        .ok_or("ORRERY_DRM_DEVICE must name the DRM primary node (for example /dev/dri/by-path/pci-0000:26:00.0-card)")?;
+    let device_path = configured_path.canonicalize()?;
+
+    let (session, session_notifier) = LibSeatSession::new()?;
+    let seat = session.seat();
+    let session_active = session.is_active();
+    println!("libseat session acquired: {seat}; active={session_active}");
+    if !session_active {
+        return Err("libseat session is not active; refusing DRM device acquisition".into());
+    }
+
+    // Libinput uses the same libseat session as DRM. It opens input nodes
+    // through the session interface, never through direct process permissions.
+    let input_registry = Rc::new(RefCell::new(InputDeviceRegistry::default()));
+    let input_events_seen = Rc::new(std::cell::Cell::new(0_u64));
+    let input_context = if with_wayland {
+        let mut context = Libinput::new_with_udev::<LibinputSessionInterface<LibSeatSession>>(
+            session.clone().into(),
+        );
+        context
+            .udev_assign_seat(&seat)
+            .map_err(|_| format!("libinput could not be assigned to libseat seat {seat}"))?;
+
+        let context = Rc::new(RefCell::new(context));
+        let registry = Rc::clone(&input_registry);
+        let event_counter = Rc::clone(&input_events_seen);
+        event_loop.handle().insert_source(
+            LibinputInputBackend::new(context.borrow().clone()),
+            move |event, _, _| match event {
+                InputEvent::DeviceAdded { device } => {
+                    let id = device.id();
+                    let capabilities = DeviceCapabilities {
+                        keyboard: InputDevice::has_capability(&device, DeviceCapability::Keyboard),
+                        pointer: InputDevice::has_capability(&device, DeviceCapability::Pointer),
+                        touch: InputDevice::has_capability(&device, DeviceCapability::Touch),
+                    };
+                    registry.borrow_mut().add(id.clone(), capabilities);
+                    println!(
+                        "libinput device added: id={id} name={:?} keyboard={} pointer={} touch={}",
+                        InputDevice::name(&device),
+                        capabilities.keyboard,
+                        capabilities.pointer,
+                        capabilities.touch
+                    );
+                }
+                InputEvent::DeviceRemoved { device } => {
+                    let id = device.id();
+                    let removed = registry.borrow_mut().remove(&id);
+                    println!("libinput device removed: id={id} tracked={removed}");
+                }
+                _ => event_counter.set(event_counter.get().saturating_add(1)),
+            },
+        )?;
+        Some(context)
+    } else {
+        None
+    };
+
+    // UdevBackend supplies only subsequent changes after registration. Its initial
+    // device snapshot must be inspected before insertion into calloop.
+    let udev = UdevBackend::new(&seat)?;
+    let selected_device = udev
+        .device_list()
+        .find(|(_, path)| path == &device_path)
+        .map(|(device_id, _)| device_id);
+    let Some(selected_device) = selected_device else {
+        return Err(format!(
+            "selected node {} was not discovered on seat {seat}",
+            device_path.display()
+        )
+        .into());
+    };
+
+    let node = DrmNode::from_path(&device_path)?;
+    println!("selected DRM node: {node} ({})", device_path.display());
+
+    let (mut resources, drm_notifier) = DrmResourceOwner::acquire(
+        session,
+        SelectedDrmDevice::new(configured_path, device_path, selected_device, 1),
+    )?;
+    if persistent {
+        resources.initialize_renderer()?;
+    }
+    println!(
+        "Smithay DRM device initialised: atomic_modesetting={}, crtcs={}, generation={}, selector={}, resolved_node={}, dev_t={}",
+        resources.drm().is_atomic(),
+        resources.drm().crtcs().len(),
+        resources.identity().generation(),
+        resources.identity().configured_path().display(),
+        resources.identity().resolved_node_path().display(),
+        resources.identity().discovered_device_id()
+    );
+    crate::kms_discovery::report_connector_inventory(&mut resources)?;
+    if gbm_export_probe {
+        resources.initialize_renderer()?;
+        resources.probe_gbm_export()?;
+        println!(
+            "GBM export probe complete: allocation and DMA-BUF export verified; wgpu import, same-device EGL proof, synchronization and Smithay consumption remain outstanding."
+        );
+        return Ok(());
+    }
+    let resource_generation = resources.identity().generation();
+    let resources = Rc::new(RefCell::new(Some(resources)));
+    let session_active = {
+        let owner = resources.borrow();
+        let owner = owner
+            .as_ref()
+            .ok_or("DRM resource owner unexpectedly absent")?;
+        let _gbm = owner.gbm_device();
+        owner.session_is_active()
+    };
+    println!("Smithay GBM device initialised successfully; libseat_active={session_active}");
+
+    // Event-source callbacks outlive the insertion call. Shared, narrowly scoped
+    // state makes their observations available after dispatch without moving the
+    // device out of the monitor's ownership.
+    let event_state = Rc::new(RefCell::new(ProbeEventState {
+        lifecycle: BackendLifecycle::Active,
+        resource_generation,
+        ..ProbeEventState::default()
+    }));
+
+    let session_state = Rc::clone(&event_state);
+    let callback_wayland_server = wayland_server.clone();
+    let session_resources = Rc::clone(&resources);
+    let session_handle = event_loop.handle().clone();
+    let drm_registration = Rc::new(RefCell::new(None));
+    let callback_drm_registration = Rc::clone(&drm_registration);
+    let callback_handle = session_handle.clone();
+    let callback_state = Rc::clone(&event_state);
+    event_loop
+        .handle()
+        .insert_source(session_notifier, move |event, _, _| match event {
+            SessionEvent::PauseSession => {
+                println!("libseat event: session paused; suspending input and DRM device access");
+                if let Some(context) = input_context.as_ref() {
+                    context.borrow_mut().suspend();
+                }
+                if let Some(owner) = session_resources.borrow_mut().as_mut() {
+                    owner.pause();
+                }
+                let mut state = session_state.borrow_mut();
+                state.session_events += 1;
+                state.lifecycle.pause();
+            }
+            SessionEvent::ActivateSession => {
+                println!("libseat event: session activated; resuming input and rebuilding DRM/GBM resources");
+                if let Some(context) = input_context.as_ref() {
+                    if context.borrow_mut().resume().is_err() {
+                        let mut state = session_state.borrow_mut();
+                        state.lifecycle.fail();
+                        state.session_callback_error =
+                            Some("libinput resume failed".to_owned());
+                        state.shutdown_requested = true;
+                        return;
+                    }
+                }
+                {
+                    let mut state = session_state.borrow_mut();
+                    state.session_events += 1;
+                    if !state.lifecycle.begin_reacquire() {
+                        state.lifecycle.fail();
+                        state.session_callback_error = Some(
+                            "session activation arrived outside the Paused lifecycle state"
+                                .to_owned(),
+                        );
+                        state.shutdown_requested = true;
+                        return;
+                    }
+                }
+
+                match replace_drm_generation(
+                    &callback_handle,
+                    &session_resources,
+                    &callback_drm_registration,
+                    &callback_state,
+                    callback_wayland_server.clone(),
+                ) {
+                    Ok(()) => {
+                        let generation = session_resources
+                            .borrow()
+                            .as_ref()
+                            .map(|owner| owner.identity().generation())
+                            .unwrap_or_default();
+                        println!(
+                            "DRM/GBM resource generation {generation} reacquired successfully"
+                        );
+                        let render_result = session_resources
+                            .borrow_mut()
+                            .as_mut()
+                            .ok_or_else(|| "replacement resource owner disappeared".to_owned())
+                            .and_then(|owner| {
+                                owner.render_diagnostic_frames().map_err(|error| {
+                                    format!("diagnostic frame submission failed: {error}")
+                                })
+                            });
+                        match render_result {
+                            Ok(submitted) => {
+                                session_state.borrow_mut().submitted_frames += submitted as u64;
+                            }
+                            Err(error) => {
+                                eprintln!("DRM diagnostic rendering failed after resume: {error}");
+                                let mut state = session_state.borrow_mut();
+                                state.session_callback_error = Some(error);
+                                state.lifecycle.fail();
+                                state.shutdown_requested = true;
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        eprintln!("DRM/GBM resource reacquisition failed: {error}");
+                        let mut state = session_state.borrow_mut();
+                        state.session_callback_error = Some(error);
+                        state.lifecycle.fail();
+                        state.shutdown_requested = true;
+                    }
+                }
+            }
+        })?;
+
+    let udev_state = Rc::clone(&event_state);
+    event_loop
+        .handle()
+        .insert_source(udev, move |event, _, _| {
+            let mut state = udev_state.borrow_mut();
+            state.udev_events += 1;
+            match event {
+                UdevEvent::Added { device_id, path } => {
+                    println!("udev: DRM device added: {device_id} at {}", path.display());
+                }
+                UdevEvent::Changed { device_id } => {
+                    println!("udev: DRM device changed: {device_id}");
+                }
+                UdevEvent::Removed { device_id } => {
+                    println!("udev: DRM device removed: {device_id}");
+                    if device_id == selected_device {
+                        state.selected_device_removed = true;
+                        state.lifecycle.fail();
+                        state.shutdown_requested = true;
+                    }
+                }
+            }
+        })?;
+
+    // Keep the active DRM source token so replacement can remove it before
+    // releasing the old DRM FD and its master reference.
+    let initial_drm_token = register_drm_notifier(
+        &session_handle,
+        drm_notifier,
+        Rc::clone(&event_state),
+        Rc::clone(&resources),
+        resource_generation,
+        wayland_server.clone(),
+    )
+    .map_err(std::io::Error::other)?;
+    *drm_registration.borrow_mut() = Some(initial_drm_token);
+
+    let dispatch_error = if persistent {
+        use calloop::signals::{Signal, Signals};
+
+        // calloop's signalfd source integrates shutdown into the same event loop.
+        // Signals are blocked on this thread and unblocked when the source is dropped.
+        let signal_state = Rc::clone(&event_state);
+        event_loop.handle().insert_source(
+            Signals::new(&[Signal::SIGINT, Signal::SIGTERM])?,
+            move |event, _, _| {
+                println!("Shutdown signal received: {:?}", event.signal());
+                let mut state = signal_state.borrow_mut();
+                state.lifecycle.stop();
+                state.shutdown_requested = true;
+            },
+        )?;
+
+        // The DRM notifier is registered before the first commit so page-flip
+        // completion cannot race an absent event source.
+        let initial_render = resources
+            .borrow_mut()
+            .as_mut()
+            .ok_or("DRM resource owner disappeared before initial rendering")?
+            .render_diagnostic_frames();
+        match initial_render {
+            Ok(submitted) => {
+                event_state.borrow_mut().submitted_frames += submitted as u64;
+                println!("Initial diagnostic frames queued: {submitted}");
+
+                // Advertise only outputs whose generation-owned GBM surfaces
+                // accepted their initial frame submission. A retained KMS
+                // surface or test-only validation alone is not an active output.
+                if let Some(server) = wayland_server.as_ref() {
+                    let descriptors = resources
+                        .borrow()
+                        .as_ref()
+                        .map(|owner| {
+                            owner
+                                .output_surfaces()
+                                .iter()
+                                .filter(|output| output.is_buffered())
+                                .map(|output| {
+                                    (
+                                        format!("ORRERY-{}", u32::from(output.connector())),
+                                        smithay::output::Mode::from(output.mode()),
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default();
+
+                    if submitted != descriptors.len() {
+                        let error = format!(
+                            "refusing to advertise Wayland outputs: queued initial frames={submitted}, buffered outputs={}",
+                            descriptors.len()
+                        );
+                        eprintln!("{error}");
+                        let mut state = event_state.borrow_mut();
+                        state.drm_callback_error = Some(error);
+                        state.lifecycle.fail();
+                        state.shutdown_requested = true;
+                    } else if let Err(error) = server.publish_outputs(&descriptors) {
+                        eprintln!("Wayland output publication failed: {error}");
+                        let mut state = event_state.borrow_mut();
+                        state.drm_callback_error = Some(error);
+                        state.lifecycle.fail();
+                        state.shutdown_requested = true;
+                    }
+                }
+            }
+            Err(error) => {
+                let mut state = event_state.borrow_mut();
+                state.drm_callback_error =
+                    Some(format!("initial diagnostic rendering failed: {error}"));
+                state.lifecycle.fail();
+                state.shutdown_requested = true;
+            }
+        }
+
+        let mut dispatch_error = None;
+        while !event_state.borrow().shutdown_requested
+            && !wayland_server
+                .as_ref()
+                .is_some_and(crate::wayland_server::WaylandServer::shutdown_requested)
+        {
+            if let Err(error) = event_loop.dispatch(Some(DRM_MONITOR_POLL_INTERVAL), &mut ()) {
+                dispatch_error = Some(error.to_string());
+                break;
+            }
+
+            let expired_frames = resources
+                .borrow()
+                .as_ref()
+                .map(|owner| {
+                    owner.expired_pending_frames(Instant::now(), DRM_FRAME_COMPLETION_TIMEOUT)
+                })
+                .unwrap_or_default();
+            if !expired_frames.is_empty() {
+                let detail = expired_frames
+                    .iter()
+                    .map(|(crtc, frame_id)| format!("CRTC {crtc:?} frame {frame_id}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                eprintln!(
+                    "DRM page-flip completion deadline exceeded ({DRM_FRAME_COMPLETION_TIMEOUT:?}): {detail}"
+                );
+                let mut state = event_state.borrow_mut();
+                state.drm_callback_error = Some(format!("page-flip completion timeout: {detail}"));
+                state.lifecycle.fail();
+                state.shutdown_requested = true;
+            }
+        }
+        dispatch_error
+    } else {
+        // Bounded source-registration smoke; not a persistent lifecycle test.
+        event_loop
+            .dispatch(Some(Duration::from_millis(100)), &mut ())
+            .err()
+            .map(|error| error.to_string())
+    };
+
+    let wayland_dispatch_error = wayland_server
+        .as_ref()
+        .and_then(crate::wayland_server::WaylandServer::dispatch_error);
+    if wayland_dispatch_error.is_some() {
+        let mut state = event_state.borrow_mut();
+        state.lifecycle.fail();
+        state.shutdown_requested = true;
+    }
+
+    let input_capabilities = input_registry.borrow().capabilities();
+    println!(
+        "Input monitor stopped: devices={}, keyboards={}, pointers={}, touchscreens={}, non-device_events_observed={}",
+        input_capabilities.devices,
+        input_capabilities.keyboards,
+        input_capabilities.pointers,
+        input_capabilities.touchscreens,
+        input_events_seen.get()
+    );
+
+    let state = event_state.borrow();
+    let session_callback_error = state.session_callback_error.clone();
+    let drm_callback_error = state.drm_callback_error.clone();
+    let selected_device_removed = state.selected_device_removed;
+    println!(
+        "DRM/GBM monitor stopped: lifecycle={:?}, session_events={}, udev_events={}, drm_events={}, drm_vblanks={}, submitted_frames={}, completed_frames={}, selected_device_removed={}, drm_active={}",
+        state.lifecycle,
+        state.session_events,
+        state.udev_events,
+        state.drm_events,
+        state.drm_vblanks,
+        state.submitted_frames,
+        state.completed_frames,
+        selected_device_removed,
+        resources
+            .borrow()
+            .as_ref()
+            .map(|owner| owner.drm().is_active())
+            .unwrap_or(false)
+    );
+    drop(state);
+
+    // Stop dispatching before teardown. The owner releases GBM first; the DRM
+    // notifier and libseat notifier remain in calloop until the event loop drops.
+    // This matters because Smithay's LibSeatSession is a Weak handle while its
+    // notifier owns the strong session implementation. The Wayland state handle
+    // is released before the event loop drops its registered display/socket sources.
+    drop(wayland_server);
+    drop(resources);
+    drop(event_loop);
+
+    if let Some(error) = wayland_dispatch_error {
+        return Err(format!("Wayland protocol dispatch failed: {error}").into());
+    }
+    if let Some(error) = dispatch_error {
+        return Err(format!("calloop dispatch failed: {error}").into());
+    }
+    if let Some(error) = session_callback_error {
+        return Err(format!("DRM reactivation failed during session callback: {error}").into());
+    }
+    if let Some(error) = drm_callback_error {
+        return Err(format!("DRM event processing failed: {error}").into());
+    }
+    if selected_device_removed {
+        return Err("selected DRM device was removed during the preflight".into());
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BackendLifecycle, ProbeEventState};
+
+    #[test]
+    fn replacement_transaction_stops_at_each_failed_stage() {
+        use std::{cell::RefCell, rc::Rc};
+
+        for failed_stage in 0..5 {
+            let calls = Rc::new(RefCell::new(Vec::new()));
+            let stage = |index| {
+                let calls = Rc::clone(&calls);
+                move || {
+                    calls.borrow_mut().push(index);
+                    if index == failed_stage {
+                        Err(index)
+                    } else {
+                        Ok(())
+                    }
+                }
+            };
+
+            let result = super::execute_replacement_transaction(
+                stage(0),
+                stage(1),
+                stage(2),
+                stage(3),
+                stage(4),
+            );
+
+            assert_eq!(result, Err(failed_stage));
+            assert_eq!(
+                *calls.borrow(),
+                (0..=failed_stage).collect::<Vec<_>>(),
+                "later stages must not run after stage {failed_stage} fails"
+            );
+        }
+    }
+
+    #[test]
+    fn replacement_transaction_runs_all_stages_in_order_before_success() {
+        use std::{cell::RefCell, rc::Rc};
+
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let stage = |index| {
+            let calls = Rc::clone(&calls);
+            move || {
+                calls.borrow_mut().push(index);
+                Ok::<(), usize>(())
+            }
+        };
+
+        let result = super::execute_replacement_transaction(
+            stage(0),
+            stage(1),
+            stage(2),
+            stage(3),
+            stage(4),
+        );
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(*calls.borrow(), vec![0, 1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn stale_resource_generation_callbacks_are_rejected() {
+        let state = ProbeEventState {
+            resource_generation: 2,
+            ..ProbeEventState::default()
+        };
+
+        assert!(state.accepts_generation(2));
+        assert!(!state.accepts_generation(1));
+    }
+
+    #[test]
+    fn resource_generation_increments_monotonically() {
+        assert_eq!(super::next_resource_generation(0).unwrap(), 1);
+        assert_eq!(super::next_resource_generation(41).unwrap(), 42);
+    }
+
+    #[test]
+    fn resource_generation_overflow_fails_closed() {
+        assert!(super::next_resource_generation(u64::MAX).is_err());
+    }
+
+    #[test]
+    fn session_resume_rejects_inconsistent_generation_state() {
+        assert!(super::validate_resource_generation(4, 4).is_ok());
+        assert!(super::validate_resource_generation(4, 3).is_err());
+    }
+
+    #[test]
+    fn reacquisition_is_only_permitted_from_paused() {
+        for initial in [
+            BackendLifecycle::Acquiring,
+            BackendLifecycle::Active,
+            BackendLifecycle::Stopping,
+            BackendLifecycle::Failed,
+        ] {
+            let mut lifecycle = initial;
+            assert!(!lifecycle.begin_reacquire());
+            assert_eq!(lifecycle, initial);
+        }
+        let mut lifecycle = BackendLifecycle::Paused;
+        assert!(lifecycle.begin_reacquire());
+        assert_eq!(lifecycle, BackendLifecycle::Acquiring);
+    }
+
+    #[test]
+    fn activation_is_only_permitted_after_acquisition() {
+        for initial in [
+            BackendLifecycle::Active,
+            BackendLifecycle::Paused,
+            BackendLifecycle::Stopping,
+            BackendLifecycle::Failed,
+        ] {
+            let mut lifecycle = initial;
+            assert!(!lifecycle.activate());
+            assert_eq!(lifecycle, initial);
+        }
+        let mut lifecycle = BackendLifecycle::Acquiring;
+        assert!(lifecycle.activate());
+        assert_eq!(lifecycle, BackendLifecycle::Active);
+    }
+
+    #[test]
+    fn session_resume_requires_resource_reacquisition() {
+        let mut lifecycle = BackendLifecycle::Active;
+        lifecycle.pause();
+        assert_eq!(lifecycle, BackendLifecycle::Paused);
+
+        // A resumed seat triggers a new resource generation, never reuse of the old graph.
+        assert!(lifecycle.begin_reacquire());
+        assert_eq!(lifecycle, BackendLifecycle::Acquiring);
+        assert!(lifecycle.activate());
+        assert_eq!(lifecycle, BackendLifecycle::Active);
+    }
+
+    #[test]
+    fn session_resume_failure_is_terminal() {
+        let mut lifecycle = BackendLifecycle::Active;
+        lifecycle.pause();
+        lifecycle.fail();
+        assert_eq!(lifecycle, BackendLifecycle::Failed);
+
+        lifecycle.stop();
+        assert_eq!(lifecycle, BackendLifecycle::Failed);
+    }
+
+    #[test]
+    fn selected_device_failure_is_terminal() {
+        let mut lifecycle = BackendLifecycle::Active;
+        lifecycle.fail();
+        assert_eq!(lifecycle, BackendLifecycle::Failed);
+    }
+
+    #[test]
+    fn orderly_shutdown_transitions_active_or_paused_state() {
+        let mut lifecycle = BackendLifecycle::Active;
+        lifecycle.stop();
+        assert_eq!(lifecycle, BackendLifecycle::Stopping);
+
+        lifecycle = BackendLifecycle::Paused;
+        lifecycle.stop();
+        assert_eq!(lifecycle, BackendLifecycle::Stopping);
+    }
+
+    #[test]
+    fn invalid_or_repeated_transitions_do_not_resurrect_failed_state() {
+        let mut lifecycle = BackendLifecycle::Failed;
+        lifecycle.pause();
+        lifecycle.stop();
+        assert_eq!(lifecycle, BackendLifecycle::Failed);
+    }
+}

@@ -1,0 +1,667 @@
+//! Smithay Wayland protocol server bootstrap and reusable calloop registration.
+//!
+//! The server exposes compositor, subcompositor, SHM and XDG Shell globals.
+//! Its sources can be registered into the DRM backend's event loop so protocol
+//! dispatch and device/session events share one compositor-owned dispatch domain.
+
+use std::{cell::RefCell, collections::HashMap, error::Error, rc::Rc, sync::Arc, time::Duration};
+
+use calloop::{
+    generic::Generic,
+    signals::{Signal, Signals},
+    EventLoop, Interest, Mode as PollMode, PostAction,
+};
+use smithay::{
+    backend::renderer::utils::on_commit_buffer_handler,
+    delegate_compositor, delegate_seat, delegate_shm, delegate_xdg_shell,
+    input::{pointer::CursorImageStatus, Seat, SeatHandler, SeatState},
+    output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
+    reexports::wayland_server::{
+        backend::{ClientData, ClientId, DisconnectReason},
+        protocol::{wl_buffer, wl_callback, wl_seat, wl_surface::WlSurface},
+        Client, Display, DisplayHandle, Resource,
+    },
+    utils::{Serial, Transform},
+    wayland::{
+        buffer::BufferHandler,
+        compositor::{
+            with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState,
+            CompositorHandler, CompositorState, SurfaceAttributes, TraversalAction,
+        },
+        output::OutputHandler,
+        shell::xdg::{
+            PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+        },
+        shm::{ShmHandler, ShmState},
+        socket::ListeningSocketSource,
+    },
+};
+
+#[derive(Default)]
+struct WaylandClientState {
+    compositor: CompositorClientState,
+}
+
+impl ClientData for WaylandClientState {
+    fn initialized(&self, client_id: ClientId) {
+        println!("Wayland client initialised: {client_id:?}");
+    }
+
+    fn disconnected(&self, client_id: ClientId, reason: DisconnectReason) {
+        println!("Wayland client disconnected: {client_id:?}: {reason:?}");
+    }
+}
+
+fn logical_output_size(mode: Mode, scale: Scale, transform: Transform) -> Option<(i32, i32)> {
+    let scale = match scale {
+        Scale::Integer(value) => f64::from(value),
+        Scale::Fractional(value) => value,
+        Scale::Custom { fractional, .. } => fractional,
+    };
+    if !scale.is_finite() || scale <= 0.0 {
+        return None;
+    }
+    let (width, height) = if matches!(
+        transform,
+        Transform::_90 | Transform::_270 | Transform::Flipped90 | Transform::Flipped270
+    ) {
+        (mode.size.h, mode.size.w)
+    } else {
+        (mode.size.w, mode.size.h)
+    };
+    let width = (f64::from(width) / scale).floor();
+    let height = (f64::from(height) / scale).floor();
+    if !width.is_finite()
+        || !height.is_finite()
+        || width < 1.0
+        || height < 1.0
+        || width > f64::from(i32::MAX)
+        || height > f64::from(i32::MAX)
+    {
+        return None;
+    }
+    Some((width as i32, height as i32))
+}
+
+fn initial_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Option<(i32, i32)> {
+    let (width, height) = logical_output_size(mode, scale, transform)?;
+
+    // The initial suggestion occupies 80% of the output's logical extent,
+    // leaving room for the provisional cascade and visible output margins.
+    Some((
+        ((i64::from(width) * 4) / 5) as i32,
+        ((i64::from(height) * 4) / 5) as i32,
+    ))
+}
+
+fn bounded_toplevel_location(
+    index: usize,
+    output_size: (i32, i32),
+    window_size: (i32, i32),
+) -> (i32, i32) {
+    let cascade = initial_toplevel_location(index);
+    let max_x = output_size
+        .0
+        .saturating_sub(window_size.0)
+        .saturating_sub(48)
+        .max(48);
+    let max_y = output_size
+        .1
+        .saturating_sub(window_size.1)
+        .saturating_sub(48)
+        .max(48);
+    (cascade.0.min(max_x), cascade.1.min(max_y))
+}
+
+fn initial_toplevel_location(index: usize) -> (i32, i32) {
+    let column = (index % 5) as i32;
+    let row = i32::try_from(index / 5).unwrap_or(i32::MAX / 48);
+    (48 + column * 48, row.saturating_mul(48).saturating_add(48))
+}
+
+struct SceneToplevel {
+    surface: WlSurface,
+    location: (i32, i32),
+    mapped: bool,
+}
+
+/// Mapped XDG toplevel and its compositor-owned physical position.
+#[derive(Clone)]
+pub struct MappedToplevel {
+    pub surface: WlSurface,
+    pub location: (i32, i32),
+}
+
+struct WaylandState {
+    compositor: CompositorState,
+    xdg_shell: XdgShellState,
+    shm: ShmState,
+    outputs: Vec<Output>,
+    scene_toplevels: Vec<SceneToplevel>,
+    frame_callbacks: HashMap<u64, Vec<wl_callback::WlCallback>>,
+    next_toplevel_index: usize,
+    seat_state: SeatState<Self>,
+    shutdown_requested: bool,
+    dispatch_error: Option<String>,
+}
+
+impl CompositorHandler for WaylandState {
+    fn compositor_state(&mut self) -> &mut CompositorState {
+        &mut self.compositor
+    }
+
+    fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
+        &client
+            .get_data::<WaylandClientState>()
+            .expect("Wayland client data installed at insertion")
+            .compositor
+    }
+
+    fn commit(&mut self, surface: &WlSurface) {
+        // Read the buffer transition before Smithay's renderer helper consumes
+        // it. Only registered XDG toplevel roots participate in scene mapping.
+        let buffer_update = with_states(surface, |states| {
+            let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+            match attributes.current().buffer.as_ref() {
+                Some(BufferAssignment::NewBuffer(_)) => Some(true),
+                Some(BufferAssignment::Removed) => Some(false),
+                None => None,
+            }
+        });
+
+        // Let Smithay validate and track attached wl_buffer objects. Actual
+        // renderer import remains the responsibility of the compositor backend.
+        on_commit_buffer_handler::<Self>(surface);
+
+        if let Some(mapped) = buffer_update {
+            if let Some(toplevel) = self
+                .scene_toplevels
+                .iter_mut()
+                .find(|toplevel| toplevel.surface == *surface)
+            {
+                if toplevel.mapped != mapped {
+                    toplevel.mapped = mapped;
+                    println!(
+                        "Scene toplevel {}: {:?}",
+                        if mapped { "mapped" } else { "unmapped" },
+                        surface.id()
+                    );
+                }
+            }
+        }
+    }
+}
+
+impl SeatHandler for WaylandState {
+    type KeyboardFocus = WlSurface;
+    type PointerFocus = WlSurface;
+    type TouchFocus = WlSurface;
+
+    fn seat_state(&mut self) -> &mut SeatState<Self> {
+        &mut self.seat_state
+    }
+
+    fn focus_changed(&mut self, _seat: &Seat<Self>, _focused: Option<&WlSurface>) {}
+
+    fn cursor_image(&mut self, _seat: &Seat<Self>, _image: CursorImageStatus) {}
+}
+
+impl OutputHandler for WaylandState {}
+
+impl BufferHandler for WaylandState {
+    fn buffer_destroyed(&mut self, _buffer: &wl_buffer::WlBuffer) {
+        // No renderer resources are attached to client buffers yet.
+    }
+}
+
+impl ShmHandler for WaylandState {
+    fn shm_state(&self) -> &ShmState {
+        &self.shm
+    }
+}
+
+impl XdgShellHandler for WaylandState {
+    fn xdg_shell_state(&mut self) -> &mut XdgShellState {
+        &mut self.xdg_shell
+    }
+
+    fn new_toplevel(&mut self, surface: ToplevelSurface) {
+        let wl_surface = surface.wl_surface().clone();
+        // A temporary deterministic cascade keeps new roots distinguishable
+        // until workspace layout and interactive placement are implemented.
+        let index = self.next_toplevel_index;
+        self.next_toplevel_index = self.next_toplevel_index.saturating_add(1);
+        let output_geometry = self.outputs.first().and_then(|output| {
+            let mode = output.current_mode()?;
+            let scale = output.current_scale();
+            let transform = output.current_transform();
+            let logical_size = logical_output_size(mode, scale, transform)?;
+            let suggested_size = initial_toplevel_size(mode, scale, transform)?;
+            Some((logical_size, suggested_size))
+        });
+        let location = output_geometry.map_or_else(
+            || initial_toplevel_location(index),
+            |(output_size, window_size)| bounded_toplevel_location(index, output_size, window_size),
+        );
+        self.scene_toplevels.push(SceneToplevel {
+            surface: wl_surface.clone(),
+            location,
+            mapped: false,
+        });
+        println!(
+            "Scene toplevel created: {:?} location={location:?}",
+            wl_surface.id()
+        );
+
+        // Suggest a logical client size derived from the active output mode,
+        // transform and scale. The client remains free to choose its actual
+        // buffer size; mapping is still driven by its first non-null commit.
+        if let Some(output) = self.outputs.first() {
+            if let Some(mode) = output.current_mode() {
+                if let Some((width, height)) =
+                    initial_toplevel_size(mode, output.current_scale(), output.current_transform())
+                {
+                    surface.with_pending_state(|pending| {
+                        pending.size = Some((width, height).into());
+                    });
+                    println!(
+                        "Scene toplevel configure size: {:?} logical",
+                        (width, height)
+                    );
+                }
+            }
+        }
+        surface.send_configure();
+    }
+
+    fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
+        let wl_surface = surface.wl_surface().clone();
+        if let Some(index) = self
+            .scene_toplevels
+            .iter()
+            .position(|toplevel| toplevel.surface == wl_surface)
+        {
+            let toplevel = self.scene_toplevels.remove(index);
+            println!(
+                "Scene toplevel destroyed: {:?}, was_mapped={}",
+                wl_surface.id(),
+                toplevel.mapped
+            );
+        }
+    }
+
+    fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {
+        // Popup protocol objects are tracked by XdgShellState; placement is
+        // not implemented until the workspace/scene policy exists.
+    }
+
+    fn grab(&mut self, _surface: PopupSurface, _seat: wl_seat::WlSeat, _serial: Serial) {
+        // No wl_seat is advertised by this bootstrap, so popup grabs are not
+        // currently available to clients.
+    }
+
+    fn reposition_request(
+        &mut self,
+        _surface: PopupSurface,
+        _positioner: PositionerState,
+        _token: u32,
+    ) {
+        // Positioner updates are retained by Smithay; no scene placement yet.
+    }
+}
+
+impl AsMut<CompositorState> for WaylandState {
+    fn as_mut(&mut self) -> &mut CompositorState {
+        &mut self.compositor
+    }
+}
+
+delegate_compositor!(WaylandState);
+delegate_seat!(WaylandState);
+smithay::delegate_output!(WaylandState);
+delegate_shm!(WaylandState);
+delegate_xdg_shell!(WaylandState);
+
+/// A Wayland server whose socket and display sources are registered on a calloop
+/// event loop owned by the caller. This permits DRM, libseat, udev and Wayland
+/// events to share one dispatch loop without making Wayland own the loop.
+#[derive(Clone)]
+pub struct WaylandServer {
+    state: Rc<RefCell<WaylandState>>,
+    display_handle: DisplayHandle,
+    socket_name: String,
+}
+
+impl WaylandServer {
+    pub fn register(event_loop: &mut EventLoop<()>) -> Result<Self, Box<dyn Error>> {
+        let display = Display::<WaylandState>::new()?;
+        let display_handle = display.handle();
+
+        let compositor = CompositorState::new::<WaylandState>(&display_handle);
+        let xdg_shell = XdgShellState::new::<WaylandState>(&display_handle);
+        let shm = ShmState::new::<WaylandState>(&display_handle, vec![]);
+        let seat_state = SeatState::new();
+        let state = Rc::new(RefCell::new(WaylandState {
+            compositor,
+            xdg_shell,
+            shm,
+            outputs: Vec::new(),
+            scene_toplevels: Vec::new(),
+            frame_callbacks: HashMap::new(),
+            next_toplevel_index: 0,
+            seat_state,
+            shutdown_requested: false,
+            dispatch_error: None,
+        }));
+
+        // Publish a seat global, but leave its capabilities empty until real
+        // libinput devices are discovered and input routing is implemented.
+        let _seat = state
+            .borrow_mut()
+            .seat_state
+            .new_wl_seat(&display_handle, "seat0");
+
+        let socket = ListeningSocketSource::new_auto()?;
+        let socket_name = socket.socket_name().to_string_lossy().into_owned();
+        let mut client_display = display_handle.clone();
+        event_loop
+            .handle()
+            .insert_source(socket, move |stream, _, _| {
+                match client_display.insert_client(stream, Arc::new(WaylandClientState::default()))
+                {
+                    Ok(_client) => println!("Wayland client accepted"),
+                    Err(error) => eprintln!("Wayland client insertion failed: {error}"),
+                }
+            })?;
+
+        // The Display's poll fd is the backend's readiness descriptor. Dispatch
+        // protocol requests only when readable, then flush client replies. The
+        // Display remains owned by this registered Generic source.
+        let display_source = Generic::new(display, Interest::READ, PollMode::Level);
+        let callback_state = Rc::clone(&state);
+        event_loop
+            .handle()
+            .insert_source(display_source, move |_, display, _| {
+                // SAFETY: the Display remains owned by this registered Generic
+                // source; this callback only dispatches/flushes it and never moves
+                // or drops it.
+                let display = unsafe { display.get_mut() };
+                let mut state = callback_state.borrow_mut();
+                if let Err(error) = display.dispatch_clients(&mut *state) {
+                    state.dispatch_error = Some(format!("Wayland client dispatch failed: {error}"));
+                    state.shutdown_requested = true;
+                    return Ok(PostAction::Remove);
+                }
+                if let Err(error) = display.flush_clients() {
+                    state.dispatch_error = Some(format!("Wayland client flush failed: {error}"));
+                    state.shutdown_requested = true;
+                    return Ok(PostAction::Remove);
+                }
+                Ok(PostAction::Continue)
+            })?;
+
+        println!("Wayland core server registered: socket={socket_name}");
+        println!("Initial globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base");
+        println!(
+            "KMS-backed wl_output globals are published only after initial DRM frame submission."
+        );
+        println!(
+            "wl_seat global published with no capabilities until input devices are enumerated."
+        );
+        println!("Input event routing, scene placement, renderer import and client presentation remain disabled.");
+
+        Ok(Self {
+            state,
+            display_handle,
+            socket_name,
+        })
+    }
+
+    /// Publish KMS outputs after their initial buffered frame has been queued.
+    /// The caller supplies only outputs from the active DRM generation.
+    pub fn publish_outputs(&self, descriptors: &[(String, Mode)]) -> Result<usize, String> {
+        let mut state = self.state.borrow_mut();
+        if !state.outputs.is_empty() {
+            return Err("Wayland output globals have already been published".to_owned());
+        }
+
+        let mut position_x = 0_i32;
+        for (name, mode) in descriptors {
+            if name.trim().is_empty() || state.outputs.iter().any(|output| output.name() == *name) {
+                return Err(format!(
+                    "invalid or duplicate Wayland output name: {name:?}"
+                ));
+            }
+            if mode.size.w <= 0 || mode.size.h <= 0 || mode.refresh <= 0 {
+                return Err(format!("invalid mode for Wayland output {name}: {mode:?}"));
+            }
+
+            let output = Output::new(
+                name.clone(),
+                PhysicalProperties {
+                    size: (0, 0).into(),
+                    subpixel: Subpixel::Unknown,
+                    make: "Unknown".to_owned(),
+                    model: "DRM output".to_owned(),
+                },
+            );
+            output.set_preferred(*mode);
+            output.change_current_state(
+                Some(*mode),
+                Some(Transform::Normal),
+                Some(Scale::Integer(1)),
+                Some((position_x, 0).into()),
+            );
+            let _global = output.create_global::<WaylandState>(&self.display_handle);
+            position_x = position_x
+                .checked_add(mode.size.w)
+                .ok_or_else(|| "Wayland output layout width overflowed".to_owned())?;
+            state.outputs.push(output);
+        }
+
+        println!(
+            "Wayland wl_output globals published: {}",
+            state.outputs.len()
+        );
+        Ok(state.outputs.len())
+    }
+
+    /// Associate callbacks accumulated on the rendered surface trees with a
+    /// queued frame. They are completed only after that exact frame is retired.
+    pub fn capture_frame_callbacks(
+        &self,
+        frame_id: u64,
+        surfaces: &[MappedToplevel],
+    ) -> Result<usize, String> {
+        // Check before taking callbacks out of Smithay's committed surface
+        // state. A duplicate frame ID must not consume callbacks and then fail.
+        if self.state.borrow().frame_callbacks.contains_key(&frame_id) {
+            return Err(format!(
+                "frame callbacks already registered for frame {frame_id}"
+            ));
+        }
+
+        let mut captured = Vec::new();
+        for toplevel in surfaces {
+            with_surface_tree_downward(
+                &toplevel.surface,
+                (),
+                |_, _, _| TraversalAction::DoChildren(()),
+                |_, states, _| {
+                    let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+                    captured.extend(std::mem::take(&mut attributes.current().frame_callbacks));
+                },
+                |_, _, _| true,
+            );
+        }
+        let count = captured.len();
+        self.state
+            .borrow_mut()
+            .frame_callbacks
+            .insert(frame_id, captured);
+        Ok(count)
+    }
+
+    /// Send wl_callback.done only for callbacks associated with a frame that
+    /// has actually completed presentation.
+    pub fn complete_frame_callbacks(&self, frame_id: u64, time_ms: u32) -> usize {
+        let callbacks = self
+            .state
+            .borrow_mut()
+            .frame_callbacks
+            .remove(&frame_id)
+            .unwrap_or_default();
+        let count = callbacks.len();
+        for callback in callbacks {
+            callback.done(time_ms);
+        }
+        count
+    }
+
+    /// Snapshot mapped XDG toplevel roots for the compositor renderer.
+    /// The returned protocol objects keep surfaces alive while a frame is built;
+    /// scene geometry and workspace assignment are intentionally not implied.
+    pub fn mapped_toplevels(&self) -> Vec<MappedToplevel> {
+        self.state
+            .borrow()
+            .scene_toplevels
+            .iter()
+            .filter(|toplevel| toplevel.mapped)
+            .map(|toplevel| MappedToplevel {
+                surface: toplevel.surface.clone(),
+                location: toplevel.location,
+            })
+            .collect()
+    }
+
+    pub fn socket_name(&self) -> &str {
+        &self.socket_name
+    }
+
+    pub fn shutdown_requested(&self) -> bool {
+        self.state.borrow().shutdown_requested
+    }
+
+    pub fn request_shutdown(&self) {
+        self.state.borrow_mut().shutdown_requested = true;
+    }
+
+    pub fn dispatch_error(&self) -> Option<String> {
+        self.state.borrow().dispatch_error.clone()
+    }
+}
+
+pub fn run() -> Result<(), Box<dyn Error>> {
+    let mut event_loop = EventLoop::<()>::try_new()?;
+    let server = WaylandServer::register(&mut event_loop)?;
+
+    let signal_server = server.clone();
+    event_loop.handle().insert_source(
+        Signals::new(&[Signal::SIGINT, Signal::SIGTERM])?,
+        move |event, _, _| {
+            println!("Wayland server shutdown signal: {:?}", event.signal());
+            signal_server.request_shutdown();
+        },
+    )?;
+
+    while !server.shutdown_requested() {
+        event_loop.dispatch(Some(Duration::from_millis(250)), &mut ())?;
+    }
+
+    if let Some(error) = server.dispatch_error() {
+        return Err(error.into());
+    }
+
+    println!("Wayland core server stopped.");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
+        logical_output_size, Mode, Scale, Transform,
+    };
+
+    #[test]
+    fn bounded_cascade_stays_inside_output_with_suggested_window_size() {
+        assert_eq!(
+            bounded_toplevel_location(4, (1920, 1080), (1536, 864)),
+            (240, 48)
+        );
+        assert_eq!(
+            bounded_toplevel_location(10, (800, 600), (640, 480)),
+            (48, 72)
+        );
+        assert_eq!(
+            bounded_toplevel_location(0, (320, 240), (256, 192)),
+            (48, 48)
+        );
+    }
+
+    #[test]
+    fn logical_output_size_handles_scale_and_rotation() {
+        let mode = Mode {
+            size: (1920, 1080).into(),
+            refresh: 60_000,
+        };
+        assert_eq!(
+            logical_output_size(mode, Scale::Integer(2), Transform::_90),
+            Some((540, 960))
+        );
+        assert_eq!(
+            logical_output_size(mode, Scale::Fractional(1.5), Transform::Normal),
+            Some((1280, 720))
+        );
+    }
+
+    #[test]
+    fn initial_size_respects_scale_and_rotation() {
+        let mode = Mode {
+            size: (1920, 1080).into(),
+            refresh: 60_000,
+        };
+        assert_eq!(
+            initial_toplevel_size(mode, Scale::Integer(1), Transform::Normal),
+            Some((1536, 864))
+        );
+        assert_eq!(
+            initial_toplevel_size(mode, Scale::Integer(2), Transform::_90),
+            Some((432, 768))
+        );
+        assert_eq!(
+            initial_toplevel_size(mode, Scale::Fractional(1.5), Transform::Normal),
+            Some((1024, 576))
+        );
+    }
+
+    #[test]
+    fn initial_size_rejects_invalid_scale() {
+        let mode = Mode {
+            size: (1920, 1080).into(),
+            refresh: 60_000,
+        };
+        assert_eq!(
+            initial_toplevel_size(mode, Scale::Fractional(f64::NAN), Transform::Normal),
+            None
+        );
+        assert_eq!(
+            initial_toplevel_size(mode, Scale::Integer(0), Transform::Normal),
+            None
+        );
+    }
+
+    #[test]
+    fn cascade_positions_are_deterministic_and_wrap_columns() {
+        assert_eq!(initial_toplevel_location(0), (48, 48));
+        assert_eq!(initial_toplevel_location(1), (96, 48));
+        assert_eq!(initial_toplevel_location(4), (240, 48));
+        assert_eq!(initial_toplevel_location(5), (48, 96));
+        assert_eq!(initial_toplevel_location(10), (48, 144));
+    }
+
+    #[test]
+    fn cascade_row_saturates_instead_of_overflowing() {
+        assert_eq!(initial_toplevel_location(usize::MAX).1, i32::MAX);
+    }
+}

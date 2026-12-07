@@ -1,18 +1,12 @@
 # M011 — Persistence and Recovery
 
 - Status: Planned
-- Objective: Durable state, bounded asynchronous writes and deterministic recovery.
-- Dependencies: M002, M003, M008, M009; DB spike may start earlier.
+- Dependencies: M002, M003, M008
+- Objective: Generalise the initial Context registry into durable, ordered, recoverable runtime state.
+- Sprint count: 4
 
-## Scope
-Database adapter; schema/indexes; repositories; persistence coordinator; typed queue; coalescing; journal; checkpoints; recovery.
+Detailed sprint goals, work items and exit criteria: [Canonical M011 plan](../DELIVERY_PLAN.md#m011--persistence-and-recovery).
 
-## Sprint breakdown
-S011-01 adapter/schema; S011-02 coordinator/recovery.
+Scope: backend selection; repository ports; migrations; journal/WAL; ordered queue/outbox; checkpoints; recovery/reconciliation; backup/restore.
 
-## Acceptance criteria
-- [ ] Only Node accesses storage
-- [ ] adapter replaceable
-- [ ] ordinary writes non-blocking
-- [ ] critical ack explicit
-- [ ] crash/replay tests.
+Non-goals: database SDK in domain packages; DB access from Rust/UI; premature vendor coupling; cross-provider transactions.

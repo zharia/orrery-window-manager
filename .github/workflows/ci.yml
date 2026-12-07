@@ -28,6 +28,8 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      - name: Verify pinned Node.js and pnpm versions
+        run: bash scripts/check-toolchain.sh node
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm typecheck
@@ -38,13 +40,34 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Install native compositor development dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            libdrm-dev \
+            libegl-dev \
+            libgbm-dev \
+            libinput-dev \
+            libseat-dev \
+            libudev-dev \
+            libxkbcommon-dev \
+            libwayland-dev \
+            wayland-protocols \
+            wayland-utils
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.86.0
           components: rustfmt, clippy
+      - name: Verify pinned Rust toolchain and components
+        run: bash scripts/check-toolchain.sh rust
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust -> target
       - run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
       - run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
       - run: cargo test --manifest-path rust/Cargo.toml --workspace
+      - name: Build compositor for live Wayland client smoke
+        run: cargo build --manifest-path rust/Cargo.toml --package orrery-compositor
+      - name: Verify live Wayland globals and SHM/XDG lifecycle
+        run: bash scripts/test-wayland-smoke.sh rust/target/debug/orrery-compositor
+

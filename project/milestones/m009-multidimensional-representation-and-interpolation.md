@@ -1,17 +1,12 @@
 # M009 — Multidimensional Representation and Interpolation
 
 - Status: Planned
-- Objective: Move between representations with continuity and provenance.
-- Dependencies: M005-M008.
+- Dependencies: M005, M006, M007
+- Objective: Support multiple coherent representations and interruptible transitions without identity duplication or invented correspondence.
+- Sprint count: 2
 
-## Scope
-Representation registry; fibre-inspired association; projection providers; interpolation; morphing; transition coordinator; interruption.
+Detailed sprint goals, work items and exit criteria: [Canonical M009 plan](../DELIVERY_PLAN.md#m009--multidimensional-representation-and-interpolation).
 
-## Sprint breakdown
-S009-01 representation registry; S009-02 interpolation/transitions.
+Scope: representation contracts/providers; canonical identity correspondence; interpolation; transition coordinator; reduced motion.
 
-## Acceptance criteria
-- [ ] Common identity
-- [ ] interpolation only with defined correspondence
-- [ ] interruptible transitions
-- [ ] loss disclosed.
+Non-goals: interpolation without declared correspondence; visual morph as semantic transformation.

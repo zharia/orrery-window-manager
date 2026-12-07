@@ -39,20 +39,69 @@ An Environment profile is a reusable reference to standard Dev Container configu
 
 ### Technical overview
 
-- Rust + Smithay: native Wayland protocol, surfaces, input, focus, outputs, frame scheduling and fallback.
 - TypeScript + Node.js LTS: canonical domain model, Context and Dev Container configuration semantics, container lifecycle orchestration, Workspace policy and persistence.
 - Docker Engine is the initial compatibility-oriented container runtime candidate, accessed behind an ORRERY-owned adapter; the canonical Context configuration remains Dev Container-based.
-- React + TypeScript: strategic UI composition, interaction and accessibility.
-- Three.js: candidate for the first spatial-renderer prototype, subject to host/workload validation.
+- Rust + Smithay: native Wayland compositor foundation; ORRERY adds only the presentation policy and integration required for its spatial desktop.
+- Existing Wayland applications, desktop utilities, protocols, libraries and frameworks are preferred for conventional desktop functionality. ORRERY integrates and composes them rather than recreating launchers, panels, docks, notification systems, status utilities or settings applications by default.
+- React + TypeScript: used for ORRERY-specific graphical interfaces and composition where existing software is insufficient; it is not a mandatory framework for desktop components and does not own native surface lifecycle or placement.
+- OpenTUI: preferred framework for independent terminal applications, not the graphical desktop renderer.
+- Existing terminal emulator behind an ORRERY-owned host adapter; Ghostty/libghostty is the embedded-backend candidate, while Ghostty, Kitty and compatible terminals can host applications externally. ORRERY does not implement terminal emulation.
+- OpenUSD: canonical composed scene-description and scene graph; the stage is consumed through an isolated, versioned scene-service boundary. Three.js, Hydra and native renderers are consumers/adapters, not competing scene authorities.
 - Embedded SurrealDB/SurrealKV: persistence candidate, accessed only by Node and subject to a technical gate.
-- Hyrx: typed messaging substrate for runtime composition; HyrxMQ only where brokered/external integration is justified.
+- Hyrx: standard application messaging and service-contract framework. The target topology uses a global broker plus one broker per Context, connected through host-controlled gateways; HyrxMQ is a candidate broker implementation subject to the M002 feasibility spike.
 - Versioned Unix-domain-socket protocol between compositor and runtime.
 - Nix, Cargo and pnpm for development and dependency management.
 
+### Why OpenUSD is a strategic advantage
+
+OpenUSD is not being added as a fashionable 3D dependency. It replaces an entire class of infrastructure ORRERY would otherwise have to invent, maintain and eventually translate: a mature, composable description of a spatial world.
+
+ORRERY's interface is not merely a collection of rectangles on a monitor. It is intended to let people arrange, navigate and reason about applications, Workspaces and information in a persistent spatial environment. OpenUSD gives that environment a canonical scene model shared by the desktop's presentation engine and any future spatial tools.
+
+**The principal advantages are structural:**
+
+- **One scene model, many consumers.** The same composed `UsdStage` can feed a 2D overview, a Three.js-based spatial view, Hydra or a native renderer, inspection tools and future scene-processing services. Renderer changes need not force a rewrite of the scene model or a second graph with lossy translations.
+- **Layer composition instead of ad-hoc state merging.** Workspace-authored arrangements, generated live-window projections, user overrides and temporary session state can remain separate contributions. OpenUSD composes them under explicit strength rules. A temporary selection or a user's layout preference need not overwrite runtime facts or the durable Workspace arrangement.
+- **Reusable spatial structures.** References, variants and payloads provide standard mechanisms for reusable Workspace templates, application constellations, scene variants and selectively loaded regions. Payloads can keep large or optional scene branches out of the active working set.
+- **A mature transform and geometry vocabulary.** Standard schemas such as `UsdGeom` supply transforms, hierarchy, bounds, cameras and geometry descriptions. ORRERY can build spatial placement, anchors, region boundaries, viewport framing and future geometric navigation on an established substrate instead of a bespoke collection of matrix and node conventions.
+- **Interoperability and inspectability.** USD is used across visual-effects, animation, design, simulation and 3D tooling. This gives ORRERY a path to inspect, generate, exchange and validate scene assets with an existing ecosystem rather than trapping its spatial model in a private format.
+- **A sound foundation for spatial evolution.** Saved Workspace layouts, multi-display arrangements, application groupings, alternate views, spatial bookmarks, scene previews and future 3D environments can all be expressed as compositions of the same scene model. These capabilities can be introduced incrementally; they do not require a 3D desktop to be the first usable interface.
+- **A stronger separation of concerns.** USD describes what is spatially composed and how it is presented. It does not decide who owns a Context, whether a process exists, whether a user is authorised, whether a Wayland surface is alive, or which surface has keyboard focus. Those authorities remain with Node and Smithay.
+
+**Concrete ORRERY use-cases**
+
+| Use-case | OpenUSD's contribution |
+|---|---|
+| Persistent Workspace layouts | Durable spatial anchors and transforms in Workspace-owned layers |
+| Live application/window map | Replaceable runtime projection of currently mapped windows, keyed by stable ORRERY IDs |
+| User-customised arrangements | Stronger user-override opinions without rewriting generated runtime projections |
+| Navigation, selection and previews | Transient session-layer opinions that can be discarded cleanly |
+| Workspace templates and application constellations | Reusable referenced scene structures and variants |
+| Large or optional spatial regions | Payloads and bounded composition/working sets |
+| Multi-output and alternate views | Explicit coordinate frames and view-specific composition, without confusing output pixels with world units |
+| Renderer evolution | One canonical scene consumed through replaceable 2D, Three.js, Hydra or native adapters |
+| Future spatial information tools | A common spatial substrate for regions, anchors, geometry, visualisation and simulation-oriented extensions |
+
+**Why not write our own scene graph?** A bespoke graph would still need stable identity, transform semantics, hierarchy, layer precedence, composition, references, variants, payload/loading policy, asset resolution, persistence, tooling and renderer adapters. Implementing those independently would consume effort without differentiating ORRERY. It would also create a proprietary format and a permanent translation boundary between the desktop and the wider 3D ecosystem. OpenUSD lets the project spend its complexity budget on its actual differentiators: Context isolation, semantic navigation, spatial interaction and the integration of a secure Wayland desktop.
+
+This choice has real costs. OpenUSD is a substantial native C++ dependency; composition and asset resolution need resource limits and security policy; its layer model needs disciplined ownership; and the TypeScript runtime requires a well-defined service boundary. Those costs are being measured rather than hidden. The current Python binding spike is evaluation-only, not a production runtime decision.
+
+**The authority boundary is deliberate:** OpenUSD is canonical for the composed spatial scene; Node remains canonical for domain identity, Workspace assignment, Context lifecycle and authorisation; Smithay remains canonical for native Wayland surfaces, input, focus, buffers and actual presentation. Coordinate conversion is explicit and calibrated per output/frame owner, identified explicitly in the mapping—there is no assumed universal DPI. USD prim paths are mutable scene addresses, never ORRERY identity. USD hierarchy and visibility never become semantic membership or existence facts.
+
+Read the [OpenUSD adoption decision](docs/decisions/ADR-0017-openusd-canonical-scene-graph.md), [prim schema](docs/architecture/OPENUSD_PRIM_SCHEMA.md) and [scene-service design](docs/architecture/OPENUSD_SCENE_SERVICE.md) for the implementation contract.
+
+### Integration-first principle
+
+ORRERY is an integration and orchestration project, not an attempt to recreate a conventional Linux desktop stack. Prefer, in order: adopt an existing application or service; use an established Wayland/Linux protocol or API; integrate an existing library/framework; compose compatible components; and implement new ORRERY-specific functionality only where a concrete requirement remains unmet. Existing applications remain independent clients wherever possible. Do not introduce a bespoke component framework, protocol, service or UI implementation merely to make software look native to ORRERY. Compatibility is validated against the actual protocols and behaviours required; it is not assumed from a project's name or toolkit.
+
 ### Architecture and governance
 
+- [ADR-0017: OpenUSD as the Canonical Scene Graph](docs/decisions/ADR-0017-openusd-canonical-scene-graph.md) · [OpenUSD Prim Schema](docs/architecture/OPENUSD_PRIM_SCHEMA.md) · [OpenUSD Scene Service](docs/architecture/OPENUSD_SCENE_SERVICE.md)
+
+- [ORRERY Ontology](docs/ontology/ORRERY_ONTOLOGY.md) · [Machine-readable ontology registry](packages/ontology/ontology.json) · [Ontology Governance](docs/ontology/ONTOLOGY_GOVERNANCE.md) · [Ontology Changelog](docs/ontology/ONTOLOGY_CHANGELOG.md)
 - [Design Principles](docs/architecture/DESIGN_PRINCIPLES.md)
 - [Architecture and Separation of Duties](docs/architecture/ARCHITECTURE.md)
+- [Wayland Protocol Reference](docs/architecture/WAYLAND_PROTOCOL_REFERENCE.md) · [Smithay 0.4.4 API and Feature Audit](docs/architecture/SMITHAY_0_4_API_FEATURE_AUDIT.md)
 - [Context Execution Model](docs/architecture/CONTEXT_EXECUTION_MODEL.md)
 - [Dev Container Architecture](docs/architecture/DEV_CONTAINER_ARCHITECTURE.md)
 - [ADR-0009: Dev Container as Context Base Specification](docs/decisions/ADR-0009-devcontainer-as-context-base-spec.md)
@@ -64,6 +113,15 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - [System Specification](docs/architecture/SYSTEM_SPECIFICATION.md)
 - [Testing Strategy](docs/testing/TESTING_STRATEGY.md)
 - [Gesture-Driven Application Launcher](docs/architecture/GESTURE_DRIVEN_LAUNCHER.md)
+- [Desktop Component Model](docs/architecture/DESKTOP_COMPONENT_MODEL.md)
+- [Integration and Reuse Review](docs/architecture/INTEGRATION_REUSE_REVIEW.md)
+- [ADR-0011: Compositor-Owned Native Presentation and Desktop Integration](docs/decisions/ADR-0011-compositor-owned-desktop-component-model.md)
+- [ADR-0012: Integration-First Desktop Ecosystem](docs/decisions/ADR-0012-integration-first-desktop-ecosystem.md)
+- [Terminal Hosting Architecture](docs/architecture/TERMINAL_HOSTING_ARCHITECTURE.md)
+- [Messaging Architecture](docs/architecture/MESSAGING_ARCHITECTURE.md)
+- [ADR-0014: Hyrx Standard Application Messaging](docs/decisions/ADR-0014-hyrx-standard-application-messaging.md)
+- [ADR-0015: Hierarchical Context Messaging](docs/decisions/ADR-0015-hierarchical-context-messaging.md)
+- [ADR-0010: Existing Terminal Emulator and Native Terminal Surfaces](docs/decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md)
 
 ### Branding assets
 
@@ -74,7 +132,8 @@ An Environment profile is a reusable reference to standard Dev Container configu
 
 ```text
 apps/runtime/             Node process composition root
-apps/strategic-ui/        React strategic interface and renderer adapter
+apps/strategic-ui/        React graphical strategic interface and renderer adapter
+apps/terminal/             independently launchable terminal applications (planned)
 rust/compositor/          Rust / Smithay compositor
 packages/contracts/       Versioned domain and IPC contracts
 packages/ontology/        Canonical ontology definitions
@@ -91,7 +150,13 @@ project/milestones/ project/sprints/ project/templates/ project/tracking/
 
 ### Current status
 
-This repository is an architecture and project-management scaffold. It does not claim that the compositor, runtime, container integration or UI is implemented. Begin with M001 and M002. Runtime adapter conformance, host integration strategy, WebGPU host selection, Three.js production adoption and final database adoption remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
+This repository is an early-stage implementation, not yet a usable desktop. The Rust/Smithay foundation now includes a live Wayland client smoke path, XDG/SHM lifecycle handling, client-buffer rendering and a diagnostic DRM/KMS output path; target-hardware modeset, VT recovery and sustained presentation remain unverified. The Node runtime and compositor IPC foundations are implemented as bounded protocol primitives, but the complete supervised Rust/Node endpoint is not yet wired. M003's ontology and semantic-record foundations are implemented, with registry-aware graph validation outstanding. M004 has an evaluation-only OpenUSD stage adapter, layer/persistence tests and a shared Python/TypeScript scene snapshot contract; production scene-service binding and live Wayland projection remain outstanding. Follow the delivery plan for the corrected dependency order. Container runtime integration, terminal-host integration, renderer host, production OpenUSD binding/process, and final persistence backend remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
+
+### Delivery plan
+
+- [Implementation Plan and 45-sprint breakdown](project/DELIVERY_PLAN.md)
+- [Architecture and delivery audit](project/ARCHITECTURE_AND_DELIVERY_AUDIT.md)
+- [Roadmap](project/ROADMAP.md) · [Sprint index](project/sprints/SPRINT_INDEX.md) · [Project status](project/tracking/STATUS.md)
 
 ### Development
 
@@ -112,3 +177,20 @@ cargo test --manifest-path rust/Cargo.toml --workspace
 Every change traces to a requirement, ontology term, ADR, milestone or defect. Changes to Context ownership, container isolation, persistent data or host integration require an ADR and affected-document review. Do not weaken the Context container boundary for implementation convenience. Apply the [Architecture Review Checklist](docs/architecture/ARCHITECTURE_REVIEW_CHECKLIST.md) to all changes touching Context execution or host integration. Tests and tracking updates accompany implementation. Do not claim completion without reproducible evidence.
 
 **Licence:** TBD. No licence is asserted until selected by the repository owner.
+
+
+### OpenUSD implementation evidence
+
+The current evaluation path is no longer a mocked boundary: the Node Workspace coordinator talks to a separately supervised Python/OpenUSD process over a private Unix-domain socket. It reuses ORRERY's length-prefixed protocol and version handshake; the service checks Linux peer credentials and enforces a private socket directory/file. Node sends revisioned mutations, requests domain-snapshot reconciliation and receives composed USD snapshots. The end-to-end test verifies Workspace/Window lifecycle delivery, independent Node/USD revisions, preservation of a user-authored transform and visibility through reconciliation, world-placement preservation during Workspace moves, and stale projection cleanup. This proves that OpenUSD can sit behind a process boundary without entering Smithay's compositor hot path.
+
+This is an evaluation harness, not a final production binding decision. The Python `usd-core` process remains a candidate against a native C++ service or a Rust/native adapter; process supervision, durable outbox/recovery, asset sandboxing, production resource limits and target-hardware integration remain gates.
+
+
+### wgpu / GBM / Smithay hardware gate
+
+The wgpu GLES software-rendering and DMA-BUF API compile checks are complete, but the physical-device interop experiment is not. ORRERY must render into an actual GBM allocation from its selected DRM device and have Smithay consume that same allocation with verified synchronization before zero-copy is claimed.
+
+See the [wgpu ↔ Smithay source audit](docs/architecture/WGPU_SMITHAY_INTEROP_AUDIT.md) and the [hardware experiment protocol](docs/testing/WGPU_GBM_HARDWARE_EXPERIMENT.md). The protocol is documented; the executable hardware harness and physical run remain outstanding.
+
+
+The first selected-device GBM hardware increment is implemented as `--probe-gbm-export`: it allocates and exports a real single-plane BO through the existing generation-owned DRM/GBM resource owner and reports the allocation metadata. See the [hardware experiment protocol](docs/testing/WGPU_GBM_HARDWARE_EXPERIMENT.md). This is allocation/export groundwork only; wgpu import, rendering, synchronization and same-BO Smithay consumption remain unverified.

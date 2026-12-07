@@ -1,6 +1,6 @@
 # ADR-0004: Presentation and Rendering Architecture
 
-- Status: Proposed
+- Status: Accepted; scene-graph technology superseded by ADR-0017
 - Date: 2026-12-02
 
 ## Context
@@ -13,7 +13,7 @@ Three.js is a credible candidate for spatial and graph-oriented visualisations. 
 
 Adopt the architectural principles, not VSG as a mandatory dependency or any renderer as the canonical presentation model:
 
-1. Separate canonical information model, renderer-neutral presentation scene graph and backend render graph.
+1. Separate canonical information model, OpenUSD composed presentation scene and backend render graph. OpenUSD is the standard scene-description layer under ADR-0017.
 2. Introduce a logical Presentation Engine for scene building, LOD, visibility, layout, paging, resource demand, transitions and derived caches.
 3. Use immutable revisioned snapshots and reject stale asynchronous results.
 4. Support semantic, structural, data, visual and interaction LOD.
@@ -22,7 +22,7 @@ Adopt the architectural principles, not VSG as a mandatory dependency or any ren
 7. Support independent multi-view snapshots over shared canonical identity.
 8. Keep rendering backends replaceable behind adapters.
 
-Three.js is the preferred candidate for the first spatial-renderer prototype in M006, subject to Linux host, driver, WebGPU/WebGL, accessibility, memory and workload validation. It is not yet a mandatory production dependency. React remains the UI composition layer. Direct Three.js integration and React Three Fiber are both candidates; defer the choice to a measured prototype. Two-dimensional representations remain first-class and may use React, SVG, canvas or another appropriate backend.
+Three.js is the preferred candidate for the first spatial-renderer prototype in M006, subject to Linux host, driver, WebGPU/WebGL, accessibility, memory and workload validation. It is not yet a mandatory production dependency. React remains the composition layer for ORRERY-authored Strategic Interface UI; this decision does not make React the universal desktop component framework or require adopted Wayland clients to use it. Direct Three.js integration and React Three Fiber are both candidates; defer the choice to a measured prototype. Two-dimensional representations remain first-class and may use React, SVG, canvas or another appropriate backend.
 
 Initial implementation SHOULD remain within the TypeScript runtime/UI boundary unless profiling establishes a compelling reason for a separate native process. Native Rust/wgpu, Vulkan, or VSG-based C++ remain future options, not current dependencies.
 

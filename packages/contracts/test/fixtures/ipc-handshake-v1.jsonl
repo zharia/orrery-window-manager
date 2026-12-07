@@ -1,0 +1,2 @@
+{"kind":"hello","minimumVersion":1,"maximumVersion":1,"nonce":"00112233445566778899aabbccddeeff"}
+{"kind":"welcome","selectedVersion":1,"nonce":"00112233445566778899aabbccddeeff"}

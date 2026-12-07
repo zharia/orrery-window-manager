@@ -1,11 +1,32 @@
-import { PROTOCOL_VERSION } from "@orrery/contracts";
-export class Runtime {
-  #started = false;
-  async start(): Promise<void> { if (this.#started) return; this.#started = true; process.stdout.write(`ORRERY runtime scaffold (protocol v${PROTOCOL_VERSION})\n`); }
-  async stop(): Promise<void> { if (!this.#started) return; this.#started = false; }
+import { createConsoleLogger, parseLogLevel } from "./logger.js";
+import { Runtime } from "./runtime.js";
+
+const logger = createConsoleLogger(parseLogLevel(process.env.ORRERY_LOG_LEVEL));
+const runtime = new Runtime({ logger, services: [] });
+
+try {
+  await runtime.start();
+} catch (error) {
+  logger.log("error", "Runtime failed to start", {
+    errorType: error instanceof Error ? error.name : typeof error,
+  });
+  process.exitCode = 1;
 }
-const runtime = new Runtime();
-await runtime.start();
-const shutdown = async (): Promise<void> => { await runtime.stop(); process.exitCode = 0; };
-process.once("SIGINT", () => void shutdown());
-process.once("SIGTERM", () => void shutdown());
+
+let shutdownPromise: Promise<void> | undefined;
+
+const shutdown = (signal: NodeJS.Signals): Promise<void> => {
+  if (shutdownPromise) return shutdownPromise;
+
+  logger.log("info", "Shutdown signal received", { signal });
+  shutdownPromise = runtime.stop().catch((error: unknown) => {
+    logger.log("error", "Runtime shutdown failed", {
+      errorType: error instanceof Error ? error.name : typeof error,
+    });
+    process.exitCode = 1;
+  });
+  return shutdownPromise;
+};
+
+process.once("SIGINT", () => void shutdown("SIGINT"));
+process.once("SIGTERM", () => void shutdown("SIGTERM"));

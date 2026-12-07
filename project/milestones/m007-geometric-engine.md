@@ -1,17 +1,12 @@
 # M007 — Geometric Engine
 
 - Status: Planned
-- Objective: Validated geometric models for local layout and hierarchical strategic exploration.
-- Dependencies: M004, M005, M006.
+- Dependencies: M004, M005, M006
+- Objective: Add optional advanced geometric models where they materially improve hierarchical navigation and spatial comprehension.
+- Sprint count: 3
 
-## Scope
-Euclidean model; geometric interfaces; hyperbolic/Poincare prototype; conformal scale fields; numerical tolerances; constraints.
+Detailed sprint goals, work items and exit criteria: [Canonical M007 plan](../DELIVERY_PLAN.md#m007--geometric-engine).
 
-## Sprint breakdown
-S007-01 foundations; S007-02 hyperbolic/conformal.
+Scope: metric interfaces; Euclidean baseline; Poincaré/hyperbolic prototype; conformal scale fields; numerical stability and landmarks.
 
-## Acceptance criteria
-- [ ] Models/metrics declared
-- [ ] projection distinguished from hyperbolic geometry
-- [ ] conformal tests
-- [ ] stable landmarks.
+Non-goals: advanced geometry as desktop prerequisite; projection mislabelled as intrinsic geometry; visual transforms as canonical entity movement.

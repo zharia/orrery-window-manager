@@ -1,0 +1,20 @@
+{
+  "contractVersion": 1,
+  "sceneId": "scene-main",
+  "domainRevision": 3,
+  "workspaces": [
+    {
+      "workspaceId": "workspace-1",
+      "presentationId": "presentation-workspace-1"
+    }
+  ],
+  "windows": [
+    {
+      "windowId": "window-1",
+      "workspaceId": "workspace-1",
+      "contextId": "context-python",
+      "presentationId": "presentation-window-1",
+      "surfaceBindingId": "surface-binding-1"
+    }
+  ]
+}

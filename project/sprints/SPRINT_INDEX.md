@@ -1,16 +1,20 @@
 # Sprint Index
 
-Each milestone plan contains bounded sprint definitions and acceptance criteria. Sprints use S<Milestone>-<Sequence>. Update this index and project/tracking/STATUS.md when status changes.
+The [Implementation Plan](../DELIVERY_PLAN.md) is the canonical source for sprint goals, work and exit criteria. Individual sprint files remain stable navigation entry points.
 
-- [M001 sprint plan](m001-sprints.md) — Planned
-- [M002 sprint plan](m002-sprints.md) — Planned
-- [M003 sprint plan](m003-sprints.md) — Planned
-- [M004 sprint plan](m004-sprints.md) — Planned
-- [M005 sprint plan](m005-sprints.md) — Planned
-- [M006 sprint plan](m006-sprints.md) — Planned
-- [M007 sprint plan](m007-sprints.md) — Planned
-- [M008 sprint plan](m008-sprints.md) — Planned
-- [M009 sprint plan](m009-sprints.md) — Planned
-- [M010 sprint plan](m010-sprints.md) — Planned
-- [M011 sprint plan](m011-sprints.md) — Planned
-- [M012 sprint plan](m012-sprints.md) — Planned
+| Milestone | Sprint plan | Sprints | Status |
+|---|---|---:|---|
+| M001 | [Native compositor](m001-sprints.md) | 5 | S001-01/02/03 In progress |
+| M002 | [Runtime and messaging](m002-sprints.md) | 4 | S002-01/02 In progress |
+| M003 | [Ontology and semantic validation](m003-sprints.md) | 3 | S003-01/02 Complete; S003-03 Planned |
+| M004 | [Workspace and spatial navigation](m004-sprints.md) | 3 | S004-01 In progress — OpenUSD stage and scene contract |
+| M005 | [Transformation engine](m005-sprints.md) | 3 | Planned |
+| M006 | [Strategic interface and desktop integration](m006-sprints.md) | 5 | Planned |
+| M007 | [Geometric engine](m007-sprints.md) | 3 | Planned |
+| M008 | [Context execution and Dev Containers](m008-sprints.md) | 6 | Planned |
+| M009 | [Multidimensional representation](m009-sprints.md) | 2 | Planned |
+| M010 | [Temporal and dynamic information](m010-sprints.md) | 3 | Planned |
+| M011 | [Persistence and recovery](m011-sprints.md) | 4 | Planned |
+| M012 | [Production hardening and release](m012-sprints.md) | 4 | Planned |
+
+Total: 45 sprints. Counts must agree with the roadmap, milestone pages and tracking.

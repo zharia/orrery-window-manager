@@ -1,0 +1,35 @@
+---
+title: "Spatial interaction and presentation"
+description: "Explore ORRERY's spatial desktop philosophy, derived scene graph, semantic launcher and separation of presentation geometry from domain truth."
+
+permalink: /interaction.html
+---
+<main>
+<section class="page-hero"><div class="wrap"><div class="eyebrow">Spatial interaction</div><h1>A desktop should be navigable, not merely arranged.</h1><p class="intro">ORRERY treats the desktop as an interactive spatial environment. The goal is not spectacle for its own sake: visual structure should make complex activity easier to perceive, navigate and manipulate without confusing presentation with underlying system state.</p></div></section><div class="wrap page-body"><div class="prose">
+<p class="lead">The interface is conceived as a strategic layer over a native desktop: a coherent place to understand the current system, navigate Workspaces, discover applications and Contexts, and act on the relationships among them.</p>
+<h2>Spatial, not ornamental</h2>
+<p>Spatial presentation is useful when it expresses meaningful relationships and supports orientation. A Workspace should provide a stable sense of place: windows can be positioned, grouped visually and revisited. Movement and transitions should communicate changes in focus or location rather than exist as gratuitous animation.</p>
+<p>ORRERY's visual language may draw on orbital, field and scene metaphors, but the metaphor is not the ontology. A visual cluster is not automatically a project; proximity is not ownership; a line or orbit is not a domain relationship unless the underlying model explicitly says so.</p>
+<h2>One semantic launcher, multiple modalities</h2>
+<p>Application discovery and launch should have one coherent semantic model, regardless of how the user invokes it. A gesture-driven radial launcher, keyboard command surface, search interface or contextual action should resolve to the same underlying launch intent and policy checks.</p>
+<p>The launcher is Context-aware. The selected Context and application determine the launch contract. A launch request records its intended target, and the runtime confirms whether a process actually entered the selected Context. The interface must not imply successful execution merely because a user selected an icon or issued a command.</p>
+<h2>The scene graph is a projection</h2>
+<p>The presentation scene graph is a derived structure assembled for a particular view. It is not the canonical information graph. It may group, aggregate, annotate or spatially arrange references to canonical entities, but its topology must never be mistaken for the truth of the domain.</p>
+<div class="page-grid">
+<article class="page-card"><div class="index">IDENTITY</div><h3>References, not duplicates</h3><p>Scene nodes carry stable presentation identity and references to canonical entities rather than copying the entire domain graph.</p></article>
+<article class="page-card"><div class="index">CORRESPONDENCE</div><h3>Explicit mapping</h3><p>A node may represent several entities, and an entity may have several representations. Correspondence is explicit and versioned.</p></article>
+<article class="page-card"><div class="index">PROJECTION</div><h3>Bounded views</h3><p>Scene construction can aggregate or omit content, but must declare membership, coverage and any lossy projection.</p></article>
+<article class="page-card"><div class="index">CONSISTENCY</div><h3>One resolved geometry</h3><p>Layout, clipping, hit-testing, visibility and accessibility use the same revisioned geometry result or deterministic projections of it.</p></article>
+</div>
+<h2>Presentation is not semantic truth</h2>
+<p>Several invariants protect the model:</p>
+<ul><li>Scene construction does not mutate canonical domain state.</li><li>Scene hierarchy does not imply canonical <code>Contains</code> or <code>BelongsTo</code> relationships.</li><li>Scene adjacency does not imply semantic relatedness.</li><li>Visual absence does not imply that a domain entity does not exist.</li><li>Selection resolves from a presentation-node identity through a correspondence map to canonical references.</li><li>Stale hit-test results are rejected when their scene generation is no longer current.</li></ul>
+<h2>Native windows and spatial composition</h2>
+<p>Native application windows remain first-class Wayland surfaces. ORRERY's spatial layer should coordinate their presentation without pretending that it owns their internal application state. Each top-level window has one Workspace assignment at a time; moving it is an explicit presentation operation.</p>
+<p>Spatial, two-dimensional, overlay and native-window presentations may use different layout policies, but they should publish compatible resolved geometry and identity contracts. This permits renderer evolution without changing the meaning of the domain model.</p>
+<h2>Rendering choices are implementation decisions</h2>
+<p>The repository evaluates presentation and rendering approaches separately from the semantic scene model. Three-dimensional rendering is a means of presenting and interacting with spatial information, not a licence to make the renderer the source of domain truth. Candidate technologies remain subject to performance, accessibility, input, lifecycle and maintainability evaluation.</p>
+<h2>Design for clarity before spectacle</h2>
+<p>Animation should preserve orientation and respect reduced-motion preferences. Depth, lighting and spatial effects should support hierarchy and focus rather than obscure content. The system must remain usable with keyboard navigation and accessible interaction semantics; the strategic layer should complement, not obstruct, the native desktop.</p>
+<div class="page-links"><a href="architecture.html">← System architecture</a><a href="model.html">The conceptual model ↑</a><a href="index.html">Project overview</a></div></div></div>
+</main>

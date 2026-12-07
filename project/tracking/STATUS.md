@@ -1,31 +1,268 @@
 # Project Status
 
-- Overall: architecture and bootstrap scaffold; executable implementation not yet started.
-- Current phase: S001-01 repository/toolchain baseline.
-- Current milestone: M001 in progress.
-- Current sprint: S001-01 in progress; CI/toolchain baseline under review.
+- Overall: architecture/specification and engineering scaffold; no complete interactive compositor, Context execution service or strategic desktop has been delivered.
+- Current phase: P0 — Engineering foundation.
+- Current milestone: M001 — Native Compositor Foundation.
+- Active sprints: S001-01 — Repository and Toolchain Baseline; S001-02 — DRM/KMS Backend Bootstrap (persistent diagnostic output path; compositor integration remains outstanding); S001-03 — Wayland Globals and Surface Lifecycle (live SHM/XDG client lifecycle verified; Wayland and DRM sources share a calloop path; output/input and presentation outstanding).
+- Secondary active work: S002-01 runtime shell/contracts scaffold; S002-02 compositor/runtime IPC and peer identity.
+- M003 ontology foundation: S003-01 and S003-02 complete; registry-aware semantic validation remains planned.
 
-## Normative model
+## Verified repository state
 
-- Workspace: spatial presentation; each native top-level window has one Workspace assignment.
-- Context: persistent owner of a containerised execution environment, its lifecycle, isolation policy and explicitly persistent data.
-- Environment profile: reusable reference to a standard Dev Container configuration source; may be shared across Contexts without sharing Context identity or lifecycle.
-- Contexts record the adopted profile/source revision or snapshot; profile updates require explicit adoption.
-- Context base configuration: the selected profile/source's standard `devcontainer.json`, authoritative under the Dev Container specification.
-- ORRERY Context: additive superset with namespaced metadata/policy for persistent identity/lifecycle, data policy, isolation and desktop integration.
-- LaunchAttempt: record of invocation request and evidence-backed outcome.
-- ApplicationInstance: confirmed invocation with immutable Context association, created only after process membership inside the Context container is verified.
+- Rust/Smithay dependency and opt-in DRM/GBM/libseat hardware diagnostics exist. `--probe-drm` performs a bounded 100 ms dispatch without modesetting or presenting. `--monitor-drm` runs a persistent calloop event loop with SIGINT/SIGTERM shutdown; it initialises generation-owned EGL/GLES, plans KMS outputs, allocates GBM scanout/render buffers, queues an initial diagnostic modeset, and drives subsequent page flips from per-CRTC vblank events. It tracks exact pending-frame identifiers and fails closed on mismatched completion, rendering/submission errors, notifier failure, selected-device removal, session reacquisition failure or a three-second completion deadline. Pause/resume retires and reconstructs the DRM/GBM/EGL/output resource generation. This is a diagnostic presentation path, not an interactive compositor. The Wayland server exposes `wl_compositor`/`wl_subcompositor`, `wl_shm` and `xdg_wm_base`; a native `libwayland-client` integration test verifies registry discovery, XDG toplevel creation, initial configure/ack, SHM pool and buffer creation, attach/commit, protocol-object destruction and server-side client-disconnect observation. CI run [47754359046](https://github.com/zharia/orrery-window-manager/actions/runs/47754359046) passed this live client test and the complete Rust/TypeScript suite. `WaylandServer::register` now registers its socket and display sources on a caller-owned calloop event loop; `--compositor-smoke` combines those sources with libseat, udev and DRM sources in one dispatch domain. CI run [47754924824](https://github.com/zharia/orrery-window-manager/actions/runs/47754924824) passed formatting, Clippy, all Rust tests, compositor build, TypeScript checks and the live Wayland client harness on the shared-registration implementation. The combined hardware mode has not yet been executed on target hardware. KMS-derived `wl_output` globals and a capability-empty `wl_seat` are published; libinput devices are discovered in the shared calloop path, but event routing/focus are not implemented. XDG roots are tracked through map/unmap/destroy, given a deterministic initial cascade, imported and composited through GLES/GBM, and their frame callbacks are completed only against the exact retired page-flip ID. Initial XDG configure suggests 80% of the first output's logical extent after mode/scale/transform conversion; the client still chooses its actual buffer size. Initial cascade coordinates are now bounded against that output extent and suggested window size, with a no-output fallback retaining the deterministic cascade. CI run [47812731669](https://github.com/zharia/orrery-window-manager/actions/runs/47812731669) passed on `ce5e4234713276644379beb7319f62163b3849fb`, including formatting, Clippy, Rust tests, compositor build, live Wayland smoke and TypeScript checks. Output-derived size calculations are unit-tested; the standalone smoke has no KMS output and no physical GPU validation is claimed. This remains an early scene policy: workspace/context ownership, move/resize, stacking, output assignment, focus/input routing, damage scheduling and physical GPU validation remain outstanding. Normal execution still reports that full interactive Wayland operation is not wired.
+- Node runtime has a tested lifecycle scaffold and bounded Unix IPC client with nonce-bound version negotiation. Rust has matching framing, Linux peer-identity primitives, bounded non-blocking transport and a per-connection JSON handshake gate; application frames cannot be dispatched before negotiation. The transport is not yet registered with calloop or connected to a supervised Node/Rust process pair. No complete domain service graph or container orchestration is delivered.
+- Versioned TypeScript command/query/event/ack/error/snapshot envelopes exist, with structural validation.
+- Canonical ontology registry, JSON Schema, validator, generated TypeScript declarations, governance and tests exist.
+- Semantic object/relationship envelopes and a structural guard exist; registry-aware property, endpoint and graph validation remain outstanding.
+- Context/Dev Container, hierarchical Hyrx, terminal hosting, spatial presentation and persistence are architecturally specified; integrated runtime implementations remain outstanding.
 
-## Foundational constraints
+## Normative model and constraints
 
-- Every Context executes applications inside a container by default.
-- Different Contexts have distinct container execution domains.
-- Required isolation fails closed; no direct-host-process fallback.
-- Upstream Dev Container CLI/ecosystem integration and conformance work are architectural requirements; implementation support is tracked by an explicit matrix.
-- Docker Engine is the initial compatibility-oriented runtime candidate; Docker/OCI are not mandatory domain dependencies, and runtime selection remains behind an adapter.
-- Host integration is explicit and mediated.
-- General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.
+- **Context:** persistent owner of a containerised execution environment, lifecycle, isolation policy and explicitly persistent data.
+- **Environment profile:** reusable reference to standard Dev Container configuration; it may be shared without sharing Context identity, lifecycle or data.
+- **Workspace:** spatial presentation/navigation domain; each managed native top-level window has exactly one Workspace assignment.
+- **ApplicationInstance:** confirmed invocation with immutable Context affinity, created only after process membership inside the selected Context container is verified.
+- **LaunchAttempt:** invocation request and evidence-backed outcome; hand-off is not proof of process membership.
+- The Dev Container specification and `devcontainer.json` are the definitive base configuration; ORRERY extensions are additive, namespaced and versioned.
+- Smithay owns native Wayland surface lifecycle, focus, output/input and compositor presentation. React is optional UI technology, not the compositor component model.
+- Hyrx is communication infrastructure, not canonical domain state. Context brokers are isolated and connect to global services only through host-controlled gateways.
+- OpenUSD is the canonical scene-description/scene-graph technology for spatial presentation. Its hierarchy is presentational, never the canonical ontology or semantic graph; Node remains authoritative for domain identity and Workspace assignment, while Smithay remains authoritative for native Wayland resources and compositor presentation. The initial orrery-world-v1 convention is right-handed, Y-up, metre-based, using OpenUSD Gf row-major/row-vector matrices. See ADR-0017 and docs/architecture/OPENUSD_SCENE_SERVICE.md.
+- Required container isolation fails closed; no direct-host-process fallback.
+- Host integrations are explicit and mediated; no unrestricted host filesystem/session/device exposure by default.
+- ORRERY adopts an existing terminal emulator; it does not implement terminal emulation.
 
-Update active milestone/sprint changes with date, commit/PR, evidence and blockers. Do not mark done based on intent.
+## S001-01 findings
 
-First implementation session validates toolchain and creates the smallest executable compositor/runtime skeleton. The first integrated Context journey must create two isolated Context containers, verify process attribution and filesystem/process isolation, exercise explicit desktop integration, and prove Workspace switching is independent.
+- Added `scripts/check-toolchain.sh`, which checks Node.js and pnpm against repository declarations and Rust/rustfmt/clippy against the pinned Rust toolchain.
+- CI now runs the corresponding Node/pnpm and Rust toolchain checks before package and compositor validation.
+- The pnpm lockfile already contains SHA-512 integrity hashes; the previous bootstrap note claiming otherwise was incorrect and has been corrected.
+- **Open blocker:** `flake.lock` is absent. The Nixpkgs input currently follows the `nixos-25.11` branch, so the Nix development shell is not yet revision-pinned or fully reproducible.
+- S001-01 remains in progress pending a committed Nix flake lock and Nix evaluation. CI run 64 passed the new Node/pnpm and Rust toolchain checks plus all existing build/test gates.
+
+Update active sprint changes with date, commit, evidence, blockers and review notes. Never mark work complete without reproducible evidence.
+
+## S001-02 implementation progress
+
+- The initial event-source and lifecycle-callback smoke has since grown into a persistent diagnostic output path. The historical implementation notes below record earlier increments; the current behaviour and limits are summarised in the verified repository state above and the Smithay audit.
+- The non-destructive DRM/GBM preflight creates a calloop event loop and registers the libseat session notifier, udev monitor and DRM device notifier.
+- The initial preflight handled pause/activate notifications and selected-device removal but was not a persistent lifecycle implementation. That historical stage has been superseded by the generation-scoped persistent monitor described in the verified repository state above.
+- Initial source-registration implementation: `bb006f98f2ec280d402863581af1b2665b4319e4`; formatting correction: `1f0f75a3e3e2878325a1434dc5e886f4c17ef580`. CI run [135](https://github.com/zharia/orrery-window-manager/actions/runs/47718542275) passed both Rust and TypeScript jobs, including Rust format, Clippy, tests, TypeScript build, typecheck and tests.
+- Event callback implementation: `8aa2698298145ade5eed3a46354e10cad0e64261`. CI run [136](https://github.com/zharia/orrery-window-manager/actions/runs/47719006941) passed TypeScript build/typecheck/tests but failed Rust formatting only; formatting was corrected in `e4feee9a47de0dc1a0addb0c99de434f9fe8fda7`. CI run [137](https://github.com/zharia/orrery-window-manager/actions/runs/47719179083) passed TypeScript but Rust Clippy found callback ownership/observation-state errors; Rust tests were skipped. The callback state was refactored with explicit event-loop teardown in `8cedaff1a077ab61993d23335a62dcdabad8a680`, followed by removal of an obsolete mutable binding in `a72e8033379c65d32e49bae919f6cbdb5f315322`. CI run [139](https://github.com/zharia/orrery-window-manager/actions/runs/47719316477) passed both Rust and TypeScript jobs, including formatting, Clippy, Rust tests, build, typecheck and TypeScript tests.
+- A persistent diagnostic mode now exists as `--monitor-drm`: unbounded calloop dispatch, SIGINT/SIGTERM handling via calloop signalfd, and shutdown on selected DRM device removal or session reactivation failure. `--probe-drm` remains bounded. CI run [145](https://github.com/zharia/orrery-window-manager/actions/runs/47719908272) passed Rust formatting, Clippy and tests plus TypeScript build/typecheck/tests. Final dispatch-error teardown hardening was added in `388f0418d225f0b98275d53a5861c858ab8154f2` and `170a578cd8fa771a01040fe058719f434460b79f`; CI run [147](https://github.com/zharia/orrery-window-manager/actions/runs/47720113208) passed. The persistent mode remains a diagnostic monitor, not the compositor event loop; no target-hardware test has been run.
+- Remaining: compositor-owned backend abstraction; hotplug/device-selector re-resolution; libinput registration and dispatch; Wayland display/socket and protocol globals; XDG Shell surface lifecycle; client-buffer presentation and compositor frame scheduling; deeper acquisition fault injection; target-hardware modeset, page-flip and VT-resume validation. S001-02 remains in progress.
+
+## S002-01 implementation progress
+
+- Added an ordered runtime service lifecycle coordinator with serialized start/stop requests, reverse-order shutdown, startup rollback and retryable cleanup after partial failure.
+- Added structured JSON logging with validated `ORRERY_LOG_LEVEL`; raw exception messages are not emitted by default.
+- Expanded the protocol envelope union to command, query, event, error and snapshot variants, with a discriminant-aware structural guard.
+- Added Node test coverage for lifecycle ordering, concurrent requests, startup rollback, cleanup retry, shutdown aggregation, service-name validation, log-level parsing and envelope validation.
+- The composition root currently registers no domain services. Runtime IPC, health endpoints, persistence and domain service implementations remain future work in their scheduled sprints.
+- CI run 81 passed on code commit `3d8f475dd8a9fcb4d157d4943c1722006748b4f6`: TypeScript build/typecheck/tests and Rust toolchain/format/Clippy/tests all succeeded.
+
+## S002-02 implementation progress
+
+- Added a shared IPC framing contract: 4-byte big-endian length prefix, UTF-8 JSON envelope, 1 MiB maximum payload.
+- Added a TypeScript Unix-domain-socket client with correlated acknowledgements/errors, request deadlines, bounded outstanding requests and byte queues, stream backpressure, and explicit no-replay behaviour after disconnect.
+- Added Rust framing primitives, private socket binding, Linux SO_PEERCRED extraction and exact PID/UID/GID verification against trusted supervisor evidence.
+- Added tests for partial/coalesced frames, invalid and oversized frames, acknowledgement/error handling, timeout ambiguity, queue bounds and disconnect behaviour. Added a Rust per-connection handshake gate that rejects pre-negotiation application traffic, duplicate hello messages and mismatched negotiated versions.
+- Documented the authority boundary, socket permissions, peer identity, limits and outstanding integration in [Compositor/Runtime IPC](../../docs/architecture/COMPOSITOR_RUNTIME_IPC.md).
+- Implemented: nonce-bound TypeScript client hello/welcome exchange; Rust JSON decoder and per-connection session gate integrated into the non-blocking connection read path; shared JSONL handshake fixtures validated in Rust and TypeScript; tests for pre-handshake rejection, duplicate hello, invalid fields, version mismatch and framed transport exchange.
+- Verification: CI run [132](https://github.com/zharia/orrery-window-manager/actions/runs/47718278894) passed Rust formatting, Clippy and tests plus TypeScript build, typecheck and tests.
+- Still outstanding: calloop listener/connection integration into the compositor-owned event loop; runtime process supervision and peer identity refresh; snapshot reconciliation; real Rust/Node endpoint tests; command idempotency/deduplication. S002-02 remains in progress.
+- CI run 103 passed the TypeScript build/typecheck/tests and Rust format/Clippy/tests, including the shared Rust/TypeScript wire fixtures. CI run 105 passed on the runtime logging-hardening changes; TypeScript build/typecheck/tests and Rust format/Clippy/tests all succeeded.
+
+
+## S001-03 — Live Wayland client integration progress
+
+Added an external `wayland-info` client smoke test driven by `scripts/test-wayland-smoke.sh`. The harness creates a private runtime directory, starts the protocol server, discovers its socket, verifies all four advertised globals, and requires clean SIGTERM shutdown. CI installs `wayland-utils` and builds/runs the compositor for this test. Server-side cloned client handles are no longer retained in a growing vector. This verifies registry discovery and basic client transport only; it does not yet exercise SHM or XDG request/event lifecycles, attach a buffer, or prove resource cleanup. Await the new CI run before claiming software verification.
+
+2026-12-07: S001-03 now has a KMS-backed `wl_output` publication path in `--compositor-smoke`. Globals are emitted only after initial diagnostic frames are accepted by every buffered output. The standalone Wayland smoke server remains free of synthetic output claims. Hotplug, mode changes, physical monitor metadata, and surface enter/leave are not yet implemented; physical-device validation remains outstanding. CI verification for the implementation is pending.
+
+
+2026-12-07: Added an initial capability-empty `wl_seat` global and libinput integration to `--compositor-smoke`. Libinput uses the libseat session interface and shares the DRM/Wayland calloop event loop. Connected device inventory records real keyboard, pointer and touch capabilities, and libinput suspend/resume follows libseat session transitions. Input events are not yet routed to clients; therefore the seat advertises no capabilities. Physical-device and VT-switch validation remains outstanding. CI pending.
+
+
+2026-12-07 verification: [CI run 47757888876](https://github.com/zharia/orrery-window-manager/actions/runs/47757888876) passed on `421032c`, including Rust formatting, Clippy, Rust tests, compositor build, native Wayland seat/XDG/SHM smoke, and TypeScript checks. The native client confirms `wl_seat` advertises an empty capability set. Libinput device discovery is software-verified; real input devices, event delivery, and VT switching remain untested.
+
+
+2026-12-07: Added XDG toplevel scene lifecycle tracking: create, map on non-null buffer commit, unmap on null-buffer removal, destroy. The live native Wayland client now exercises attach/detach and the CI script asserts all four transitions. [CI run 47758442328](https://github.com/zharia/orrery-window-manager/actions/runs/47758442328) passed Rust formatting, Clippy, Rust tests, compositor build, native Wayland smoke, and TypeScript checks on `3583d1b`. This is lifecycle bookkeeping only; workspace placement, focus, client buffer import, and presentation remain outstanding.
+
+
+## Current implementation — client rendering
+
+The compositor now has a first client-content render path: mapped XDG surface trees are snapshotted from the Wayland server, imported into GLES through Smithay's surface renderer helpers, composited into the generation-owned GBM output and queued on the matching CRTC's vblank. The initial startup frame remains diagnostic. This is not yet a usable window manager: toplevels currently overlap at the origin; workspace/context geometry, stacking, damage tracking, frame callbacks and input routing remain unimplemented. CI run https://github.com/zharia/orrery-window-manager/actions/runs/47803849110 is pending; physical GPU testing remains outstanding.
+
+
+Client rendering software verification is complete: [CI run 47804091667](https://github.com/zharia/orrery-window-manager/actions/runs/47804091667) passed on `a94391b8f915068718111630cd5dda1a0a89c2db`, including Rust formatting, Clippy, Rust tests, compositor build, native Wayland protocol smoke and TypeScript checks. This is not physical GPU validation. The first client-render path is present, but window roots still overlap at the origin and no workspace/stacking/input policy is implemented.
+
+
+## Current Wayland frame scheduling
+
+Frame callbacks are associated with exact queued client frame IDs and are completed only when the matching DRM completion event is observed; callback timestamps come from CLOCK_MONOTONIC. The software change is in CI run [47804559187](https://github.com/zharia/orrery-window-manager/actions/runs/47804559187), currently pending. Actual hardware delivery is not verified.
+
+
+Frame callback status: frame-ID uniqueness is now checked before callback objects are taken from Smithay surface state, preventing a duplicate-registration error from losing callbacks. Previous CI [47804559187](https://github.com/zharia/orrery-window-manager/actions/runs/47804559187) failed only formatting; corrections are committed. Current verification run [47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) is pending. No hardware validation has been performed.
+
+
+Frame callback software verification is complete: [run 47805425967](https://github.com/zharia/orrery-window-manager/actions/runs/47805425967) passed all Rust and TypeScript CI, compositor build and live Wayland protocol smoke on `1a8665e02b11b9cab57de01c1f8a0f7f9df9be59`. The callback identity guard now precedes draining callbacks. Hardware delivery remains unverified.
+
+
+## Initial window placement increment
+
+New XDG toplevels receive deterministic cascade positions retained in the scene registry; mapped snapshots include those positions, and GLES surface elements are rendered there instead of all at `(0, 0)`. This is provisional placement only. Workspace/context integration, move/resize, configure sizing, stacking and output assignment remain open. Current CI is pending.
+
+
+Initial cascade placement is software-verified by [CI run 47806282965](https://github.com/zharia/orrery-window-manager/actions/runs/47806282965) on `84a0e28b5e62e8f450ebc1200423b413e6291dd1`: format, Clippy, Rust tests, compositor build, Wayland smoke and TypeScript checks passed. A prior compile error in callback traversal was corrected. No physical GPU visual test has been performed.
+
+
+Initial cascade placement is now fully software-verified: [CI run 47806812109](https://github.com/zharia/orrery-window-manager/actions/runs/47806812109) passed on `4b4a7d35a05da7bb954016a5479eb7d891d4330b`, including Rust formatting, Clippy, all workspace tests, compositor build, native Wayland client smoke and TypeScript build/typecheck/tests. The creation index remains monotonic after destruction, location arithmetic saturates, and tests cover cascade positions/overflow. The live protocol smoke asserts the first toplevel is at `(48, 48)`. This is not physical GPU verification.
+
+
+## OpenUSD implementation status (2026-12-07)
+
+S004-01 has begun with transport-neutral scene contracts in `packages/contracts/src/scene.ts`: revisioned snapshots, stable presentation IDs, layer descriptors, explicit coordinate conventions, opaque native-surface bindings and expected-revision mutations. Structural tests and the scene-service boundary specification are committed. See [OpenUSD Scene Service Boundary](../../docs/architecture/OPENUSD_SCENE_SERVICE.md).
+
+This includes an evaluation-only Python `UsdStage` adapter, real layer composition, durable Workspace-layer round-trip, revisioned edit/rollback tests and a shared Python/TypeScript snapshot fixture. It is not a production runtime or service. Native binding/process selection, production asset resolver, supervised service, Node event integration and live Wayland projection remain open. Smithay and Node ownership boundaries remain unchanged.
+
+
+## S004-01 — OpenUSD scene contract baseline (2026-12-07)
+
+- `packages/contracts/src/scene.ts` defines transport-neutral scene snapshots, stable ORRERY IDs, coordinate-frame declarations, layer descriptors, opaque surface bindings and revision-checked mutation envelopes.
+- Structural validation enforces unique layer/presentation/Workspace/window/surface-binding identities, valid Workspace references for projected windows, durable Workspace/user-override layers, non-persistent runtime/session layers, and mutation-result revision transitions.
+- CI run [47822942808](https://github.com/zharia/orrery-window-manager/actions/runs/47822942808) passed TypeScript build/typecheck/tests and Rust formatting, Clippy, tests, compositor build and live Wayland SHM/XDG smoke.
+- OpenUSD v26.11.1 is the candidate baseline for the integration spike only. The evaluation-only Python adapter creates real stages and persists the durable Workspace layer; no production binding/service or live surface projection is implemented. No claim of hardware validation is made.
+
+
+## S004-01 — OpenUSD coordinate contract (2026-12-07)
+
+- Fixed the scene coordinate contract to right-handed, Y-up, metre-based orrery-world-v1; matrix layout and vector convention explicitly match OpenUSD Gf (row-major, row-vector, translation in final row). The later `frameMappings` contract makes source-to-world calibration explicit per output/frame owner and validates the matrix scale.
+- CI run [47823330332](https://github.com/zharia/orrery-window-manager/actions/runs/47823330332) passed TypeScript build/typecheck/tests and Rust format/Clippy/workspace tests/compositor build/live Wayland SHM/XDG client smoke.
+- OpenUSD v26.11.1 remains the candidate baseline for the evaluation spike; the Python adapter is not a production dependency.
+
+
+## S004-01 — OpenUSD stage evaluation (2026-12-07)
+
+- Added an isolated Python binding spike under `spikes/openusd-python/`, pinned to `usd-core==26.11` (OpenUSD v26.11.1 release line). It is not a production runtime dependency.
+- The adapter exercises stage creation, canonical metadata, Workspace/window prims, stable identity independent of SdfPath, layer composition/strength, runtime surface-projection non-persistence, durable Workspace round-trip, revision conflicts and rollback after invalid composition. Its JSON snapshot matches the shared `packages/contracts/test/fixtures/openusd-scene-v1.json` fixture, which the TypeScript contract validator also accepts.
+- OpenUSD stage evaluation CI [47825458308](https://github.com/zharia/orrery-window-manager/actions/runs/47825458308) passed 13 tests and a 64-window benchmark smoke run. Core CI [47825466840](https://github.com/zharia/orrery-window-manager/actions/runs/47825466840) passed Rust format/Clippy/tests, compositor build/live Wayland smoke and TypeScript build/typecheck/tests. The shared snapshot fixture is validated by both Python output comparison and the TypeScript structural guard. The benchmark is not a performance claim.
+- Python service, standalone C++ service and Rust FFI remain competing integration options. No production stage service, live Wayland projection or compositor hot-path dependency exists.
+
+
+## S004-01 — Workspace move projection (2026-12-07)
+
+The OpenUSD stage adapter now supports a revisioned projection of a Workspace move already authorised by Node. It updates the runtime prim hierarchy and explicit Workspace reference while preserving stable IDs, Context and opaque surface-binding identity. It also preserves world-space placement when moving between Workspaces with different transforms; the resulting parent-local matrix is recalculated. The Workspace durable layer is unchanged.
+
+A typed `move-window-workspace` mutation variant has been added to the TypeScript scene contract. The Python adapter's bounded dispatcher accepts it only on the runtime layer and rejects unsupported variants or wrong-layer requests. OpenUSD CI [47826817842](https://github.com/zharia/orrery-window-manager/actions/runs/47826817842) passed 15 stage tests; core CI [47826817981](https://github.com/zharia/orrery-window-manager/actions/runs/47826817981) passed the full Rust/TypeScript gates and live Wayland smoke. The follow-up transform-preservation change passed OpenUSD CI [47827374669](https://github.com/zharia/orrery-window-manager/actions/runs/47827374669) and core CI [47827374886](https://github.com/zharia/orrery-window-manager/actions/runs/47827374886). Duplicate Window and surface-binding identity rollback tests then passed in OpenUSD CI [47829279242](https://github.com/zharia/orrery-window-manager/actions/runs/47829279242) and [47829335982](https://github.com/zharia/orrery-window-manager/actions/runs/47829335982), both with 18 tests.
+
+
+## S004-01 — Explicit frame calibration (2026-12-07)
+
+`SceneSnapshot` now includes `frameMappings`: per-owner source-to-world affine transforms with explicit source-units-per-metre calibration. The TypeScript validator rejects missing/invalid scale, non-affine matrices, X/Y basis lengths inconsistent with the declared calibration and duplicate mapping IDs. The Python stage spike emits an empty list because it has no authoritative output topology; it does not invent DPI.
+
+Core CI [47828070750](https://github.com/zharia/orrery-window-manager/actions/runs/47828070750) passed the TypeScript and Rust gates. OpenUSD CI [47828430440](https://github.com/zharia/orrery-window-manager/actions/runs/47828430440) passed all 15 stage tests and the 64-window harness. Its latest hosted-runner observation was approximately 23.4 ms stage startup/initial composition and 124,592 KiB peak RSS; this is a Python evaluation baseline, not production performance evidence.
+
+
+## S004-01 — Scene mutation boundary (2026-12-07)
+
+The evaluation adapter now has a typed `apply_scene_mutation` entry point for Workspace upsert, Window upsert, Workspace-move projection and presentation removal. It enforces durable Workspace versus transient runtime layer ownership, rejects Workspace deletion while windows remain assigned or stronger layers own opinions, and applies each accepted operation through a revisioned transaction. Workspace deletion snapshots both durable and runtime layers so empty runtime parent-over cleanup and durable Workspace removal roll back together. Duplicate Window IDs and duplicate opaque surface-binding IDs reject composition and roll back without advancing the revision. This is still an evaluation adapter; the production Node-to-scene-service transport is not wired.
+
+## S004-01 — Coordinate calibration contract (2026-12-07)
+
+`SceneSnapshot.frameMappings` now carries per-frame source-to-world affine transforms and explicit source-units-per-metre calibration. The TypeScript validator checks finite positive calibration, reciprocal X/Y scale, orthogonality, affine form, non-singularity and unique mapping identity. The stage spike publishes an empty list because it has no Smithay output topology from which to derive authoritative calibration. OpenUSD CI [47829335982](https://github.com/zharia/orrery-window-manager/actions/runs/47829335982) passed 18 stage tests. Core CI for the final extreme/singular calibration guards is still pending.
+
+The mutation dispatcher checks expected revision before layer/operation validation; OpenUSD CI [47829917617](https://github.com/zharia/orrery-window-manager/actions/runs/47829917617) passed all 18 stage tests after this ordering correction. Frame mappings now carry explicit stable owner IDs as well as mapping IDs. Core CI for that TypeScript contract refinement is pending in [run 47829999050](https://github.com/zharia/orrery-window-manager/actions/runs/47829999050). The expanded 21-test Python mutation suite exposed one stale negative-test expectation after `remove-presentation` became implemented; the assertion is corrected in commit `8c8ba54`, with verification pending.
+
+
+The initial OpenUSD mutation set passed 21 tests in [run 47830819054](https://github.com/zharia/orrery-window-manager/actions/runs/47830819054). Multi-layer Workspace cleanup and injected rollback then passed 24 tests in [run 47831496795](https://github.com/zharia/orrery-window-manager/actions/runs/47831496795). Core CI [47831496885](https://github.com/zharia/orrery-window-manager/actions/runs/47831496885) passed both TypeScript and Rust jobs.
+
+
+## S004-01 — Node Workspace domain registry (2026-12-07)
+
+Added `apps/runtime/src/workspaces.ts`, a Node-owned in-memory registry for Workspace identity and Window assignment. It enforces one Workspace per Window, stable Context and surface-binding association across moves, unique identities, and Workspace deletion guards. Domain commands are expected-revision checked. `switchWorkspace` updates a separate navigation revision only; it does not change the domain revision, window assignments or Context membership. TypeScript build/typecheck/tests passed in [CI run 47832331342](https://github.com/zharia/orrery-window-manager/actions/runs/47832331342). This is not yet persistence or runtime service-graph integration.
+
+
+## S004-01 — Node Workspace event journal (2026-12-07)
+
+The in-memory Node `WorkspaceRegistry` now retains 4,096 domain events and exposes revision-ordered reads with explicit gap detection. A consumer whose cursor predates retained history is told to rebuild from the registry snapshot; navigation-only Workspace switches do not enter the domain event stream. The journal is not durable and is not yet connected to the OpenUSD adapter. Verification passed in [CI run 47833189982](https://github.com/zharia/orrery-window-manager/actions/runs/47833189982), including 27 runtime tests and the Rust compositor checks.
+
+The Workspace registry now assigns a stable `presentationId` independently of Workspace and Window domain IDs. `createSceneProjectionMutation` maps only an accepted `window-moved` event to the OpenUSD `move-window-workspace` mutation and accepts the scene-service revision as a separate input; Node domain revision and USD scene revision are not conflated. The bounded journal and projection mapper remain in-memory and have no transport delivery or durable recovery yet.
+
+
+The Node Workspace event mapper has been extended from move-only to the full initial lifecycle: Workspace create/remove and Window register/unregister/move. Each event maps to one typed scene mutation using a caller-supplied OpenUSD scene revision independent of the Node domain revision. Window registration requires Context identity and carries the opaque surface-binding ID. This is still a pure mapper; there is no scene-service transport, acknowledgement or replay coordinator. CI is pending.
+
+
+Window Context attribution is now optional in the scene contract and OpenUSD prim schema. If process membership is not reliably known, the Window projection omits `contextId`; it does not invent a Context. The Python adapter and TypeScript validator agree. OpenUSD CI [47833884217](https://github.com/zharia/orrery-window-manager/actions/runs/47833884217) passed 25 tests.
+
+The Node projection batch planner converts contiguous Workspace/Window domain events into ordered scene mutations, preserving the distinction between domain revision and scene revision. A journal retention gap or missing event requires a full snapshot rebuild. TypeScript tests in core CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049) have passed; the Rust job is pending.
+
+The ordered projection batch planner now maps contiguous retained Workspace/Window events to sequential `SceneMutation` records, with scene revisions distinct from Node domain revisions. It rejects a history gap or missing event sequence by requiring full snapshot reconciliation. Core CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049) passed 30 runtime tests, 30 contract tests, 22 ontology tests, Rust format/Clippy/tests and compositor build.
+
+
+## S004-01 — Acknowledged Node-to-scene projection (2026-12-07)
+
+Implemented `SceneProjectionCoordinator` over the Workspace event journal and a transport-neutral `SceneMutationPort`. It applies the validated event batch in order, advances domain and scene revisions independently, and advances the domain cursor only after a valid scene acknowledgement. History gaps, scene rejections, invalid acknowledgements and ambiguous transport outcomes block further replay until authoritative Workspace/USD snapshots have been reconciled. The coordinator is now exercised against a real Python/OpenUSD evaluation process through `UnixSceneMutationPort`, using the shared framed Unix IPC protocol. The process test validates mutation delivery, snapshot reconciliation, preservation of USD transforms/visibility and Workspace movement/removal. Production binding selection, Runtime process supervision, durable outbox and crash recovery remain outstanding.
+
+The snapshot-recovery boundary is explicitly domain-only: `createWorkspaceDomainProjection` carries Workspace/Window identity and assignment, but no transforms, visibility, frame mappings or layer opinions. This prevents a Node recovery snapshot from overwriting spatial state for which OpenUSD is canonical. The scene service must merge domain facts into its existing stage and retain its own presentation opinions.
+
+
+The Python process boundary uses protocol-v1 handshake, 1 MiB frame limits, strict JSON parsing, Linux peer-credential verification and private socket permissions. OpenUSD CI [47840756847](https://github.com/zharia/orrery-window-manager/actions/runs/47840756847) passed 29 stage tests and 1 end-to-end Node process test; core CI [47840756437](https://github.com/zharia/orrery-window-manager/actions/runs/47840756437) passed TypeScript and Rust.
+
+
+## S004-01 — Rust OpenUSD adapter smoke (2026-12-07)
+
+Added an isolated Rust evaluation crate at `spikes/openusd-rust/`, pinned to the upstream `openusd 0.9.0` API and Rust 1.96.0. It is deliberately outside the Smithay compositor workspace, whose Rust 1.86 toolchain remains unchanged. The first executable slice creates an in-memory ORRERY stage, authors Workspace/Window Xform and Scope prims, stores stable IDs as namespaced custom attributes, traverses the composed stage, and verifies stable IDs survive USDA save/reopen. The initial test exposed USD's stricter prim identifier grammar (hyphens are not valid prim-name characters); the fixture was corrected to use `Window_1` while keeping the durable ORRERY ID independent of the prim path.
+
+Rust OpenUSD CI [47845022990](https://github.com/zharia/orrery-window-manager/actions/runs/47845022990) **passed** formatting, Clippy with warnings denied and both stage smoke tests. Core CI [47845023104](https://github.com/zharia/orrery-window-manager/actions/runs/47845023104) **passed** TypeScript and compositor Rust jobs. This proves the narrow API/serialization slice only; composition parity, layer semantics, resolver policy, asset compatibility, snapshot parity and production process integration remain unverified.
+
+
+## S004-01 — wgpu GLES backend smoke (2026-12-07)
+
+Added wgpu 31 with only the native GLES backend, WGSL and standard-library features to the isolated Rust evaluation crate. CI installs Mesa EGL/GLES and forces software rendering. The probe explicitly creates a wgpu instance with `Backends::GL`, requests the fallback adapter, asserts `Backend::Gl`, creates a device and allocates an offscreen RGBA texture. OpenUSD/wgpu CI [47846820319](https://github.com/zharia/orrery-window-manager/actions/runs/47846820319) passed this adapter/device/resource test; the selected adapter was **llvmpipe (LLVM 20.1.2, 256 bits)**. The same run passed the OpenUSD smoke and composition tests, fmt, Clippy and all three Rust tests. Core CI [47846820149](https://github.com/zharia/orrery-window-manager/actions/runs/47846820149) passed TypeScript and compositor Rust.
+
+This proves that wgpu's native GL/GLES backend can initialise and allocate resources in a headless Mesa software environment. It does **not** prove hardware-driver behaviour, actual Smithay EGL context/device sharing, DMA-BUF import/export, explicit synchronisation, visible presentation or performance. A subsequent increment adds an actual offscreen render pass and remains under CI verification.
+
+
+### wgpu GLES offscreen rendering result
+
+Extended the probe from resource allocation to a real render submission: it creates a 32×32 RGBA texture, begins a wgpu render pass, clears the attachment and submits the command buffer on the Mesa GLES backend. OpenUSD/wgpu CI [47847340303](https://github.com/zharia/orrery-window-manager/actions/runs/47847340303) passed formatting, Clippy, the explicit GLES backend probe and the complete Rust test suite. The adapter remained llvmpipe (LLVM 20.1.2). Core CI [47847340120](https://github.com/zharia/orrery-window-manager/actions/runs/47847340120) passed TypeScript and compositor Rust. This is a genuine headless render-pass execution, but still not a shader/geometry draw, GPU hardware validation or resource hand-off to Smithay.
+
+
+### wgpu GLES shader draw and readback verification
+
+The offscreen probe now compiles a WGSL vertex/fragment shader, creates a render pipeline, draws a triangle into a 64×64 RGBA texture, copies the texture to a MAP_READ buffer, waits for GPU completion and asserts the centre pixel contains the expected red output. OpenUSD/wgpu CI [47849138909](https://github.com/zharia/orrery-window-manager/actions/runs/47849138909) passed fmt, Clippy, the GLES draw/readback test and all Rust tests; the selected adapter was llvmpipe (LLVM 20.1.2). Core CI [47849138866](https://github.com/zharia/orrery-window-manager/actions/runs/47849138866) passed TypeScript and compositor Rust. This establishes deterministic offscreen shader execution and readback on Mesa software GLES. It still does not establish physical GPU execution or any sharing/import of resources into Smithay.
+
+
+## S004-01 — Rust OpenUSD schemas and renderer smoke verified (2026-12-07)
+
+Expanded the isolated Rust evaluation to include `openusd-schemas 0.9.0` with its `geom` feature. A schema-aware stage now authors a standard `UsdGeomXform` translate op and verifies the resulting local matrix; a nested Window Xform verifies parent-plus-child local-to-world composition through `UsdGeomXformCache`. This replaces reliance on custom transform attributes with the standard OpenUSD geometry schema.
+
+The wgpu 31 GLES probe now compiles a WGSL vertex/fragment shader, creates a render pipeline, draws a triangle into a 64×64 RGBA texture, copies it into a mapped readback buffer, waits for completion and asserts the centre pixel's red/green channels. Adapter reported: **llvmpipe (LLVM 20.1.2, 256 bits), Backend::Gl**.
+
+OpenUSD/wgpu CI [47850740230](https://github.com/zharia/orrery-window-manager/actions/runs/47850740230) **passed** formatting, Clippy, the explicit GLES shader draw/readback probe and all Rust tests. Core CI [47850740020](https://github.com/zharia/orrery-window-manager/actions/runs/47850740020) **passed** TypeScript and compositor Rust.
+
+Evidence boundary: this proves Rust OpenUSD schema authoring/composition and deterministic wgpu GLES rendering on Mesa llvmpipe. It does not prove full OpenUSD conformance, asset-resolver safety, target-GPU behaviour, shared EGL context/device, DMA-BUF export/import, explicit sync or actual Smithay presentation.
+
+
+## wgpu ↔ Smithay interop source audit (2026-12-07)
+
+The wgpu 31 GLES source audit identified a concrete EGL DMA-BUF import path: `wgpu_hal::gles::Device::texture_from_dmabuf_fd`, with high-level wrapping available through `Device::create_texture_from_hal`. It imports a single-plane 2D allocation and requires exact fourcc/modifier/stride/offset metadata; synchronization remains the caller's responsibility. The main unresolved obstacle is device identity: wgpu's stock EGL initialisation selects a Wayland/X11 or surfaceless/default display and does not expose the selected GBM device used by ORRERY's Smithay renderer. The alternative external-current-context adapter path has no owned EGL display and cannot use the stock DMA-BUF import helper. Detailed constraints and the hardware acceptance test are recorded in `docs/architecture/WGPU_SMITHAY_INTEROP_AUDIT.md` and linked from ADR-0018.
+
+Next: build a hardware-gated proof that imports a GBM BO allocated from the exact Smithay DRM generation, renders into that allocation with wgpu, then consumes the same BO through Smithay/KMS with verified fences and lifetime. Do not claim zero-copy or production readiness until that end-to-end path passes on representative GPUs. The current llvmpipe WGSL draw/readback test remains software-backend validation only.
+
+
+### wgpu/Smithay interop API audit and DMA-BUF bridge compile check
+
+The source audit is recorded in [WGPU_SMITHAY_INTEROP_AUDIT.md](../../docs/architecture/WGPU_SMITHAY_INTEROP_AUDIT.md). It identifies wgpu-hal's native single-plane EGL DMA-BUF import helper and the required exact BO metadata/lifetime/synchronization contract. A compile-time bridge in `spikes/openusd-rust/tests/wgpu_dmabuf_api.rs` now verifies that a native GLES `wgpu::Device` can expose its HAL device, import a DMA-BUF through `texture_from_dmabuf_fd`, and wrap the imported HAL texture through `create_texture_from_hal`. It deliberately does not fabricate an FD or claim driver import success.
+
+An exploratory attempt to wrap Smithay's externally-current EGL context through `Adapter::new_external` was removed: the high-level `Instance::create_adapter_from_hal` safety contract requires an adapter created from that instance's internal handle, and the standalone external adapter does not establish that precondition. This prevents us from blessing an unsupported unsafe bridge. The preferred prototype remains wgpu-owned EGL plus import of an actual GBM allocation, gated on proving that wgpu's EGL display targets ORRERY's selected DRM device.
+
+Rust OpenUSD CI [47853281937](https://github.com/zharia/orrery-window-manager/actions/runs/47853281937) **passed** formatting, Clippy, wgpu GLES shader/readback and the DMA-BUF API compile check. Core CI [47853282044](https://github.com/zharia/orrery-window-manager/actions/runs/47853282044) **passed** TypeScript and compositor Rust. No real GBM allocation, DMA-BUF import, device identity, explicit synchronization, or KMS presentation has yet been tested.
+
+
+The candidate wgpu HAL-to-high-level bridge is now compile-checked in `spikes/openusd-rust/tests/wgpu_dmabuf_api.rs`: it uses `Device::as_hal::<Gles>()`, the HAL DMA-BUF import function and `Device::create_texture_from_hal::<Gles>()`. OpenUSD CI [47853281937](https://github.com/zharia/orrery-window-manager/actions/runs/47853281937) passed fmt, Clippy, bridge compilation, the llvmpipe WGSL draw/readback test and all Rust tests. Core CI [47853282044](https://github.com/zharia/orrery-window-manager/actions/runs/47853282044) passed Rust and TypeScript. The bridge remains unexecuted against a real GBM allocation; this does not close the hardware interop gate.
+
+
+### wgpu-owned EGL display availability verified
+
+The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_hal::<Gles>()` and asserts that the normal wgpu-owned EGL adapter exposes both a raw EGLDisplay and EGL version via `adapter_context()`. This is the prerequisite needed by wgpu-hal's stock DMA-BUF import helper; it does not establish that the EGL display maps to ORRERY's selected DRM/GBM device. Rust OpenUSD CI [47854167259](https://github.com/zharia/orrery-window-manager/actions/runs/47854167259) passed fmt, Clippy, EGL-display assertions, shader draw/readback, DMA-BUF API compile coverage and all Rust tests. Core CI [47854167137](https://github.com/zharia/orrery-window-manager/actions/runs/47854167137) passed TypeScript and compositor Rust. Device identity and real BO import remain outstanding.

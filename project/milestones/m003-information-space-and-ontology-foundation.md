@@ -1,22 +1,17 @@
-# M003 — Information Space and Ontology Foundation
+# M003 — Ontology and Semantic Record Foundation
 
-- Status: Planned
-- Objective: Canonical vocabulary, stable identity, information-space schemas and typed relationships; establish the boundary between domain ontology and derived presentation structures.
-- Dependencies: M002.
+- Status: Partially complete — S003-01 and S003-02
+- Dependencies: M002 contract conventions
+- Objective: Complete registry-aware semantic validation over the canonical ontology, including graph-scope-aware cardinalities.
+- Sprint count: 3
 
-## Scope
-Ontology registry/lifecycle; schema validation; entity/relationship contracts; initial space families; provenance; explicit identity namespaces for canonical entities, representations and presentation nodes.
+Detailed sprint goals, work items and exit criteria: [Canonical M003 plan](../DELIVERY_PLAN.md#m003--ontology-and-semantic-record-foundation).
 
-## Sprint breakdown
-S003-01 ontology registry; S003-02 space/relationship model.
+## Delivered foundations
+Canonical ontology registry, schema, validator, generated TypeScript identifiers/cardinalities, governance/changelog, semantic object/relationship envelopes, structural guard and ADR-0016.
 
-## Acceptance criteria
-- [ ] Public concepts have canonical IDs
-- [ ] proposed/accepted distinct
-- [ ] identity independent of native IDs
-- [ ] provenance
-- [ ] negative schema tests
-- [ ] canonical ontology is not represented by or owned through a renderer scene graph
-- [ ] scene-node/entity/representation/resource identity namespaces are distinct
-- [ ] scene hierarchy, adjacency and visibility cannot be interpreted as semantic truth
-- [ ] aggregates and lossy projections declare correspondence, membership and omissions
+## Outstanding
+Registry version resolution; property and controlled-value validation; endpoint-record resolution; graph-scope completeness; directional cardinality enforcement; provenance validation.
+
+## References
+[Ontology](../../docs/ontology/ORRERY_ONTOLOGY.md) · [Governance](../../docs/ontology/ONTOLOGY_GOVERNANCE.md) · [ADR-0016](../../docs/decisions/ADR-0016-semantic-record-envelope-and-validation-boundary.md)

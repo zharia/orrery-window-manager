@@ -15,6 +15,16 @@
 - Application-specific launch contracts are not generalised by ORRERY.
 - General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.
 
+## Desktop integration and component ownership decisions
+
+ORRERY follows an integration-first strategy: adopt existing Linux/Wayland applications and services, prefer established protocols/APIs, integrate existing libraries/frameworks and compose compatible software before building replacements. Conventional desktop facilities are not an ORRERY reinvention objective. Existing clients remain independent Wayland clients wherever possible; React is optional for ORRERY-specific interfaces, not a universal component framework.
+
+Rust/Smithay provides the compositor foundation. ORRERY implements the spatial-desktop policy and native integration required to host and coordinate clients. Standard Wayland protocols are preferred over bespoke component protocols; protocol availability and compatibility are validated against the selected implementation. Additional compositor-side component semantics are introduced only where standard client roles/protocols cannot express a demonstrated requirement. The semantic runtime remains authoritative for domain state and operations. Hyrx is used when asynchronous coordination or process boundaries justify it, not as a mandatory transport for all UI interactions. Client/component failure must remain isolated from compositor integrity and unrelated desktop operation. See [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [ADR-0011](../decisions/ADR-0011-compositor-owned-desktop-component-model.md) and [ADR-0012](../decisions/ADR-0012-integration-first-desktop-ecosystem.md).
+
+## Terminal application and hosting decision
+
+ORRERY does not build a terminal emulator. It adopts an existing emulator behind a replaceable terminal-host integration boundary and provides native compositor-managed terminal surfaces for embedded desktop use. OpenTUI is the preferred framework for ORRERY-authored terminal applications; it is not the graphical Strategic Interface renderer. The same terminal applications remain usable in external terminals such as Ghostty and Kitty. Ghostty/libghostty is an embedded-backend candidate only, pending a feasibility spike; Kitty is an external-host compatibility target. Context owns process execution/lifecycle, the emulator owns terminal emulation/rendering, and the compositor/Workspace system owns native surface presentation. See [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md) and [ADR-0010](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md).
+
 ## Foundational Dev Container decision
 
 The Dev Container specification and `devcontainer.json` are the definitive base specification for each Context. An ORRERY Context is a superset; standard fields retain native semantics, and ORRERY adds namespaced, versioned extensions. No parallel schema duplicates standard concepts. The upstream CLI/ecosystem is preferred. Implementation may be staged against a documented conformance matrix. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) and [ADR-0009](../decisions/ADR-0009-devcontainer-as-context-base-spec.md).
@@ -86,6 +96,10 @@ Only `confirmed` creates a Context-bound ApplicationInstance. Delegated, timed-o
 ## Deferred implementation choices, not deferred requirements
 
 Docker Engine is the initial runtime candidate. Runtime adapter conformance, OCI compatibility, rootfs construction, distribution support matrix, exact desktop portal/proxy architecture, GPU mediation and the staged Dev Container conformance matrix require technical spikes/ADRs. These are implementation decisions. They do not reopen the normative base specification or make containerisation/isolation optional.
+
+## Integration-first anti-duplication rule
+
+A proposal to implement functionality already present in the Linux/Wayland ecosystem MUST identify the existing applications, services, protocols, libraries or frameworks considered and document why adoption or integration is inadequate. Prefer interoperability through standard protocols and narrow adapters. Do not require React, an ORRERY-specific plugin API or a bespoke component registry for software that can participate as an ordinary Wayland client. This rule applies to launchers, panels, docks, notifications, status utilities, settings interfaces, terminal hosting and other conventional desktop facilities.
 
 ## Change control and anti-regression rule
 

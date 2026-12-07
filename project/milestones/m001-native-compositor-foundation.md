@@ -1,18 +1,17 @@
 # M001 — Native Compositor Foundation
 
-- Status: Planned
-- Objective: Reliable minimal Rust/Smithay Wayland compositor with window lifecycle, focus and fallback.
-- Dependencies: Repository bootstrap.
+- Status: In progress — S001-01 and S001-02
+- Dependencies: Repository bootstrap
+- Objective: Deliver a real, minimal DRM/KMS-backed Smithay compositor that hosts ordinary Wayland clients independently of Node and Hyrx.
+- Sprint count: 5
+
+Detailed sprint goals, work items and exit criteria: [Canonical M001 plan](../DELIVERY_PLAN.md#m001--native-compositor-foundation).
 
 ## Scope
-Rust/Cargo workspace; Smithay capability spike; process skeleton; Wayland clients; input/focus; output lifecycle; XWayland feasibility; fallback.
+Rust/Smithay; DRM/KMS, libseat, udev, GBM/EGL/GLES; Wayland globals/XDG Shell; input/focus; output lifecycle; selected layer-shell/clipboard support; buffer presentation and fallback.
 
-## Sprint breakdown
-S001-01 toolchain; S001-02 compositor skeleton; S001-03 native surfaces/input/fallback.
+## Acceptance
+Interactive compositor on supported TTY; native test client maps/draws/receives input/closes; output/input lifecycle works; compositor survives runtime/broker absence; no blocking domain work in compositor hot paths; protocol gaps documented.
 
-## Acceptance criteria
-- [ ] Reproducible build
-- [ ] native test client displays
-- [ ] focus/close work
-- [ ] compositor usable without Node
-- [ ] tests/manual environment documented.
+## References
+[ADR-0013](../../docs/decisions/ADR-0013-native-drm-kms-compositor-backend.md) · [Smithay API audit](../../docs/architecture/SMITHAY_0_4_API_FEATURE_AUDIT.md) · [Wayland protocol reference](../../docs/architecture/WAYLAND_PROTOCOL_REFERENCE.md)

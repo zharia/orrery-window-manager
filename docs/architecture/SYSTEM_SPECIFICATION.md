@@ -2,6 +2,8 @@
 
 **ID:** ORR-SPEC-001 | **Status:** Foundational baseline
 
+The canonical term definitions and relationship cardinalities are maintained in the [ORRERY Ontology](../ontology/ORRERY_ONTOLOGY.md) and [machine-readable registry](../../packages/ontology/ontology.json). In case of terminology ambiguity, the ontology governs term meaning; this specification governs system requirements and operational behaviour.
+
 ## 1. Purpose
 
 Deliver a Linux desktop combining Context-based containerised development-environment management with independent spatial Workspaces.
@@ -38,7 +40,7 @@ Deliver a Linux desktop combining Context-based containerised development-enviro
 
 ## 4. Subsystem ownership
 
-Rust/Smithay owns Wayland, surfaces, focus, outputs, input, DRM/KMS and frame scheduling. Node/TypeScript owns canonical domain, Context, Environment-profile reference and Dev Container configuration semantics, container-runtime adapter orchestration, launch records, Workspace policy, persistence and protocol coordination. React/TypeScript owns UI composition, interaction, accessibility and presentation orchestration. Container runtime implements OS execution/isolation behind an adapter. Database is accessed exclusively by Node.
+Rust/Smithay provides the native Wayland compositor foundation and owns native protocol/surface facts, focus, outputs, input, DRM/KMS and frame scheduling. ORRERY adds the spatial presentation policy and protocol integration required by selected clients; it MUST prefer established Wayland protocols and existing desktop services over bespoke component mechanisms. Existing applications remain independent Wayland clients and retain their own toolkit/rendering. Node/TypeScript owns canonical domain, Context, Environment-profile reference and Dev Container configuration semantics, container-runtime adapter orchestration, launch records, Workspace policy, persistence and protocol coordination. React/TypeScript is an optional implementation framework for ORRERY-specific graphical interfaces; it is not a universal desktop component renderer and does not own native surface lifecycle or presentation. Container runtime implements OS execution/isolation behind an adapter. Database is accessed exclusively by Node.
 
 ## 5. Context execution contract
 
@@ -62,14 +64,26 @@ Every managed native top-level window has one Workspace assignment. Moving it ex
 
 Every invocation request creates a LaunchAttempt with outcomes: requested, handed_off, confirmed, delegated_unattributed, failed, timed_out or unknown. Only confirmed creates an ApplicationInstance. Confirmation requires process membership inside the selected Context container. App-specific single-instance and D-Bus activation semantics are not generalised.
 
-## 10. Protocol and recovery
+## 10. Desktop integration and component contract
+
+ORRERY MUST follow an integration-first strategy. Prefer existing Linux/Wayland applications and services, established Wayland protocols/APIs, and existing libraries/frameworks before implementing replacements. Ordinary compatible Wayland clients remain independent clients; they are not required to become React components, ORRERY plugins or new domain entities. Conventional launchers, panels, docks, notification daemons, status utilities and settings applications SHOULD be adopted where they meet requirements.
+
+Rust/Smithay provides the native compositor foundation. ORRERY owns native surface management and the additional spatial-desktop policy required to host, place, focus and coordinate clients. Established Wayland protocols SHOULD be preferred over bespoke ORRERY protocols. Smithay protocol availability and client compatibility MUST be verified for the selected version and implementation. React/TypeScript is an optional implementation framework for ORRERY-specific graphical interfaces, not a universal component renderer. Canonical domain state and operations remain runtime-owned and use explicit versioned contracts. Hyrx is used where asynchronous coordination or process decoupling justifies it, not as mandatory transport for every UI interaction. Component/client failure must not compromise compositor integrity or unrelated desktop operation. See [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [ADR-0011](../decisions/ADR-0011-compositor-owned-desktop-component-model.md) and [ADR-0012](../decisions/ADR-0012-integration-first-desktop-ecosystem.md).
+
+## 11. Terminal application and hosting contract
+
+ORRERY MUST adopt an existing terminal emulator and MUST NOT implement its own terminal protocol parser, terminal screen-state engine, glyph renderer or terminal graphics implementation. OpenTUI is the preferred framework for ORRERY-authored terminal applications; it is not the compositor or Strategic Interface renderer. Terminal applications use ordinary PTY and terminal I/O and remain usable in external terminal emulators.
+
+ORRERY SHOULD provide a native terminal surface for embedding terminal sessions in Workspaces, desktop panels and configuration interfaces. The terminal emulator owns terminal emulation and rendering; the compositor/presentation system owns native surface placement and focus; Context owns process execution and lifecycle; the application owns its functionality. Terminal integration is replaceable and must not leak emulator-specific types into domain contracts. Ghostty/libghostty is an embedded-backend candidate pending feasibility validation; Kitty is an external-host compatibility target. Initial sessions have one interactive presentation attachment and one effective PTY geometry. See [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md) and [ADR-0010](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md).
+
+## 12. Protocol and recovery
 
 Compositor/runtime protocol is versioned, bounded and asynchronous outside latency-critical compositor paths. Runtime state is authoritative; compositor native facts are reconciled after restart. Container handles and process IDs are transient and must be reconciled against durable Context definitions. UI reconnect obtains a revisioned snapshot.
 
-## 11. Acceptance journey
+## 13. Acceptance journey
 
 Select or create a reusable Environment profile/source containing standard `devcontainer.json`; create a Context that references it and adds ORRERY Context metadata/policy; resolve the execution plan; build/start its isolated container; launch an application inside it; confirm process membership; assign its window to one Workspace; switch Workspaces without affecting execution; then launch into a second Context and verify distinct container identities, process/filesystem isolation, explicit host integration and fail-closed behaviour.
 
-## 12. Non-goals
+## 14. Non-goals
 
 Virtual-machine equivalence; protection against kernel compromise; no mandatory Docker Engine/OCI runtime domain dependency (Docker Engine remains the initial candidate); general Resource ontology; application capabilities; Host Capability Broker; universal app-launch compatibility; per-app containers; automatic process migration; multi-Workspace window cloning.

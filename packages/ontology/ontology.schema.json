@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orrery.dev/schemas/ontology.schema.json",
+  "title": "ORRERY Ontology Registry",
+  "description": "Structural contract for the canonical ORRERY ontology registry. Semantic cross-reference checks are performed by the package validator.",
+  "type": "object",
+  "required": [
+    "ontology",
+    "ontologyVersion",
+    "status",
+    "terms",
+    "controlledValues",
+    "globalInvariants"
+  ],
+  "properties": {
+    "ontology": {
+      "const": "orrery"
+    },
+    "ontologyVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "status": {
+      "type": "string"
+    },
+    "canonicalSource": {
+      "type": "string"
+    },
+    "governance": {
+      "type": "string"
+    },
+    "terms": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/term"
+      },
+      "minItems": 1
+    },
+    "controlledValues": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minItems": 1,
+        "uniqueItems": true
+      }
+    },
+    "globalInvariants": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    }
+  },
+  "$defs": {
+    "term": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "status",
+        "definition",
+        "owner"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^orrery:(entity|relation|role|protocol|infrastructure)/[a-z0-9][a-z0-9-]*$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "entity",
+            "relationship",
+            "presentation-role",
+            "protocol-object",
+            "infrastructure"
+          ]
+        },
+        "status": {
+          "enum": [
+            "accepted",
+            "proposed",
+            "deprecated",
+            "superseded"
+          ]
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "type",
+              "cardinality"
+            ],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "cardinality": {
+                "type": "string",
+                "pattern": "^(?:[0-9]+|[0-9]+\\.\\.[0-9]+|[0-9]+\\.\\.n|n)$"
+              },
+              "note": {
+                "type": "string"
+              },
+              "valueSet": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Name of a controlled value set declared in the registry's controlledValues object."
+              }
+            }
+          }
+        },
+        "invariants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nonExamples": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "domain": {
+          "type": "string"
+        },
+        "range": {
+          "type": "string"
+        },
+        "domainKind": {
+          "enum": [
+            "entity",
+            "protocol-object",
+            "presentation-role",
+            "infrastructure"
+          ]
+        },
+        "rangeKind": {
+          "enum": [
+            "entity",
+            "protocol-object",
+            "presentation-role",
+            "infrastructure"
+          ]
+        },
+        "cardinality": {
+          "description": "For relationships, declares the allowed number of range instances per domain instance and domain instances per range instance.",
+          "type": "object",
+          "required": [
+            "domainToRange",
+            "rangeToDomain"
+          ],
+          "properties": {
+            "domainToRange": {
+              "$ref": "#/$defs/multiplicity"
+            },
+            "rangeToDomain": {
+              "$ref": "#/$defs/multiplicity"
+            }
+          },
+          "additionalProperties": false
+        },
+        "direction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "semantics": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "multiplicity": {
+      "type": "object",
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true
+}

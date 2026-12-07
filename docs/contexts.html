@@ -1,0 +1,39 @@
+---
+title: "Contexts and Dev Containers"
+description: "How ORRERY uses the Dev Container specification as the definitive base configuration for persistent, isolated execution Contexts."
+
+permalink: /contexts.html
+---
+<main>
+<section class="page-hero"><div class="wrap"><div class="eyebrow">The execution model</div><h1>A Context is more than a container.</h1><p class="intro">ORRERY treats the Dev Container specification as the base contract for an execution environment. It then adds the persistent identity, lifecycle, data policy and desktop integration responsibilities required by a desktop operating system.</p></div></section><div class="wrap page-body"><div class="prose">
+<p class="lead">The design choice is intentionally conservative: reuse an established configuration ecosystem rather than inventing an ORRERY-specific substitute for it. The novelty lies in treating the configured environment as a persistent desktop-level execution domain.</p>
+<h2>Dev Container is the base specification</h2>
+<p>The standard <code>devcontainer.json</code> and its associated configuration files define the base development environment. Standard fields retain their native meanings. This includes image and build configuration, Features, mounts, users, environment variables, lifecycle commands, ports and related metadata.</p>
+<p>ORRERY should use the upstream Dev Container CLI and ecosystem wherever they provide the required behaviour. It should not unnecessarily reimplement parsing, Feature resolution, image construction or lifecycle semantics. Tools that do not understand ORRERY-specific extensions should still be able to interpret the standard configuration correctly.</p>
+<div class="callout"><span class="kicker">Canonical relationship</span><p>ORRERY Context = Dev Container configuration + ORRERY Context metadata and policy + Context-owned runtime and persistent-data state.</p></div>
+<h2>What ORRERY adds</h2>
+<div class="page-grid">
+<article class="page-card"><div class="index">IDENTITY</div><h3>Persistent Context identity</h3><p>A stable identity and user-facing name that survive container rebuilds and recreation.</p></article>
+<article class="page-card"><div class="index">LIFECYCLE</div><h3>Desired and actual state</h3><p>Lifecycle intent, restart policy, runtime reconciliation and observable transitions.</p></article>
+<article class="page-card"><div class="index">DATA</div><h3>Explicit persistence</h3><p>Separate disposable container layers from project data, persistent home/configuration, secrets and Context definitions.</p></article>
+<article class="page-card"><div class="index">INTEGRATION</div><h3>Mediated desktop access</h3><p>Policy for Wayland, portals, clipboard, audio, D-Bus, devices, filesystems and other host services.</p></article>
+</div>
+<h2>Profiles are reusable; Contexts are not templates</h2>
+<p>An Environment profile is a named reference to a standard Dev Container configuration source. It may be shared by many Contexts. The profile describes how the base environment is configured; the Context registry owns the individual Context's identity, lifecycle, persistent-data policy, isolation requirements and host-integration policy.</p>
+<p>This distinction prevents shared configuration from accidentally becoming shared mutable state. Two Contexts may begin from the same profile and still have different data, credentials, lifecycle and trust boundaries.</p>
+<p>Where source-scoped extensions are useful, ORRERY may use a documented namespace such as <code>customizations.orrery</code>. Such extensions are additive and versioned. They must not be used to store per-Context identity or policy that belongs in the Context registry, and must not redefine standard Dev Container fields.</p>
+<h2>Revision adoption and reproducibility</h2>
+<p>Each Context records the adopted profile/source revision or snapshot. A profile update is a new available source state, not an instruction to mutate every Context that references it. The Context owner explicitly adopts the revision; ORRERY then resolves a new immutable execution-plan revision for creation or rebuild.</p>
+<p>This creates a traceable relationship between configuration intent and the environment actually built. It also makes updates reviewable: the Context can retain its current adopted revision until a deliberate transition is requested.</p>
+<h2>Isolation is a runtime obligation</h2>
+<p>A Dev Container configuration can request mounts, devices, ports and other forms of authority. The presence of a setting in <code>devcontainer.json</code> does not mean ORRERY should grant it unconditionally. ORRERY resolves the configuration, evaluates it against host support and security policy, then executes only an approved plan.</p>
+<p>Required but unsupported or policy-denied settings must produce an explicit error. ORRERY must not silently discard a required setting, weaken isolation or fall back to running the application directly on the host.</p>
+<p>Container isolation is not virtual-machine equivalence and does not protect against a compromised host kernel. The implementation must state its supported controls and test them: namespaces, filesystem boundaries, resource governance, reduced privileges, seccomp and available Linux security modules, with rootless operation preferred where practical.</p>
+<h2>Persistence is not process survival</h2>
+<p>Rebuilding a container should preserve only data declared persistent. The architecture distinguishes image/build layers, disposable writable layers, persistent project/workspace data, optional persistent Context home/configuration, secrets and the Context's own durable definition. Process state is separate: a process does not survive a reboot merely because its Context identity does.</p>
+<h2>Runtime independence</h2>
+<p>The concrete container runtime sits behind an ORRERY-owned adapter. Docker Engine is the initial compatibility-oriented candidate, not a mandatory dependency of the domain model. Any alternative must demonstrate the required Dev Container behaviour and satisfy ORRERY's isolation and lifecycle conformance tests.</p>
+<h2>Launch confirmation</h2>
+<p>ORRERY distinguishes an invocation request from a confirmed running application. A LaunchAttempt records the request and its observable outcome. An ApplicationInstance is created only after the system confirms that the process belongs to the selected Context's container. Delegated or unattributed activation must not be misrepresented as confirmed Context execution.</p>
+<div class="page-links"><a href="model.html">← The conceptual model</a><a href="architecture.html">Next: System architecture →</a><a href="interaction.html">Spatial interaction →</a></div></div></div>
+</main>

@@ -1,0 +1,57 @@
+name: Rust OpenUSD evaluation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "spikes/openusd-rust/**"
+      - ".github/workflows/openusd-rust-spike.yml"
+  pull_request:
+    paths:
+      - "spikes/openusd-rust/**"
+      - ".github/workflows/openusd-rust-spike.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openusd-rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-openusd:
+    name: Rust OpenUSD adapter smoke
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: spikes/openusd-rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.96.0
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: spikes/openusd-rust -> target
+      - name: Install Mesa EGL/GLES software backend
+        run: sudo apt-get update && sudo apt-get install --yes libegl1-mesa-dev libgles2-mesa-dev libgbm-dev mesa-utils
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - name: Exercise wgpu GLES adapter and device
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: surfaceless
+        run: cargo test --test wgpu_gles -- --nocapture
+      - run: cargo test
+      - name: Generate reproducible Cargo lockfile
+        run: cargo generate-lockfile
+      - name: Upload resolved Cargo lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: openusd-rust-cargo-lock
+          path: spikes/openusd-rust/Cargo.lock
+          if-no-files-found: error
+          retention-days: 1
+

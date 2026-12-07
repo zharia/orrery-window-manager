@@ -15,25 +15,34 @@ Active Context changes future launch defaults only. Workspace placement is indep
 
 ## Execution domains
 
-1. Rust/Smithay native Wayland compositor.
+1. Rust/Smithay native Wayland compositor and spatial presentation policy.
 2. TypeScript/Node.js runtime and canonical domain model.
-3. React/TypeScript strategic interface and presentation orchestration.
+3. Hyrx messaging fabric and application-facing service boundary.
 4. Container runtime behind an ORRERY-owned adapter.
-5. Embedded persistence candidate owned exclusively by Node.
+5. Embedded persistence owned exclusively by Node.
+6. Adopted terminal-emulator backend behind an ORRERY-owned terminal integration boundary.
+7. Existing Wayland clients and desktop services integrated through supported protocols and bounded adapters.
+8. Optional React/TypeScript interfaces for ORRERY-specific graphical functionality.
 
 ## Rust compositor
+
+The bounded local control channel to the Node runtime is specified in [Compositor/Runtime IPC](COMPOSITOR_RUNTIME_IPC.md). It is a control-plane adapter, not a synchronous dependency of Wayland dispatch, frame scheduling, input or DRM paths.
 
 Owns Wayland protocol server/state, XWayland, DRM/KMS, outputs, input devices, event dispatch, surfaces, buffers/DMA-BUF, native window geometry, keyboard/pointer focus, frame scheduling and basic fallback window policy.
 
 Rust MUST NOT own canonical Context, Environment-profile reference, Workspace, LaunchAttempt or ApplicationInstance semantics; container lifecycle policy; semantic graph; navigation policy; session database; or high-level presentation intelligence.
 
-The compositor receives resolved native commands and reports native facts. It does not interpret semantic intent. No synchronous IPC/database dependency is permitted in frame or input paths.
+The compositor receives resolved native commands and reports native facts. It does not interpret semantic intent. No synchronous IPC/database dependency is permitted in frame or input paths. Hyrx requests that result in native compositor work MUST be translated into bounded, asynchronous commands consumed by the compositor event loop; Hyrx dispatch MUST NOT block rendering, input or DRM event processing.
+
+### Wayland protocol baseline
+
+The protocol inventory and recommended M001 implementation order are maintained in the [Wayland Protocol Reference](WAYLAND_PROTOCOL_REFERENCE.md); exact Smithay 0.4.4 helper coverage and enabled-feature gaps are recorded in the [Smithay API and Feature Audit](SMITHAY_0_4_API_FEATURE_AUDIT.md). The baseline covers core surfaces/buffers, XDG Shell, WLR Layer Shell, seats/input, outputs, linux-dmabuf and presentation feedback, with optional extensions staged by actual client requirements. The initial native backend is direct DRM/KMS using udev, libseat, libinput, GBM and EGL/GLES, as decided in [ADR-0013](../decisions/ADR-0013-native-drm-kms-compositor-backend.md). Protocol support is not equivalent to implemented ORRERY compositor policy.
 
 ## Node runtime
 
 Owns canonical domain identity and lifecycle, Context definitions and ORRERY extensions, Dev Container configuration resolution, container-runtime adapter orchestration, LaunchAttempt records, confirmed ApplicationInstance associations, active Context selection, Workspace presentation policy, persistence coordination, native-handle reconciliation and protocol orchestration.
 
-The Context Execution Manager coordinates container creation/start/stop/rebuild, process tracking, resource policy and host integration. It is a logical runtime subsystem, not a separate ontology object or necessarily a separate daemon.
+The Context Execution Manager coordinates container creation/start/stop/rebuild, process tracking, resource policy and host integration. It is a logical runtime subsystem, not a separate ontology object or necessarily a separate daemon. Node is the canonical owner of domain services and persistence; external applications access those services through Hyrx contracts, not database connections or internal module APIs.
 
 ## Context container boundary
 
@@ -43,7 +52,7 @@ Separate Contexts have distinct container execution domains by default. Required
 
 ## Dev Container architecture
 
-The Dev Container specification and `devcontainer.json` are the definitive base specification for a Context. ORRERY Contexts are supersets: standard fields retain native semantics and ORRERY adds namespaced, versioned extensions for Context identity/lifecycle, persistence, isolation and desktop integration. Use the upstream CLI/ecosystem rather than creating a parallel Environment profile schema. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) and [ADR-0009](../decisions/ADR-0009-devcontainer-as-context-base-spec.md).
+The Dev Container specification and `devcontainer.json` are the definitive base configuration for a Context. ORRERY Contexts are supersets: standard fields retain native semantics and ORRERY adds namespaced, versioned extensions for Context identity/lifecycle, persistence, isolation and desktop integration. Use the upstream CLI/ecosystem rather than creating a parallel Environment profile schema. See [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md) and [ADR-0009](../decisions/ADR-0009-devcontainer-as-context-base-spec.md).
 
 ## Host integration
 
@@ -55,11 +64,27 @@ Workspace owns spatial presentation, layout and navigation. Every managed native
 
 An ApplicationInstance may own multiple windows, each independently assigned to one Workspace. A Workspace may contain windows from multiple Contexts. One Context may appear in multiple Workspaces through different windows/instances.
 
-The Presentation Engine derives renderer-neutral scene snapshots from canonical runtime projections. Keep canonical domain model, renderer-neutral revisioned scene graph and backend render graph distinct.
+The Presentation Engine uses OpenUSD as the canonical scene-description and scene-graph technology. A composed `UsdStage` owns spatial presentation composition; OpenUSD layers separate Workspace-authored arrangement, generated runtime projections, user overrides and transient session state. Node remains canonical for domain identity, Workspace assignment, Context/ApplicationInstance lifecycle, authorisation and persistence policy. Stable ORRERY IDs and scene revisions bridge the domain model and USD prims; USD paths are not durable entity IDs. Scene hierarchy is presentational and never creates ontology facts. Smithay remains authoritative for native Wayland surfaces, focus, input, outputs, buffers and frame scheduling; USD prims hold only opaque presentation bindings to native resources. The Presentation Engine projects revisioned USD snapshots into renderer-neutral scene work; Rust/wgpu is the preferred strategic/spatial rendering implementation under [ADR-0018](../decisions/ADR-0018-rust-openusd-wgpu-rendering.md), with a first-class 2D fallback. Bevy is not a production dependency. Hydra and Three.js may inform isolated experiments but do not supersede the selected direction. USD composition, asset resolution and mutation stay outside compositor frame/input paths and are mediated by a versioned scene service. See [ADR-0017](../decisions/ADR-0017-openusd-canonical-scene-graph.md), [ADR-0018](../decisions/ADR-0018-rust-openusd-wgpu-rendering.md) and the [wgpu/Smithay interop audit](WGPU_SMITHAY_INTEROP_AUDIT.md).
 
-## React and renderer
+## Desktop integration, components and terminal applications
 
-React owns application composition, controls, accessibility, transient interaction and orchestration. Three.js remains a candidate for the spatial-renderer prototype, not a production commitment. Renderer objects never become canonical identity.
+ORRERY follows an integration-first strategy: adopt existing Linux/Wayland applications and services, use established protocols and APIs, integrate existing libraries/frameworks, and compose compatible software before considering a new implementation. The project is not intended to recreate conventional desktop facilities. Existing clients remain ordinary independent Wayland clients wherever possible; they do not need to become React components or ORRERY-specific plugins.
+
+Rust/Smithay provides the native compositor foundation. ORRERY owns the policies necessary for its spatial desktop and the native integration points needed to host, position, focus and coordinate clients. It should support established Wayland protocols where required by selected integration targets rather than invent equivalent mechanisms. The compositor's desktop-component responsibilities apply where a client needs desktop-specific presentation policy, such as layer placement, output scope, exclusive zones or special focus behaviour. See [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md).
+
+React/TypeScript is available for ORRERY-specific graphical interfaces and composition. It is not a required renderer for third-party desktop components and does not own native surface lifecycle or placement. OpenTUI is the preferred framework for ORRERY-authored terminal applications, not for the compositor or Strategic Interface renderer. ORRERY adopts an existing terminal emulator behind a replaceable integration boundary. See [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md).
+
+## Hyrx messaging and application service boundary
+
+Hyrx is ORRERY's standard messaging framework for first-party services and ORRERY-integrated applications. Its topology comprises one host-global broker, one independent broker per Context, and a host-controlled Context Gateway for each Context. Context-local applications connect only to their own broker; global services connect to the global broker. The gateway mediates explicit, directional, allowlisted forwarding. Context-to-Context access is denied by default. This is a logical security architecture; independent broker instances, forwarding, and transport capabilities must be validated against Hyrx before implementation. Applications that declare ORRERY integration MUST use Hyrx for ORRERY service access. All Window Manager services intentionally made available to external applications MUST have Hyrx contracts. Unix-domain sockets and shared-memory transport are preferred local transports where supported; transport selection does not alter service semantics.
+
+Hyrx is not the Wayland protocol, a replacement for Wayland, or a requirement imposed on arbitrary third-party Wayland clients. Wayland continues to carry native surface, rendering, input and window-system protocol traffic. Hyrx carries semantic commands, queries, events and service coordination. Ordinary GTK/Qt/other Wayland applications remain interoperable without Hyrx; ORRERY-aware applications use Hyrx to obtain ORRERY-specific integration and services.
+
+Node owns canonical domain services and persistence. Public Hyrx service contracts expose those services without exposing internal modules, database handles or container-runtime APIs. Native compositor services are exposed through global Hyrx façades/adapters that submit bounded asynchronous commands to the compositor and publish observed native facts. No Hyrx request may synchronously enter the compositor's frame, input or DRM paths. The compositor remains minimally functional when Node or Hyrx is unavailable.
+
+The global Context Manager owns Context lifecycle and provisions each Context broker and its host-side gateway binding. A Context broker is local messaging infrastructure, not the authority for Context identity or host policy. The gateway derives Context identity from trusted host provisioning/runtime evidence; it does not trust Context-supplied identity claims. Context brokers are treated as potentially compromised by Context root. Global services independently authorise forwarded requests. Local messaging continues, where possible, when the global broker or a gateway is unavailable.
+
+Hyrx is transport and service invocation infrastructure, not canonical state. Contracts must be versioned, typed, discoverable and authorised. The physical topology is gated on a Hyrx capability spike; do not assume AMQP federation or exchange semantics. See [Messaging Architecture](MESSAGING_ARCHITECTURE.md), [ADR-0014](../decisions/ADR-0014-hyrx-standard-application-messaging.md) and [ADR-0015](../decisions/ADR-0015-hierarchical-context-messaging.md).
 
 ## Contextual interaction and launcher
 
@@ -67,24 +92,39 @@ The active Context is the default target for new launches, not an alias for the 
 
 Application-specific single-instance, D-Bus activation and forwarding semantics are not generalised by ORRERY. Preview never mutates; commit revalidates target and policy; authoritative acknowledgement determines request outcome.
 
-## Database, messaging and IPC
+## Persistence and failure behaviour
 
-Only Node opens the database. Domain packages use repository ports rather than vendor SDK types. Database choice remains subject to packaging, recovery, query and performance gates.
-
-Hyrx is the preferred typed messaging substrate for runtime logical subsystems. It is transport, not canonical authority. Use HyrxMQ only for justified brokered/external integration.
-
-Compositor ↔ Node uses a bounded, versioned Unix-domain-socket protocol behind an adapter. The compositor must not depend on the broker and remains operational if runtime/messaging is unavailable.
-
-## Failure behaviour
+Only Node opens the database. Domain packages use repository ports rather than vendor SDK types.
 
 - Runtime exits: compositor continues basic desktop operation.
 - Container runtime unavailable or required isolation unsupported: Context launch fails explicitly; never run directly on host.
 - Context container exits: runtime records degradation and reconciles process/container state.
 - Database unavailable: runtime signals degraded persistence and retries safely.
-- UI exits: compositor/runtime continue; UI reconnects and requests a snapshot.
-- IPC disconnect: reconnect and reconcile.
+- Hyrx/UI disconnect: clients reconnect, renegotiate contract versions and request authoritative snapshots.
+- UI exits: compositor/runtime continue.
 - Renderer unavailable: fallback renderer or reduced mode.
+
+## Ontology
+
+Canonical domain and architectural terms, relationship cardinalities and authority boundaries are defined in the [ORRERY Ontology](../ontology/ORRERY_ONTOLOGY.md), with the machine-readable registry at [packages/ontology/ontology.json](../../packages/ontology/ontology.json). The ontology distinguishes domain entities from protocol objects, presentation roles and infrastructure.
 
 ## Related documents
 
-[Context Execution Model](CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md), [Project Scope](PROJECT_SCOPE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [Context Integration Model](CONTEXT_INTEGRATION_MODEL.md), [Architecture Closure](ARCHITECTURE_CLOSURE.md), [System Specification](SYSTEM_SPECIFICATION.md), [ADR-0008: Presentation, Input Routing and Rendering Lifecycle](../decisions/ADR-0008-presentation-input-and-rendering-clarifications.md), [Presentation and Interaction Review Checklist](PRESENTATION_INTERACTION_REVIEW_CHECKLIST.md), [Testing Strategy](../testing/TESTING_STRATEGY.md).
+[Wayland Protocol Reference](WAYLAND_PROTOCOL_REFERENCE.md), [Smithay API and Feature Audit](SMITHAY_0_4_API_FEATURE_AUDIT.md), [ADR-0013: Native DRM/KMS Backend](../decisions/ADR-0013-native-drm-kms-compositor-backend.md), [Context Execution Model](CONTEXT_EXECUTION_MODEL.md), [Dev Container Architecture](DEV_CONTAINER_ARCHITECTURE.md), [Configuration Architecture](CONFIGURATION_ARCHITECTURE.md), [System Specification](SYSTEM_SPECIFICATION.md), [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md), [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [Messaging Architecture](MESSAGING_ARCHITECTURE.md), [ADR-0014: Hyrx Standard Application Messaging](../decisions/ADR-0014-hyrx-standard-application-messaging.md), [ADR-0015: Hierarchical Context Messaging](../decisions/ADR-0015-hierarchical-context-messaging.md).
+
+
+## OpenUSD scene architecture
+
+OpenUSD is ORRERY's canonical scene-description and composed spatial scene graph. A `UsdStage` provides the common representation for persistent Workspace arrangements, generated live-window projections, user-authored presentation overrides and transient session state. OpenUSD's layer composition keeps these contributions independently owned and applies explicit precedence; references, variants and payloads support reusable spatial templates and bounded optional scene branches. Standard `UsdGeom` schemas provide the initial transform, hierarchy, bounds and geometry vocabulary.
+
+This is strategically important because ORRERY intends to support more than one visual representation of its desktop. A 2D overview, optional 3D spatial renderer, inspection tooling and future spatial-information services should consume the same composed scene rather than each maintaining a private graph. USD also creates an interoperability path to the wider visualisation, animation, design and simulation ecosystem.
+
+The canonical scene does not absorb domain or compositor authority:
+- Node owns entity identity, Context lifecycle, authorisation and the canonical Workspace assignment.
+- OpenUSD owns spatial composition and presentation-authored state.
+- Smithay owns native Wayland surface lifecycle, input, focus, buffers, output and actual presentation.
+- Renderer adapters consume composed scene data; they do not own or redefine it.
+
+A prim path is a mutable address, not an ORRERY identifier. Hierarchy is presentational rather than semantic containment. Visibility is not existence or authorisation. OpenUSD work is isolated behind a versioned scene-service boundary and kept off input/frame-critical paths. The native binding and process arrangement remain an evaluation gate.
+
+See [ADR-0017](../decisions/ADR-0017-openusd-canonical-scene-graph.md), [the normative prim schema](OPENUSD_PRIM_SCHEMA.md) and [the scene-service boundary](OPENUSD_SCENE_SERVICE.md).

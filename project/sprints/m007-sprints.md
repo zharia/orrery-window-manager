@@ -1,38 +1,10 @@
-# M007 Sprint Definitions
+# M007 Sprint Plan
 
-All sprints begin Planned. Before starting, assign owner, timebox, branch/PR and dependencies. At completion record exact commands, commit references, evidence, defects, ontology/ADR/doc changes and follow-up.
+The canonical sprint definitions for this milestone are maintained in [project/DELIVERY_PLAN.md](../DELIVERY_PLAN.md). This file is retained as a stable project navigation path.
 
-## S007-01 Geometric Model Foundations
+- Sprint count: 3
+- Milestone dependencies, sprint goals, work items and exit criteria: see the corresponding M007 section in the canonical plan.
+- Status and evidence: [SPRINT_STATUS.md](../tracking/SPRINT_STATUS.md).
+- Roadmap and dependency graph: [ROADMAP.md](../ROADMAP.md).
 
-**Goal:** Establish geometry interfaces and Euclidean operations.
-
-### Work
-- [ ] Model/metric declarations
-- [ ] transforms/tolerances
-- [ ] local constraints
-- [ ] metric vs heuristic distinction.
-
-### Acceptance
-- [ ] APIs declare model/units
-- [ ] invalid metric rejected
-- [ ] rectangular app surfaces preserved.
-
-## S007-02 Hyperbolic and Conformal Prototype
-
-**Goal:** Prototype hierarchical navigation and conformal emphasis.
-
-### Work
-- [ ] Poincare mapping/distance
-- [ ] conformal scale field
-- [ ] distortion/landmarks
-- [ ] interactive prototype.
-
-### Acceptance
-- [ ] Projection distinguished from model
-- [ ] angle invariance tested
-- [ ] LOD/crowding handled.
-
-
-## Milestone integration review
-
-Record delivered/not delivered, tests and exact commands, evidence/PR, defects/follow-up, ontology/ADR/docs updated.
+Do not add a competing sprint breakdown here. Update the canonical plan and this navigation page only if the milestone's sprint inventory changes.
