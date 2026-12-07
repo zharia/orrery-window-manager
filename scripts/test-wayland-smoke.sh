@@ -68,9 +68,24 @@ cc -std=c11 -Wall -Wextra -Werror -I"$runtime_dir" \
   scripts/wayland-client-smoke.c "$runtime_dir/xdg-shell-protocol.c" \
   $(pkg-config --cflags --libs wayland-client) \
   -o "$runtime_dir/wayland-client-smoke"
+disconnects_before=$(grep -cF "Wayland client disconnected" "$server_log" || true)
 if ! "$runtime_dir/wayland-client-smoke"; then
   cat "$server_log" >&2
   echo "Wayland XDG/SHM client lifecycle test failed" >&2
+  exit 1
+fi
+
+# The client has closed its display connection. Give calloop time to observe
+# the peer hangup and require ClientData::disconnected to run before shutdown.
+disconnects_after=$disconnects_before
+for _ in $(seq 1 40); do
+  disconnects_after=$(grep -cF "Wayland client disconnected" "$server_log" || true)
+  if (( disconnects_after > disconnects_before )); then break; fi
+  sleep 0.05
+done
+if (( disconnects_after <= disconnects_before )); then
+  cat "$server_log" >&2
+  echo "Wayland server did not observe client disconnect" >&2
   exit 1
 fi
 
