@@ -89,7 +89,7 @@ if (( disconnects_after <= disconnects_before )); then
   exit 1
 fi
 
-for scene_event in "Scene toplevel created" "Scene toplevel mapped" "Scene toplevel unmapped" "Scene toplevel destroyed"; do
+for scene_event in "Scene toplevel created" "location=(48, 48)" "Scene toplevel mapped" "Scene toplevel unmapped" "Scene toplevel destroyed"; do
   if ! grep -Fq "$scene_event" "$server_log"; then
     cat "$server_log" >&2
     echo "Wayland server did not report expected scene lifecycle event: $scene_event" >&2
