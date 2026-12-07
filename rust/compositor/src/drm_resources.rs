@@ -28,9 +28,8 @@ use smithay::{
                 Kind,
             },
             gles::{GlesRenderer, GlesTexture},
-            ImportMem,
             utils::draw_render_elements,
-            Bind, Color32F, Frame, Renderer, Unbind,
+            Bind, Color32F, Frame, ImportMem, Renderer, Unbind,
         },
         session::{libseat::LibSeatSession, Session},
     },
@@ -50,8 +49,8 @@ struct CursorSprite {
 
 /// Load the requested Xcursor theme's default arrow, preserving artwork and hotspot.
 fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite>, Box<dyn Error>> {
-    let theme_name = std::env::var("ORRERY_CURSOR_THEME")
-        .unwrap_or_else(|_| "Simp1e Nord".to_owned());
+    let theme_name =
+        std::env::var("ORRERY_CURSOR_THEME").unwrap_or_else(|_| "Simp1e Nord".to_owned());
     let theme_candidates = [
         theme_name.as_str(),
         "Simp1e-Nord",
@@ -77,7 +76,13 @@ fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite
         .ok_or_else(|| format!("invalid Xcursor image: {}", icon_path.display()))?;
     let image = images
         .drain(..)
-        .min_by_key(|image| if image.size >= 48 { (0_u8, image.size - 48) } else { (1_u8, 48 - image.size) })
+        .min_by_key(|image| {
+            if image.size >= 48 {
+                (0_u8, image.size - 48)
+            } else {
+                (1_u8, 48 - image.size)
+            }
+        })
         .ok_or("Xcursor arrow contains no image frames")?;
     let width = i32::try_from(image.width)?;
     let height = i32::try_from(image.height)?;
@@ -92,7 +97,12 @@ fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite
     )?;
     println!(
         "Cursor theme loaded: theme={theme_name:?} asset={} image={}x{} nominal={} hotspot={},{}",
-        icon_path.display(), width, height, image.size, image.xhot, image.yhot
+        icon_path.display(),
+        width,
+        height,
+        image.size,
+        image.xhot,
+        image.yhot
     );
     Ok(Some(CursorSprite {
         texture,
@@ -128,10 +138,38 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
     // head narrows into a swept handle, giving the cursor a recognisable arrow
     // shape without relying on texture uploads or renderer-specific primitives.
     const SPANS: [(i32, i32); 32] = [
-        (0, 1), (0, 3), (0, 4), (0, 6), (0, 7), (0, 9), (0, 10), (0, 12),
-        (0, 14), (0, 15), (0, 17), (0, 18), (0, 20), (0, 22), (0, 24), (0, 24),
-        (0, 12), (0, 12), (0, 11), (0, 10), (0, 10), (0, 9), (0, 8), (0, 8),
-        (7, 9), (8, 10), (9, 11), (10, 12), (11, 13), (12, 14), (13, 15), (14, 16),
+        (0, 1),
+        (0, 3),
+        (0, 4),
+        (0, 6),
+        (0, 7),
+        (0, 9),
+        (0, 10),
+        (0, 12),
+        (0, 14),
+        (0, 15),
+        (0, 17),
+        (0, 18),
+        (0, 20),
+        (0, 22),
+        (0, 24),
+        (0, 24),
+        (0, 12),
+        (0, 12),
+        (0, 11),
+        (0, 10),
+        (0, 10),
+        (0, 9),
+        (0, 8),
+        (0, 8),
+        (7, 9),
+        (8, 10),
+        (9, 11),
+        (10, 12),
+        (11, 13),
+        (12, 14),
+        (13, 15),
+        (14, 16),
     ];
     let scale = (size.w / 1920).clamp(1, 4);
     let cursor_width = 24 * scale;
@@ -164,10 +202,7 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
         )?;
         frame.clear(
             Color32F::new(0.94, 0.97, 1.0, 1.0),
-            &[Rectangle::new(
-                (left, row_y).into(),
-                (width, scale).into(),
-            )],
+            &[Rectangle::new((left, row_y).into(), (width, scale).into())],
         )?;
 
         // A fine cyan inlay follows the arrow's inner spine. It is intentionally
@@ -551,7 +586,12 @@ impl DrmResourceOwner {
                 &elements,
                 &[full],
             )?;
-            draw_mouse_cursor(&mut frame, size, cursor_position, self.cursor_sprite.as_ref())?;
+            draw_mouse_cursor(
+                &mut frame,
+                size,
+                cursor_position,
+                self.cursor_sprite.as_ref(),
+            )?;
 
             let sync = frame.finish()?;
             renderer.unbind()?;
