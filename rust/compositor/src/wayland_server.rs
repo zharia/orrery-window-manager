@@ -591,7 +591,10 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{initial_toplevel_location, initial_toplevel_size, Mode, Scale, Transform};
+    use super::{
+        bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
+        logical_output_size, Mode, Scale, Transform,
+    };
 
     #[test]
     fn bounded_cascade_stays_inside_output_with_suggested_window_size() {
