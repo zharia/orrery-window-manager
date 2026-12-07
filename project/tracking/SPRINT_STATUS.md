@@ -558,3 +558,12 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Initial volumetric target is bounded precomputed asset playback, not real-time simulation. Asset limits, coordinate transforms, scene/index revisions, asynchronous loading, LOD/streaming and 2D fallback are required.
 - Expanded M007 from three to five sprints: S007-04 Spatial Indexing and Scene-Derived Queries; S007-05 Sparse Volumes and Volumetric Presentation. No OpenVDB production dependency or runtime integration has been added. M007 remains planned; benchmark, plugin interoperability, wgpu rendering and hardware gates are outstanding.
 - Documentation-only change; no code or tests changed in this increment.
+
+
+## S007-04 spatial-index contract baseline (2026-12-07)
+
+- Added technology-neutral CPU reference primitives in `rust/compositor/src/spatial.rs`: validated finite AABBs, stable-ID bounds records, immutable scene-revision/index-generation snapshots, deterministic AABB range lookup and bounded ray/AABB broad-phase queries.
+- Snapshot construction rejects empty, padded, oversized and duplicate entity IDs. Query calls require the expected scene revision; stale requests fail closed. Ray hits are ordered by distance and stable entity ID.
+- This is a linear-scan correctness baseline, not a BVH/R-tree and not evidence that OpenVDB is faster. It deliberately introduces no OpenVDB, OpenUSD or C++ dependency.
+- Added unit tests for inclusive AABB overlap, malformed bounds, snapshot validation, deterministic lookup/order, stale-revision rejection, ray distance ordering, parallel ray axes and rays originating inside bounds.
+- Outstanding: execute Rust formatting/Clippy/tests in CI; add frustum and point-query baselines; create reproducible benchmark datasets/harness; measure update/build/query costs; implement off-thread build and atomic snapshot publication; connect the extractor to composed OpenUSD snapshots. No native OpenVDB integration.
