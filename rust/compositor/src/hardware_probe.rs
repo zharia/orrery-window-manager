@@ -54,7 +54,10 @@ use smithay::{
     },
     reexports::{
         calloop::EventLoop,
-        input::{event::keyboard::{KeyState, KeyboardEventTrait}, Libinput},
+        input::{
+            event::keyboard::{KeyState, KeyboardEventTrait},
+            Libinput,
+        },
     },
 };
 
