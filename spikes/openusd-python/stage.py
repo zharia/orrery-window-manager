@@ -370,7 +370,12 @@ class OpenUsdStage:
                     return self._rejected_mutation("unauthorised-layer")
                 workspace_path = prim.GetPath()
                 runtime_scope_path = workspace_path.AppendChild("Windows")
-                if self.runtime_layer.GetPrimAtPath(runtime_scope_path):
+                if (
+                    self.runtime_layer.GetPrimAtPath(workspace_path)
+                    or self.runtime_layer.GetPrimAtPath(runtime_scope_path)
+                    or self.user_layer.GetPrimAtPath(workspace_path)
+                    or self.stage.GetSessionLayer().GetPrimAtPath(workspace_path)
+                ):
                     return self._rejected_mutation("invalid-mutation")
                 return self.apply_revisioned_edit(
                     expected_revision,
@@ -481,8 +486,14 @@ class OpenUsdStage:
         prim = self.find_by_presentation_id(presentation_id)
         if prim is None or _metadata(prim).get("kind") != "window":
             raise ValueError("presentation does not identify a projected window")
-        parent_path = prim.GetPath().GetParentPath()
-        self.stage.RemovePrim(prim.GetPath())
+        prim_path = prim.GetPath()
+        if (
+            self.user_layer.GetPrimAtPath(prim_path)
+            or self.stage.GetSessionLayer().GetPrimAtPath(prim_path)
+        ):
+            raise ValueError("cannot remove a Window with stronger-layer opinions")
+        parent_path = prim_path.GetParentPath()
+        self.stage.RemovePrim(prim_path)
         parent = self.stage.GetPrimAtPath(parent_path)
         if parent and parent.IsValid() and not parent.GetChildren():
             self.stage.RemovePrim(parent_path)
