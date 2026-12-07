@@ -283,6 +283,54 @@ class OpenUsdStage:
                 if workspace_id not in self._workspace_paths:
                     raise ValueError(f"window references missing Workspace: {workspace_id}")
 
+    def apply_scene_mutation(self, mutation: dict) -> dict:
+        """Apply the supported transport-neutral scene mutation subset.
+
+        Node must authorise the domain operation before submitting it. This
+        evaluation adapter currently implements only Workspace-move projection;
+        other contract variants are rejected rather than silently ignored.
+        """
+        if not isinstance(mutation, dict):
+            return self._rejected_mutation("invalid-mutation")
+        mutation_id = mutation.get("mutationId")
+        expected_revision = mutation.get("expectedRevision")
+        layer_id = mutation.get("layerId")
+        operation = mutation.get("operation")
+        if (
+            not isinstance(mutation_id, str)
+            or not _ID_PATTERN.fullmatch(mutation_id)
+            or isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 0
+            or not isinstance(layer_id, str)
+            or not isinstance(operation, str)
+        ):
+            return self._rejected_mutation("invalid-mutation")
+        if operation != "move-window-workspace":
+            return self._rejected_mutation("invalid-mutation")
+        if layer_id != "layer-runtime":
+            return self._rejected_mutation("unauthorised-layer")
+        presentation_id = mutation.get("presentationId")
+        workspace_id = mutation.get("workspaceId")
+        try:
+            _require_id(presentation_id, "presentation ID")
+            _require_id(workspace_id, "Workspace ID")
+        except ValueError:
+            return self._rejected_mutation("invalid-mutation")
+        return self.project_window_workspace_move(
+            expected_revision, presentation_id, workspace_id
+        )
+
+    def _rejected_mutation(self, reason: str) -> dict:
+        revision = self.revision
+        return {
+            "accepted": False,
+            "sceneId": self.scene_id,
+            "previousRevision": revision,
+            "revision": revision,
+            "reason": reason,
+        }
+
     def project_window_workspace_move(
         self,
         expected_revision: int,
