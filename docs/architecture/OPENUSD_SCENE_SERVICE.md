@@ -1,0 +1,94 @@
+# OpenUSD Scene Service Boundary
+
+**Status:** Contract baseline; native OpenUSD implementation not yet integrated.
+
+## Responsibility split
+
+- **OpenUSD scene service:** owns the composed `UsdStage`, layer stack, edit targets, composition, stage persistence and scene revisions.
+- **Node runtime:** owns Workspace/window/Context/ApplicationInstance identity, canonical Workspace assignment, lifecycle, authorisation and durable domain facts.
+- **Smithay compositor:** owns Wayland protocol objects, native surface lifecycle, buffer ownership, input/focus, outputs, frame scheduling and actual presentation.
+- **Presentation Engine:** consumes immutable revisioned scene snapshots and produces bounded render/pick work for replaceable renderer adapters.
+
+A USD prim is a presentational projection. It cannot create, retain, destroy or authorise a native Wayland surface. A USD path is a mutable composition address, never a durable ORRERY identity.
+
+## Public contract
+
+The first transport-neutral contract lives in `packages/contracts/src/scene.ts` and is exported from `@orrery/contracts`.
+
+It defines:
+
+- stable scene, presentation, Workspace and window identifiers;
+- monotonically revisioned scene snapshots;
+- four distinct layer kinds: Workspace, runtime projection, user override and session;
+- explicit coordinate convention and 4×4 transform payloads;
+- opaque runtime-issued surface binding IDs;
+- expected-revision scene mutations and typed mutation outcomes.
+
+The TypeScript validator is intentionally structural. The service must additionally enforce caller identity, Workspace authority, layer ownership, USD composition validity, path/asset policy, native binding liveness and transactional publication. Structural validation is not authorisation.
+
+## Initial layer policy
+
+| Layer | Owner | Writable | Persistent | Purpose |
+|---|---|---:|---:|---|
+| Workspace | Workspace | Yes | Yes | Durable spatial arrangement and anchors |
+| Runtime projection | Scene service | No | No | Generated projection of live runtime facts |
+| User override | User/profile | Yes | Yes | Durable presentation preferences |
+| Session | Session | Yes | No | Navigation, selection and previews |
+
+The native implementation must define exact layer-stack strength and edit-target rules. Runtime projections must not be directly edited; user opinions may override presentation defaults but never lifecycle, identity or security facts.
+
+## Coordinate convention
+
+The initial contract fixes linear units to metres, right-handed coordinates and a declared Y- or Z-up stage axis. The world frame is versioned as `orrery-world-v1`. Wayland surface-local, Wayland output-logical and presentation-viewport frames remain explicitly distinct.
+
+The adapter must document matrix storage/order, transform composition order, pixel/logical scaling, output transform handling and conversion boundaries. Never infer a conversion from numeric values alone. Stage metadata must record the chosen up-axis and unit metadata consistently with the public convention.
+
+## Mutation protocol
+
+1. Authenticate the caller and resolve its canonical domain permissions in the Node/runtime authority.
+2. Check `expectedRevision` against the currently published scene revision.
+3. Verify the requested edit layer, ownership and allowed operation.
+4. Apply the mutation to an isolated edit target/transaction.
+5. Compose and validate the resulting stage, stable-ID correspondence and invariants.
+6. Publish the new revision atomically, or discard the edit without exposing partial state.
+
+A stale revision returns a conflict with the current revision; it is not silently rebased. Retries require a fresh snapshot and explicit caller decision. Mutations must be bounded and cancellable.
+
+## Identity and native bindings
+
+Every ORRERY presentation prim carries an explicit stable presentation ID in namespaced custom data or a future registered schema. A separate validated correspondence index maps that ID to the current composed prim path and stage revision.
+
+Window IDs and Workspace IDs remain runtime-issued identifiers. A surface binding ID is opaque and generation-bound; it is not a Wayland pointer, file descriptor, object ID or serialisation of a Smithay resource. Unmap/destroy invalidates the binding. Stale USD data cannot resurrect it.
+
+Every managed window has exactly one canonical Workspace assignment in Node. A scene snapshot may project that assignment, but cannot authoritatively alter it. Moving a window changes canonical assignment through a runtime command; switching Workspace is navigation and has no process or Context execution side effect.
+
+## Security and resource policy
+
+Before external or user-authored USD is loaded, the implementation must establish:
+
+- resolver contexts restricted to approved roots and schemes;
+- path traversal and symlink policy;
+- no implicit network asset resolution;
+- layer provenance and ownership;
+- maximum composition depth, prim count, payload bytes and traversal work;
+- cancellation and timeout semantics;
+- explicit handling of unsupported schemas and asset versions.
+
+Do not flatten the composed stage as a routine persistence mechanism. Preserve authored layer provenance and composition recipe.
+
+## Binding and deployment gate
+
+OpenUSD's native C++ API is the baseline implementation target. The language/process arrangement is deliberately not yet selected. Evaluate a Rust FFI adapter, a small native C++ service, and Python embedding only against a reproducible deployment spike covering:
+
+- supported OpenUSD version and ABI/package distribution;
+- startup, stage-open, composition, edit, traversal and save latency;
+- memory use and thread-safety constraints;
+- cancellation and crash isolation;
+- IPC overhead and immutable snapshot throughput;
+- Linux packaging and clean-checkout CI.
+
+No OpenUSD C++/Python object, pointer, Sdf path or binding-specific type may cross TypeScript IPC or Hyrx contracts. Do not add a production OpenUSD dependency to the compositor crate.
+
+## Current implementation status
+
+The TypeScript contract baseline and structural tests are committed. This is not an OpenUSD stage implementation: no `UsdStage`, schema plugin, resolver, native adapter, stage persistence or live Wayland-surface projection exists yet. Those are subsequent S004-01 implementation gates.
