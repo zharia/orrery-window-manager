@@ -187,13 +187,31 @@ test("authoritative Workspace snapshots become contract-valid USD scene snapshot
     surfaceBindingId: "surface-editor",
   }, 2);
   const domainSnapshot = registry.snapshot();
+  const mapping = {
+    mappingId: "frame-map-output-a",
+    ownerId: "output-a",
+    sourceFrame: "wayland-output-logical",
+    targetFrame: "orrery-world-v1",
+    sourceUnitsPerMeter: 1,
+    matrix: [
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ],
+  };
   const sceneSnapshot = createWorkspaceSceneSnapshot(
     domainSnapshot,
     "scene-test",
     71,
+    [mapping],
   );
+  mapping.matrix[12] = 123;
 
   assert.equal(sceneSnapshot.revision, 71);
+  assert.equal(sceneSnapshot.frameMappings[0].matrix[12], 0);
+  assert.equal(Object.isFrozen(sceneSnapshot.frameMappings[0]), true);
+  assert.equal(Object.isFrozen(sceneSnapshot.frameMappings[0].matrix), true);
   assert.equal(domainSnapshot.revision, 3);
   assert.equal(isSceneSnapshot(sceneSnapshot), true);
   assert.deepEqual(sceneSnapshot.nodes.map((node) => node.kind), [
