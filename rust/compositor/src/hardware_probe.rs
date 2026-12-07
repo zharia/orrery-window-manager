@@ -134,6 +134,24 @@ fn register_drm_notifier(
 /// The old notifier is removed before its owner is dropped, releasing its DRM
 /// master reference. A new FD is then opened through the still-live libseat
 /// session. The new generation is published only after its notifier is registered.
+fn execute_replacement_transaction<E>(
+    retire_old_notifier: impl FnOnce() -> Result<(), E>,
+    release_old_owner: impl FnOnce() -> Result<(), E>,
+    acquire_replacement: impl FnOnce() -> Result<(), E>,
+    register_replacement_notifier: impl FnOnce() -> Result<(), E>,
+    publish_replacement: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    retire_old_notifier()?;
+    release_old_owner()?;
+    acquire_replacement()?;
+    register_replacement_notifier()?;
+    publish_replacement()
+}
+
+/// Replace a paused resource generation transactionally.
+///
+/// Each fallible stage is sequenced by execute_replacement_transaction. The
+/// pending owner and notifier remain unpublished until registration succeeds.
 fn replace_drm_generation(
     handle: &LoopHandle<'_, ()>,
     resources: &Rc<RefCell<Option<DrmResourceOwner>>>,
@@ -151,37 +169,72 @@ fn replace_drm_generation(
     validate_resource_generation(previous_identity.generation(), state_generation)?;
     let generation = next_resource_generation(state_generation)?;
 
-    if let Some(token) = drm_registration.borrow_mut().take() {
-        handle.remove(token);
-    }
+    let pending_owner = Rc::new(RefCell::new(None));
+    let pending_notifier = Rc::new(RefCell::new(None));
+    let pending_registration = Rc::new(RefCell::new(None));
 
-    // Release GBM and the old DRM FD before opening a replacement FD. This is
-    // essential because the old FD may still own the device's DRM master lock.
-    let old_owner = resources.borrow_mut().take();
-    drop(old_owner);
+    execute_replacement_transaction(
+        || {
+            if let Some(token) = drm_registration.borrow_mut().take() {
+                handle.remove(token);
+            }
+            Ok(())
+        },
+        || {
+            // Release GBM and the old DRM FD before opening a replacement FD.
+            // The old FD may still own the device's DRM master lock.
+            drop(resources.borrow_mut().take());
+            Ok(())
+        },
+        || {
+            let identity = SelectedDrmDevice::new(
+                previous_identity.configured_path().to_path_buf(),
+                previous_identity.resolved_node_path().to_path_buf(),
+                previous_identity.discovered_device_id(),
+                generation,
+            );
+            let (replacement, notifier) =
+                DrmResourceOwner::acquire(session, identity).map_err(|error| {
+                    format!("DRM resource generation {generation} acquisition failed: {error}")
+                })?;
+            *pending_owner.borrow_mut() = Some(replacement);
+            *pending_notifier.borrow_mut() = Some(notifier);
+            Ok(())
+        },
+        || {
+            let notifier = pending_notifier
+                .borrow_mut()
+                .take()
+                .ok_or_else(|| "replacement notifier was not acquired".to_owned())?;
+            let token =
+                register_drm_notifier(handle, notifier, Rc::clone(state), generation)?;
+            *pending_registration.borrow_mut() = Some(token);
+            Ok(())
+        },
+        || {
+            let mut state = state.borrow_mut();
+            if !state.lifecycle.activate() {
+                state.lifecycle.fail();
+                return Err(
+                    "backend lifecycle rejected activation of replacement resources".to_owned(),
+                );
+            }
 
-    let identity = SelectedDrmDevice::new(
-        previous_identity.configured_path().to_path_buf(),
-        previous_identity.resolved_node_path().to_path_buf(),
-        previous_identity.discovered_device_id(),
-        generation,
-    );
-    let (replacement, notifier) =
-        DrmResourceOwner::acquire(session, identity).map_err(|error| {
-            format!("DRM resource generation {generation} acquisition failed: {error}")
-        })?;
+            let replacement = pending_owner
+                .borrow_mut()
+                .take()
+                .ok_or_else(|| "replacement resource owner was not acquired".to_owned())?;
+            let token = pending_registration
+                .borrow_mut()
+                .take()
+                .ok_or_else(|| "replacement notifier registration was not acquired".to_owned())?;
 
-    let token = register_drm_notifier(handle, notifier, Rc::clone(state), generation)?;
-    *resources.borrow_mut() = Some(replacement);
-    *drm_registration.borrow_mut() = Some(token);
-
-    let mut state = state.borrow_mut();
-    state.resource_generation = generation;
-    if !state.lifecycle.activate() {
-        state.lifecycle.fail();
-        return Err("backend lifecycle rejected activation of replacement resources".to_owned());
-    }
-    Ok(())
+            *resources.borrow_mut() = Some(replacement);
+            *drm_registration.borrow_mut() = Some(token);
+            state.resource_generation = generation;
+            Ok(())
+        },
+    )
 }
 
 pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
@@ -430,6 +483,66 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::{BackendLifecycle, ProbeEventState};
+
+    #[test]
+    fn replacement_transaction_stops_at_each_failed_stage() {
+        use std::{cell::RefCell, rc::Rc};
+
+        for failed_stage in 0..5 {
+            let calls = Rc::new(RefCell::new(Vec::new()));
+            let stage = |index| {
+                let calls = Rc::clone(&calls);
+                move || {
+                    calls.borrow_mut().push(index);
+                    if index == failed_stage {
+                        Err(index)
+                    } else {
+                        Ok(())
+                    }
+                }
+            };
+
+            let result = super::execute_replacement_transaction(
+                stage(0),
+                stage(1),
+                stage(2),
+                stage(3),
+                stage(4),
+            );
+
+            assert_eq!(result, Err(failed_stage));
+            assert_eq!(
+                *calls.borrow(),
+                (0..=failed_stage).collect::<Vec<_>>(),
+                "later stages must not run after stage {failed_stage} fails"
+            );
+        }
+    }
+
+    #[test]
+    fn replacement_transaction_runs_all_stages_in_order_before_success() {
+        use std::{cell::RefCell, rc::Rc};
+
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let stage = |index| {
+            let calls = Rc::clone(&calls);
+            move || {
+                calls.borrow_mut().push(index);
+                Ok::<(), usize>(())
+            }
+        };
+
+        let result = super::execute_replacement_transaction(
+            stage(0),
+            stage(1),
+            stage(2),
+            stage(3),
+            stage(4),
+        );
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(*calls.borrow(), vec![0, 1, 2, 3, 4]);
+    }
 
     #[test]
     fn stale_resource_generation_callbacks_are_rejected() {
