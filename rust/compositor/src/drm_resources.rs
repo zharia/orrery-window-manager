@@ -84,8 +84,8 @@ fn draw_mouse_cursor<F: Frame>(
             .find(|column| bits & (1 << (15 - column)) != 0)
             .expect("a set first pixel guarantees a set last pixel");
         let row_y = y + row as i32 * scale;
-        let left = x + first * scale;
-        let width = (last - first + 1) * scale;
+        let left = x + first as i32 * scale;
+        let width = (last - first + 1) as i32 * scale;
 
         let outline = Rectangle::new(
             (left - scale, row_y - scale).into(),
