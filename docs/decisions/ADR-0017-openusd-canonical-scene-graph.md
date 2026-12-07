@@ -68,3 +68,8 @@ This decision supersedes the renderer-neutral *scene graph implementation* assum
 - [OpenUSD Introduction](https://openusd.org/release/intro.html)
 - [OpenUSD UsdStage API](https://openusd.org/release/api/class_usd_stage.html)
 - [OpenUSD architecture overview](https://openusd.org/release/api/_usd__overview_and_purpose.html)
+
+
+## Normative implementation mapping
+
+The initial prim, custom-data, transform, coordinate, layer and persistence mapping is specified in [OPENUSD_PRIM_SCHEMA.md](../architecture/OPENUSD_PRIM_SCHEMA.md). The transport-neutral TypeScript contract and evaluation-only Python stage adapter are described in [OPENUSD_SCENE_SERVICE.md](../architecture/OPENUSD_SCENE_SERVICE.md).
