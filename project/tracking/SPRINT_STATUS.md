@@ -588,3 +588,9 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 
 - The OpenUSD evaluation's Node/Python IPC test then exposed a stale `snapshotVersion: 1` on `scene.get-snapshot`; the Node adapter correctly requires v2. The Python service now advertises snapshotVersion 2 for both snapshot query paths. Verification run 83 had passed Python stage tests, stage benchmark and Node build before this final envelope correction; run 84 is pending.
+
+
+## S007-04 verification notes
+
+- CI run 657: TypeScript build, typecheck and tests passed. Rust formatting and Clippy passed; the Rust unit suite exposed an existing rotated-surface fixture whose ray direction was parallel to the plane normal. Corrected the test ray to point along the rotated plane normal; run 659 is the current full verification.
+- The CI workflow now executes the diagnostic spatial benchmark after Rust tests, so successful runs emit the CPU baseline measurements directly in the Rust job log. No performance threshold is imposed yet.
