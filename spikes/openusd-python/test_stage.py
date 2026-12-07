@@ -263,6 +263,16 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertEqual(denied["reason"], "unauthorised-layer")
         self.assertEqual(self.scene.revision, 1)
 
+        stale_unauthorised = self.scene.apply_scene_mutation({
+            **mutation,
+            "mutationId": "mutation-stale-unauthorised",
+            "expectedRevision": 0,
+            "layerId": "layer-workspace",
+        })
+        self.assertFalse(stale_unauthorised["accepted"])
+        self.assertEqual(stale_unauthorised["reason"], "revision-conflict")
+        self.assertEqual(self.scene.revision, 1)
+
         unsupported = self.scene.apply_scene_mutation({
             **mutation,
             "mutationId": "mutation-unsupported",
