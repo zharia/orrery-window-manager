@@ -100,6 +100,13 @@ function containsDomainProjection(
   projection: WorkspaceSceneDomainProjection,
   snapshot: SceneSnapshot,
 ): boolean {
+  const sceneWorkspaces = snapshot.nodes.filter((node) => node.kind === "workspace");
+  const sceneWindows = snapshot.nodes.filter((node) => node.kind === "window");
+  if (
+    sceneWorkspaces.length !== projection.workspaces.length
+    || sceneWindows.length !== projection.windows.length
+  ) return false;
+
   for (const workspace of projection.workspaces) {
     const node = snapshot.nodes.find(
       (candidate) => candidate.presentationId === workspace.presentationId,
