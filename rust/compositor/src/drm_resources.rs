@@ -248,13 +248,34 @@ impl DrmResourceOwner {
     /// The first queue on a newly-created Smithay surface applies its pending
     /// modeset; later queues use page flips. Completion is retired by handle_vblank.
     pub fn render_diagnostic_frames(&mut self) -> Result<usize, Box<dyn Error>> {
+        Ok(self.render_diagnostic_frames_for(None)?.len())
+    }
+
+    /// Queue the next diagnostic frame only for the output that just completed.
+    pub fn render_diagnostic_frame_for_crtc(
+        &mut self,
+        crtc: crtc::Handle,
+    ) -> Result<Option<u64>, Box<dyn Error>> {
+        Ok(self
+            .render_diagnostic_frames_for(Some(crtc))?
+            .into_iter()
+            .next())
+    }
+
+    fn render_diagnostic_frames_for(
+        &mut self,
+        crtc_filter: Option<crtc::Handle>,
+    ) -> Result<Vec<u64>, Box<dyn Error>> {
         let renderer = self
             .renderer
             .as_mut()
             .ok_or("cannot render diagnostic frames without an EGL/GLES renderer")?;
-        let mut submitted = 0;
+        let mut submitted = Vec::new();
 
         for output in &mut self.outputs {
+            if crtc_filter.is_some_and(|crtc| output.crtc != crtc) {
+                continue;
+            }
             let ManagedOutputSurface::Buffered(surface) = &mut output.surface else {
                 continue;
             };
@@ -343,7 +364,7 @@ impl DrmResourceOwner {
                 output.mode.size().0,
                 output.mode.size().1
             );
-            submitted += 1;
+            submitted.push(frame_id);
         }
 
         Ok(submitted)
