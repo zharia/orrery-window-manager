@@ -73,7 +73,7 @@ OpenUSD's Workspace prim uses a `UsdGeomXform` for the work-area frame, a child 
 
 ### Costs and constraints
 
-- The Presentation Engine needs a camera/view model and a deterministic, interruptible transition system. The Rust spatial support layer now contains the pure `CameraPose` and `CameraTransition` primitives; wiring them to Workspace navigation and the live presentation loop remains outstanding.
+- The Presentation Engine needs a camera/view model and a deterministic, interruptible transition system. The Rust spatial support layer contains `CameraPose`, `CameraTransition` and a revision-aware `WorkspaceNavigationController` that accepts Node-owned navigation intent and rejects stale revisions. Live registry, Hyrx/session and renderer integration remain outstanding. Retargeting currently preserves pose but not velocity continuity.
 - Scene composition and picking must distinguish Workspace-local placement from world-space geometry and view/output projection.
 - Existing hide/show-on-switch assumptions and tests must be removed.
 - The SceneSnapshot v2 contract now exposes the Workspace-local default camera view, and the Python OpenUSD evaluation adapter authors/snapshots a durable `UsdGeomCamera`. The production OpenUSD adapter and Presentation Engine consumption remain outstanding.
