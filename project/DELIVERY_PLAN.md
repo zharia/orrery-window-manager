@@ -53,7 +53,7 @@ flowchart TD
 | M001 | Native Compositor Foundation | Repository bootstrap | 5 | In progress — S001-01/02/03 |
 | M002 | Runtime and Messaging Foundation | M001 assumptions; contract work may proceed in parallel | 4 | In progress — S002-01/02 |
 | M003 | Ontology and Semantic Record Foundation | M002 contract conventions | 3 | Partially complete — S003-01/02 |
-| M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Planned |
+| M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | In progress — S004-01 OpenUSD foundation |
 | M005 | Transformation Engine | M003 | 3 | Planned |
 | M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Planned |
 | M007 | Geometric Engine | M004, M005, M006 | 3 | Planned |
@@ -168,13 +168,14 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 
 **Non-goals:** Hyperbolic/conformal requirement; scene hierarchy as semantic containment; multi-Workspace window cloning.
 
-### S004-01 — Workspace and Coordinate-Frame Contracts
-- **Work:** One-Workspace-per-window invariant; OpenUSD stage and layer ownership; separate surface/window/application/process identity; typed world/region/output/viewport/surface frames; explicit move versus switch; stable IDs, scene revisions and prim correspondence.
-- **Exit:** Exactly one canonical Workspace assignment; move changes assignment only; switch has no execution side effect; coordinate frames explicit; Wayland handles are not canonical IDs; USD prim paths are not durable ORRERY IDs; stale scene revisions reject.
+### S004-01 — Workspace and Coordinate-Frame Contracts *(In progress — OpenUSD stage evaluation)*
+- **Work:** One-Workspace-per-window invariant; canonical OpenUSD `UsdStage`, layer ownership and persistence; separate surface/window/application/process identity; typed world/region/output/viewport/surface frames; explicit move versus switch; stable IDs, scene revisions and prim correspondence; revisioned projection of Node-authorised Workspace moves; cross-language snapshot contract.
+- **Implemented:** Transport-neutral TypeScript scene contracts; explicit right-handed Y-up metre world and OpenUSD Gf matrix convention; isolated Python OpenUSD stage spike; four-layer composition; stable ID correspondence independent of SdfPath; transactional revision checks and rollback; durable Workspace round-trip; runtime projection non-persistence; shared Python/TypeScript snapshot fixture; revisioned projection operation for an already-authorised Workspace move.
+- **Exit:** Exactly one canonical Workspace assignment owned by Node; move changes assignment only and is reflected in USD only after Node acceptance; switch has no execution side effect; coordinate frames and conversion scales explicit; Wayland handles are not canonical IDs; USD prim paths are not durable ORRERY IDs; stale scene revisions reject; persistence excludes runtime/session state; duplicate/dangling identities reject; production scene-service process/binding and end-to-end Node event integration are verified.
 
 ### S004-02 — Deterministic Spatial Layout, Regions and Anchors
-- **Work:** OpenUSD-backed presentation region hierarchy; explicit layer/edit-target policy; layout inputs/constraints; deterministic Euclidean layout; anchor/pin/lock; replaceable spatial index; stable canonical correspondence; output topology handling.
-- **Exit:** Identical inputs yield stable layout within tolerance; anchors survive view/output changes; layer strength and session-layer isolation are tested; scene hierarchy creates no ontology facts; USD asset resolution is sandboxed and budgeted.
+- **Work:** OpenUSD-backed presentation region hierarchy; reusable references and variants for Workspace templates/constellations; payload-backed bounded optional regions; explicit layer/edit-target policy; layout inputs/constraints; deterministic Euclidean layout; anchor/pin/lock; replaceable spatial index; stable canonical correspondence; output topology handling; sandboxed asset resolution and resource budgets.
+- **Exit:** Identical inputs yield stable layout within tolerance; anchors survive view/output changes; layer strength and session-layer isolation are tested; scene hierarchy creates no ontology facts; USD asset resolution is sandboxed and budgeted; large/optional scene branches are bounded and cancellable.
 
 ### S004-03 — Navigation, Focus and Spatial Memory
 - **Work:** Directional/semantic navigation; separate navigation from movement; history/bookmarks; deterministic focus; stale-result cancellation; keyboard-first operations.
