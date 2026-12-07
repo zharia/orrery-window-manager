@@ -60,6 +60,8 @@ export interface SceneTransform {
  */
 export interface SceneFrameMapping {
   readonly mappingId: string;
+  /** Stable output, surface-binding or viewport owner to which calibration applies. */
+  readonly ownerId: string;
   readonly sourceFrame:
     | "wayland-surface-local"
     | "wayland-output-logical"
@@ -163,6 +165,7 @@ function isTransform(value: unknown): value is SceneTransform {
 function isFrameMapping(value: unknown): value is SceneFrameMapping {
   if (!isRecord(value)
     || !isId(value.mappingId)
+    || !isId(value.ownerId)
     || ![
       "wayland-surface-local",
       "wayland-output-logical",
