@@ -1,0 +1,28 @@
+5 - zharia (1000)
+  Since: Mon 2026-12-07 18:16:26 SAST; 42min ago
+  State: active
+ Leader: 821585 (login)
+   Seat: seat0; vc4
+    TTY: tty4
+ Remote: no
+Service: login
+   Type: tty
+  Class: user
+   Idle: no
+   Unit: session-5.scope
+         ├─821585 "login -- zharia"
+         ├─821644 -fish
+         ├─832625 bash scripts/diagnostics/drm-acquisition.sh
+         ├─832655 tee /home/zharia/Projects/orrery-window-manager/reports/diagnostics/drm-acquisition/20261207T165916Z/collection.txt
+         ├─832704 loginctl session-status 5
+         └─832705 tee /home/zharia/Projects/orrery-window-manager/reports/diagnostics/drm-acquisition/20261207T165916Z/session-5.txt
+
+Dec 07 18:16:26 sneaky-bat systemd[1]: Started Session 5 of User zharia.
+Dec 07 18:16:26 sneaky-bat login[821585]: LOGIN ON tty4 BY zharia
+Dec 07 18:52:52 sneaky-bat sudo[831282]:   zharia : TTY=tty4 ; PWD=/home/zharia/Projects/orrery-window-manager ; USER=root ; COMMAND=./diag.sh
+Dec 07 18:52:52 sneaky-bat sudo[831282]: pam_unix(sudo:session): session opened for user root(uid=0) by zharia(uid=1000)
+Dec 07 18:53:02 sneaky-bat sudo[831282]: pam_unix(sudo:session): session closed for user root
+Dec 07 18:55:09 sneaky-bat sudo[831799]:   zharia : TTY=tty4 ; PWD=/home/zharia/Projects/orrery-window-manager ; USER=root ; COMMAND=/usr/bin/cat /sys/kernel/debug/dri/1/clients
+Dec 07 18:55:09 sneaky-bat sudo[831799]: pam_unix(sudo:session): session opened for user root(uid=0) by zharia(uid=1000)
+Dec 07 18:55:10 sneaky-bat sudo[831799]: pam_unix(sudo:session): session closed for user root
+EXIT_STATUS=0
