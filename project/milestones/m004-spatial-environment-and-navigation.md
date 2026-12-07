@@ -23,3 +23,6 @@ The OpenUSD mutation set and multi-layer rollback are verified by stage CI [4783
 
 
 The Node Workspace registry, event journal and projection mapper passed CI [47833189982](https://github.com/zharia/orrery-window-manager/actions/runs/47833189982), including 27 runtime tests. The OpenUSD evaluation adapter's initial mutation set and multi-layer rollback passed [47831496795](https://github.com/zharia/orrery-window-manager/actions/runs/47831496795) with 24 tests; core Rust/TypeScript CI passed [47831496885](https://github.com/zharia/orrery-window-manager/actions/runs/47831496885).
+
+
+The event journal and projection batch planner passed core CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049): 30 runtime tests, 30 contract tests, 22 ontology tests, and Rust format/Clippy/tests. The Python OpenUSD stage adapter passed 25 tests in [47833884217](https://github.com/zharia/orrery-window-manager/actions/runs/47833884217).
