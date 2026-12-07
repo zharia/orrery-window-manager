@@ -397,7 +397,7 @@ export class WorkspaceRegistry {
 
 
 /**
- * Convert an accepted Node domain move into a scene-service projection.
+ * Convert an accepted Node domain event into one scene-service projection.
  * The scene revision is supplied independently; domain and USD revisions
  * are distinct clocks and must never be conflated.
  */
@@ -407,18 +407,74 @@ export function createSceneProjectionMutation(
   mutationId: string,
 ): SceneMutation | undefined {
   if (
-    event.type !== "window-moved"
-    || !isId(mutationId)
+    !isId(mutationId)
     || !Number.isSafeInteger(sceneRevision)
     || sceneRevision < 0
   ) return undefined;
 
-  return {
-    mutationId,
-    expectedRevision: sceneRevision,
-    layerId: "layer-runtime",
-    operation: "move-window-workspace",
-    presentationId: event.presentationId,
-    workspaceId: event.workspaceId,
-  };
+  const base = { mutationId, expectedRevision: sceneRevision };
+
+  switch (event.type) {
+    case "workspace-created":
+      return {
+        ...base,
+        layerId: "layer-workspace",
+        operation: "upsert-workspace",
+        node: {
+          kind: "workspace",
+          workspaceId: event.workspaceId,
+          presentationId: event.presentationId,
+          transform: IDENTITY_SCENE_TRANSFORM,
+          visible: true,
+        },
+      };
+    case "workspace-removed":
+      return {
+        ...base,
+        layerId: "layer-workspace",
+        operation: "remove-presentation",
+        presentationId: event.presentationId,
+      };
+    case "window-registered":
+      return {
+        ...base,
+        layerId: "layer-runtime",
+        operation: "upsert-window",
+        node: {
+          kind: "window",
+          windowId: event.windowId,
+          workspaceId: event.workspaceId,
+          contextId: event.contextId,
+          presentationId: event.presentationId,
+          surfaceBindingId: event.surfaceBindingId,
+          transform: IDENTITY_SCENE_TRANSFORM,
+          visible: true,
+        },
+      };
+    case "window-moved":
+      return {
+        ...base,
+        layerId: "layer-runtime",
+        operation: "move-window-workspace",
+        presentationId: event.presentationId,
+        workspaceId: event.workspaceId,
+      };
+    case "window-unregistered":
+      return {
+        ...base,
+        layerId: "layer-runtime",
+        operation: "remove-presentation",
+        presentationId: event.presentationId,
+      };
+  }
 }
+
+const IDENTITY_SCENE_TRANSFORM = Object.freeze({
+  space: "parent-local",
+  matrix: Object.freeze([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    0, 0, 0, 1,
+  ]) as unknown as SceneTransform["matrix"],
+}) satisfies SceneTransform;
