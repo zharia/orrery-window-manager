@@ -64,7 +64,7 @@ Workspace owns spatial presentation, layout and navigation. Every managed native
 
 An ApplicationInstance may own multiple windows, each independently assigned to one Workspace. A Workspace may contain windows from multiple Contexts. One Context may appear in multiple Workspaces through different windows/instances.
 
-The Presentation Engine derives renderer-neutral scene snapshots from canonical runtime projections. Keep canonical domain model, renderer-neutral revisioned scene graph and backend render graph distinct.
+The Presentation Engine uses OpenUSD as the canonical scene-description and scene-graph technology. A composed `UsdStage` owns spatial presentation composition; OpenUSD layers separate Workspace-authored arrangement, generated runtime projections, user overrides and transient session state. Node remains canonical for domain identity, Workspace assignment, Context/ApplicationInstance lifecycle, authorisation and persistence policy. Stable ORRERY IDs and scene revisions bridge the domain model and USD prims; USD paths are not durable entity IDs. Scene hierarchy is presentational and never creates ontology facts. Smithay remains authoritative for native Wayland surfaces, focus, input, outputs, buffers and frame scheduling; USD prims hold only opaque presentation bindings to native resources. Renderer backends consume USD through replaceable adapters; Three.js and Hydra are renderer candidates, not alternative canonical scene graphs. USD composition, asset resolution and mutation stay outside compositor frame/input paths and are mediated by a versioned scene service. See [ADR-0017](../decisions/ADR-0017-openusd-canonical-scene-graph.md).
 
 ## Desktop integration, components and terminal applications
 
