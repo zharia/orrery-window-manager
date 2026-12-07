@@ -301,6 +301,7 @@ class OpenUsdStage:
 
         layer_before = target.ExportToString()
         metadata_before = dict(self.root_layer.customLayerData)
+        failure_detail = None
         try:
             with Sdf.ChangeBlock():
                 try:
@@ -319,13 +320,15 @@ class OpenUsdStage:
                     self.root_layer.customLayerData = metadata_before
                     self.rebuild_identity_index()
                     raise
-        except Exception:
+        except Exception as error:
+            failure_detail = f"{type(error).__name__}: {error}"
             return {
                 "accepted": False,
                 "sceneId": self.scene_id,
                 "previousRevision": current_revision,
                 "revision": current_revision,
                 "reason": "composition-failed",
+                "diagnostic": failure_detail,
             }
 
         return {
