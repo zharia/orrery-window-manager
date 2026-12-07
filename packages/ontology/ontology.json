@@ -1,6 +1,6 @@
 {
   "ontology": "orrery",
-  "ontologyVersion": "1.0.0",
+  "ontologyVersion": "1.0.1",
   "status": "accepted-foundational-vocabulary",
   "canonicalSource": "packages/ontology/ontology.json",
   "governance": "docs/ontology/ONTOLOGY_GOVERNANCE.md",
