@@ -89,3 +89,10 @@ The exploratory external-current-context test was removed rather than retaining 
 
 
 The Mesa wgpu GLES test additionally asserts that the normal wgpu-owned HAL adapter exposes a non-null raw EGLDisplay and EGL version through `Adapter::adapter_context()`. CI [47854167259](https://github.com/zharia/orrery-window-manager/actions/runs/47854167259) passed this assertion alongside the WGSL draw/readback and DMA-BUF API compile check; core CI [47854167137](https://github.com/zharia/orrery-window-manager/actions/runs/47854167137) passed Rust compositor and TypeScript. This confirms that the stock wgpu adapter has an EGL display usable by its import helper, not that it is the same EGL/DRM device as ORRERY's selected GBM owner. Device identity remains the next gate.
+
+
+## Hardware experiment protocol
+
+The detailed executable acceptance protocol is now maintained in [wgpu → GBM → Smithay hardware experiment](../testing/WGPU_GBM_HARDWARE_EXPERIMENT.md). It defines the device-identity check, exact GBM metadata, producer/consumer completion, same-BO verification, generation fencing, lifetime/failure matrix and evidence record.
+
+The protocol is documentation only at this point. No physical GBM allocation has been imported, no same-BO Smithay hand-off has been demonstrated, and no hardware run is claimed. The next code increment must implement a fail-closed harness that reuses the existing `DrmResourceOwner`; it must not create a second DRM selection path.
