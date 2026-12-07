@@ -206,8 +206,7 @@ fn replace_drm_generation(
                 .borrow_mut()
                 .take()
                 .ok_or_else(|| "replacement notifier was not acquired".to_owned())?;
-            let token =
-                register_drm_notifier(handle, notifier, Rc::clone(state), generation)?;
+            let token = register_drm_notifier(handle, notifier, Rc::clone(state), generation)?;
             *pending_registration.borrow_mut() = Some(token);
             Ok(())
         },
