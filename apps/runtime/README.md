@@ -39,3 +39,8 @@ This registry is currently in-memory. Durable Workspace/window state and integra
 
 
 The Workspace registry also retains a bounded in-memory event journal (4,096 domain events). `readEvents(afterRevision)` returns events in revision order and explicitly reports a history gap when a consumer's cursor has fallen behind retention. Navigation-only Workspace switches do not enter the domain journal. A consumer encountering a gap must rebuild from the current registry snapshot before resuming incremental projection. The journal is not durable; crash recovery and the production scene-service transport remain future work.
+
+
+### Workspace-to-scene projection coordinator
+
+`src/scene-projection.ts` provides an acknowledged delivery coordinator over the bounded Workspace event journal and a `SceneMutationPort`. It applies the ordered mutation plan one item at a time and advances the Node domain cursor only after a valid acknowledgement for the expected scene ID and prior USD revision. The Node domain revision and USD scene revision remain independent. A journal gap, explicit scene rejection, malformed acknowledgement or ambiguous transport outcome blocks further incremental delivery until the caller has reconciled authoritative Workspace and USD snapshots and calls `reconcileAfterSnapshot`. The port is currently an interface tested with deterministic fakes; no production IPC transport or OpenUSD process is connected.
