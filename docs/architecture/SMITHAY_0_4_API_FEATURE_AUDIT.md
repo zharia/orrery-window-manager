@@ -177,6 +177,20 @@ The first implementation spike must implement and demonstrate, as one coherent p
 
 The selected stack must be validated on the actual target hardware. Do not equate enabling Cargo features with proving a driver path works.
 
+### 4.2 Session resume and DRM-master semantics (Smithay 0.4.4)
+
+The pinned implementation exposes a critical lifecycle caveat:
+
+- `DrmDevice::activate(false)` attempts to reacquire DRM master only when its `DrmDeviceFd` was classified as privileged at construction.
+- A DRM-master acquisition error is logged and suppressed; the method can still return `Ok(())` and set the internal device-active flag.
+- `DrmDeviceFd::new` similarly records whether initial master acquisition succeeded. Its privilege flag is private to Smithay and cannot be queried by ORRERY.
+- Consequently, neither `activate(false).is_ok()` nor `DrmDevice::is_active()` proves that a primary-node device has regained DRM master.
+- libseat's `ActivateSession` event proves that the seat session resumed; it does not prove that the existing DRM FD, DRM master state, GBM device, EGL context or renderer are valid for continued use.
+
+**ORRERY policy:** the current diagnostic monitor fails closed on session reactivation and exits for a full device-resource reacquisition. It does not call `DrmDevice::activate(false)` and does not report the old device graph as ready. A future recovery implementation must reopen the selected node through the active libseat session, construct a fresh DRM device/notifier and GBM device, rebuild renderer/output resources, and only then transition to Active. The old event sources and resources must be retired in a controlled order. This is not yet implemented.
+
+Source references: [Smithay DRM device implementation](https://github.com/Smithay/smithay/blob/v0.4.4/src/backend/drm/device/mod.rs) and [DRM FD implementation](https://github.com/Smithay/smithay/blob/v0.4.4/src/backend/drm/device/fd.rs).
+
 ## 5. Specific findings and corrections to the protocol reference
 
 1. **XDG Output is supported by a first-party Smithay helper** in `wayland::output::xdg`; it should be classified as helper-present, not as an unknown external integration.
