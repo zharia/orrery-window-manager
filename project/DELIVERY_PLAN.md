@@ -467,3 +467,6 @@ S001-03 client render CI reconciliation: [run 47804091667](https://github.com/zh
 ### S001-03 — Frame callbacks tied to presentation
 
 Frame callbacks are now collected from the surface trees included in a queued client frame, stored by that exact frame ID, and completed only when the DRM vblank retires that frame. Timestamp source is CLOCK_MONOTONIC. Standalone diagnostic frames do not consume Wayland callbacks. CI for this increment is pending; no hardware proof is claimed.
+
+
+S001-03 initial scene placement verification: [CI run 47806812109](https://github.com/zharia/orrery-window-manager/actions/runs/47806812109) **passed** on `4b4a7d35a05da7bb954016a5479eb7d891d4330b`. The scene uses a monotonic toplevel sequence rather than current vector length, avoiding duplicate cascade positions after a window is destroyed. Overflow-safe deterministic placement tests pass, and the native Wayland smoke asserts the first toplevel location `(48, 48)`. Rust format, Clippy, tests, compositor build, live protocol smoke and TypeScript checks all passed. Physical GPU validation remains open.
