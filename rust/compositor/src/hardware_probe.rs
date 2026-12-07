@@ -496,11 +496,11 @@ fn run_internal(persistent: bool, with_wayland: bool) -> Result<(), Box<dyn Erro
             SessionEvent::ActivateSession => {
                 println!("libseat event: session activated; resuming input and rebuilding DRM/GBM resources");
                 if let Some(context) = input_context.as_ref() {
-                    if let Err(error) = context.borrow_mut().resume() {
+                    if context.borrow_mut().resume().is_err() {
                         let mut state = session_state.borrow_mut();
                         state.lifecycle.fail();
                         state.session_callback_error =
-                            Some(format!("libinput resume failed: {error}"));
+                            Some("libinput resume failed".to_owned());
                         state.shutdown_requested = true;
                         return;
                     }
