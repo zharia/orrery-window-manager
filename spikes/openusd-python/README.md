@@ -47,3 +47,6 @@ The adapter dispatcher supports the initial typed mutation set: `upsert-workspac
 
 
 Workspace deletion may require cleanup in both the transient runtime layer and durable Workspace layer. The adapter snapshots every touched layer and restores all of them if composition validation fails; it refuses deletion while stronger user/session opinions or live Window projections remain. This keeps the runtime parent over and durable Workspace prim within one revision publication boundary.
+
+
+The evaluation stage now accepts a Node domain projection as a reconciliation operation. It creates missing Workspace/Window prims, removes stale managed projections, updates canonical Workspace/Context/surface-binding identity, and preserves existing USD-owned transforms and visibility. Window reparenting preserves composed world placement. Durable Workspace and transient runtime layers are snapshotted together; a stronger user/session opinion or invalid identity causes rollback. The returned scene snapshot is the acknowledgement consumed by the Node projection coordinator. This is still an evaluation process boundary, not a production deployment choice.
