@@ -351,6 +351,19 @@ impl WaylandServer {
         Ok(state.outputs.len())
     }
 
+    /// Snapshot mapped XDG toplevel roots for the compositor renderer.
+    /// The returned protocol objects keep surfaces alive while a frame is built;
+    /// scene geometry and workspace assignment are intentionally not implied.
+    pub fn mapped_toplevels(&self) -> Vec<WlSurface> {
+        self.state
+            .borrow()
+            .scene_toplevels
+            .iter()
+            .filter(|toplevel| toplevel.mapped)
+            .map(|toplevel| toplevel.surface.clone())
+            .collect()
+    }
+
     pub fn socket_name(&self) -> &str {
         &self.socket_name
     }
