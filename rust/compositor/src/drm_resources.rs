@@ -10,6 +10,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+
 use smithay::{
     backend::{
         allocator::{
@@ -18,7 +20,15 @@ use smithay::{
         },
         drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmSurface, GbmBufferedSurface},
         egl::{context::EGLContext, EGLDisplay},
-        renderer::{gles::GlesRenderer, Bind, Color32F, Frame, Renderer, Unbind},
+        renderer::{
+            element::{
+                surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
+                Kind,
+            },
+            utils::draw_render_elements,
+            gles::GlesRenderer,
+            Bind, Color32F, Frame, Renderer, Unbind,
+        },
         session::{libseat::LibSeatSession, Session},
     },
     reexports::{
@@ -302,6 +312,80 @@ impl DrmResourceOwner {
             .render_diagnostic_frames_for(Some(crtc))?
             .into_iter()
             .next())
+    }
+
+    /// Render mapped Wayland surface trees into the selected output's GBM buffer.
+    /// This is a first content path: every mapped toplevel is placed at the origin;
+    /// workspace geometry, stacking policy and damage tracking are still pending.
+    pub fn render_client_frame_for_crtc(
+        &mut self,
+        crtc: crtc::Handle,
+        surfaces: &[WlSurface],
+    ) -> Result<Option<u64>, Box<dyn Error>> {
+        let renderer = self
+            .renderer
+            .as_mut()
+            .ok_or("cannot render client surfaces without an EGL/GLES renderer")?;
+
+        for output in &mut self.outputs {
+            if output.crtc != crtc {
+                continue;
+            }
+            let ManagedOutputSurface::Buffered(buffered) = &mut output.surface else {
+                return Ok(None);
+            };
+            if output.pending_frame.is_some() {
+                return Err(format!(
+                    "refusing to queue a client frame before CRTC {crtc:?} retires its pending frame"
+                ).into());
+            }
+
+            let frame_id = self.next_frame_id;
+            self.next_frame_id = self.next_frame_id
+                .checked_add(1)
+                .ok_or("client frame identifier exhausted")?;
+            let (dmabuf, _age) = buffered.next_buffer()?;
+            renderer.bind(dmabuf.clone())?;
+            let size = Size::<i32, Physical>::from((
+                output.mode.size().0 as i32,
+                output.mode.size().1 as i32,
+            ));
+            let mut frame = renderer.render(size, Transform::Normal)?;
+            let full = Rectangle::from_size(size);
+            frame.clear(Color32F::new(0.025, 0.055, 0.10, 1.0), &[full])?;
+
+            let mut elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> = Vec::new();
+            for surface in surfaces {
+                elements.extend(render_elements_from_surface_tree(
+                    renderer,
+                    surface,
+                    (0, 0),
+                    1.0,
+                    1.0,
+                    Kind::Unspecified,
+                ));
+            }
+            draw_render_elements::<GlesRenderer, f64, WaylandSurfaceRenderElement<GlesRenderer>>(
+                &mut frame,
+                1.0,
+                &elements,
+                &[full],
+            )?;
+
+            let sync = frame.finish()?;
+            renderer.unbind()?;
+            buffered.queue_buffer(Some(sync), None, frame_id)?;
+            output.pending_frame = Some(PendingFrame {
+                id: frame_id,
+                queued_at: Instant::now(),
+            });
+            println!(
+                "DRM: queued client-scene frame={frame_id} crtc={crtc:?} mapped_toplevels={} size={}x{}",
+                surfaces.len(), size.w, size.h
+            );
+            return Ok(Some(frame_id));
+        }
+        Ok(None)
     }
 
     fn render_diagnostic_frames_for(
