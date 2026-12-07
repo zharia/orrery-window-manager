@@ -94,3 +94,24 @@ No OpenUSD C++/Python object, pointer, Sdf path or binding-specific type may cro
 ## Current implementation status
 
 The TypeScript contract baseline and structural tests are committed. This is not an OpenUSD stage implementation: no `UsdStage`, schema plugin, resolver, native adapter, stage persistence or live Wayland-surface projection exists yet. Those are subsequent S004-01 implementation gates.
+
+
+## Evaluation spike — Python binding and stage semantics
+
+An evaluation-only adapter now exists under `spikes/openusd-python/`, using the `usd-core==26.11` wheel (the OpenUSD v26.11.1 release line). This is a test harness, not a production Python runtime decision.
+
+The spike has verified:
+
+- Stage creation, `/ORRERY` default prim, Y-up metadata and metre units.
+- Workspace and window Xform prims with explicit ORRERY custom-data identities.
+- Stable presentation-ID lookup after a prim is reparented to a different USD path; the stored Workspace assignment remains unchanged, proving that USD hierarchy is not domain identity.
+- Layer strength: user overrides supersede runtime projection; the session layer supersedes user overrides.
+- Runtime window projections and opaque Wayland surface-binding IDs are not written to durable files.
+- Durable Workspace layer round-trip.
+- Revision-checked edits: stale revisions are rejected without invoking the edit; accepted edits advance exactly one revision; invalid composed state rolls back the target layer and leaves the revision unchanged.
+
+The adapter is single-owner and serializes edits. It publishes no snapshots until an edit has passed composition/identity validation. This is a prototype transaction boundary, not yet the final service protocol or a substitute for concurrency and crash-recovery testing.
+
+CI workflow [OpenUSD stage evaluation](https://github.com/zharia/orrery-window-manager/actions/workflows/openusd-stage-spike.yml) run [47824674134](https://github.com/zharia/orrery-window-manager/actions/runs/47824674134) passed all 12 tests and a 64-window benchmark smoke run. The benchmark is a harness check only; hosted-runner timings are not performance evidence.
+
+Still unselected: Python service process, native C++ service process, or Rust FFI. The Python spike has not been promoted into the ORRERY runtime. No Hydra/imaging dependency, compositor integration, live Wayland surface binding, or production asset resolver has been added.
