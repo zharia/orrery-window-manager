@@ -193,10 +193,13 @@ fn replace_drm_generation(
                 previous_identity.discovered_device_id(),
                 generation,
             );
-            let (replacement, notifier) =
+            let (mut replacement, notifier) =
                 DrmResourceOwner::acquire(session, identity).map_err(|error| {
                     format!("DRM resource generation {generation} acquisition failed: {error}")
                 })?;
+            crate::kms_discovery::report_connector_inventory(&mut replacement).map_err(|error| {
+                format!("DRM resource generation {generation} output reconstruction failed: {error}")
+            })?;
             *pending_owner.borrow_mut() = Some(replacement);
             *pending_notifier.borrow_mut() = Some(notifier);
             Ok(())
@@ -274,7 +277,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
     let node = DrmNode::from_path(&device_path)?;
     println!("selected DRM node: {node} ({})", device_path.display());
 
-    let (resources, drm_notifier) = DrmResourceOwner::acquire(
+    let (mut resources, drm_notifier) = DrmResourceOwner::acquire(
         session,
         SelectedDrmDevice::new(configured_path, device_path, selected_device, 1),
     )?;
@@ -287,7 +290,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         resources.identity().resolved_node_path().display(),
         resources.identity().discovered_device_id()
     );
-    crate::kms_discovery::report_connector_inventory(resources.drm())?;
+    crate::kms_discovery::report_connector_inventory(&mut resources)?;
     let resource_generation = resources.identity().generation();
     let resources = Rc::new(RefCell::new(Some(resources)));
     let session_active = {
