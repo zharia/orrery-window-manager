@@ -87,3 +87,8 @@ Added an external `wayland-info` client smoke test driven by `scripts/test-wayla
 
 
 2026-12-07: Added XDG toplevel scene lifecycle tracking: create, map on non-null buffer commit, unmap on null-buffer removal, destroy. The live native Wayland client now exercises attach/detach and the CI script asserts all four transitions. [CI run 47758442328](https://github.com/zharia/orrery-window-manager/actions/runs/47758442328) passed Rust formatting, Clippy, Rust tests, compositor build, native Wayland smoke, and TypeScript checks on `3583d1b`. This is lifecycle bookkeeping only; workspace placement, focus, client buffer import, and presentation remain outstanding.
+
+
+## Current implementation — client rendering
+
+The compositor now has a first client-content render path: mapped XDG surface trees are snapshotted from the Wayland server, imported into GLES through Smithay's surface renderer helpers, composited into the generation-owned GBM output and queued on the matching CRTC's vblank. The initial startup frame remains diagnostic. This is not yet a usable window manager: toplevels currently overlap at the origin; workspace/context geometry, stacking, damage tracking, frame callbacks and input routing remain unimplemented. CI run https://github.com/zharia/orrery-window-manager/actions/runs/47803849110 is pending; physical GPU testing remains outstanding.
