@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Collect a reproducible, non-destructive DRM/libseat acquisition report.
 # Run from the repository root as the logged-in user; privileged inspection uses
-# sudo -n for narrowly scoped, read-only DRM debugfs access (never prompts).
+# sudo for narrowly scoped, read-only DRM debugfs access (never prompts).
 set -uo pipefail
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -115,7 +115,7 @@ if command -v fuser >/dev/null 2>&1; then
 fi
 
 # The DRM debugfs client table can expose per-client PID and master state.
-# First try as the current user; if permissions deny access, use sudo -n for
+# First try as the current user; if permissions deny access, use sudo for
 # this single read-only file. Non-interactive sudo never prompts and performs
 # no device, permission, mount, or session changes.
 collect_drm_client_state() {
@@ -133,8 +133,8 @@ collect_drm_client_state() {
         echo "CLIENT_TABLE=available"
         echo "CLIENT_TABLE_ACCESS=unprivileged"
       elif command -v sudo >/dev/null 2>&1; then
-        echo "Unprivileged client-table read failed; attempting sudo -n (read-only)."
-        if sudo -n cat "$clients"; then
+        echo "Unprivileged client-table read failed; attempting sudo (read-only; password prompt may appear)."
+        if sudo cat "$clients"; then
           echo "CLIENT_TABLE=available"
           echo "CLIENT_TABLE_ACCESS=sudo-n-read-only"
         else
@@ -142,11 +142,11 @@ collect_drm_client_state() {
           echo "CLIENT_TABLE=unavailable"
           echo "CLIENT_TABLE_ACCESS=denied"
           echo "SUDO_READ_EXIT_STATUS=$privileged_status"
-          echo "sudo -n could not read $clients; no interactive prompt was attempted."
+          echo "sudo could not read $clients; sudo read failed; see the error above."
           echo "Debugfs mount:"
           findmnt -T /sys/kernel/debug 2>&1 || true
-          echo "Directory listing (sudo -n):"
-          sudo -n ls -la "$debug_dir" 2>&1 || true
+          echo "Directory listing (sudo, read-only):"
+          sudo ls -la "$debug_dir" 2>&1 || true
         fi
       else
         echo "CLIENT_TABLE=unavailable"
