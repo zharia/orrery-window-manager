@@ -205,6 +205,98 @@ impl SurfacePlane {
     }
 }
 
+/// Opaque identity for one live Wayland surface binding.
+///
+/// The generation scopes the token to one compositor-server lifetime. The
+/// sequence distinguishes bindings created within that lifetime. This is an
+/// identity/routing token, not an authorization credential or durable ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SurfaceBindingId {
+    generation: u128,
+    sequence: u128,
+}
+
+impl SurfaceBindingId {
+    pub const fn generation(self) -> u128 {
+        self.generation
+    }
+
+    pub const fn sequence(self) -> u128 {
+        self.sequence
+    }
+}
+
+impl std::fmt::Display for SurfaceBindingId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "surface-{:032x}-{:032x}",
+            self.generation, self.sequence
+        )
+    }
+}
+
+/// Registry of live native surfaces under generation-scoped opaque identities.
+///
+/// Native Wayland objects never cross the runtime boundary. Consumers exchange
+/// the serializable ID; only the compositor resolves it to the live object.
+pub struct SurfaceBindingRegistry<T> {
+    generation: u128,
+    next_sequence: u128,
+    entries: std::collections::HashMap<SurfaceBindingId, T>,
+}
+
+impl<T> SurfaceBindingRegistry<T> {
+    pub fn new(generation: u128) -> Self {
+        Self {
+            generation,
+            next_sequence: 1,
+            entries: std::collections::HashMap::new(),
+        }
+    }
+
+    /// Register a new live surface. Returns None only if the sequence space is
+    /// exhausted; IDs are never reused within a generation.
+    pub fn register(&mut self, surface: T) -> Option<SurfaceBindingId> {
+        let id = SurfaceBindingId {
+            generation: self.generation,
+            sequence: self.next_sequence,
+        };
+        self.next_sequence = self.next_sequence.checked_add(1)?;
+        self.entries.insert(id, surface);
+        Some(id)
+    }
+
+    pub fn get(&self, id: SurfaceBindingId) -> Option<&T> {
+        if id.generation != self.generation {
+            return None;
+        }
+        self.entries.get(&id)
+    }
+
+    pub fn get_mut(&mut self, id: SurfaceBindingId) -> Option<&mut T> {
+        if id.generation != self.generation {
+            return None;
+        }
+        self.entries.get_mut(&id)
+    }
+
+    pub fn remove(&mut self, id: SurfaceBindingId) -> Option<T> {
+        if id.generation != self.generation {
+            return None;
+        }
+        self.entries.remove(&id)
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
 /// A successful finite-plane intersection and its surface-local coordinates.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SurfaceHit {
@@ -234,6 +326,24 @@ mod tests {
             600,
         )
         .expect("valid test plane")
+    }
+
+    #[test]
+    fn surface_bindings_are_generation_scoped_and_never_reused() {
+        let mut first = super::SurfaceBindingRegistry::new(41);
+        let first_id = first.register("surface-a").expect("first binding");
+        assert_eq!(first.get(first_id), Some(&"surface-a"));
+        assert_eq!(first_id.to_string(), format!("surface-{:032x}-{:032x}", 41, 1));
+
+        assert_eq!(first.remove(first_id), Some("surface-a"));
+        assert!(first.get(first_id).is_none());
+
+        let second_id = first.register("surface-b").expect("second binding");
+        assert_ne!(first_id, second_id);
+        assert_eq!(second_id.sequence(), 2);
+
+        let other_generation = super::SurfaceBindingRegistry::<&str>::new(42);
+        assert!(other_generation.get(first_id).is_none());
     }
 
     #[test]
