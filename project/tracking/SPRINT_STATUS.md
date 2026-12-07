@@ -38,6 +38,14 @@
 - **Not verified:** no physical GPU/driver run has yet confirmed modeset, visible output, sustained page flips, VT pause/resume or failure behaviour. CI is not hardware evidence.
 - **Still outstanding:** Wayland `Display`/socket and core globals, XDG Shell lifecycle, libinput dispatch, client-buffer import/presentation, compositor scene/focus/frame scheduling, hotplug re-resolution and hardware validation. S001-02 remains in progress; diagnostic monitor completion does not satisfy its interactive-compositor exit criterion.
 
+### S001-03 — Initial Wayland core server scaffold (2026-12-07)
+
+- Added `rust/compositor/src/wayland_server.rs` using the pinned Smithay 0.4.4 APIs: `Display`, `ListeningSocketSource`, `CompositorState`, `CompositorHandler` and `delegate_compositor!`.
+- Added a `Generic<Display<_>>` calloop source which dispatches client requests on display-fd readiness and flushes client replies. A separate listening-socket source inserts authenticated-by-kernel Unix socket clients into the display; this is protocol transport bootstrap, not the ORRERY compositor/runtime IPC channel.
+- Added opt-in `--wayland-smoke` mode. It exposes only `wl_compositor` and `wl_subcompositor`; no XDG Shell, SHM, seat, output globals, input, buffer attachment or presentation is implemented.
+- Initial CI run [47738419306](https://github.com/zharia/orrery-window-manager/actions/runs/47738419306) passed the complete TypeScript job and failed Rust formatting only. The two rustfmt changes are committed in `a5bd7ea`; follow-up Rust CI verification is pending.
+- **Exit remains unmet:** no client surface lifecycle, configure/ack, shell roles, output/seat announcement, input or client presentation. This scaffold does not make S001-03 complete.
+
 ## S002-01 — Runtime Shell and Typed Contracts
 - Status: In progress.
 - Existing: Node start/stop scaffold, workspace, base protocol envelope and ontology-derived types.
