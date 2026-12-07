@@ -407,6 +407,22 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
                         println!(
                             "DRM/GBM resource generation {generation} reacquired successfully"
                         );
+                        let render_result = session_resources
+                            .borrow_mut()
+                            .as_mut()
+                            .ok_or_else(|| "replacement resource owner disappeared".to_owned())
+                            .and_then(|owner| {
+                                owner
+                                    .render_diagnostic_frames()
+                                    .map_err(|error| format!("diagnostic frame submission failed: {error}"))
+                            });
+                        if let Err(error) = render_result {
+                            eprintln!("DRM diagnostic rendering failed after resume: {error}");
+                            let mut state = session_state.borrow_mut();
+                            state.session_callback_error = Some(error);
+                            state.lifecycle.fail();
+                            state.shutdown_requested = true;
+                        }
                     }
                     Err(error) => {
                         eprintln!("DRM/GBM resource reacquisition failed: {error}");
@@ -470,6 +486,23 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
                 state.shutdown_requested = true;
             },
         )?;
+
+        // The DRM notifier is registered before the first commit so page-flip
+        // completion cannot race an absent event source.
+        let initial_render = resources
+            .borrow_mut()
+            .as_mut()
+            .ok_or("DRM resource owner disappeared before initial rendering")?
+            .render_diagnostic_frames();
+        match initial_render {
+            Ok(submitted) => println!("Initial diagnostic frames queued: {submitted}"),
+            Err(error) => {
+                let mut state = event_state.borrow_mut();
+                state.drm_callback_error = Some(format!("initial diagnostic rendering failed: {error}"));
+                state.lifecycle.fail();
+                state.shutdown_requested = true;
+            }
+        }
 
         let mut dispatch_error = None;
         while !event_state.borrow().shutdown_requested {
