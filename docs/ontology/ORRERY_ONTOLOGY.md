@@ -1,6 +1,6 @@
 # ORRERY Ontology
 
-**Ontology version:** 1.0.0  
+**Ontology version:** 1.0.1  
 **Status:** Accepted foundational vocabulary  
 **Canonical machine-readable registry:** [`packages/ontology/ontology.json`](../../packages/ontology/ontology.json)  
 **Governance:** [Ontology Governance](ONTOLOGY_GOVERNANCE.md)
