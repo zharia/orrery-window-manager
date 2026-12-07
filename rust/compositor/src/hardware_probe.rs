@@ -37,7 +37,7 @@ impl BackendLifecycle {
 
     fn activate(&mut self, succeeded: bool) {
         if matches!(self, Self::Paused | Self::Acquiring) {
-            *self = if succeeded { Self::Active } else { Self::Failed };
+            *self = if succeeded {\n                Self::Active\n            } else {\n                Self::Failed\n            };
         }
     }
 
