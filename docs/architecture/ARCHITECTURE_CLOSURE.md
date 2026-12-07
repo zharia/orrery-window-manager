@@ -10,8 +10,8 @@
 - Every confirmed **ApplicationInstance** belongs to exactly one Context for its lifetime.
 - Active Context changes the default target for future launches only; it never migrates running processes.
 - **Context base configuration** is standard `devcontainer.json`, authoritative under the Dev Container specification. ORRERY-specific extensions are additive and namespaced; no parallel schema defines standard fields.
-- **Workspace** is spatial presentation/navigation, independent of execution policy.
-- Each native top-level window belongs to exactly one Workspace at a time. Moving it is an explicit presentation operation; switching Workspaces never clones or migrates it.
+- **Workspace** is a spatial work area in the shared 3D world, with its own frame, Window placements and default camera view; it is independent of execution policy.
+- Each native top-level window belongs to exactly one Workspace at a time. Moving it is an explicit assignment/placement operation; switching Workspaces continuously navigates the camera to another work area's default view.
 - Application-specific launch contracts are not generalised by ORRERY.
 - General Resources ontology, application capabilities and Host Capability Broker are not part of the current model.
 
@@ -61,7 +61,8 @@ A container is not a VM and does not guarantee protection against kernel comprom
 - Moving a window changes only its Workspace presentation assignment, not its ApplicationInstance or Context.
 - One ApplicationInstance may own multiple native windows; each window has its own single Workspace assignment.
 - A Context may therefore be represented in several Workspaces through different windows or ApplicationInstances.
-- Workspace switching changes visibility/active presentation only. It does not stop, suspend, migrate or reconfigure processes or containers.
+- Workspace switching is continuous camera navigation through the shared scene, not a visibility toggle or scene swap. Workspaces and their Windows remain composed; out-of-frustum Windows are not semantically hidden.
+- Navigation does not change Window assignment, Context membership, process execution or container lifecycle. Active navigation and in-flight camera pose are transient; Workspace default views and arrangements are durable.
 
 ## Launch attribution contract
 
