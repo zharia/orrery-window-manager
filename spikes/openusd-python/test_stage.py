@@ -61,6 +61,44 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertIsNotNone(self.scene.workspace_layer.GetPrimAtPath(camera_path))
         self.assertFalse(self.scene.runtime_layer.GetPrimAtPath(camera_path))
 
+    def test_workspace_upsert_rejects_non_rigid_camera_pose(self) -> None:
+        result = self.scene.apply_scene_mutation({
+            "mutationId": "mutation-camera-scale",
+            "expectedRevision": 0,
+            "layerId": "layer-workspace",
+            "operation": "upsert-workspace",
+            "node": {
+                "kind": "workspace",
+                "workspaceId": "workspace-scaled-camera",
+                "presentationId": "presentation-workspace-scaled-camera",
+                "transform": {
+                    "space": "parent-local",
+                    "matrix": [
+                        1, 0, 0, 0,
+                        0, 1, 0, 0,
+                        0, 0, 1, 0,
+                        0, 0, 0, 1,
+                    ],
+                },
+                "defaultView": {
+                    **_DEFAULT_WORKSPACE_VIEW,
+                    "transform": {
+                        "space": "parent-local",
+                        "matrix": [
+                            2, 0, 0, 0,
+                            0, 1, 0, 0,
+                            0, 0, 1, 0,
+                            0, 0, 5, 1,
+                        ],
+                    },
+                },
+                "visible": True,
+            },
+        })
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["reason"], "invalid-mutation")
+        self.assertEqual(self.scene.revision, 0)
+
     def test_stage_metadata_and_default_prim_follow_canonical_convention(self) -> None:
         self.assertEqual(UsdGeom.GetStageUpAxis(self.scene.stage), UsdGeom.Tokens.y)
         self.assertEqual(UsdGeom.GetStageMetersPerUnit(self.scene.stage), 1.0)
