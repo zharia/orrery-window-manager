@@ -22,7 +22,7 @@ pub fn author_minimal_scene() -> Result<Vec<String>> {
         .build()?;
 
     stage.define_typed_prim("/ORRERY/Runtime", "Scope")?;
-    let window = stage.define_typed_prim("/ORRERY/Runtime/Window-1", "Xform")?;
+    let window = stage.define_typed_prim("/ORRERY/Runtime/Window_1", "Xform")?;
     window
         .attribute_builder("orrery:stableId", "string")
         .set("window-1".to_owned())
