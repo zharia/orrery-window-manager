@@ -12,14 +12,19 @@ use calloop::{
     EventLoop, Interest, Mode, PostAction,
 };
 use smithay::{
-    delegate_compositor,
+    backend::renderer::utils::on_commit_buffer_handler,
+    delegate_compositor, delegate_shm, delegate_xdg_shell,
     reexports::wayland_server::{
         backend::{ClientData, ClientId, DisconnectReason},
-        protocol::wl_surface::WlSurface,
+        protocol::{wl_buffer, wl_seat, wl_surface::WlSurface},
         Client, Display,
     },
+    utils::Serial,
     wayland::{
+        buffer::BufferHandler,
         compositor::{CompositorClientState, CompositorHandler, CompositorState},
+        shell::xdg::{PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState},
+        shm::{ShmHandler, ShmState},
         socket::ListeningSocketSource,
     },
 };
@@ -41,6 +46,8 @@ impl ClientData for WaylandClientState {
 
 struct WaylandState {
     compositor: CompositorState,
+    xdg_shell: XdgShellState,
+    shm: ShmState,
     clients: Vec<Client>,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
@@ -58,9 +65,53 @@ impl CompositorHandler for WaylandState {
             .compositor
     }
 
-    fn commit(&mut self, _surface: &WlSurface) {
-        // Core surface commits are observed, but there is not yet a shell,
-        // output, buffer-import or scene policy in this bootstrap.
+    fn commit(&mut self, surface: &WlSurface) {
+        // Let Smithay validate and track attached wl_buffer objects. Actual
+        // rendering/import remains the responsibility of the compositor backend.
+        on_commit_buffer_handler::<Self>(surface);
+    }
+}
+
+impl BufferHandler for WaylandState {
+    fn buffer_destroyed(&mut self, _buffer: &wl_buffer::WlBuffer) {
+        // No renderer resources are attached to client buffers yet.
+    }
+}
+
+impl ShmHandler for WaylandState {
+    fn shm_state(&self) -> &ShmState {
+        &self.shm
+    }
+}
+
+impl XdgShellHandler for WaylandState {
+    fn xdg_shell_state(&mut self) -> &mut XdgShellState {
+        &mut self.xdg_shell
+    }
+
+    fn new_toplevel(&mut self, surface: ToplevelSurface) {
+        // Send the initial configure. Mapping, placement, activation and
+        // lifecycle ownership are intentionally deferred to the scene layer.
+        surface.send_configure();
+    }
+
+    fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {
+        // Popup protocol objects are tracked by XdgShellState; placement is
+        // not implemented until the workspace/scene policy exists.
+    }
+
+    fn grab(&mut self, _surface: PopupSurface, _seat: wl_seat::WlSeat, _serial: Serial) {
+        // No wl_seat is advertised by this bootstrap, so popup grabs are not
+        // currently available to clients.
+    }
+
+    fn reposition_request(
+        &mut self,
+        _surface: PopupSurface,
+        _positioner: PositionerState,
+        _token: u32,
+    ) {
+        // Positioner updates are retained by Smithay; no scene placement yet.
     }
 }
 
@@ -71,6 +122,8 @@ impl AsMut<CompositorState> for WaylandState {
 }
 
 delegate_compositor!(WaylandState);
+delegate_shm!(WaylandState);
+delegate_xdg_shell!(WaylandState);
 
 pub fn run() -> Result<(), Box<dyn Error>> {
     let mut event_loop = EventLoop::<WaylandState>::try_new()?;
@@ -78,8 +131,12 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let display_handle = display.handle();
 
     let compositor = CompositorState::new::<WaylandState>(&display_handle);
+    let xdg_shell = XdgShellState::new::<WaylandState>(&display_handle);
+    let shm = ShmState::new::<WaylandState>(&display_handle, vec![]);
     let mut state = WaylandState {
         compositor,
+        xdg_shell,
+        shm,
         clients: Vec::new(),
         shutdown_requested: false,
         dispatch_error: None,
@@ -134,8 +191,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     )?;
 
     println!("Wayland core server ready: socket={socket_name}");
-    println!("Globals: wl_compositor, wl_subcompositor");
-    println!("No XDG Shell, wl_shm, seat, outputs or client presentation are enabled yet.");
+    println!("Globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base");
+    println!("No seat, outputs, scene placement, renderer import or client presentation are enabled yet.");
 
     while !state.shutdown_requested {
         event_loop.dispatch(Some(Duration::from_millis(250)), &mut state)?;
