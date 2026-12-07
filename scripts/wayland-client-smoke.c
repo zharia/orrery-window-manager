@@ -167,6 +167,15 @@ int main(void) {
         goto fail;
     }
 
+    // Explicitly detach the committed buffer so the compositor must
+    // observe the mapped -> unmapped scene transition before destruction.
+    wl_surface_attach(s.surface, NULL, 0, 0);
+    wl_surface_commit(s.surface);
+    if (wl_display_roundtrip(display) < 0) {
+        fprintf(stderr, "SHM buffer detach/unmap failed\n");
+        goto fail;
+    }
+
     wl_buffer_destroy(buffer);
     xdg_toplevel_destroy(s.toplevel);
     xdg_surface_destroy(s.xdg_surface);
