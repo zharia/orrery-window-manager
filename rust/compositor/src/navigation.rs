@@ -230,12 +230,11 @@ impl CameraPose {
     }
 
     /// Compose this child-local pose with its Workspace-to-world parent pose.
-    pub fn compose_with_parent(self, parent: Self) -> Self {
+    pub fn compose_with_parent(self, parent: Self) -> Option<Self> {
         Self::new(
             parent.position + parent.orientation.rotate_vector(self.position),
             parent.orientation.multiply(self.orientation),
         )
-        .expect("composition of finite rigid camera poses remains finite")
     }
 
     pub fn interpolate(self, target: Self, amount: f64) -> Self {
