@@ -530,6 +530,58 @@ pub struct SpatialBoundsRecord {
     pub bounds: SpatialAabb,
 }
 
+/// Normalised plane for frustum broad-phase tests.
+///
+/// The inside half-space is dot(normal, point) + distance >= 0.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FrustumPlane {
+    normal: Vec3,
+    distance: f64,
+}
+
+impl FrustumPlane {
+    pub fn new(normal: Vec3, distance: f64) -> Option<Self> {
+        if !normal.is_finite() || !distance.is_finite() {
+            return None;
+        }
+        let length = normal.length();
+        if !length.is_finite() || length <= EPSILON {
+            return None;
+        }
+        Some(Self {
+            normal: normal / length,
+            distance: distance / length,
+        })
+    }
+
+    fn intersects_aabb(self, bounds: SpatialAabb) -> bool {
+        let positive = Vec3::new(
+            if self.normal.x >= 0.0 { bounds.max.x } else { bounds.min.x },
+            if self.normal.y >= 0.0 { bounds.max.y } else { bounds.min.y },
+            if self.normal.z >= 0.0 { bounds.max.z } else { bounds.min.z },
+        );
+        self.normal.dot(positive) + self.distance >= 0.0
+    }
+}
+
+/// Six inward-facing clipping planes in canonical ORRERY world space.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpatialFrustum {
+    planes: [FrustumPlane; 6],
+}
+
+impl SpatialFrustum {
+    pub const fn new(planes: [FrustumPlane; 6]) -> Self {
+        Self { planes }
+    }
+
+    pub fn intersects_aabb(self, bounds: SpatialAabb) -> bool {
+        self.planes
+            .iter()
+            .all(|plane| plane.intersects_aabb(bounds))
+    }
+}
+
 /// Failure while validating a derived spatial-index snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpatialIndexError {
@@ -615,6 +667,23 @@ impl SpatialIndexSnapshot {
             self.records
                 .iter()
                 .filter(|record| record.bounds.intersects(query))
+                .collect(),
+        )
+    }
+
+    /// Return bounds intersecting a view frustum, ordered by stable entity ID.
+    pub fn query_frustum(
+        &self,
+        expected_scene_revision: u64,
+        frustum: SpatialFrustum,
+    ) -> Option<Vec<&SpatialBoundsRecord>> {
+        if expected_scene_revision != self.scene_revision {
+            return None;
+        }
+        Some(
+            self.records
+                .iter()
+                .filter(|record| frustum.intersects_aabb(record.bounds))
                 .collect(),
         )
     }
@@ -747,6 +816,45 @@ mod tests {
             SpatialIndexSnapshot::new(1, 1, vec![record(&"x".repeat(257))]).unwrap_err(),
             Error::EntityIdTooLong
         );
+    }
+
+    #[test]
+    fn frustum_query_rejects_outside_bounds_and_checks_scene_revision() {
+        use super::{FrustumPlane, SpatialFrustum};
+        let frustum = SpatialFrustum::new([
+            FrustumPlane::new(Vec3::new(1.0, 0.0, 0.0), 2.0).unwrap(),
+            FrustumPlane::new(Vec3::new(-1.0, 0.0, 0.0), 2.0).unwrap(),
+            FrustumPlane::new(Vec3::new(0.0, 1.0, 0.0), 2.0).unwrap(),
+            FrustumPlane::new(Vec3::new(0.0, -1.0, 0.0), 2.0).unwrap(),
+            FrustumPlane::new(Vec3::new(0.0, 0.0, 1.0), 2.0).unwrap(),
+            FrustumPlane::new(Vec3::new(0.0, 0.0, -1.0), 2.0).unwrap(),
+        ]);
+        let snapshot = super::SpatialIndexSnapshot::new(
+            9,
+            1,
+            vec![
+                super::SpatialBoundsRecord {
+                    entity_id: "inside".into(),
+                    bounds: bounds(Vec3::new(-0.5, -0.5, -0.5), Vec3::new(0.5, 0.5, 0.5)),
+                },
+                super::SpatialBoundsRecord {
+                    entity_id: "outside".into(),
+                    bounds: bounds(Vec3::new(3.0, 3.0, 3.0), Vec3::new(4.0, 4.0, 4.0)),
+                },
+            ],
+        )
+        .unwrap();
+        let hits = snapshot.query_frustum(9, frustum).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].entity_id, "inside");
+        assert!(snapshot.query_frustum(10, frustum).is_none());
+    }
+
+    #[test]
+    fn frustum_plane_rejects_degenerate_and_non_finite_inputs() {
+        use super::FrustumPlane;
+        assert!(FrustumPlane::new(Vec3::ZERO, 1.0).is_none());
+        assert!(FrustumPlane::new(Vec3::new(1.0, 0.0, 0.0), f64::NAN).is_none());
     }
 
     #[test]
