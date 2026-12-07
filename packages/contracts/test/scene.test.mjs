@@ -87,7 +87,7 @@ test("accepts typed upsert and removal mutations with expected revision", () => 
   assert.equal(isSceneMutation({
     mutationId: "mutation-move",
     expectedRevision: 4,
-    layerId: "runtime",
+    layerId: "layer-runtime",
     operation: "move-window-workspace",
     presentationId: windowNode.presentationId,
     workspaceId: "workspace-2",
@@ -209,7 +209,7 @@ test("rejects Workspace move projections with missing stable identity", () => {
   assert.equal(isSceneMutation({
     mutationId: "mutation-move-invalid",
     expectedRevision: 4,
-    layerId: "runtime",
+    layerId: "layer-runtime",
     operation: "move-window-workspace",
     presentationId: windowNode.presentationId,
     workspaceId: "",
