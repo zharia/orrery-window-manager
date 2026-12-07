@@ -49,6 +49,17 @@ function snapshotFor(projection, revision) {
         workspaceId: workspace.workspaceId,
         presentationId: workspace.presentationId,
         transform,
+        defaultView: {
+          transform: {
+            space: "parent-local",
+            matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 5, 1],
+          },
+          projection: "perspective",
+          focalLengthMm: 50,
+          horizontalApertureMm: 36,
+          verticalApertureMm: 24,
+          clippingRangeMeters: [0.1, 10000],
+        },
         visible: true,
       })),
       ...projection.windows.map((window) => ({
@@ -115,7 +126,7 @@ test("Unix scene port uses the shared handshake and correlates mutation and snap
             correlationId: message.correlationId,
             sequence: serverSequence++,
             kind: "snapshot",
-            snapshotVersion: 1,
+            snapshotVersion: 2,
             payload: snapshotFor(message.payload.projection, 31),
           }));
         }
