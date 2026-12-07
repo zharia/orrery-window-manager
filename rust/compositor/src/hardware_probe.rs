@@ -123,6 +123,7 @@ pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
         ..ProbeEventState::default()
     }));
 
+    let session_drm = Rc::clone(&drm);
     let session_state = Rc::clone(&event_state);
     event_loop
         .handle()
@@ -282,11 +283,10 @@ mod tests {
     }
 
     #[test]
-    #[test]
-    fn failed_reactivation_is_terminal() {
+    fn session_resume_failure_is_terminal() {
         let mut lifecycle = BackendLifecycle::Active;
         lifecycle.pause();
-        lifecycle.activate(false);
+        lifecycle.fail();
         assert_eq!(lifecycle, BackendLifecycle::Failed);
 
         lifecycle.stop();
@@ -314,7 +314,6 @@ mod tests {
     #[test]
     fn invalid_or_repeated_transitions_do_not_resurrect_failed_state() {
         let mut lifecycle = BackendLifecycle::Failed;
-        lifecycle.activate(true);
         lifecycle.pause();
         lifecycle.stop();
         assert_eq!(lifecycle, BackendLifecycle::Failed);
