@@ -362,3 +362,12 @@ The renderer, per-output allocator and buffered surfaces remain inside the same 
 The generation-owned output registry now routes DRM vblank events to the matching output CRTC. For buffered outputs, the handler calls `GbmBufferedSurface::frame_submitted`, allowing Smithay to retire the pending swapchain slot only after the corresponding page-flip event. Events are generation-fenced; stale notifier callbacks are ignored. Buffer-retirement errors are fatal to the monitor generation and request shutdown. The monitor records vblank sequence numbers and counts completed buffers.
 
 This is the completion half of the presentation lifecycle, not a complete presentation loop. No code currently calls `next_buffer`, renders into its dmabuf, or calls `queue_buffer`; consequently the new completion path observes vblanks but cannot yet report a completed ORRERY-rendered frame. The next implementation step is a renderer-backed frame submission path, followed by exercising the paired queue/retire lifecycle on physical DRM hardware. No actual modeset or page flip has been introduced by this increment.
+
+
+## Renderer-backed diagnostic frame submission (2026-12-07)
+
+The persistent monitor now has an explicit diagnostic submission path. For each buffered output, it acquires the next GBM buffer, binds its exported DMA-BUF as a GLES render target, clears it to a deterministic dark-blue field, finishes the GLES frame to obtain a `SyncPoint`, unbinds the renderer target, and queues the buffer through `GbmBufferedSurface::queue_buffer`. The queue carries a monotonically increasing frame identifier as user data. The existing CRTC-matched vblank callback retires the corresponding pending buffer through `frame_submitted`.
+
+The initial diagnostic frame is queued only after the DRM notifier has been registered, so the event source exists before Smithay's first commit. On session resume, the replacement notifier is registered and the new generation published before its first diagnostic frame is queued. Smithay's `GbmBufferedSurface::submit` performs the initial pending commit (modeset) and subsequent page flips; ORRERY does not call a competing low-level commit path.
+
+This implementation is hardware-dependent and CI only validates compilation/tests. No physical GPU run has confirmed EGL DMA-BUF binding, rendering, atomic commit, page-flip completion or VT resume. The current frame is a deterministic solid-colour diagnostic field; geometric overlays and an on-screen frame counter remain future refinements.
