@@ -166,6 +166,81 @@ class OpenUsdStageTests(unittest.TestCase):
         self.assertEqual(rejected["revision"], 1)
         self.assertEqual(self.scene.revision, 1)
 
+    def test_authorised_workspace_move_updates_only_runtime_projection(self) -> None:
+        workspace_a = self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        workspace_b = self.scene.define_workspace("workspace-b", "presentation-workspace-b")
+        window = self.scene.define_window(
+            "window-terminal", "workspace-a", "presentation-window-terminal",
+            "surface-binding-terminal", "context-python",
+        )
+        original_window_path = window.GetPath()
+        workspace_layer_before = self.scene.workspace_layer.ExportToString()
+
+        result = self.scene.project_window_workspace_move(
+            0, "presentation-window-terminal", "workspace-b"
+        )
+
+        self.assertEqual(result, {
+            "accepted": True,
+            "sceneId": "scene-main",
+            "previousRevision": 0,
+            "revision": 1,
+        })
+        moved = self.scene.find_by_presentation_id("presentation-window-terminal")
+        self.assertEqual(
+            moved.GetPath().GetParentPath(),
+            workspace_b.GetPath().AppendChild("Windows"),
+        )
+        metadata = moved.GetCustomDataByKey("orrery")
+        self.assertEqual(metadata["workspaceId"], "workspace-b")
+        self.assertEqual(metadata["windowId"], "window-terminal")
+        self.assertEqual(metadata["contextId"], "context-python")
+        self.assertEqual(metadata["surfaceBindingId"], "surface-binding-terminal")
+        self.assertNotEqual(moved.GetPath(), original_window_path)
+        self.assertEqual(
+            self.scene.workspace_layer.ExportToString(), workspace_layer_before
+        )
+        snapshot = self.scene.snapshot()
+        projected = next(
+            node for node in snapshot["nodes"]
+            if node["presentationId"] == "presentation-window-terminal"
+        )
+        self.assertEqual(projected["workspaceId"], "workspace-b")
+        self.assertEqual(projected["contextId"], "context-python")
+        self.assertEqual(projected["surfaceBindingId"], "surface-binding-terminal")
+        self.assertEqual(snapshot["revision"], 1)
+
+    def test_workspace_move_rejects_stale_revision_and_unknown_target(self) -> None:
+        self.scene.define_workspace("workspace-a", "presentation-workspace-a")
+        self.scene.define_workspace("workspace-b", "presentation-workspace-b")
+        self.scene.define_window(
+            "window-terminal", "workspace-a", "presentation-window-terminal",
+            "surface-binding-terminal", "context-python",
+        )
+
+        stale = self.scene.project_window_workspace_move(
+            1, "presentation-window-terminal", "workspace-b"
+        )
+        self.assertFalse(stale["accepted"])
+        self.assertEqual(stale["reason"], "revision-conflict")
+        self.assertEqual(
+            self.scene.find_by_presentation_id("presentation-window-terminal")
+            .GetCustomDataByKey("orrery")["workspaceId"],
+            "workspace-a",
+        )
+
+        missing = self.scene.project_window_workspace_move(
+            0, "presentation-window-terminal", "workspace-missing"
+        )
+        self.assertFalse(missing["accepted"])
+        self.assertEqual(missing["reason"], "composition-failed")
+        self.assertEqual(self.scene.revision, 0)
+        self.assertEqual(
+            self.scene.find_by_presentation_id("presentation-window-terminal")
+            .GetCustomDataByKey("orrery")["workspaceId"],
+            "workspace-a",
+        )
+
     def test_failed_composition_rolls_back_layer_and_revision(self) -> None:
         self.scene.define_workspace("workspace-a", "presentation-workspace-a")
         initial_revision = self.scene.revision
