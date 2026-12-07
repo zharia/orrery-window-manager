@@ -1,8 +1,10 @@
 import {
   isSceneMutationResult,
+  isSceneSnapshot,
   type SceneId,
   type SceneMutation,
   type SceneRevision,
+  type SceneSnapshot,
 } from "@orrery/contracts";
 import {
   createSceneProjectionBatch,
@@ -57,6 +59,13 @@ export function createWorkspaceDomainProjection(
 export interface SceneMutationPort {
   /** The transport may reject explicitly or fail with an unknown commit outcome. */
   applyMutation(mutation: SceneMutation): Promise<unknown>;
+  /**
+   * Merge authoritative Node identities/assignments into the existing stage.
+   * Implementations must preserve OpenUSD-owned spatial opinions.
+   */
+  reconcileDomainProjection?(
+    projection: WorkspaceSceneDomainProjection,
+  ): Promise<unknown>;
 }
 
 export interface SceneProjectionCursor {
@@ -66,7 +75,7 @@ export interface SceneProjectionCursor {
 
 export type SceneProjectionCoordinatorResult =
   | (SceneProjectionCursor & {
-      readonly kind: "idle" | "applied";
+      readonly kind: "idle" | "applied" | "reconciled";
       readonly mutationCount: number;
     })
   | (SceneProjectionCursor & {
@@ -78,13 +87,45 @@ export type SceneProjectionCoordinatorResult =
         | "invalid-scene-revision"
         | "transport-outcome-unknown"
         | "invalid-acknowledgement"
-        | "scene-rejected";
+        | "scene-rejected"
+        | "snapshot-port-unavailable";
       readonly rejectedReason?: string;
     })
   | (SceneProjectionCursor & {
       readonly kind: "blocked";
       readonly mutationCount: 0;
     });
+
+function containsDomainProjection(
+  projection: WorkspaceSceneDomainProjection,
+  snapshot: SceneSnapshot,
+): boolean {
+  for (const workspace of projection.workspaces) {
+    const node = snapshot.nodes.find(
+      (candidate) => candidate.presentationId === workspace.presentationId,
+    );
+    if (
+      !node
+      || node.kind !== "workspace"
+      || node.workspaceId !== workspace.workspaceId
+    ) return false;
+  }
+
+  for (const window of projection.windows) {
+    const node = snapshot.nodes.find(
+      (candidate) => candidate.presentationId === window.presentationId,
+    );
+    if (
+      !node
+      || node.kind !== "window"
+      || node.windowId !== window.windowId
+      || node.workspaceId !== window.workspaceId
+      || node.contextId !== window.contextId
+      || node.surfaceBindingId !== window.surfaceBindingId
+    ) return false;
+  }
+  return true;
+}
 
 /**
  * Delivers the Node-owned Workspace event journal to a scene mutation port.
@@ -140,6 +181,70 @@ export class SceneProjectionCoordinator {
       this.#drainPromise = undefined;
     });
     return this.#drainPromise;
+  }
+
+  /**
+   * Ask the scene service to merge a fresh Node domain projection into its
+   * existing stage, then validate the returned authoritative USD snapshot.
+   * Existing transforms, visibility, frame mappings and layer opinions remain
+   * the scene service's responsibility.
+   */
+  reconcileFromAuthoritativeSnapshot(): Promise<SceneProjectionCoordinatorResult> {
+    if (this.#drainPromise) {
+      return Promise.reject(new Error("Cannot reconcile while scene projection delivery is active"));
+    }
+    const operation = this.#reconcileFromAuthoritativeSnapshot();
+    this.#drainPromise = operation.finally(() => {
+      this.#drainPromise = undefined;
+    });
+    return this.#drainPromise;
+  }
+
+  async #reconcileFromAuthoritativeSnapshot(): Promise<SceneProjectionCoordinatorResult> {
+    const reconcile = this.#port.reconcileDomainProjection;
+    if (!reconcile) {
+      this.#reconciliationRequired = true;
+      return {
+        kind: "reconciliation-required",
+        ...this.cursor,
+        mutationCount: 0,
+        reason: "snapshot-port-unavailable",
+      };
+    }
+
+    const domainSnapshot = this.#registry.snapshot();
+    const projection = createWorkspaceDomainProjection(domainSnapshot, this.#sceneId);
+    let response: unknown;
+    try {
+      response = await reconcile.call(this.#port, projection);
+    } catch {
+      this.#reconciliationRequired = true;
+      return {
+        kind: "reconciliation-required",
+        ...this.cursor,
+        mutationCount: 0,
+        reason: "transport-outcome-unknown",
+      };
+    }
+
+    if (
+      !isSceneSnapshot(response)
+      || response.sceneId !== this.#sceneId
+      || !containsDomainProjection(projection, response)
+    ) {
+      this.#reconciliationRequired = true;
+      return {
+        kind: "reconciliation-required",
+        ...this.cursor,
+        mutationCount: 0,
+        reason: "invalid-acknowledgement",
+      };
+    }
+
+    this.#domainRevision = domainSnapshot.revision;
+    this.#sceneRevision = response.revision;
+    this.#reconciliationRequired = false;
+    return { kind: "reconciled", ...this.cursor, mutationCount: 0 };
   }
 
   /**
