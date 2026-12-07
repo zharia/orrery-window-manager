@@ -168,7 +168,7 @@ fn report_primary_plane_compatibility(
             println!(
                 "    primary_plane={:?} formats={}",
                 plane.handle,
-                plane.formats.len()
+                plane.formats.iter().count()
             );
         }
     }
