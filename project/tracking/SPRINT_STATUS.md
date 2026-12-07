@@ -334,10 +334,12 @@ Initial XDG roots now derive an output logical extent from the active output mod
 
 - Added `apps/runtime/src/workspaces.ts` as the Node-owned canonical in-memory Workspace/window assignment service. It enforces unique Workspace, Window and surface-binding identities; one Workspace per Window; stable Context association across moves; and refusal to delete a Workspace while windows remain assigned.
 - `moveWindow` changes only Workspace assignment and emits a typed domain event. `switchWorkspace` changes only the active navigation target and navigation revision; domain revision, assignments, Context membership and process lifecycle remain unchanged.
-- Expected domain revisions reject stale commands. Snapshot projections are immutable. This is not persistence and is not yet registered in the runtime composition root or connected to the OpenUSD service.
-- TypeScript build/typecheck/tests passed in CI [47832331342](https://github.com/zharia/orrery-window-manager/actions/runs/47832331342); the Rust job is still running.
+- Expected domain revisions reject stale commands. Snapshot projections are immutable. Stable presentation IDs are unique across Workspace and Window records and remain independent of their domain IDs.
+- A bounded 4,096-event journal records accepted domain mutations in revision order. Navigation-only switches do not enter the journal; stale cursors receive an explicit gap and must rebuild from a snapshot.
+- `createSceneProjectionMutation` converts an accepted `window-moved` event into a `move-window-workspace` scene mutation while requiring the scene revision separately from the Node domain revision. Transport delivery remains unwired.
+- CI [47833189982](https://github.com/zharia/orrery-window-manager/actions/runs/47833189982) passed Rust and TypeScript; 27 runtime tests passed, including journal retention, ordering and cursor-gap behaviour.
 
 
 ### S004-01 — Node Workspace event journal
 
-The in-memory `WorkspaceRegistry` now retains the latest 4,096 domain events and exposes `readEvents(afterRevision)`. Reads preserve revision order, reject invalid/future cursors, and signal `gap: true` when the requested cursor predates retained history; consumers must rebuild from `snapshot()` rather than silently applying an incomplete event stream. Workspace navigation changes remain outside the domain event journal. CI for the journal and retention tests is running in [47833189982](https://github.com/zharia/orrery-window-manager/actions/runs/47833189982).
+The in-memory `WorkspaceRegistry` now retains the latest 4,096 domain events and exposes `readEvents(afterRevision)`. Reads preserve revision order, reject invalid/future cursors, and signal `gap: true` when the requested cursor predates retained history; consumers must rebuild from `snapshot()` rather than silently applying an incomplete event stream. Workspace navigation changes remain outside the domain event journal. CI [47833189982](https://github.com/zharia/orrery-window-manager/actions/runs/47833189982) passed the journal and retention tests.
