@@ -33,7 +33,7 @@ It reports stage startup/composition, workspace and window authoring, traversal,
 
 ## Shared snapshot contract
 
-`OpenUsdStage.snapshot()` emits the JSON-compatible SceneSnapshot v2 shape. The Python tests compare its output with `packages/contracts/test/fixtures/openusd-scene-v1.json`; the TypeScript contract tests validate the same fixture. This is the first cross-language contract seam, not a production transport implementation.
+`OpenUsdStage.snapshot()` emits the JSON-compatible SceneSnapshot v2 shape. The Python tests compare its output with `packages/contracts/test/fixtures/openusd-scene-v2.json`; the TypeScript contract tests validate the same fixture. This is the first cross-language contract seam, not a production transport implementation.
 
 
 ## Coordinate-frame calibration
