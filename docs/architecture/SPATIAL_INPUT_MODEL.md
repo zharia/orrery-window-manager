@@ -47,6 +47,29 @@ The query rejects non-finite or degenerate input, parallel rays, intersections b
 
 The result is geometric evidence only. It does not itself establish that a surface is mapped, visible, eligible, topmost, authorized or interactive.
 
+## Live surface identity
+
+Each XDG toplevel receives an opaque `SurfaceBindingId` when its native
+`WlSurface` is registered. The token contains a compositor-server generation
+and a monotonically increasing sequence. It is not a Wayland object ID, USD
+prim path, Window ID, Presentation ID, durable identifier or authorization
+credential.
+
+The compositor keeps the native `WlSurface` behind a local
+`SurfaceBindingRegistry`. The mapped-toplevel snapshot carries the opaque
+binding ID alongside the native object for compositor-internal rendering.
+Unmapping does not retire the binding: a still-live toplevel can remap. The
+binding is removed when Smithay reports toplevel destruction. A token from
+another server generation cannot resolve in the current registry, and removed
+tokens are not reused within a generation.
+
+The Node runtime's `SurfaceBindingId` remains its domain-facing identity.
+The compositor token is the native binding-side value that must be explicitly
+joined to that runtime identity through the future Hyrx registration contract.
+The two are not silently assumed to be the same identifier. That Hyrx
+registration, acknowledgement and disconnect/reconnect reconciliation are not
+implemented yet.
+
 ## Interaction state is not one focus variable
 
 The live interaction model must keep these relationships independent:
@@ -70,6 +93,6 @@ A conventional 2D desktop policy may coordinate these relationships, but the und
 
 ## Verification boundary
 
-Unit tests cover normalized ray construction, front-facing intersection, surface-local coordinate mapping, inclusive edges, rotated plane basis, parallel rays, behind-origin rays, out-of-bounds hits and invalid geometry.
+Unit tests cover normalized ray construction, front-facing intersection, surface-local coordinate mapping, inclusive edges, rotated plane basis, parallel rays, behind-origin rays, out-of-bounds hits, invalid geometry and generation-scoped surface-binding lifecycle.
 
 These tests do not yet prove USD transform extraction, output calibration, multi-target arbitration, occlusion, input device delivery, Wayland focus/capture semantics, physical hardware behaviour or Hyrx performance.
