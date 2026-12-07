@@ -1,31 +1,121 @@
-//! Read-only KMS connector discovery for the DRM/GBM preflight.
+//! Read-only KMS discovery and deterministic output-assignment planning.
 //!
-//! This deliberately does not force-probe connectors, create DRM surfaces,
-//! alter connector/CRTC state, or perform a modeset. The inventory is therefore
-//! a non-mutating snapshot and may reflect cached kernel connector metadata.
+//! This module never applies a KMS configuration. Connector queries are
+//! non-forced and may therefore reflect cached kernel connector metadata.
 
-use std::error::Error;
+use std::{collections::BTreeSet, error::Error};
 
 use smithay::{
     backend::drm::DrmDevice,
     reexports::drm::control::Device as DrmControlDevice,
 };
 
-/// Report the connector resources visible through an already master-verified
-/// DRM device. This is discovery evidence, not an output-selection decision.
+/// Hardware facts required by the deterministic, hardware-independent planner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EncoderCandidate {
+    pub encoder_id: u32,
+    pub current_crtc_id: Option<u32>,
+    pub possible_crtc_ids: Vec<u32>,
+}
+
+/// A connected connector with at least one advertised mode.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputCandidate {
+    pub connector_id: u32,
+    pub mode_count: usize,
+    pub encoders: Vec<EncoderCandidate>,
+}
+
+/// A proposed independent connector/encoder/CRTC assignment.
+///
+/// This is a plan only. It does not reserve kernel resources or change KMS state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OutputAssignment {
+    pub connector_id: u32,
+    pub encoder_id: u32,
+    pub crtc_id: u32,
+    pub mode_count: usize,
+}
+
+/// Choose at most one CRTC per connector and at most one connector per CRTC.
+///
+/// Selection is deterministic regardless of discovery order:
+/// - connectors and encoders are considered by ascending kernel handle;
+/// - an encoder's current CRTC is preferred when it remains compatible;
+/// - otherwise the lowest compatible unassigned CRTC is selected;
+/// - connectors without modes or a compatible free CRTC are omitted.
+///
+/// Mirroring/clone groups and policy-driven output ordering are intentionally
+/// outside this first independent-output planner.
+pub fn plan_independent_outputs(
+    candidates: &[OutputCandidate],
+    available_crtc_ids: &[u32],
+) -> Vec<OutputAssignment> {
+    let available: BTreeSet<u32> = available_crtc_ids.iter().copied().collect();
+    let mut used = BTreeSet::new();
+    let mut ordered: Vec<&OutputCandidate> = candidates.iter().collect();
+    ordered.sort_by_key(|candidate| candidate.connector_id);
+
+    let mut assignments = Vec::new();
+    for candidate in ordered {
+        if candidate.mode_count == 0 {
+            continue;
+        }
+
+        let mut encoders: Vec<&EncoderCandidate> = candidate.encoders.iter().collect();
+        encoders.sort_by_key(|encoder| encoder.encoder_id);
+
+        let mut selected = None;
+        for encoder in encoders {
+            let compatible: BTreeSet<u32> = encoder
+                .possible_crtc_ids
+                .iter()
+                .copied()
+                .filter(|crtc| available.contains(crtc) && !used.contains(crtc))
+                .collect();
+
+            let crtc_id = encoder
+                .current_crtc_id
+                .filter(|crtc| compatible.contains(crtc))
+                .or_else(|| compatible.iter().next().copied());
+
+            if let Some(crtc_id) = crtc_id {
+                selected = Some((encoder.encoder_id, crtc_id));
+                break;
+            }
+        }
+
+        if let Some((encoder_id, crtc_id)) = selected {
+            used.insert(crtc_id);
+            assignments.push(OutputAssignment {
+                connector_id: candidate.connector_id,
+                encoder_id,
+                crtc_id,
+                mode_count: candidate.mode_count,
+            });
+        }
+    }
+
+    assignments
+}
+
+/// Report connector inventory and a proposed independent-output assignment.
+///
+/// Connector queries use force_probe=false. This is a read-only snapshot and
+/// may reflect cached metadata; it is not hotplug reconciliation.
 pub fn report_connector_inventory(drm: &DrmDevice) -> Result<(), Box<dyn Error>> {
     let resources = drm.resource_handles()?;
     let connectors = resources.connectors();
+    let available_crtcs: Vec<u32> = resources.crtcs().iter().copied().map(u32::from).collect();
 
     println!("KMS connector inventory: {} connector(s)", connectors.len());
 
     let mut connected = 0usize;
     let mut disconnected = 0usize;
     let mut unknown = 0usize;
+    let mut candidates = Vec::new();
 
     for handle in connectors {
-        // force_probe=false is intentional: forced probing can block and may
-        // cause display flicker. Hotplug/startup refresh policy is a later stage.
         let connector = drm.get_connector(*handle, false)?;
         match connector.state() {
             smithay::reexports::drm::control::connector::State::Connected => connected += 1,
@@ -43,10 +133,175 @@ pub fn report_connector_inventory(drm: &DrmDevice) -> Result<(), Box<dyn Error>>
             connector.encoders().len(),
             connector.current_encoder()
         );
+
+        if connector.state()
+            != smithay::reexports::drm::control::connector::State::Connected
+            || connector.modes().is_empty()
+        {
+            continue;
+        }
+
+        let mut encoders = Vec::new();
+        for encoder_handle in connector.encoders() {
+            let encoder = drm.get_encoder(*encoder_handle)?;
+            let possible_crtc_ids = resources
+                .filter_crtcs(encoder.possible_crtcs())
+                .iter()
+                .copied()
+                .map(u32::from)
+                .collect();
+            encoders.push(EncoderCandidate {
+                encoder_id: u32::from(*encoder_handle),
+                current_crtc_id: encoder.crtc().map(u32::from),
+                possible_crtc_ids,
+            });
+        }
+
+        candidates.push(OutputCandidate {
+            connector_id: u32::from(connector.handle()),
+            mode_count: connector.modes().len(),
+            encoders,
+        });
+    }
+
+    let assignments = plan_independent_outputs(&candidates, &available_crtcs);
+    println!(
+        "KMS independent-output plan: {} assignment(s); proposal only, no KMS state changed",
+        assignments.len()
+    );
+    for assignment in assignments {
+        println!(
+            "  proposed connector={} encoder={} crtc={} advertised_modes={}",
+            assignment.connector_id,
+            assignment.encoder_id,
+            assignment.crtc_id,
+            assignment.mode_count
+        );
     }
 
     println!(
         "KMS connector summary: connected={connected}, disconnected={disconnected}, other={unknown}; no output configuration changed"
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn encoder(id: u32, current: Option<u32>, possible: &[u32]) -> EncoderCandidate {
+        EncoderCandidate {
+            encoder_id: id,
+            current_crtc_id: current,
+            possible_crtc_ids: possible.to_vec(),
+        }
+    }
+
+    #[test]
+    fn planner_prefers_current_compatible_crtc_then_lowest_free_crtc() {
+        let candidates = vec![
+            OutputCandidate {
+                connector_id: 20,
+                mode_count: 2,
+                encoders: vec![encoder(8, Some(3), &[2, 3])],
+            },
+            OutputCandidate {
+                connector_id: 10,
+                mode_count: 1,
+                encoders: vec![encoder(4, Some(2), &[1, 2])],
+            },
+        ];
+
+        let assignments = plan_independent_outputs(&candidates, &[1, 2, 3]);
+        assert_eq!(
+            assignments,
+            vec![
+                OutputAssignment {
+                    connector_id: 10,
+                    encoder_id: 4,
+                    crtc_id: 2,
+                    mode_count: 1,
+                },
+                OutputAssignment {
+                    connector_id: 20,
+                    encoder_id: 8,
+                    crtc_id: 3,
+                    mode_count: 2,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn planner_is_independent_of_discovery_order() {
+        let first = OutputCandidate {
+            connector_id: 9,
+            mode_count: 1,
+            encoders: vec![encoder(7, None, &[4, 2])],
+        };
+        let second = OutputCandidate {
+            connector_id: 3,
+            mode_count: 1,
+            encoders: vec![encoder(5, None, &[3, 1])],
+        };
+
+        let forward = plan_independent_outputs(&[first.clone(), second.clone()], &[4, 3, 2, 1]);
+        let reverse = plan_independent_outputs(&[second, first], &[1, 2, 3, 4]);
+        assert_eq!(forward, reverse);
+        assert_eq!(forward[0].connector_id, 3);
+        assert_eq!(forward[0].crtc_id, 1);
+        assert_eq!(forward[1].connector_id, 9);
+        assert_eq!(forward[1].crtc_id, 2);
+    }
+
+    #[test]
+    fn planner_never_assigns_one_crtc_to_two_independent_outputs() {
+        let candidates = vec![
+            OutputCandidate {
+                connector_id: 1,
+                mode_count: 1,
+                encoders: vec![encoder(1, None, &[7])],
+            },
+            OutputCandidate {
+                connector_id: 2,
+                mode_count: 1,
+                encoders: vec![encoder(2, None, &[7])],
+            },
+        ];
+
+        let assignments = plan_independent_outputs(&candidates, &[7]);
+        assert_eq!(assignments.len(), 1);
+        assert_eq!(assignments[0].connector_id, 1);
+    }
+
+    #[test]
+    fn planner_skips_connectors_without_modes_or_compatible_crtcs() {
+        let candidates = vec![
+            OutputCandidate {
+                connector_id: 1,
+                mode_count: 0,
+                encoders: vec![encoder(1, None, &[1])],
+            },
+            OutputCandidate {
+                connector_id: 2,
+                mode_count: 1,
+                encoders: vec![encoder(2, None, &[9])],
+            },
+        ];
+
+        assert!(plan_independent_outputs(&candidates, &[1]).is_empty());
+    }
+
+    #[test]
+    fn planner_uses_next_encoder_when_first_encoder_has_no_free_crtc() {
+        let candidates = vec![OutputCandidate {
+            connector_id: 1,
+            mode_count: 1,
+            encoders: vec![encoder(1, None, &[2]), encoder(2, None, &[3])],
+        }];
+
+        let assignments = plan_independent_outputs(&candidates, &[3]);
+        assert_eq!(assignments[0].encoder_id, 2);
+        assert_eq!(assignments[0].crtc_id, 3);
+    }
 }
