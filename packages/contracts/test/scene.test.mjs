@@ -215,7 +215,7 @@ test("rejects coordinate conventions that diverge from the canonical Y-up OpenUS
 
 
 const openUsdSnapshotFixture = JSON.parse(
-  readFileSync(new URL("./fixtures/openusd-scene-v1.json", import.meta.url), "utf8"),
+  readFileSync(new URL("./fixtures/openusd-scene-v2.json", import.meta.url), "utf8"),
 );
 
 test("accepts the OpenUSD Python adapter snapshot as the shared SceneSnapshot v2 contract", () => {
