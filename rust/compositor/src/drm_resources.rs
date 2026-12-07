@@ -6,6 +6,7 @@
 
 use std::{
     error::Error,
+    fs,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -26,7 +27,8 @@ use smithay::{
                 surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
                 Kind,
             },
-            gles::GlesRenderer,
+            gles::{GlesRenderer, GlesTexture},
+            ImportMem,
             utils::draw_render_elements,
             Bind, Color32F, Frame, Renderer, Unbind,
         },
@@ -36,20 +38,85 @@ use smithay::{
         drm::control::{connector, crtc, encoder, Device, Mode},
         rustix::fs::OFlags,
     },
-    utils::{DeviceFd, Physical, Rectangle, Size, Transform},
+    utils::{BufferCoord, DeviceFd, Physical, Rectangle, Size, Transform},
 };
 
-/// Composite ORRERY's high-contrast pointer into an in-progress output frame.
-///
-/// The cursor is deliberately drawn from scanline geometry rather than a tiny
-/// bitmap: at 4K it scales to a crisp 48x64 physical-pixel mark. Its porcelain
-/// face, deep graphite keyline and restrained cyan inlay match the compositor's
-/// dark instrument-panel visual language.
-fn draw_mouse_cursor<F: Frame>(
+/// A cursor image imported into the generation-owned GLES renderer.
+#[derive(Debug)]
+struct CursorSprite {
+    texture: GlesTexture,
+    hotspot: (i32, i32),
+    size: (i32, i32),
+}
+
+/// Load the requested Xcursor theme's default arrow, preserving artwork and hotspot.
+fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite>, Box<dyn Error>> {
+    let theme_name = std::env::var("ORRERY_CURSOR_THEME")
+        .unwrap_or_else(|_| "Simp1e Nord".to_owned());
+    let theme = xcursor::CursorTheme::load(&theme_name);
+    let icon_path = ["left_ptr", "default", "arrow"]
+        .iter()
+        .find_map(|name| theme.load_icon(name));
+    let Some(icon_path) = icon_path else {
+        eprintln!(
+            "Cursor theme unavailable: {theme_name:?}; install Simp1e Nord or set ORRERY_CURSOR_THEME"
+        );
+        return Ok(None);
+    };
+
+    let bytes = fs::read(&icon_path)?;
+    let mut images = xcursor::parser::parse(&bytes)
+        .ok_or_else(|| format!("invalid Xcursor image: {}", icon_path.display()))?;
+    let image = images
+        .drain(..)
+        .min_by_key(|image| if image.size >= 48 { (0_u8, image.size - 48) } else { (1_u8, 48 - image.size) })
+        .ok_or("Xcursor arrow contains no image frames")?;
+    let width = i32::try_from(image.width)?;
+    let height = i32::try_from(image.height)?;
+    if width <= 0 || height <= 0 {
+        return Err("Xcursor arrow has invalid dimensions".into());
+    }
+    let texture = renderer.import_memory(
+        &image.pixels_rgba,
+        Fourcc::Abgr8888,
+        Size::<i32, BufferCoord>::from((width, height)),
+        true,
+    )?;
+    println!(
+        "Cursor theme loaded: theme={theme_name:?} asset={} image={}x{} nominal={} hotspot={},{}",
+        icon_path.display(), width, height, image.size, image.xhot, image.yhot
+    );
+    Ok(Some(CursorSprite {
+        texture,
+        hotspot: (i32::try_from(image.xhot)?, i32::try_from(image.yhot)?),
+        size: (width, height),
+    }))
+}
+
+/// Draw the selected Xcursor image; use the procedural diagnostic pointer only
+/// when the requested theme is not installed.
+fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
     frame: &mut F,
     size: Size<i32, Physical>,
     position: (f64, f64),
+    sprite: Option<&CursorSprite>,
 ) -> Result<(), F::Error> {
+    if let Some(sprite) = sprite {
+        let pointer_x = (position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32;
+        let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
+        let origin = (pointer_x - sprite.hotspot.0, pointer_y - sprite.hotspot.1);
+        frame.render_texture_at(
+            &sprite.texture,
+            origin.into(),
+            1,
+            1.0,
+            Transform::Normal,
+            &[Rectangle::from_size(size)],
+            &[],
+            1.0,
+        )?;
+        return Ok(());
+    }
     // Inclusive horizontal spans for a 24x32 pointer silhouette. The wider
     // head narrows into a swept handle, giving the cursor a recognisable arrow
     // shape without relying on texture uploads or renderer-specific primitives.
@@ -288,6 +355,7 @@ pub struct DrmResourceOwner {
     session: LibSeatSession,
     identity: SelectedDrmDevice,
     next_frame_id: u64,
+    cursor_sprite: Option<CursorSprite>,
 }
 
 impl DrmResourceOwner {
@@ -346,6 +414,7 @@ impl DrmResourceOwner {
                 session,
                 identity,
                 next_frame_id: 1,
+                cursor_sprite: None,
             },
             notifier,
         ))
@@ -374,11 +443,13 @@ impl DrmResourceOwner {
         println!("DRM acquisition stage: Smithay GLES renderer initialisation");
         let renderer = unsafe { GlesRenderer::new(context) }
             .map_err(|error| format!("Smithay GLES renderer initialisation failed: {error}"))?;
+        let cursor_sprite = load_cursor_sprite(&mut renderer)?;
         let formats = renderer.egl_context().dmabuf_render_formats();
         println!(
             "EGL/GLES renderer initialised: dmabuf_render_formats={}",
             formats.iter().count()
         );
+        self.cursor_sprite = cursor_sprite;
         self.renderer = Some(renderer);
         Ok(())
     }
@@ -473,7 +544,7 @@ impl DrmResourceOwner {
                 &elements,
                 &[full],
             )?;
-            draw_mouse_cursor(&mut frame, size, cursor_position)?;
+            draw_mouse_cursor(&mut frame, size, cursor_position, self.cursor_sprite.as_ref())?;
 
             let sync = frame.finish()?;
             renderer.unbind()?;
