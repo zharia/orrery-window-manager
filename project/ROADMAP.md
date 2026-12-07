@@ -1,6 +1,6 @@
 # ORRERY Delivery Roadmap
 
-The roadmap is sequenced around a first usable and secure desktop. See the [canonical Implementation Plan](DELIVERY_PLAN.md) for all 45 sprint goals, work items and exit criteria.
+The roadmap is sequenced around a first usable and secure desktop. See the [canonical Implementation Plan](DELIVERY_PLAN.md) for all 47 sprint goals, work items and exit criteria.
 
 ## Delivery phases
 
