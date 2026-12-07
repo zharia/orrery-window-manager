@@ -5,12 +5,14 @@ set -euo pipefail
 
 PROJECT="https://gitlab.com/cursors/simp1e"
 TAG="${ORRERY_CURSOR_THEME_TAG:-20250223}"
-ARCHIVE_URL="$PROJECT/-/archive/$TAG/simp1e-$TAG.tar.gz"
+# The source-code archive contains theme sources, not the compiled Xcursor files.
+# GitLab publishes the built themes as artifacts of the tag's build-tag job.
+ARTIFACT_URL="$PROJECT/-/jobs/artifacts/$TAG/download?job=build-tag"
 THEME_NAME="${ORRERY_CURSOR_THEME:-Simp1e Nord}"
 ICON_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
 DEST="$ICON_ROOT/$THEME_NAME"
 
-for tool in curl tar find; do
+for tool in curl unzip tar find cp; do
   command -v "$tool" >/dev/null 2>&1 || {
     echo "Required command not found: $tool" >&2
     exit 1
@@ -25,23 +27,60 @@ cleanup() {
 }
 trap cleanup EXIT
 
-ARCHIVE="$WORK/simp1e.tar.gz"
-echo "Downloading Simp1e cursor theme ($TAG) from upstream..."
-curl --fail --location --silent --show-error --retry 3 "$ARCHIVE_URL" --output "$ARCHIVE"
-tar -tzf "$ARCHIVE" >/dev/null
+ARTIFACT="$WORK/simp1e-build-artifacts.zip"
+echo "Downloading Simp1e built-theme artifacts ($TAG) from GitLab..."
+curl --fail --location --silent --show-error --retry 3 \
+  "$ARTIFACT_URL" --output "$ARTIFACT"
 
+if ! unzip -tq "$ARTIFACT" >/dev/null; then
+  echo "GitLab did not return a valid build-tag artifact archive." >&2
+  echo "The artifact may have expired or the upstream job name may have changed." >&2
+  exit 1
+fi
+unzip -q "$ARTIFACT" -d "$WORK/artifacts"
+
+# The CI artifact contains compressed per-theme archives. Unpack them
+# recursively, preserving each archive's own directory structure.
+while :; do
+  FOUND_ARCHIVE=0
+  while IFS= read -r -d '' archive; do
+    case "$archive" in
+      *.tar|*.tar.gz|*.tgz|*.tar.xz|*.txz|*.tar.bz2|*.tbz2)
+        marker="$archive.orrery-unpacked"
+        [ -e "$marker" ] && continue
+        mkdir -p "$archive.contents"
+        if tar -xf "$archive" -C "$archive.contents"; then
+          : > "$marker"
+          FOUND_ARCHIVE=1
+        else
+          echo "Could not unpack upstream theme archive: $archive" >&2
+          exit 1
+        fi
+        ;;
+    esac
+  done < <(find "$WORK/artifacts" -type f -print0)
+  [ "$FOUND_ARCHIVE" -eq 1 ] || break
+done
+
+# Locate a compiled Nord theme by its Xcursor payload and theme metadata.
+# Do not assume a particular directory depth or hyphen/space convention.
 SOURCE=""
 while IFS= read -r -d '' candidate; do
   theme_dir="$(dirname "$(dirname "$candidate")")"
-  theme_base="$(basename "$theme_dir")"
-  if [[ "$theme_base" =~ [Nn][Oo][Rr][Dd] ]] && [ -f "$theme_dir/index.theme" ]; then
-    SOURCE="$theme_dir"
-    break
+  if [ -f "$theme_dir/index.theme" ]; then
+    theme_name="$(basename "$theme_dir")"
+    metadata_name="$(sed -n 's/^[[:space:]]*Name[[:space:]]*=[[:space:]]*//p' "$theme_dir/index.theme" | head -n 1)"
+    if [[ "$theme_name $metadata_name" =~ [Nn][Oo][Rr][Dd] ]]; then
+      SOURCE="$theme_dir"
+      break
+    fi
   fi
-done < <(find "$WORK" -type f -path '*/cursors/left_ptr' -print0)
+done < <(find "$WORK/artifacts" -type f -path '*/cursors/left_ptr' -print0)
 
 if [ -z "$SOURCE" ]; then
-  echo "Could not find a Nord Xcursor theme with index.theme and cursors/left_ptr in the upstream archive." >&2
+  echo "The GitLab build artifact was downloaded, but no Nord Xcursor theme containing index.theme and cursors/left_ptr was found." >&2
+  echo "Artifact contents (first 100 paths):" >&2
+  find "$WORK/artifacts" -maxdepth 5 -print | head -n 100 >&2
   exit 1
 fi
 
