@@ -353,10 +353,11 @@ mod tests {
         let identity = UnitQuaternion::IDENTITY;
         let antipodal = UnitQuaternion::new(0.0, 0.0, 0.0, -1.0).expect("valid quaternion");
         let middle = identity.slerp(antipodal, 0.5);
-        close(middle.x, 0.0);
-        close(middle.y, 0.0);
-        close(middle.z, 0.0);
-        close(middle.w, 1.0);
+        let components = middle.components();
+        close(components[0], 0.0);
+        close(components[1], 0.0);
+        close(components[2], 0.0);
+        close(components[3], 1.0);
     }
 
     #[test]
@@ -388,10 +389,10 @@ mod tests {
             3.0, 4.0, 5.0, 1.0,
         ];
         let camera = CameraPose::from_openusd_matrix(matrix).expect("rigid camera matrix");
-        close(camera.position.x, 3.0);
-        close(camera.position.y, 4.0);
-        close(camera.position.z, 5.0);
-        let forward = camera.orientation.rotate_vector(Vec3::new(0.0, 0.0, -1.0));
+        close(camera.position().x, 3.0);
+        close(camera.position().y, 4.0);
+        close(camera.position().z, 5.0);
+        let forward = camera.orientation().rotate_vector(Vec3::new(0.0, 0.0, -1.0));
         close(forward.x, -1.0);
         close(forward.y, 0.0);
         close(forward.z, 0.0);
@@ -417,7 +418,7 @@ mod tests {
     }
 
     #[test]
-    fn camera_pose_revalidates_public_quaternion_fields() {
+    fn camera_pose_constructor_normalises_quaternion() {
         let invalid = UnitQuaternion {
             x: f64::NAN,
             y: 0.0,
@@ -433,7 +434,7 @@ mod tests {
             w: 2.0,
         };
         let pose = CameraPose::new(Vec3::ZERO, unnormalised).expect("normalised pose");
-        close(pose.orientation.w, 1.0);
+        close(pose.orientation().components()[3], 1.0);
     }
 
     #[test]
