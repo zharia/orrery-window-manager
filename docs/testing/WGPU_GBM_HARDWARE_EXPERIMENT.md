@@ -142,3 +142,5 @@ ORRERY_DRM_DEVICE=/dev/dri/by-path/<selected-card> \
 ```
 
 This increment establishes only GBM allocation and DMA-BUF export on the selected device. It does **not** import the allocation into wgpu, prove the wgpu EGL display matches the selected device, render into it, synchronize it, or present it through Smithay/KMS. The next increment must preserve this BO rather than allocate a replacement.
+
+Software verification: CI run [47860538208](https://github.com/zharia/orrery-window-manager/actions/runs/47860538208) passed both jobs on commit `77b65b4f2e11a0b6d7e3b77ee727ade60155a654`: Rust formatting, Clippy with warnings denied, workspace tests and live Wayland protocol smoke checks; TypeScript build, typecheck and tests. This validates the compiled probe and repository gates only. The command above has **not** been executed against a physical DRM device, so allocation/export success on target hardware remains unverified.
