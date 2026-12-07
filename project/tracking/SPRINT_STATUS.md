@@ -562,8 +562,8 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 ## S007-04 spatial-index contract baseline (2026-12-07)
 
-- Added technology-neutral CPU reference primitives in `rust/compositor/src/spatial.rs`: validated finite AABBs, stable-ID bounds records, immutable scene-revision/index-generation snapshots, deterministic AABB range lookup and bounded ray/AABB broad-phase queries.
+- Added technology-neutral CPU reference primitives in `rust/compositor/src/spatial.rs`: validated finite AABBs, stable-ID bounds records, immutable scene-revision/index-generation snapshots, deterministic AABB range lookup, bounded ray/AABB queries and six-plane frustum broad-phase queries.
 - Snapshot construction rejects empty, padded, oversized and duplicate entity IDs. Query calls require the expected scene revision; stale requests fail closed. Ray hits are ordered by distance and stable entity ID.
 - This is a linear-scan correctness baseline, not a BVH/R-tree and not evidence that OpenVDB is faster. It deliberately introduces no OpenVDB, OpenUSD or C++ dependency.
-- Added unit tests for inclusive AABB overlap, malformed bounds, snapshot validation, deterministic lookup/order, stale-revision rejection, ray distance ordering, parallel ray axes and rays originating inside bounds.
+- Added unit tests for inclusive AABB overlap, malformed bounds, snapshot validation, deterministic lookup/order, stale-revision rejection, ray distance ordering, parallel ray axes, rays originating inside bounds, frustum rejection and invalid frustum planes.
 - Outstanding: execute Rust formatting/Clippy/tests in CI; add frustum and point-query baselines; create reproducible benchmark datasets/harness; measure update/build/query costs; implement off-thread build and atomic snapshot publication; connect the extractor to composed OpenUSD snapshots. No native OpenVDB integration.
