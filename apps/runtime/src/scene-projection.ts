@@ -38,6 +38,7 @@ export type SceneProjectionCoordinatorResult =
     })
   | (SceneProjectionCursor & {
       readonly kind: "blocked";
+      readonly mutationCount: 0;
     });
 
 /**
