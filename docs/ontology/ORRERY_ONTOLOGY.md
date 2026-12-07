@@ -20,7 +20,7 @@ ORRERY has three distinct foundational domains:
 | Concept | Domain | Authority |
 |---|---|---|
 | **Context** | Execution and isolation | Node/TypeScript semantic runtime; container runtime enforces the execution boundary |
-| **Workspace** | Spatial presentation and navigation | Node runtime owns canonical identity/policy; Rust/Smithay enforces native presentation |
+| **Workspace** | Spatial work area and navigation in the shared 3D world | Node owns identity/assignment/navigation policy; OpenUSD owns composed spatial arrangement/default view; Presentation Engine and Smithay present and navigate it |
 | **Environment profile** | Reusable configuration source | Standard Dev Container configuration; Node runtime records adoption/revision |
 
 These concepts are orthogonal. A Workspace does not contain or own a Context. A Context does not own a Workspace. A Context can be represented in multiple Workspaces through windows; a Workspace can present windows associated with multiple Contexts.
