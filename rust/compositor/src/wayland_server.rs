@@ -87,7 +87,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     let socket = ListeningSocketSource::new_auto()?;
     let socket_name = socket.socket_name().to_string_lossy().into_owned();
-    let client_display = display_handle.clone();
+    let mut client_display = display_handle.clone();
     event_loop
         .handle()
         .insert_source(socket, move |stream, _, state| {
