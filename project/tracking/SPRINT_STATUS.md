@@ -359,3 +359,5 @@ The in-memory `WorkspaceRegistry` now retains the latest 4,096 domain events and
 - The ordered scene projection batch planner passed core CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049): 30 runtime tests, 30 contract tests, 22 ontology tests, Rust format/Clippy/tests and compositor build. It maps contiguous Workspace/Window event batches to sequential scene mutations and requires snapshot reconciliation on gaps.
 
 - CI [47834154049](https://github.com/zharia/orrery-window-manager/actions/runs/47834154049) passed TypeScript and Rust for the ordered event-batch planner and Context ownership change. The new coordinator implementation is under subsequent CI.
+
+- Coordinator CI [47835216493](https://github.com/zharia/orrery-window-manager/actions/runs/47835216493) passed TypeScript and Rust, including ordered projection, partial acknowledgement, ambiguous-outcome blocking and history-gap recovery tests. Full-snapshot projection validation has been added in the next CI run.
