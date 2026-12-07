@@ -443,3 +443,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The BO and exported DMA-BUF remain alive through reporting. The probe is opt-in and does not modeset or queue KMS presentation.
 - **Software verification:** CI run [47860538208](https://github.com/zharia/orrery-window-manager/actions/runs/47860538208) passed both jobs on code commit `77b65b4f2e11a0b6d7e3b77ee727ade60155a654`: Rust formatting, Clippy with warnings denied, workspace tests and live Wayland protocol smoke checks; TypeScript build, typecheck and tests. The code path compiles and repository gates pass.
 - **Hardware evidence boundary:** the physical-device command has not yet been run. No target GBM allocation/export success, wgpu import, render, synchronization, Smithay hand-off or zero-copy result is established. Next: execute the probe on the selected DRM device; then retain that exact BO, prove EGL device identity, import it into wgpu, render, establish completion, and consume it through Smithay.
+
+### S001-02 — Local DRM acquisition diagnostics (2026-12-07)
+
+- Added `scripts/diagnostics/drm-acquisition.sh` to collect device ownership/ACL, udev metadata, all logind sessions for the current user, seat/VT information, foreground VT, processes using the selected DRM node and optional `drm_info` output.
+- The runner executes `--probe-drm` and `--probe-gbm-export` sequentially as the logged-in user, with libseat debug logging and Rust backtraces. It writes a timestamped report directory with unedited raw command logs for return and comparison.
+- Added stage markers and contextual errors for libseat `session.open`, Smithay `DrmDevice::new`, DRM master acquisition and GBM device initialisation. This distinguishes device-open denial from a DRM-master conflict and later GBM failure.
+- Procedure: [DRM/libseat acquisition diagnostics](../../docs/testing/DRM_ACQUISITION_DIAGNOSTICS.md).
+- **Not yet verified:** these diagnostics have been committed but not run against the target workstation after this change. Physical acquisition and GBM export remain unverified until the generated report is reviewed.

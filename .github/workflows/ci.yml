@@ -60,6 +60,8 @@ jobs:
           components: rustfmt, clippy
       - name: Verify pinned Rust toolchain and components
         run: bash scripts/check-toolchain.sh rust
+      - name: Validate hardware diagnostic script syntax
+        run: bash -n scripts/diagnostics/drm-acquisition.sh
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust -> target

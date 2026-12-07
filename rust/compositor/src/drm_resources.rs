@@ -230,27 +230,48 @@ impl DrmResourceOwner {
             return Err("libseat session became inactive before DRM acquisition".into());
         }
 
-        let fd = session.open(
-            &identity.resolved_node_path,
-            OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
-        )?;
+        println!(
+            "DRM acquisition stage: libseat open path={}",
+            identity.resolved_node_path.display()
+        );
+        let fd = session
+            .open(
+                &identity.resolved_node_path,
+                OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
+            )
+            .map_err(|error| {
+                format!(
+                    "DRM acquisition stage 'libseat session.open' failed for {}: {error}",
+                    identity.resolved_node_path.display()
+                )
+            })?;
         let drm_fd = DrmDeviceFd::new(DeviceFd::from(fd));
+
         // Do not disable connectors in the diagnostic path.
-        let (drm, notifier) = DrmDevice::new(drm_fd.clone(), false)?;
+        println!("DRM acquisition stage: Smithay DrmDevice::new");
+        let (drm, notifier) = DrmDevice::new(drm_fd.clone(), false).map_err(|error| {
+            format!("DRM acquisition stage 'Smithay DrmDevice::new' failed: {error}")
+        })?;
 
         // Smithay 0.4.4's DrmDeviceFd::new records whether its initial
         // SET_MASTER attempt succeeded, but keeps that classification private.
         // Repeating the public drm-rs operation is safe: the kernel treats
         // SET_MASTER on the current master as success. An error therefore
         // prevents this resource generation from being considered ready.
+        println!("DRM acquisition stage: DRM master acquisition/verification");
         drm.acquire_master_lock().map_err(|error| {
             std::io::Error::new(
                 error.kind(),
-                format!("DRM master acquisition/verification failed: {error}"),
+                format!(
+                    "DRM acquisition stage 'DRM master acquisition/verification' failed: {error}"
+                ),
             )
         })?;
 
-        let gbm = GbmDevice::new(drm_fd)?;
+        println!("DRM acquisition stage: GBM device initialisation");
+        let gbm = GbmDevice::new(drm_fd).map_err(|error| {
+            format!("DRM acquisition stage 'GBM device initialisation' failed: {error}")
+        })?;
 
         Ok((
             Self {
@@ -280,9 +301,15 @@ impl DrmResourceOwner {
             return Err("EGL/GLES renderer is already initialised for this generation".into());
         }
 
-        let display = unsafe { EGLDisplay::new(self.gbm.clone()) }?;
-        let context = EGLContext::new(&display)?;
-        let renderer = unsafe { GlesRenderer::new(context) }?;
+        println!("DRM acquisition stage: EGL display initialisation");
+        let display = unsafe { EGLDisplay::new(self.gbm.clone()) }
+            .map_err(|error| format!("EGL display initialisation failed: {error}"))?;
+        println!("DRM acquisition stage: EGL context initialisation");
+        let context = EGLContext::new(&display)
+            .map_err(|error| format!("EGL context initialisation failed: {error}"))?;
+        println!("DRM acquisition stage: Smithay GLES renderer initialisation");
+        let renderer = unsafe { GlesRenderer::new(context) }
+            .map_err(|error| format!("Smithay GLES renderer initialisation failed: {error}"))?;
         let formats = renderer.egl_context().dmabuf_render_formats();
         println!(
             "EGL/GLES renderer initialised: dmabuf_render_formats={}",
@@ -672,15 +699,21 @@ impl DrmResourceOwner {
     /// the real plane metadata. It does not import the BO into wgpu or establish
     /// producer/consumer synchronization.
     pub fn probe_gbm_export(&self) -> Result<(), Box<dyn Error>> {
+        println!("DRM acquisition stage: GBM renderable buffer allocation");
         let mut allocator = GbmAllocator::new(self.gbm.clone(), GbmBufferFlags::RENDERING);
-        let buffer = allocator.create_buffer_with_flags(
-            64,
-            64,
-            Fourcc::Argb8888,
-            &[Modifier::Linear, Modifier::Invalid],
-            GbmBufferFlags::RENDERING,
-        )?;
-        let dmabuf = buffer.export()?;
+        let buffer = allocator
+            .create_buffer_with_flags(
+                64,
+                64,
+                Fourcc::Argb8888,
+                &[Modifier::Linear, Modifier::Invalid],
+                GbmBufferFlags::RENDERING,
+            )
+            .map_err(|error| format!("GBM renderable buffer allocation failed: {error}"))?;
+        println!("DRM acquisition stage: GBM DMA-BUF export");
+        let dmabuf = buffer
+            .export()
+            .map_err(|error| format!("GBM DMA-BUF export failed: {error}"))?;
 
         if dmabuf.num_planes() != 1 {
             return Err(format!(
