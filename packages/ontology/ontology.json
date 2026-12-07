@@ -120,7 +120,7 @@
         "A virtual desktop whose contents are swapped on activation.",
         "A visibility filter."
       ],
-      "owner": "Node/TypeScript semantic runtime for canonical identity and policy; Rust/Smithay for native presentation enforcement"
+      "owner": "Node/TypeScript for canonical identity, assignment and navigation policy; OpenUSD for composed spatial arrangement and default view; Presentation Engine/Smithay for camera movement and native presentation"
     },
     {
       "id": "orrery:entity/launch-attempt",
