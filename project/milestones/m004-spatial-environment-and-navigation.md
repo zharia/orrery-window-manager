@@ -29,3 +29,6 @@ The event journal and projection batch planner passed core CI [47834154049](http
 
 
 The acknowledged projection coordinator is now implemented behind `SceneMutationPort`. Its fake-port tests cover ordered lifecycle delivery, independent revision advancement, partial progress on explicit rejection, blocking after ambiguous write outcomes and full-snapshot recovery after journal truncation. This is an integration seam, not evidence of live Node/OpenUSD IPC.
+
+
+The evaluation process boundary is now exercised end-to-end: Node `SceneProjectionCoordinator` → `UnixSceneMutationPort` → private Unix socket → Python/OpenUSD stage service. The test covers Workspace/Window creation, an independent USD-authored presentation edit, domain-snapshot reconciliation that preserves transform/visibility, Workspace movement with world placement preserved, and removal of stale projections. OpenUSD CI [47840756847](https://github.com/zharia/orrery-window-manager/actions/runs/47840756847) passed 29 Python stage tests and the process integration test; core CI [47840756437](https://github.com/zharia/orrery-window-manager/actions/runs/47840756437) passed Rust and TypeScript. This is not production binding selection or hardware validation.
