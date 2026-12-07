@@ -117,3 +117,10 @@ Initial cascade placement is software-verified by [CI run 47806282965](https://g
 
 
 Initial cascade placement is now fully software-verified: [CI run 47806812109](https://github.com/zharia/orrery-window-manager/actions/runs/47806812109) passed on `4b4a7d35a05da7bb954016a5479eb7d891d4330b`, including Rust formatting, Clippy, all workspace tests, compositor build, native Wayland client smoke and TypeScript build/typecheck/tests. The creation index remains monotonic after destruction, location arithmetic saturates, and tests cover cascade positions/overflow. The live protocol smoke asserts the first toplevel is at `(48, 48)`. This is not physical GPU verification.
+
+
+## OpenUSD implementation status (2026-12-07)
+
+S004-01 has begun with transport-neutral scene contracts in `packages/contracts/src/scene.ts`: revisioned snapshots, stable presentation IDs, layer descriptors, explicit coordinate conventions, opaque native-surface bindings and expected-revision mutations. Structural tests and the scene-service boundary specification are committed. See [OpenUSD Scene Service Boundary](../../docs/architecture/OPENUSD_SCENE_SERVICE.md).
+
+This does **not** yet include an OpenUSD runtime or `UsdStage` implementation. Native adapter/binding selection, stage composition, persistence, resolver sandboxing and round-trip tests remain open. Smithay and Node ownership boundaries remain unchanged.
