@@ -14,7 +14,10 @@
 struct state {
     struct wl_compositor *compositor;
     struct wl_shm *shm;
+    struct wl_seat *seat;
     struct xdg_wm_base *wm_base;
+    uint32_t seat_capabilities;
+    int seat_capabilities_seen;
     struct wl_surface *surface;
     struct xdg_surface *xdg_surface;
     struct xdg_toplevel *toplevel;
@@ -60,6 +63,20 @@ static const struct xdg_toplevel_listener toplevel_events = {
     .wm_capabilities = toplevel_wm_capabilities,
 };
 
+static void seat_capabilities(void *data, struct wl_seat *seat, uint32_t capabilities) {
+    (void)seat;
+    struct state *s = data;
+    s->seat_capabilities = capabilities;
+    s->seat_capabilities_seen = 1;
+}
+static void seat_name(void *data, struct wl_seat *seat, const char *name) {
+    (void)data; (void)seat; (void)name;
+}
+static const struct wl_seat_listener seat_events = {
+    .capabilities = seat_capabilities,
+    .name = seat_name,
+};
+
 static void global(void *data, struct wl_registry *registry, uint32_t name,
                    const char *interface, uint32_t version) {
     struct state *s = data;
@@ -68,6 +85,8 @@ static void global(void *data, struct wl_registry *registry, uint32_t name,
                                          version < 4 ? version : 4);
     else if (!strcmp(interface, wl_shm_interface.name))
         s->shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
+    else if (!strcmp(interface, wl_seat_interface.name))
+        s->seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
     else if (!strcmp(interface, xdg_wm_base_interface.name))
         s->wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface,
                                       version < 5 ? version : 5);
@@ -102,8 +121,14 @@ int main(void) {
     struct wl_registry *registry = wl_display_get_registry(display);
     wl_registry_add_listener(registry, &registry_events, &s);
     if (wl_display_roundtrip(display) < 0 ||
-        !s.compositor || !s.shm || !s.wm_base) {
-        fprintf(stderr, "required compositor, SHM or XDG global missing\n");
+        !s.compositor || !s.shm || !s.seat || !s.wm_base) {
+        fprintf(stderr, "required compositor, SHM, seat or XDG global missing\n");
+        goto fail;
+    }
+    wl_seat_add_listener(s.seat, &seat_events, &s);
+    if (wl_display_roundtrip(display) < 0 || !s.seat_capabilities_seen ||
+        s.seat_capabilities != 0) {
+        fprintf(stderr, "seat must initially advertise an observed, capability-empty state\n");
         goto fail;
     }
     xdg_wm_base_add_listener(s.wm_base, &wm_listener, &s);
@@ -147,12 +172,13 @@ int main(void) {
     xdg_surface_destroy(s.xdg_surface);
     wl_surface_destroy(s.surface);
     xdg_wm_base_destroy(s.wm_base);
+    wl_seat_destroy(s.seat);
     wl_shm_destroy(s.shm);
     wl_compositor_destroy(s.compositor);
     wl_registry_destroy(registry);
     if (wl_display_roundtrip(display) < 0) goto fail;
     wl_display_disconnect(display);
-    puts("Wayland client lifecycle passed: globals, XDG configure/ack, SHM pool/buffer, attach/commit, teardown");
+    puts("Wayland client lifecycle passed: globals, empty seat capabilities, XDG configure/ack, SHM pool/buffer, attach/commit, teardown");
     return 0;
 
 fail:
