@@ -405,3 +405,8 @@ Each managed output now records the single frame identifier and monotonic queue 
 The persistent monitor dispatches with a 250 ms maximum wait and checks pending-frame age after each dispatch. A frame that has not completed within three seconds causes a fatal page-flip completion timeout, transitions the backend lifecycle to Failed and requests shutdown. This closes the previous silent-stall case in which the event loop could wait indefinitely after a successful queue operation but never receive a completion event. The timeout uses monotonic `Instant`, not wall-clock time. These bounds are diagnostic defaults, not a user-configurable presentation policy.
 
 Unit tests cover the deadline boundary and a clock value earlier than the queue instant. CI compilation/tests cannot prove the timeout behaves correctly against a wedged real DRM driver; hardware fault injection remains outstanding.
+
+
+## Diagnostic command boundary (2026-12-07)
+
+The two diagnostic modes have deliberately different side effects. `--probe-drm` is the bounded 100 ms source-registration smoke test: it does not create buffered output surfaces, commit a modeset or present a buffer. `--monitor-drm` is the persistent renderer path: after DRM/GBM/EGL initialisation and buffered-surface test-only validation, it queues the initial diagnostic frame (thereby applying the pending modeset), then uses matching vblank completions to drive steady-state page flips. Neither path is an interactive Wayland compositor or presents client content. Older general statements that the DRM diagnostics never modeset refer only to the bounded probe and are superseded for `--monitor-drm`.
