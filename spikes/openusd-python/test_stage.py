@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pxr import Usd, UsdGeom
+from pxr import Sdf, Usd, UsdGeom
 
 from stage import OpenUsdStage
 
@@ -67,7 +67,7 @@ class OpenUsdStageTests(unittest.TestCase):
         new_parent = workspace_b.GetPath().AppendChild("Windows")
         UsdGeom.Scope.Define(self.scene.stage, new_parent)
         new_path = new_parent.AppendChild(old_path.name)
-        edits = __import__("pxr").Sdf.BatchNamespaceEdit()
+        edits = Sdf.BatchNamespaceEdit()
         edits.Add(old_path, new_path)
         self.assertTrue(self.scene.runtime_layer.Apply(edits))
         self.scene.rebuild_identity_index()
