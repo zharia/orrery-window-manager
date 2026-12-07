@@ -231,11 +231,11 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 
 ## M007 — Geometric Engine
 
-**Objective:** Add optional advanced geometric models where they materially improve hierarchical navigation and spatial comprehension.
+**Objective:** Provide efficient spatial queries and optional advanced geometric/volumetric capabilities that improve spatial comprehension and enable rich 3D environments without burdening the first usable desktop.
 
-**Scope:** Metric interfaces; Euclidean baseline; Poincaré/hyperbolic prototype; conformal scale fields; numerical stability and landmarks.
+**Scope:** Metric interfaces; Euclidean baseline; spatial acceleration structures; OpenUSD-derived index snapshots; point/landmark indexing; sparse volumetric fields and assets; clouds/smoke/fog playback; Poincaré/hyperbolic prototype; conformal scale fields; numerical stability and landmarks.
 
-**Non-goals:** Advanced geometry as prerequisite for desktop; projection mislabelled as intrinsic geometry; visual transforms as canonical entity movement.
+**Non-goals:** Advanced geometry or volumetrics as a prerequisite for desktop; projection mislabelled as intrinsic geometry; visual transforms as canonical entity movement; OpenVDB as the universal object index; real-time fluid/weather simulation as a first-release requirement.
 
 ### S007-01 — Metric and Euclidean Foundations
 - **Work:** Declare metrics/units/frames/tolerances; Euclidean operations; numerical errors; projection/model separation.
@@ -248,6 +248,14 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 ### S007-03 — Conformal Fields and Adaptive Detail
 - **Work:** Bounded conformal scale field; angle-preservation tests; LOD integration; anchors/crowding/focus; user/reduced-motion control.
 - **Exit:** Conformal properties and scale bounds tested; anchors/focus stable; dense regions navigable; geometry disablement loses no canonical state.
+
+### S007-04 — Spatial Indexing and Scene-Derived Queries
+- **Work:** Define revisioned, transport-neutral index snapshots and query contracts; derive stable-ID object bounds and points from composed OpenUSD snapshots; benchmark BVH/R-tree, OpenVDB PointIndexGrid/PointDataGrid and simpler alternatives; implement broad-phase ray/frustum/range/nearest queries; invalidate/rebuild atomically on scene revisions; enforce explicit world/index transforms and bounded asynchronous work.
+- **Exit:** Representative workloads establish the selected index per query class; stable IDs survive USD reparenting; stale scene/index results reject; updates publish atomically; no USD/index work blocks compositor input or frame scheduling; clean Linux build and memory/latency budgets are recorded.
+
+### S007-05 — Sparse Volumes and Volumetric Presentation
+- **Work:** Validate OpenUSD volume-schema and OpenVDB asset/plugin interoperability; define volume asset/grid/material/transform contracts; prototype bounded precomputed cloud, smoke and fog assets; implement a wgpu volume-sampling/compositing prototype; compare CPU, GPU texture/brick and NanoVDB paths; add LOD, streaming, eviction, voxel/byte limits and graceful 2D fallback.
+- **Exit:** USDA/USD composition and asset round-trip are verified on supported builds; at least one precomputed volume renders correctly with depth-aware compositing during camera movement; coordinate transforms and bounds are validated; memory/upload/frame-time budgets and hardware limitations are documented; volume failure cannot impair desktop/input/navigation. Real-time simulation is explicitly not required.
 
 ## M008 — Context Execution and Dev Container Integration
 
