@@ -182,10 +182,11 @@ run_probe() {
 
 run_probe probe-drm
 run_probe probe-gbm-export
+run_probe probe-kms-test-only
 
 {
   printf 'probe\texit_status\tlast_stage\tfinal_error\n'
-  for mode in probe-drm probe-gbm-export; do
+  for mode in probe-drm probe-gbm-export probe-kms-test-only; do
     log="$OUT/$mode.txt"
     status="$(sed -n 's/^EXIT_STATUS=//p' "$log" | tail -n 1)"
     stage="$(grep 'DRM acquisition stage:' "$log" | tail -n 1 | sed 's/^[[:space:]]*//')"
