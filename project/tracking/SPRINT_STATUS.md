@@ -265,3 +265,8 @@ Initial cascade placement verified: [CI run 47806282965](https://github.com/zhar
 
 
 Initial scene placement is verified by [CI run 47806812109](https://github.com/zharia/orrery-window-manager/actions/runs/47806812109) on `4b4a7d35a05da7bb954016a5479eb7d891d4330b`: Rust format, Clippy, workspace tests, compositor build, native Wayland smoke and TypeScript checks passed. The cascade uses a monotonic creation index and saturating arithmetic; unit tests cover wrapping and overflow, and the live client smoke checks `(48, 48)`. Hardware rendering remains untested.
+
+
+## S001-03 — Output-derived XDG configure size (2026-12-07)
+
+The initial XDG configure now suggests a client size derived from the first published output's current mode, advertised scale and transform. Physical mode dimensions are converted to logical dimensions, 90°/270° rotations (including flipped variants) swap the axes, and the initial client suggestion is 80% of the logical output extent. Invalid/non-finite scales and dimensions are rejected by the pure sizing helper; unit tests cover integer and fractional scale, rotation and invalid scales. The client remains authoritative for its committed buffer dimensions. The native standalone Wayland smoke has no KMS output, so it exercises the no-output fallback; output-derived sizing is covered by unit tests. CI run [47812078828](https://github.com/zharia/orrery-window-manager/actions/runs/47812078828) failed at rustfmt only before Clippy/tests; formatting was corrected in `15671f1`. Full verification is running in [47812310726](https://github.com/zharia/orrery-window-manager/actions/runs/47812310726). No physical GPU or visual validation is claimed.
