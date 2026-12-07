@@ -11,7 +11,7 @@ use smithay::{
         drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier},
         session::{libseat::LibSeatSession, Session},
     },
-    reexports::rustix::fs::OFlags,
+    reexports::{drm::Device as DrmDeviceTrait, rustix::fs::OFlags},
     utils::DeviceFd,
 };
 
@@ -84,6 +84,19 @@ impl DrmResourceOwner {
         let drm_fd = DrmDeviceFd::new(DeviceFd::from(fd));
         // Do not disable connectors in the diagnostic path.
         let (drm, notifier) = DrmDevice::new(drm_fd.clone(), false)?;
+
+        // Smithay 0.4.4's DrmDeviceFd::new records whether its initial
+        // SET_MASTER attempt succeeded, but keeps that classification private.
+        // Repeating the public drm-rs operation is safe: the kernel treats
+        // SET_MASTER on the current master as success. An error therefore
+        // prevents this resource generation from being considered ready.
+        drm.acquire_master_lock().map_err(|error| {
+            std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                format!("DRM master acquisition/verification failed: {error}"),
+            )
+        })?;
+
         let gbm = GbmDevice::new(drm_fd)?;
 
         Ok((
