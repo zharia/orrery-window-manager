@@ -129,6 +129,52 @@ pub fn plan_independent_outputs(
     assignments
 }
 
+/// Inspect primary-plane availability for each proposed CRTC.
+///
+/// This queries plane resources only; it does not claim planes, create surfaces,
+/// allocate buffers or commit KMS state.
+fn report_primary_plane_compatibility(
+    drm: &DrmDevice,
+    resources: &smithay::reexports::drm::control::ResourceHandles,
+    assignments: &[OutputAssignment],
+) -> Result<(), Box<dyn Error>> {
+    println!("KMS primary-plane compatibility:");
+    for assignment in assignments {
+        let Some(crtc) = resources
+            .crtcs()
+            .iter()
+            .copied()
+            .find(|crtc| u32::from(*crtc) == assignment.crtc_id)
+        else {
+            println!(
+                "  connector={} crtc={} unavailable in current resource snapshot",
+                assignment.connector_id, assignment.crtc_id
+            );
+            continue;
+        };
+
+        let planes = drm.planes(&crtc)?;
+        let compatible = !planes.primary.is_empty();
+        println!(
+            "  connector={} crtc={} primary_planes={} cursor_planes={} overlay_planes={} usable_primary={}",
+            assignment.connector_id,
+            assignment.crtc_id,
+            planes.primary.len(),
+            planes.cursor.len(),
+            planes.overlay.len(),
+            compatible
+        );
+        for plane in planes.primary {
+            println!(
+                "    primary_plane={:?} formats={}",
+                plane.handle,
+                plane.formats.len()
+            );
+        }
+    }
+    Ok(())
+}
+
 /// Report connector inventory and a proposed independent-output assignment.
 ///
 /// Connector queries use force_probe=false. This is a read-only snapshot and
@@ -221,7 +267,7 @@ pub fn report_connector_inventory(drm: &DrmDevice) -> Result<(), Box<dyn Error>>
         "KMS independent-output plan: {} assignment(s); proposal only, no KMS state changed",
         assignments.len()
     );
-    for assignment in assignments {
+    for assignment in &assignments {
         println!(
             "  proposed connector={} encoder={} crtc={} advertised_modes={}",
             assignment.connector_id,
@@ -230,6 +276,7 @@ pub fn report_connector_inventory(drm: &DrmDevice) -> Result<(), Box<dyn Error>>
             assignment.mode_count
         );
     }
+    report_primary_plane_compatibility(drm, &resources, &assignments)?;
 
     println!(
         "KMS connector summary: connected={connected}, disconnected={disconnected}, other={unknown}; no output configuration changed"
