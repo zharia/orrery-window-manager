@@ -44,3 +44,8 @@ The current Node registry records the active Workspace/navigation revision only;
 ## S004-02 implementation increment — default Workspace view
 
 SceneSnapshot v2 and `SceneWorkspaceView` now describe each Workspace's local camera pose and projection optics. The Node projection mapper supplies an explicit initial default view; the evaluation-only Python OpenUSD adapter creates a durable `UsdGeomCamera` under the Workspace's `Views` scope, validates it, and returns it in composed snapshots. Domain-only reconciliation preserves existing camera opinions. This is a contract/evaluation increment, not production camera rendering or navigation. Production OpenUSD parity, Workspace region/layout, camera editing, session navigation state and the continuous transition engine remain outstanding. CI has not yet verified this increment because the associated GitHub Actions runs have encountered startup failures before job creation or remain queued.
+
+
+## S004-03 foundation — camera transition mathematics
+
+The compositor support library now exposes a pure, clock-agnostic `CameraPose` and `CameraTransition`. Camera transforms are decoded from rigid OpenUSD Gf row-vector matrices; a Workspace-local view can be composed with its Workspace world pose. Position uses smoothstep interpolation and orientation uses shortest-arc quaternion slerp. The renderer supplies frame deltas; retargeting begins at the current interpolated pose, so a second Workspace request need not snap to either endpoint. The primitive is not yet wired to the active Workspace registry, Hyrx/session navigation state, renderer frame loop or actual camera used for picking/rendering.
