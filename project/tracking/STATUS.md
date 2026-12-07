@@ -226,3 +226,8 @@ This proves that wgpu's native GL/GLES backend can initialise and allocate resou
 ### wgpu GLES offscreen rendering result
 
 Extended the probe from resource allocation to a real render submission: it creates a 32×32 RGBA texture, begins a wgpu render pass, clears the attachment and submits the command buffer on the Mesa GLES backend. OpenUSD/wgpu CI [47847340303](https://github.com/zharia/orrery-window-manager/actions/runs/47847340303) passed formatting, Clippy, the explicit GLES backend probe and the complete Rust test suite. The adapter remained llvmpipe (LLVM 20.1.2). Core CI [47847340120](https://github.com/zharia/orrery-window-manager/actions/runs/47847340120) passed TypeScript and compositor Rust. This is a genuine headless render-pass execution, but still not a shader/geometry draw, GPU hardware validation or resource hand-off to Smithay.
+
+
+### wgpu GLES shader draw and readback verification
+
+The offscreen probe now compiles a WGSL vertex/fragment shader, creates a render pipeline, draws a triangle into a 64×64 RGBA texture, copies the texture to a MAP_READ buffer, waits for GPU completion and asserts the centre pixel contains the expected red output. OpenUSD/wgpu CI [47849138909](https://github.com/zharia/orrery-window-manager/actions/runs/47849138909) passed fmt, Clippy, the GLES draw/readback test and all Rust tests; the selected adapter was llvmpipe (LLVM 20.1.2). Core CI [47849138866](https://github.com/zharia/orrery-window-manager/actions/runs/47849138866) passed TypeScript and compositor Rust. This establishes deterministic offscreen shader execution and readback on Mesa software GLES. It still does not establish physical GPU execution or any sharing/import of resources into Smithay.
