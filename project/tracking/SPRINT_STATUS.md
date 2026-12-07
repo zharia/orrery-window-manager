@@ -500,3 +500,13 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 - Added `SurfacePlane::from_frame_mapping`: consumes an explicit owner-scoped, OpenUSD Gf row-vector affine mapping from Wayland logical pixels to ORRERY world coordinates. It validates owner identity, affine form, finite values, declared units-per-metre, equal X/Y basis scale and orthogonality; derives world origin, surface axes and physical dimensions. It refuses implicit DPI and sheared/non-uniform surface calibration. The caller must supply the already-composed source-to-world mapping; this function does not query or compose USD transforms.
 - Added tests for explicit physical calibration, owner mismatch, shear and scale mismatch. CI run [47896929565](https://github.com/zharia/orrery-window-manager/actions/runs/47896929565) has TypeScript build/typecheck/tests passed; Rust job is in progress.
+
+
+### S001-03 — Spatial target arbitration foundation (2026-12-07)
+
+- Added a modality-neutral `SpatialIntersection` and generic `SpatialTargetCandidate<T>` so surface hits and future native 3D intersections can enter one resolver.
+- `resolve_spatial_target` deterministically selects the nearest visible candidate, breaks equal-distance ties by descending stacking order and stable target identity, ignores invalid/negative distances and non-occluding non-interactive geometry, and stops input at a visible non-interactive occluder.
+- `SurfaceHit::intersection` adapts a Wayland surface-plane hit into the common intersection representation.
+- Tests cover nearest-hit selection, invisible candidates, occlusion blocking, tie-breaking and invalid distances.
+- Architecture and roadmap updated. This remains a pure geometry/arbitration layer: no production USD snapshot feeds it yet, and no Smithay pointer/keyboard events are emitted.
+- CI run [47897125920](https://github.com/zharia/orrery-window-manager/actions/runs/47897125920) passed Rust formatting but failed Clippy because the Wayland binary imported the support library module through the wrong crate path. Corrected to `orrery_compositor::spatial` in `a37614b`; subsequent run [47897343383](https://github.com/zharia/orrery-window-manager/actions/runs/47897343383) was cancelled by a newer push during dependency installation. Current code run [47897529822](https://github.com/zharia/orrery-window-manager/actions/runs/47897529822) is in progress; no successful Rust verification is yet claimed.
