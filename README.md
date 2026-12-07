@@ -48,8 +48,8 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - Existing terminal emulator behind an ORRERY-owned host adapter; Ghostty/libghostty is the embedded-backend candidate, while Ghostty, Kitty and compatible terminals can host applications externally. ORRERY does not implement terminal emulation.
 - OpenUSD: canonical composed scene-description and scene graph; the stage is consumed through an isolated, versioned scene-service boundary. Three.js, Hydra and native renderers are consumers/adapters, not competing scene authorities.
 - Embedded SurrealDB/SurrealKV: persistence candidate, accessed only by Node and subject to a technical gate.
-- Hyrx: standard application messaging and service-contract framework. The target topology uses a global broker plus one broker per Context, connected through host-controlled gateways; HyrxMQ is a candidate broker implementation subject to the M002 feasibility spike.
-- Versioned Unix-domain-socket protocol between compositor and runtime.
+- Hyrx: the sole ORRERY-owned IPC, messaging and service-contract substrate, including compositor/runtime communication and Context gateways. The target topology uses a global broker plus one broker per Context, connected through host-controlled gateways; HyrxMQ remains subject to the M002 feasibility spike. Standard Wayland protocols remain the client-facing interface for Wayland applications.
+- OpenUSD-backed spatial presentation and modality-independent 3D interaction are foundational. Conventional Wayland surfaces are 2D content planes in the shared 3D scene; native 3D objects use the same target-resolution and semantic-action model.
 - Nix, Cargo and pnpm for development and dependency management.
 
 ### Why OpenUSD is a strategic advantage
