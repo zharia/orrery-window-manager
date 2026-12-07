@@ -80,11 +80,13 @@ Total: **45 bounded sprints**. IDs are retained from the existing repository; de
 - **Work:** Pin Rust/Node/pnpm; validate Nix shell and lockfiles; align package scripts/CI; document clean Linux bootstrap and agent onboarding.
 - **Exit:** Clean locked build; Rust format/clippy/test and TS build/typecheck/test in CI; commands match docs; lockfiles committed; reproducible clean-run evidence attached.
 
-### S001-02 — DRM/KMS Backend Bootstrap *(In progress — calloop source-registration smoke)*
+### S001-02 — DRM/KMS Backend Bootstrap *(In progress — persistent diagnostic monitor; compositor backend not yet integrated)*
 - **Goal:** Convert hardware preflight into interactive Smithay backend bootstrap.
 - **Work:** libseat session, DRM device selection, udev, GBM/EGL/GLES, calloop, backend lifecycle, diagnostics and clean shutdown.
-- **Implemented initial slice:** The opt-in non-destructive hardware preflight now registers libseat, udev and DRM event sources with calloop and dispatches a bounded 100 ms smoke cycle. This is source-registration evidence only; no modeset, page flip, renderer or persistent compositor loop is present. CI run [135](https://github.com/zharia/orrery-window-manager/actions/runs/47718542275) is pending.
-- **Exit:** Interactive compositor starts on supported TTY; session/DRM resources release cleanly; connector detected; failure paths safe. Diagnostic probe is not counted as compositor implementation.
+- **Implemented diagnostic slice:** `--probe-drm` registers libseat, udev and DRM event sources with calloop and dispatches a bounded 100 ms smoke cycle. `--monitor-drm` uses an unbounded calloop dispatch loop, integrates SIGINT/SIGTERM through calloop's signalfd source, and exits on selected-device removal or failed DRM reactivation. Dispatch errors are captured so the event loop is dropped before GBM/DRM/session resources. This remains a diagnostic monitor: it does not modeset, configure a renderer, register libinput, expose Wayland globals or present buffers.
+- **Verification:** CI run [139](https://github.com/zharia/orrery-window-manager/actions/runs/47719316477) passed the event callback changes. CI run [145](https://github.com/zharia/orrery-window-manager/actions/runs/47719908272) passed Rust format, Clippy and tests plus TypeScript build/typecheck/tests for the persistent monitor. Final dispatch-error teardown hardening is in commits `388f0418d225f0b98275d53a5861c858ab8154f2` and `170a578cd8fa771a01040fe058719f434460b79f`; CI run [147](https://github.com/zharia/orrery-window-manager/actions/runs/47720113208) is pending.
+- **Outstanding:** Promote the monitor into compositor-owned backend state; implement device removal/reacquisition; enumerate connectors, encoders, CRTCs and modes; initialise EGL/GLES; register/dispatch libinput; implement full session pause/resume teardown and recovery; build Wayland display/surface state; present frames and validate on target hardware.
+- **Exit:** Interactive compositor starts on supported TTY; session/DRM resources release cleanly; connector detected; failure paths safe. Diagnostic probe/monitor is not counted as compositor implementation.
 
 ### S001-03 — Wayland Globals and Surface Lifecycle
 - **Goal:** Host ordinary Wayland clients.
