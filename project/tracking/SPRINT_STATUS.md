@@ -94,3 +94,8 @@
 ## Completion protocol
 
 For each sprint record commit, exact verification commands, CI run, integration/manual evidence, unresolved defects, ADR/ontology/documentation changes and reviewer decision. Update this file, sprint definition, index and milestone status together. Do not infer completion from an unrelated green workflow.
+
+
+## Output registry integration (2026-12-07)
+
+The previous CI failure on commit `33f039cf` was Clippy dead-code detection: the newly added output registry was not yet consumed. Rather than suppress the lint, commit `23ad698` connects KMS planner assignments to retained output surfaces, and `45e4d8c` invokes the same reconstruction path during DRM generation replacement. Surfaces are rebuilt before replacement publication; failure is fail-closed. CI for these integration commits is pending. No modeset, rendering, buffer allocation or physical-hardware test is claimed.
