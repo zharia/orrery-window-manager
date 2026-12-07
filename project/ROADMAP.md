@@ -20,7 +20,7 @@ The roadmap is sequenced around a first usable and secure desktop. See the [cano
 | M001 | Native Compositor Foundation | 5 | Repository bootstrap | In progress — S001-02/03 (Wayland client rendering and spatial-input foundation) |
 | M002 | Runtime and Messaging Foundation | 4 | M001 assumptions; contracts in parallel | In progress — S002-01 scaffold |
 | M003 | Ontology and Semantic Record Foundation | 3 | M002 contract conventions | Partially complete — S003-01/02 |
-| M004 | Workspace, Spatial Model and Navigation | 3 | M001, M002, M003 | In progress — S004-01 OpenUSD foundation |
+| M004 | Workspace, Spatial Model and Navigation | 3 | M001, M002, M003 | In progress — S004-01 OpenUSD foundation; S004-02 Workspace view contract/evaluation; S004-03 camera navigation primitive |
 | M005 | Transformation Engine | 3 | M003 | Planned |
 | M006 | Strategic Interface and Desktop Integration | 5 | M001, M002, M003, M004, M008 | Planned |
 | M007 | Geometric Engine | 3 | M004, M005, M006 | Planned |
