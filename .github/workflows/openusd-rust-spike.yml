@@ -1,0 +1,40 @@
+name: Rust OpenUSD evaluation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "spikes/openusd-rust/**"
+      - ".github/workflows/openusd-rust-spike.yml"
+  pull_request:
+    paths:
+      - "spikes/openusd-rust/**"
+      - ".github/workflows/openusd-rust-spike.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openusd-rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-openusd:
+    name: Rust OpenUSD adapter smoke
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: spikes/openusd-rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.96.0
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: spikes/openusd-rust -> target
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
