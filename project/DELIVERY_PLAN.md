@@ -428,3 +428,8 @@ Each output now owns at most one pending frame record, consisting of the exact q
 ## Pending-frame invariant test coverage (2026-12-07)
 
 Completion reconciliation is extracted into a hardware-independent function and tested for matching completion, unrelated vblank, mismatched identifier, unexpected completion and empty-vblank no-op. Deadline tests cover just-before, exact-boundary and pre-queue monotonic instants. This validates the owner-side state machine without pretending to simulate the kernel DRM event source.
+
+
+## Live Wayland client registry smoke (2026-12-07)
+
+The Wayland bootstrap now has a client-level integration harness. CI starts `--wayland-smoke` inside an isolated runtime directory, connects the external `wayland-info` client to the generated socket, verifies that `wl_compositor`, `wl_subcompositor`, `wl_shm` and `xdg_wm_base` are discoverable, then terminates the server and checks orderly exit. The server does not retain cloned client handles in an unbounded collection. This proves socket acceptance and registry discovery only; SHM pool/buffer creation, XDG configure/ack, buffer attachment, surface lifecycle and disconnect cleanup remain outstanding.
