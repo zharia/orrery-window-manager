@@ -33,9 +33,7 @@ use smithay::{
         session::{libseat::LibSeatSession, Session},
     },
     reexports::{
-        drm::{
-            control::{connector, crtc, encoder, Device, Mode},
-        },
+        drm::control::{connector, crtc, encoder, Device, Mode},
         rustix::fs::OFlags,
     },
     utils::{DeviceFd, Physical, Rectangle, Size, Transform},
