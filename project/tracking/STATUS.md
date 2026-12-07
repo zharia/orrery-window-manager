@@ -242,3 +242,10 @@ The wgpu 31 GLES probe now compiles a WGSL vertex/fragment shader, creates a ren
 OpenUSD/wgpu CI [47850740230](https://github.com/zharia/orrery-window-manager/actions/runs/47850740230) **passed** formatting, Clippy, the explicit GLES shader draw/readback probe and all Rust tests. Core CI [47850740020](https://github.com/zharia/orrery-window-manager/actions/runs/47850740020) **passed** TypeScript and compositor Rust.
 
 Evidence boundary: this proves Rust OpenUSD schema authoring/composition and deterministic wgpu GLES rendering on Mesa llvmpipe. It does not prove full OpenUSD conformance, asset-resolver safety, target-GPU behaviour, shared EGL context/device, DMA-BUF export/import, explicit sync or actual Smithay presentation.
+
+
+## wgpu ↔ Smithay interop source audit (2026-12-07)
+
+The wgpu 31 GLES source audit identified a concrete EGL DMA-BUF import path: `wgpu_hal::gles::Device::texture_from_dmabuf_fd`, with high-level wrapping available through `Device::create_texture_from_hal`. It imports a single-plane 2D allocation and requires exact fourcc/modifier/stride/offset metadata; synchronization remains the caller's responsibility. The main unresolved obstacle is device identity: wgpu's stock EGL initialisation selects a Wayland/X11 or surfaceless/default display and does not expose the selected GBM device used by ORRERY's Smithay renderer. The alternative external-current-context adapter path has no owned EGL display and cannot use the stock DMA-BUF import helper. Detailed constraints and the hardware acceptance test are recorded in `docs/architecture/WGPU_SMITHAY_INTEROP_AUDIT.md` and linked from ADR-0018.
+
+Next: build a hardware-gated proof that imports a GBM BO allocated from the exact Smithay DRM generation, renders into that allocation with wgpu, then consumes the same BO through Smithay/KMS with verified fences and lifetime. Do not claim zero-copy or production readiness until that end-to-end path passes on representative GPUs. The current llvmpipe WGSL draw/readback test remains software-backend validation only.
