@@ -1,0 +1,30 @@
+   Compiling orrery-compositor v0.1.0 (/home/zharia/Projects/orrery-window-manager/rust/compositor)
+error[E0382]: the type `Rc` does not implement `Copy`
+   --> compositor/src/hardware_probe.rs:789:19
+    |
+490 |     let cursor_position = Rc::new(std::cell::Cell::new((0.5_f64, 0.5_f64)));
+    |         --------------- this move could be avoided by cloning the original `Rc`, which is inexpensive
+...
+667 |         .insert_source(session_notifier, move |event, _, _| match event {
+    |                                          ------------------ value moved into closure here
+...
+728 |                                 owner.render_diagnostic_frames(cursor_position.get()).map_err(|error| {
+    |                                                                --------------- variable moved due to use in closure
+...
+789 |         Rc::clone(&cursor_position),
+    |                   ^^^^^^^^^^^^^^^^ value borrowed here after move
+    |
+    = note: consider using `Rc::clone`
+help: consider cloning the value before moving it into the closure
+    |
+665 ~     let value = cursor_position.clone();
+666 ~     event_loop
+667 |         .handle()
+...
+728 |                             .and_then(|owner| {
+729 ~                                 owner.render_diagnostic_frames(value.get()).map_err(|error| {
+    |
+
+For more information about this error, try `rustc --explain E0382`.
+error: could not compile `orrery-compositor` (bin "orrery-compositor") due to 1 previous error
+EXIT_STATUS=101
