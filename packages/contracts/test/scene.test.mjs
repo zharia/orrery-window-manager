@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { isSceneMutation, isSceneMutationResult, isSceneSnapshot } from "../dist/scene.js";
 
-const transform = { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
+const transform = { space: "parent-local", matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
 const coordinateConvention = {
   linearUnit: "meters",
   upAxis: "Y",
@@ -106,6 +106,10 @@ test("rejects malformed matrices, negative revisions and mismatched node variant
   assert.equal(isSceneSnapshot({
     ...snapshot,
     nodes: [{ ...windowNode, contextId: undefined }],
+  }), false);
+  assert.equal(isSceneSnapshot({
+    ...snapshot,
+    nodes: [{ ...windowNode, transform: { ...transform, space: "world" } }],
   }), false);
 });
 
