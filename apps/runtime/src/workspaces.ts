@@ -1,5 +1,6 @@
 import type {
   ContextId,
+  PresentationId,
   WindowId,
   WorkspaceId,
 } from "@orrery/contracts";
@@ -10,11 +11,13 @@ export type SurfaceBindingId = string & {
 
 export interface WorkspaceRecord {
   readonly workspaceId: WorkspaceId;
+  readonly presentationId: PresentationId;
   readonly label: string;
 }
 
 export interface WindowAssignment {
   readonly windowId: WindowId;
+  readonly presentationId: PresentationId;
   readonly workspaceId: WorkspaceId;
   readonly contextId?: ContextId;
   readonly surfaceBindingId: SurfaceBindingId;
@@ -25,22 +28,26 @@ export type WorkspaceDomainEvent =
       readonly type: "workspace-created";
       readonly revision: number;
       readonly workspaceId: WorkspaceId;
+      readonly presentationId: PresentationId;
     }
   | {
       readonly type: "workspace-removed";
       readonly revision: number;
       readonly workspaceId: WorkspaceId;
+      readonly presentationId: PresentationId;
     }
   | {
       readonly type: "window-registered";
       readonly revision: number;
       readonly windowId: WindowId;
       readonly workspaceId: WorkspaceId;
+      readonly presentationId: PresentationId;
     }
   | {
       readonly type: "window-moved";
       readonly revision: number;
       readonly windowId: WindowId;
+      readonly presentationId: PresentationId;
       readonly previousWorkspaceId: WorkspaceId;
       readonly workspaceId: WorkspaceId;
       readonly contextId?: ContextId;
@@ -49,6 +56,7 @@ export type WorkspaceDomainEvent =
       readonly type: "window-unregistered";
       readonly revision: number;
       readonly windowId: WindowId;
+      readonly presentationId: PresentationId;
     };
 
 export type WorkspaceCommandFailure =
@@ -109,6 +117,7 @@ function freezeAssignment(value: WindowAssignment): WindowAssignment {
 export class WorkspaceRegistry {
   readonly #workspaces = new Map<WorkspaceId, WorkspaceRecord>();
   readonly #windows = new Map<WindowId, WindowAssignment>();
+  readonly #presentationIds = new Set<PresentationId>();
   readonly #surfaceBindings = new Map<SurfaceBindingId, WindowId>();
   #revision = 0;
   #navigationRevision = 0;
@@ -124,23 +133,31 @@ export class WorkspaceRegistry {
 
   createWorkspace(
     workspaceId: WorkspaceId,
+    presentationId: PresentationId,
     label: string,
     expectedRevision: number,
   ): WorkspaceCommandResult<WorkspaceRecord> {
     const conflict = this.#checkRevision(expectedRevision);
     if (conflict) return conflict;
-    if (!isId(workspaceId) || typeof label !== "string" || label.trim().length === 0) {
-      return this.#reject("invalid-identity");
+    if (
+      !isId(workspaceId)
+      || !isId(presentationId)
+      || typeof label !== "string"
+      || label.trim().length === 0
+    ) return this.#reject("invalid-identity");
+    if (this.#workspaces.has(workspaceId) || this.#presentationIds.has(presentationId)) {
+      return this.#reject("already-exists");
     }
-    if (this.#workspaces.has(workspaceId)) return this.#reject("already-exists");
 
-    const workspace = Object.freeze({ workspaceId, label: label.trim() });
+    const workspace = Object.freeze({ workspaceId, presentationId, label: label.trim() });
     this.#workspaces.set(workspaceId, workspace);
+    this.#presentationIds.add(presentationId);
     this.#revision += 1;
     return this.#accept(workspace, {
       type: "workspace-created",
       revision: this.#revision,
       workspaceId,
+      presentationId,
     });
   }
 
@@ -151,12 +168,14 @@ export class WorkspaceRegistry {
     const conflict = this.#checkRevision(expectedRevision);
     if (conflict) return conflict;
     if (!isId(workspaceId)) return this.#reject("invalid-identity");
-    if (!this.#workspaces.has(workspaceId)) return this.#reject("not-found");
+    const workspace = this.#workspaces.get(workspaceId);
+    if (!workspace) return this.#reject("not-found");
     if ([...this.#windows.values()].some((window) => window.workspaceId === workspaceId)) {
       return this.#reject("in-use");
     }
 
     this.#workspaces.delete(workspaceId);
+    this.#presentationIds.delete(workspace.presentationId);
     this.#revision += 1;
     if (this.#activeWorkspaceId === workspaceId) {
       this.#activeWorkspaceId = undefined;
@@ -166,6 +185,7 @@ export class WorkspaceRegistry {
       type: "workspace-removed",
       revision: this.#revision,
       workspaceId,
+      presentationId: workspace.presentationId,
     });
   }
 
@@ -178,18 +198,21 @@ export class WorkspaceRegistry {
     if (
       !assignment
       || !isId(assignment.windowId)
+      || !isId(assignment.presentationId)
       || !isId(assignment.workspaceId)
       || !isId(assignment.surfaceBindingId)
       || (assignment.contextId !== undefined && !isId(assignment.contextId))
     ) return this.#reject("invalid-identity");
     if (!this.#workspaces.has(assignment.workspaceId)) return this.#reject("not-found");
-    if (this.#windows.has(assignment.windowId)
-      || this.#surfaceBindings.has(assignment.surfaceBindingId)) {
-      return this.#reject("already-exists");
-    }
+    if (
+      this.#windows.has(assignment.windowId)
+      || this.#presentationIds.has(assignment.presentationId)
+      || this.#surfaceBindings.has(assignment.surfaceBindingId)
+    ) return this.#reject("already-exists");
 
     const frozen = freezeAssignment(assignment);
     this.#windows.set(frozen.windowId, frozen);
+    this.#presentationIds.add(frozen.presentationId);
     this.#surfaceBindings.set(frozen.surfaceBindingId, frozen.windowId);
     this.#revision += 1;
     return this.#accept(frozen, {
@@ -197,6 +220,7 @@ export class WorkspaceRegistry {
       revision: this.#revision,
       windowId: frozen.windowId,
       workspaceId: frozen.workspaceId,
+      presentationId: frozen.presentationId,
     });
   }
 
@@ -223,6 +247,7 @@ export class WorkspaceRegistry {
       type: "window-moved",
       revision: this.#revision,
       windowId,
+      presentationId: current.presentationId,
       previousWorkspaceId: current.workspaceId,
       workspaceId: targetWorkspaceId,
       ...(current.contextId === undefined ? {} : { contextId: current.contextId }),
@@ -240,12 +265,14 @@ export class WorkspaceRegistry {
     if (!current) return this.#reject("not-found");
 
     this.#windows.delete(windowId);
+    this.#presentationIds.delete(current.presentationId);
     this.#surfaceBindings.delete(current.surfaceBindingId);
     this.#revision += 1;
     return this.#accept(current, {
       type: "window-unregistered",
       revision: this.#revision,
       windowId,
+      presentationId: current.presentationId,
     });
   }
 
