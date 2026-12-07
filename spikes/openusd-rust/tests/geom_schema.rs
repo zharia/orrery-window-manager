@@ -18,4 +18,19 @@ fn usdgeom_xformable_authors_and_composes_standard_transform_ops() {
         .expect("UsdGeom xform stack should compose");
 
     assert_eq!(matrix, gf::Mat4d::translation([2.0, 3.0, 4.0]));
+
+    let window = geom::Xform::define(&stage, "/ORRERY/Workspace/Window")
+        .expect("nested Window Xform should be defined")
+        .set_translate(gf::vec3d(5.0, 0.0, 0.0))
+        .expect("Window translate op should be authored");
+    let window_prim = stage
+        .prim("/ORRERY/Workspace/Window")
+        .expect("Window prim should be available");
+    let mut cache = geom::XformCache::new(None);
+    let world = cache
+        .local_to_world_transform(&window_prim)
+        .expect("UsdGeom XformCache should compose parent and child transforms");
+
+    assert_eq!(world, gf::Mat4d::translation([7.0, 3.0, 4.0]));
+    let _ = window;
 }
