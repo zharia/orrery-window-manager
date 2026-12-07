@@ -72,7 +72,7 @@ The contract matrix is row-major and uses OpenUSD Gf's row-vector convention; tr
 
 The canonical stage is right-handed, Y-up and metre-based. Wayland surface-local and output-logical coordinates remain separate frames: both use logical pixels with an origin at the top-left and positive Y downward. Conversion into `orrery-world-v1` must use an explicit frame transform and an explicit logical-pixels-per-metre scale. No adapter may silently treat Wayland logical pixels as metres.
 
-Visibility is a presentation opinion. Invisible does not mean deleted, unmapped, unauthorised or semantically absent. Effective visibility is composed through the hierarchy.
+The TypeScript transform contract is a fixed-size 16-element matrix tuple and explicitly declares `space: "parent-local"`. Visibility in a scene snapshot is the composed authored visibility opinion on that prim, not an implicit existence flag. Invisible does not mean deleted, unmapped, unauthorised or semantically absent; effective visibility is composed through the hierarchy.
 
 ## 5. Layer stack and persistence
 
