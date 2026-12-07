@@ -1,6 +1,8 @@
 import type {
   ContextId,
   PresentationId,
+  SceneMutation,
+  SceneRevision,
   WindowId,
   WorkspaceId,
 } from "@orrery/contracts";
@@ -348,4 +350,32 @@ export class WorkspaceRegistry {
   ): WorkspaceCommandResult<T> {
     return { accepted: true, revision: this.#revision, value, event: Object.freeze(event) };
   }
+}
+
+
+/**
+ * Convert an accepted Node domain move into a scene-service projection.
+ * The scene revision is supplied independently; domain and USD revisions
+ * are distinct clocks and must never be conflated.
+ */
+export function createSceneProjectionMutation(
+  event: WorkspaceDomainEvent,
+  sceneRevision: SceneRevision,
+  mutationId: string,
+): SceneMutation | undefined {
+  if (
+    event.type !== "window-moved"
+    || !isId(mutationId)
+    || !Number.isSafeInteger(sceneRevision)
+    || sceneRevision < 0
+  ) return undefined;
+
+  return {
+    mutationId,
+    expectedRevision: sceneRevision,
+    layerId: "layer-runtime",
+    operation: "move-window-workspace",
+    presentationId: event.presentationId,
+    workspaceId: event.workspaceId,
+  };
 }
