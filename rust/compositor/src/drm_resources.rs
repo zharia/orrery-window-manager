@@ -61,6 +61,7 @@ impl DrmResourceOwner {
     pub fn identity(&self) -> &SelectedDrmDevice { &self.identity }
     pub fn pause(&mut self) { self.drm.pause(); }
     pub fn session_is_active(&self) -> bool { self.session.is_active() }
+    pub fn gbm_device(&self) -> &GbmDevice<DrmDeviceFd> { &self.gbm }
 }
 
 #[cfg(test)]
