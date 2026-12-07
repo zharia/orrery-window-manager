@@ -337,6 +337,26 @@ mod tests {
     }
 
     #[test]
+    fn camera_orientation_uses_shortest_arc_slerp_during_transition() {
+        let start = pose(0.0, UnitQuaternion::IDENTITY);
+        let quarter_turn = UnitQuaternion::new(
+            0.0,
+            std::f64::consts::FRAC_1_SQRT_2,
+            0.0,
+            std::f64::consts::FRAC_1_SQRT_2,
+        )
+        .expect("valid quarter-turn");
+        let target = pose(10.0, quarter_turn);
+        let halfway = start.interpolate(target, 0.5);
+        let forward = halfway
+            .orientation
+            .rotate_vector(Vec3::new(0.0, 0.0, -1.0));
+        close(forward.x, -std::f64::consts::FRAC_1_SQRT_2);
+        close(forward.y, 0.0);
+        close(forward.z, -std::f64::consts::FRAC_1_SQRT_2);
+    }
+
+    #[test]
     fn camera_pose_decodes_openusd_row_vector_transform() {
         let matrix = [
             0.0, 0.0, -1.0, 0.0,
