@@ -3,7 +3,7 @@
 - Overall: architecture/specification and engineering scaffold; no complete interactive compositor, Context execution service or strategic desktop has been delivered.
 - Current phase: P0 — Engineering foundation.
 - Current milestone: M001 — Native Compositor Foundation.
-- Active sprints: S001-01 — Repository and Toolchain Baseline; S001-02 — DRM/KMS Backend Bootstrap (persistent diagnostic output path; compositor integration remains outstanding).
+- Active sprints: S001-01 — Repository and Toolchain Baseline; S001-02 — DRM/KMS Backend Bootstrap (persistent diagnostic output path; compositor integration remains outstanding); S001-03 — Wayland Globals and Surface Lifecycle (core server scaffold only).
 - Secondary active work: S002-01 runtime shell/contracts scaffold; S002-02 compositor/runtime IPC and peer identity.
 - M003 ontology foundation: S003-01 and S003-02 complete; registry-aware semantic validation remains planned.
 
