@@ -370,17 +370,33 @@ class OpenUsdStage:
                     return self._rejected_mutation("unauthorised-layer")
                 workspace_path = prim.GetPath()
                 runtime_scope_path = workspace_path.AppendChild("Windows")
+                runtime_scope = self.stage.GetPrimAtPath(runtime_scope_path)
+                if runtime_scope and runtime_scope.GetChildren():
+                    return self._rejected_mutation("invalid-mutation")
                 if (
-                    self.runtime_layer.GetPrimAtPath(workspace_path)
-                    or self.runtime_layer.GetPrimAtPath(runtime_scope_path)
-                    or self.user_layer.GetPrimAtPath(workspace_path)
+                    self.user_layer.GetPrimAtPath(workspace_path)
                     or self.stage.GetSessionLayer().GetPrimAtPath(workspace_path)
                 ):
                     return self._rejected_mutation("invalid-mutation")
+
+                def remove_workspace() -> None:
+                    # Defining a child scope in the runtime layer can leave an
+                    # empty parent over after the final Window is removed.
+                    # Retire that projection opinion and the durable Workspace
+                    # prim in one multi-layer revision transaction.
+                    self.stage.SetEditTarget(self.runtime_layer)
+                    if self.runtime_layer.GetPrimAtPath(runtime_scope_path):
+                        self.stage.RemovePrim(runtime_scope_path)
+                    if self.runtime_layer.GetPrimAtPath(workspace_path):
+                        self.stage.RemovePrim(workspace_path)
+                    self.stage.SetEditTarget(self.workspace_layer)
+                    self.stage.RemovePrim(workspace_path)
+
                 return self.apply_revisioned_edit(
                     expected_revision,
                     "workspace",
-                    lambda: self.stage.RemovePrim(workspace_path),
+                    remove_workspace,
+                    additional_layers=("runtime",),
                 )
             return self._rejected_mutation("invalid-mutation")
 
@@ -571,12 +587,13 @@ class OpenUsdStage:
         expected_revision: int,
         layer: str,
         edit: Callable[[], None],
+        additional_layers: tuple[str, ...] = (),
     ) -> dict:
-        """Apply one isolated layer edit and publish exactly one new revision.
+        """Apply an atomic multi-layer edit and publish exactly one revision.
 
-        The service is single-owner: callers must serialize stage access. A
-        Sdf.ChangeBlock batches notices while the target layer is edited and,
-        on failure, restored from its pre-edit serialization.
+        The service is single-owner: callers must serialize stage access.
+        Every edited layer is snapshotted before mutation and restored on
+        failure, so cross-layer cleanup cannot publish a partial composition.
         """
         current_revision = self.revision
         if expected_revision != current_revision:
@@ -595,7 +612,8 @@ class OpenUsdStage:
             "session": self.stage.GetSessionLayer(),
         }
         target = targets.get(layer)
-        if target is None:
+        additional_targets = [targets.get(name) for name in additional_layers]
+        if target is None or any(item is None for item in additional_targets):
             return {
                 "accepted": False,
                 "sceneId": self.scene_id,
@@ -603,8 +621,19 @@ class OpenUsdStage:
                 "revision": current_revision,
                 "reason": "unauthorised-layer",
             }
+        edit_targets = [target, *additional_targets]
+        if len({item.identifier for item in edit_targets}) != len(edit_targets):
+            return {
+                "accepted": False,
+                "sceneId": self.scene_id,
+                "previousRevision": current_revision,
+                "revision": current_revision,
+                "reason": "invalid-mutation",
+            }
 
-        layer_before = target.ExportToString()
+        layers_before = {
+            item.identifier: (item, item.ExportToString()) for item in edit_targets
+        }
         metadata_before = dict(self.root_layer.customLayerData)
         try:
             # This evaluation adapter is single-owner. No snapshot is published
@@ -621,8 +650,11 @@ class OpenUsdStage:
             }
         except Exception as error:
             try:
-                if not target.ImportFromString(layer_before):
-                    raise RuntimeError("failed to roll back OpenUSD edit layer")
+                for edited_layer, serialized in reversed(list(layers_before.values())):
+                    if not edited_layer.ImportFromString(serialized):
+                        raise RuntimeError(
+                            f"failed to roll back OpenUSD layer: {edited_layer.identifier}"
+                        )
                 self.root_layer.customLayerData = metadata_before
                 self.rebuild_identity_index()
             except Exception as rollback_error:
