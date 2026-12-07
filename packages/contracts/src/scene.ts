@@ -31,7 +31,8 @@ export interface SceneLayerDescriptor {
 
 export interface SceneCoordinateConvention {
   readonly linearUnit: "meters";
-  readonly upAxis: "Y" | "Z";
+  readonly upAxis: "Y";
+  readonly matrixConvention: "openusd-gf-row-major-row-vector";
   readonly handedness: "right";
   readonly worldFrame: "orrery-world-v1";
   readonly surfaceFrame: "wayland-surface-local";
@@ -40,7 +41,7 @@ export interface SceneCoordinateConvention {
 }
 
 export interface SceneTransform {
-  /** Row-major 4x4 affine transform, expressed in the declared stage convention. */
+  /** OpenUSD Gf-compatible row-major 4x4 affine transform; translation occupies the final row. */
   readonly matrix: readonly number[];
 }
 
@@ -122,7 +123,8 @@ function isTransform(value: unknown): value is SceneTransform {
 function isCoordinateConvention(value: unknown): value is SceneCoordinateConvention {
   return isRecord(value)
     && value.linearUnit === "meters"
-    && (value.upAxis === "Y" || value.upAxis === "Z")
+    && value.upAxis === "Y"
+    && value.matrixConvention === "openusd-gf-row-major-row-vector"
     && value.handedness === "right"
     && value.worldFrame === "orrery-world-v1"
     && value.surfaceFrame === "wayland-surface-local"
