@@ -109,14 +109,15 @@ These are domain concepts, not a mandate to create one Hyrx message per type. Co
 
 ## Required validation
 
-1. Define and test a coordinate-frame convention, including display plane, surface plane, workspace frame and world frame.
-2. Map a Smithay-managed Wayland surface to a stable presentation object and render it on a transformed plane.
-3. Ray-intersect that plane and map the hit coordinate into the correct surface-local coordinate space.
-4. Demonstrate pointer hover, button activation, keyboard focus and pointer capture for a 2D surface through the spatial interaction pipeline.
-5. Demonstrate the same semantic action vocabulary against a native 3D test object.
-6. Exercise two distinct input modalities against the same target without target-specific semantic duplication.
-7. Measure Hyrx latency, throughput, ordering, coalescing, backpressure and recovery for continuous samples and discrete actions.
-8. Migrate compositor/runtime communication to Hyrx and remove the bespoke UDS protocol only after equivalent integration tests pass.
+1. Define and test a coordinate-frame convention, including surface, Window, Workspace-local, world, camera/view, viewport and output frames.
+2. Map a Smithay-managed Wayland surface to a stable presentation object and render it on a transformed plane within a spatial Workspace work area.
+3. Define a durable default camera view for each Workspace and navigate continuously between Workspace views without swapping scene contents.
+4. Ray-intersect that plane and map the hit coordinate into the correct surface-local coordinate space after composing Workspace and Window transforms.
+5. Demonstrate pointer hover, button activation, keyboard focus and pointer capture for a 2D surface through the spatial interaction pipeline.
+6. Demonstrate the same semantic action vocabulary against a native 3D test object.
+7. Exercise two distinct input modalities against the same target without target-specific semantic duplication.
+8. Measure Hyrx latency, throughput, ordering, coalescing, backpressure and recovery for continuous samples and discrete actions.
+9. Migrate compositor/runtime communication to Hyrx and remove the bespoke UDS protocol only after equivalent integration tests pass.
 
 ## Explicit non-goals
 
