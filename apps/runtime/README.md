@@ -27,7 +27,7 @@ The runtime still does not create Contexts, invoke the Dev Container CLI, enforc
 
 ## Workspace domain registry — S004-01
 
-`src/workspaces.ts` now provides an in-memory Node-owned Workspace registry. It enforces one Workspace assignment per managed Window, unique Window and native surface-binding identities, and rejects Workspace deletion while assigned Windows remain.
+`src/workspaces.ts` now provides an in-memory Node-owned Workspace registry. It enforces one Workspace assignment per managed Window, stable presentation IDs distinct from Workspace/Window IDs, unique native surface-binding identities, and rejects Workspace deletion while assigned Windows remain.
 
 - Workspace creation/removal, Window registration/unregistration and Window moves advance the domain revision.
 - A move changes only the Window's Workspace assignment; its Context and opaque surface-binding identity remain unchanged.
