@@ -41,3 +41,6 @@ The evaluation crate also depends on wgpu 31 with the native GLES backend enable
 
 
 The GLES test now submits an actual offscreen render pass that clears the texture and submits its command buffer. CI verifies this on Mesa llvmpipe. The next renderer gate is a deterministic WGSL draw/readback, followed by investigating whether wgpu's EGL context/resources can be shared or exported into Smithay's existing EGL/GLES renderer. A successful headless pass is not evidence of that interop.
+
+
+The wgpu GLES probe now compiles a WGSL shader, draws a triangle into a 64×64 offscreen RGBA texture, copies it to a mapped buffer and verifies the centre pixel. CI run [47849138909](https://github.com/zharia/orrery-window-manager/actions/runs/47849138909) passed on llvmpipe. This validates the native GLES backend's shader/render/readback path in software, not physical GPU behaviour or Smithay resource interoperability.
