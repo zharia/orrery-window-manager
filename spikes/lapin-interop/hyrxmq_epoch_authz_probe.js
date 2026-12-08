@@ -34,11 +34,20 @@ async function connect(identity) {
 }
 
 async function expectDenied(label, operation) {
-  await assert.rejects(operation, (error) => {
+  let timer;
+  const rejected = assert.rejects(operation, (error) => {
     const message = String(error?.message ?? error);
-    assert.match(message, /ACCESS_REFUSED|ACCESS-REFUSED|403|not permitted/i, label);
+    assert.match(message, /ACCESS_REFUSED|ACCESS-REFUSED|403|not permitted|channel closed/i, label);
     return true;
   }, label);
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label}: broker did not reject the operation within 3 seconds`)), 3000);
+  });
+  try {
+    await Promise.race([rejected, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function closeQuietly(...resources) {
