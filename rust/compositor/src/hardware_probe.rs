@@ -215,10 +215,26 @@ fn register_drm_notifier(
                                     }
                                 }
                             }
-                            // Scene rendering is scheduled after event-loop dispatch,
-                            // not from the DRM callback. Wayland commits and input events
-                            // can therefore invalidate the scene even when no page flip
-                            // is currently outstanding.
+                                            }
+                            // The diagnostic-only monitor retains its continuous test
+                            // pattern. The interactive compositor is rendered below,
+                            // after event dispatch, when its scene is dirty.
+                            if wayland_server.is_none() && !completed.is_empty() {
+                                let next = resources.borrow_mut().as_mut()
+                                    .ok_or_else(|| "DRM resource owner absent".to_owned())
+                                    .and_then(|owner| owner
+                                        .render_diagnostic_frame_for_crtc(crtc, cursor_position.get())
+                                        .map_err(|error| error.to_string()));
+                                match next {
+                                    Ok(Some(_)) => state.borrow_mut().submitted_frames += 1,
+                                    Ok(None) => {}
+                                    Err(error) => {
+                                        let mut state = state.borrow_mut();
+                                        state.drm_callback_error = Some(error);
+                                        state.lifecycle.fail();
+                                        state.shutdown_requested = true;
+                                    }
+                                }
                             }
                         }
                         Err(error) => {
@@ -907,7 +923,7 @@ fn run_internal(
                         let rendered = resources
                             .borrow_mut()
                             .as_mut()
-                            .ok_or("DRM resource owner disappeared during scene rendering")
+                            .ok_or_else(|| "DRM resource owner disappeared during scene rendering".to_owned())
                             .and_then(|owner| {
                                 owner.render_client_frame_for_crtc(crtc, &surfaces, cursor_position.get())
                                     .map_err(|error| error.to_string())
