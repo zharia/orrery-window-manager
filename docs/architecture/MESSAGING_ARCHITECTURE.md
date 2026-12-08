@@ -92,7 +92,7 @@ A Context identifier MUST NOT be trusted merely because it appears in a payload 
 
 ## 5. Logical exchanges and routing
 
-The following names describe logical message planes. They are not a commitment to AMQP 0-9-1 or to Hyrx supporting AMQP exchanges, queues, bindings, topic wildcards or federation.
+The following names describe logical message planes, not an assumption that every AMQP feature is supported. HyrxMQ's AMQP 0-9-1 baseline has passed independent Node/amqplib and Rust/Lapin interoperability for exchange/queue declaration, binding, publish/consume, acknowledgements and publisher confirms. Do not infer support for untested features such as clustering, federation, topic wildcards or arbitrary consumer multiplexing.
 
 ### 5.1 Global broker planes
 
@@ -315,7 +315,7 @@ Before selecting a physical topology or writing broker orchestration, inspect an
 6. Shared-memory scope, ownership, lifecycle and cross-process/cross-container behaviour.
 7. Unix socket permissions and peer-credential access across namespaces.
 8. Broker startup/shutdown, health, restart and clean Context lifecycle integration.
-9. Actual delivery, ordering, durability, routing and subscription semantics; do not infer AMQP 0-9-1 compatibility from terminology.
+9. Actual delivery, ordering, durability, routing and subscription semantics beyond the already-tested HyrxMQ AMQP baseline; do not infer unsupported AMQP features from terminology.
 10. Isolation under Context-root compromise and gateway credential protection.
 
 The first technical spike must demonstrate two isolated Context brokers, one global broker and two independent gateways. It must prove local traffic isolation, denied cross-Context traffic, explicit authorised ingress/egress, correlation-safe replies, loop prevention, quotas and independent failure/restart. Record measured resource cost.
