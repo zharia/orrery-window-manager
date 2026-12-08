@@ -49,3 +49,6 @@ jobs:
         run: |
           ./build/openvdb-evaluation/orrery_openvdb_evaluation 10000 > build/openvdb-evaluation/metadata-output.log
           python3 spikes/openvdb-cpp/verify_metadata.py build/openvdb-evaluation/metadata-output.log
+
+      - name: Compare scalar and bounded batch sampling
+        run: ./build/openvdb-evaluation/orrery_openvdb_sampling_benchmark | tee build/openvdb-evaluation/sampling-benchmark.csv

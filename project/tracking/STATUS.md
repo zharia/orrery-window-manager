@@ -395,3 +395,11 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - OpenVDB evaluation [48067234532](https://github.com/zharia/orrery-window-manager/actions/runs/48067234532) passed on `c6b5f1b`, including native C++ build, C ABI smoke tests, Rust dynamic loading and batch sampling against the generated VDB fixture, point-query checks, sparse-volume round-trip and metadata verification.
 - Full CI [48067234701](https://github.com/zharia/orrery-window-manager/actions/runs/48067234701) passed on `c6b5f1b`: TypeScript workspace, Rust formatting, Clippy, all Rust workspace tests, compositor build and live Wayland client smoke, Lapin compatibility and both persistence platform evaluations.
 - Batch sampling is now integration-tested, but its throughput advantage has not yet been quantified. The next useful measurement is a controlled scalar-versus-batch benchmark across several batch sizes, separating FFI overhead from sampler/query cost.
+
+
+## OpenVDB scalar/batch sampling benchmark
+
+- Added a dedicated C ABI benchmark using a deterministic 65,536-position workload over active and background regions of a synthetic sparse density grid.
+- Compares scalar sampling with bounded batch sizes 1, 16, 64, 256, 1,024, 4,096, 16,384 and 65,536. Each path receives two warm-up passes and seven measured passes; median nanoseconds/sample are reported.
+- The benchmark verifies every sampled value and active flag against the scalar reference. Timing is diagnostic only; CI does not assert a speedup.
+- GitHub Actions publishes the CSV in the job log and retains it in the workspace for the duration of the run. No benchmark artifact upload is configured yet.
