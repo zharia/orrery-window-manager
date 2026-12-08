@@ -123,3 +123,12 @@ An in-memory implementation is permitted for unit tests and ephemeral developmen
 ## Implementation progress
 
 The Rust workspace now contains `orrery-session-store`, a storage-neutral crate exposing `SceneSessionEpochStore`, `SceneSessionEpochRecord`, and explicit reservation outcomes. Its `InMemorySceneSessionEpochStore` adapter is intended only for tests and ephemeral development. It serializes reservations under one mutex and includes a concurrent conflicting-reservation test. This proves the adapter's process-local behaviour; it does not prove durable or cross-process semantics. No production adapter is selected or implemented, and the Lapin server is not yet wired to this trait.
+
+
+## Implementation update — protocol and registry integration
+
+The Rust workspace now contains the storage-neutral `orrery-session-store` crate. The Lapin spatial server injects a `SceneSessionEpochStore` into its registry; the default spike wiring uses the explicitly ephemeral in-memory adapter. The registry reserves the epoch before activating a session, and maps stale, conflicting, and unavailable outcomes to distinct wire errors. The store comparison/write operation is performed while the registry serializes local opens; production adapters remain responsible for cross-process linearizability and durability.
+
+Session-control messages now use protocol version 3 independently of spatial build protocol version 2. Open requires a stable `openRequestId`; close rejects that field. The response echoes the open request ID. The live Node interoperability probe covers retrying the same open with a different AMQP correlation ID and rejecting a different open request at the same epoch.
+
+This is an integration milestone, not restart-safe deployment. The server still constructs an in-memory store by default, so its watermark is lost on process restart. A production durable adapter, explicit startup watermark validation, and canonical scene reconciliation remain outstanding.
