@@ -6,7 +6,9 @@
 
 use std::{
     error::Error,
-    path::PathBuf,
+    fs::File,
+    io::{BufWriter, Write},
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -28,6 +30,7 @@ use smithay::{
             },
             gles::{GlesRenderer, GlesTexture},
             utils::{draw_render_elements, import_surface_tree},
+            ExportMem, TextureMapping,
             Bind, Color32F, Frame, ImportMem, Renderer, Unbind,
         },
         session::{libseat::LibSeatSession, Session},
@@ -55,6 +58,69 @@ struct CachedSurfaceElements {
     surface_revision: u64,
     location: (i32, i32),
     elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>>,
+}
+
+/// Write a tightly-packed RGBA framebuffer as a top-down 32-bit BMP.
+///
+/// BMP stores pixels as BGRA. A negative height marks the image top-down.
+fn write_screenshot_bmp(
+    path: &Path,
+    width: u32,
+    height: u32,
+    rgba: &[u8],
+    framebuffer_flipped: bool,
+) -> Result<(), Box<dyn Error>> {
+    let row_bytes = width.checked_mul(4).ok_or("screenshot row size overflow")? as usize;
+    let image_bytes = row_bytes
+        .checked_mul(height as usize)
+        .ok_or("screenshot image size overflow")?;
+    if rgba.len() != image_bytes {
+        return Err(format!(
+            "screenshot pixel buffer has {} bytes; expected {image_bytes}",
+            rgba.len()
+        ).into());
+    }
+    let file_bytes = u32::try_from(14_usize + 40 + image_bytes)?;
+    let mut writer = BufWriter::new(File::create(path)?);
+
+    writer.write_all(b"BM")?;
+    writer.write_all(&file_bytes.to_le_bytes())?;
+    writer.write_all(&[0; 4])?;
+    writer.write_all(&54_u32.to_le_bytes())?;
+    writer.write_all(&40_u32.to_le_bytes())?;
+    writer.write_all(&i32::try_from(width)?.to_le_bytes())?;
+    let signed_height = i32::try_from(height)?
+        .checked_neg()
+        .ok_or("screenshot height cannot be represented")?;
+    writer.write_all(&signed_height.to_le_bytes())?;
+    writer.write_all(&1_u16.to_le_bytes())?;
+    writer.write_all(&32_u16.to_le_bytes())?;
+    writer.write_all(&0_u32.to_le_bytes())?;
+    writer.write_all(&(image_bytes as u32).to_le_bytes())?;
+    writer.write_all(&2835_i32.to_le_bytes())?;
+    writer.write_all(&2835_i32.to_le_bytes())?;
+    writer.write_all(&0_u32.to_le_bytes())?;
+    writer.write_all(&0_u32.to_le_bytes())?;
+
+    let mut bgra = vec![0_u8; image_bytes];
+    for output_y in 0..height as usize {
+        let source_y = if framebuffer_flipped {
+            height as usize - 1 - output_y
+        } else {
+            output_y
+        };
+        for x in 0..width as usize {
+            let source = source_y * row_bytes + x * 4;
+            let target = output_y * row_bytes + x * 4;
+            bgra[target] = rgba[source + 2];
+            bgra[target + 1] = rgba[source + 1];
+            bgra[target + 2] = rgba[source];
+            bgra[target + 3] = rgba[source + 3];
+        }
+    }
+    writer.write_all(&bgra)?;
+    writer.flush()?;
+    Ok(())
 }
 
 /// Rasterise the bundled ORRERY SVG cursor into the generation-owned GLES renderer.
@@ -482,6 +548,8 @@ pub struct DrmResourceOwner {
     cursor_sprite: Option<CursorSprite>,
     surface_element_cache: Vec<CachedSurfaceElements>,
     frame_timing: FrameTimingStats,
+    /// One-shot screenshot destination requested by the diagnostic/test launcher.
+    screenshot_path: Option<PathBuf>,
 }
 
 impl DrmResourceOwner {
@@ -543,6 +611,7 @@ impl DrmResourceOwner {
                 cursor_sprite: None,
                 surface_element_cache: Vec::new(),
                 frame_timing: FrameTimingStats::default(),
+                screenshot_path: std::env::var_os("ORRERY_SCREENSHOT_PATH").map(PathBuf::from),
             },
             notifier,
         ))
@@ -760,6 +829,38 @@ impl DrmResourceOwner {
             let finish_started = Instant::now();
             let sync = frame.finish()?;
             let finish_elapsed = finish_started.elapsed();
+
+            // Read back only when explicitly requested, after scene and cursor
+            // rendering, before unbinding the GBM target. Normal frames incur no
+            // readback or synchronization penalty.
+            if let Some(path) = self.screenshot_path.take() {
+                let capture = (|| -> Result<(), Box<dyn Error>> {
+                    let mapping = renderer.copy_framebuffer(
+                        Rectangle::from_size(size),
+                        Fourcc::Abgr8888,
+                    )?;
+                    let pixels = renderer.map_texture(&mapping)?.to_vec();
+                    write_screenshot_bmp(
+                        &path,
+                        size.w as u32,
+                        size.h as u32,
+                        &pixels,
+                        mapping.flipped(),
+                    )?;
+                    Ok(())
+                })();
+                match capture {
+                    Ok(()) => println!(
+                        "Compositor screenshot captured: path={} size={}x{} format=BMP32",
+                        path.display(), size.w, size.h
+                    ),
+                    Err(error) => eprintln!(
+                        "Compositor screenshot capture failed: path={} error={error}",
+                        path.display()
+                    ),
+                }
+            }
+
             let unbind_started = Instant::now();
             renderer.unbind()?;
             let unbind_elapsed = unbind_started.elapsed();
