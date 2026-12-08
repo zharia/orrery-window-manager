@@ -20,7 +20,7 @@ const credentials = {
 };
 
 async function connect(identity) {
-  return amqp.connect({
+  const connection = await amqp.connect({
     protocol: 'amqp',
     hostname: host,
     port,
@@ -29,6 +29,8 @@ async function connect(identity) {
     vhost: identity.vhost,
     heartbeat: 10,
   });
+  connection.on('error', () => {});
+  return connection;
 }
 
 async function expectDenied(label, operation) {
@@ -48,12 +50,14 @@ async function closeQuietly(...resources) {
 async function main() {
   const nodeCommandConnection = await connect(credentials.nodeCommand);
   const nodeCommandChannel = await nodeCommandConnection.createChannel();
+  nodeCommandChannel.on('error', () => {});
   await nodeCommandChannel.assertExchange(commandExchange, 'direct', { durable: false });
   await nodeCommandChannel.assertQueue(commandQueue, { durable: false });
   await nodeCommandChannel.bindQueue(commandQueue, commandExchange, 'reserve');
 
   const spatialCommandConnection = await connect(credentials.spatialCommand);
   const spatialCommandChannel = await spatialCommandConnection.createConfirmChannel();
+  spatialCommandChannel.on('error', () => {});
 
   const receivedCommand = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('command delivery timed out')), 5000);
@@ -93,6 +97,7 @@ async function main() {
 
   await expectDenied('write-only spatial command identity cannot consume', async () => {
     const channel = await spatialCommandConnection.createChannel();
+    channel.on('error', () => {});
     try {
       await channel.consume(commandQueue, () => {});
     } finally {
@@ -103,12 +108,14 @@ async function main() {
 
   const nodeReplyConnection = await connect(credentials.nodeReply);
   const nodeReplyChannel = await nodeReplyConnection.createConfirmChannel();
+  nodeReplyChannel.on('error', () => {});
   await nodeReplyChannel.assertExchange(replyExchange, 'direct', { durable: false });
   await nodeReplyChannel.assertQueue(replyQueue, { durable: false });
   await nodeReplyChannel.bindQueue(replyQueue, replyExchange, 'reply');
 
   const spatialReplyConnection = await connect(credentials.spatialReply);
   const spatialReplyChannel = await spatialReplyConnection.createChannel();
+  spatialReplyChannel.on('error', () => {});
   const receivedReply = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('reply delivery timed out')), 5000);
     spatialReplyChannel.consume(replyQueue, (message) => {
@@ -129,6 +136,7 @@ async function main() {
 
   await expectDenied('read-only spatial reply identity cannot publish', async () => {
     const channel = await spatialReplyConnection.createConfirmChannel();
+    channel.on('error', () => {});
     try {
       channel.publish(replyExchange, 'reply', Buffer.from('forbidden'));
       await channel.waitForConfirms();
@@ -140,6 +148,7 @@ async function main() {
 
   await expectDenied('write-only Node reply identity cannot consume', async () => {
     const channel = await nodeReplyConnection.createChannel();
+    channel.on('error', () => {});
     try {
       await channel.consume(replyQueue, () => {});
     } finally {
