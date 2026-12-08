@@ -171,3 +171,17 @@ The generic `SpatialSnapshotPublisher<T>` accepts either the linear snapshot or 
 The next comparison must include an R-tree and workload-matched OpenVDB point/volume candidates, with build/update cost, memory and selectivity reported alongside query latency. The BVH is not yet selected as the production structure, and OpenVDB is not integrated.
 
 The surface-tree snapshot is version-paired with the root commit revision. A child commit does not currently advance the root revision; therefore the compositor must treat any child commit as invalidating the aggregate tree revision before using it for a published spatial generation. The next integration step is to propagate descendant commit invalidation to the owning root (or compute a tree commit fingerprint) so a child resize/move cannot be paired with a stale root revision. Until then, the aggregate is an extraction input only and is not safe for production index publication.
+
+## OpenVDB and volume interoperability evaluation
+
+The isolated OpenVDB 10.0.1 evaluation workflow now builds against Ubuntu's `libopenvdb-dev` package and verifies:
+
+- `PointIndexGrid` build/query parity with a linear radial reference (strict open-radius semantics).
+- Sparse density and level-set grid persistence/reload.
+- A CPU volume sampling/raymarch smoke prototype with Beer–Lambert attenuation and a synthetic opaque-depth clip plane.
+
+The first 10k-point run took 2.10 ms to build the index; query time was 8.63 µs for the linear reference and 9.35 µs for OpenVDB. This workload does not justify OpenVDB as the 10k discrete-point query structure. A 100k run has been added to the workflow to identify the scale crossover. This is a point-index workload, not an AABB benchmark; the compositor BVH remains the current discrete AABB candidate. No production selection is made from these isolated numbers.
+
+The USD schema test successfully authors and reopens `UsdVol.Volume` with an `UsdVol.OpenVDBAsset` field relationship, stable ORRERY entity ID, field name/type, asset path and extent. The TypeScript `VolumeAssetDescriptor` adds a revisioned, content-addressed resolver URI, SHA-256, grid semantic/class/type, world-metre bounds, affine index-to-world transform and voxel size. Absolute filesystem paths and path traversal are rejected at contract validation.
+
+**Not yet production:** a privileged asset resolver/loader with byte and active-voxel budgets, cancellation, grid whitelist, content-hash verification and async streaming; OpenVDB-to-wgpu upload/texture representation; renderer-integrated volume compositing, temporal smoke/cloud animation and physical-GPU validation. The CPU raymarch is a capability smoke, not ORRERY's renderer.
