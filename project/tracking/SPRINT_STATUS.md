@@ -1,8 +1,8 @@
 # Sprint Status
 
 - Execution policy: **Working Core MVP first. M001 is the only active milestone.**
-- Active implementation focus: **S001-03 — physical input/focus integration and verification.**
-- S001-04 begins only after S001-03 behaviour is demonstrated; S001-05 is final integrated acceptance.
+- Active implementation focus: **S001-03 — correct input delivery and physical-client verification.**
+- S001-04 implementation is in place provisionally; its two-client acceptance is coupled to S001-03 verification. S001-05 is final integrated acceptance.
 - M002–M012 remain parked until the full M001 acceptance journey passes on target hardware.
 
 A sprint closes only with evidence for its user-visible exit criterion. Tests and documentation support delivery; neither is a substitute for working behaviour. Keep one active sprint at a time.
@@ -11,14 +11,14 @@ A sprint closes only with evidence for its user-visible exit criterion. Tests an
 |---:|---|---|---|
 | 1 | S001-01 | Reproducible build and safe VT/DRM lifecycle | Substantial infrastructure exists; repeatable target-hardware lifecycle acceptance remains open |
 | 2 | S001-02 | Present ordinary XDG/SHM client buffers on DRM/KMS | Renderer path imports surface-tree elements and submits GBM frames; physical client presentation still needs target-hardware acceptance |
-| 3 | S001-03 | Functional seat, keyboard, pointer and focus | libinput forwarding, dynamic seat capabilities, hit-testing and click-to-focus/raise are present in code; complete CI and hardware verification remain open |
-| 4 | S001-04 | Basic window management | Move, resize and close policy remain to be implemented and demonstrated; two-client operation is the exit test |
+| 3 | S001-03 | Functional seat, keyboard, pointer and focus | libinput forwarding, dynamic seat capabilities, hit-testing and click-to-focus/raise are present in code; libinput timestamps now retain millisecond units; CI and physical client verification remain open |
+| 4 | S001-04 | Basic window management | Middle-button drag move, Alt+Arrow resize and Alt+F4 close are implemented in code; two-client operation and target-hardware behaviour remain unverified |
 | 5 | S001-05 | Integrated Working Core MVP | Blocked until S001-01 through S001-04 are demonstrated; then execute full launch/interact/shutdown on target hardware |
 
 ## Immediate work order
 
-1. Finish S001-03 verification and fix only defects blocking real client input/focus.
-2. Complete S001-04: middle-button drag move, Alt+Arrow resize and Alt+F4 close are implemented; verify these operations with two clients. Do not build a full shell.
+1. Rebuild and exercise S001-03 after the timestamp-unit correction; verify keyboard/pointer events and focus with a real client.
+2. Verify S001-04 controls with two mapped clients; fix only observed failures. Do not build a full shell.
 3. Verify two ordinary clients: mapping, stacking, click-to-focus, keyboard/pointer delivery, move, resize, close and continued compositor operation.
 4. Complete S001-05 target-hardware acceptance and document the exact tested environment and remaining limitations.
 
