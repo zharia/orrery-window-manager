@@ -46,69 +46,8 @@ submit_diagnostics() {
   # Preserve a machine-readable summary beside the full local log. Parse only
   # bounded aggregate/phase lines; never include raw input events or key data.
   if command -v python3 >/dev/null 2>&1; then
-    if python3 - "$LOG" "$json_report" "$commit" "$status" "$STAMP" <<'PY'
-import json
-import re
-import sys
-from pathlib import Path
-
-log_path, output_path, commit, exit_status, stamp = sys.argv[1:]
-text = Path(log_path).read_text(errors="replace")
-summary = []
-phases = []
-for line in text.splitlines():
-    if "DIAGNOSTIC_PHASE " in line:
-        phases.append(line.split("DIAGNOSTIC_PHASE ", 1)[1].strip())
-    if any(token in line for token in (
-        "aggregate:", "latency:", "Keyboard input aggregate:",
-        "Pointer input aggregate:", "Frame timing aggregate:",
-        "Graphics inventory:", "DRM inventory:", "KMS inventory:",
-        "Compositor lifecycle:", "Kitty diagnostic client:",
-        "monitor stopped:",
-    )):
-        summary.append(line.strip())
-
-def parse_metrics(raw):
-    metrics = {}
-    for key, value in re.findall(r"([A-Za-z_][A-Za-z0-9_]*)=([^ ]+)", raw):
-        if value.isdigit():
-            metrics[key] = int(value)
-        else:
-            try:
-                metrics[key] = float(value.removesuffix("ms"))
-                if value.endswith("ms"):
-                    metrics[key + "_unit"] = "ms"
-            except ValueError:
-                metrics[key] = value
-    return metrics
-
-aggregates = {}
-for line in summary:
-    label, separator, raw = line.partition(":")
-    if separator:
-        aggregates[label.strip()] = {
-            "raw": raw.strip(),
-            "metrics": parse_metrics(raw),
-        }
-
-report = {
-    "schema_version": 1,
-    "session": {
-        "stamp_utc": stamp,
-        "commit": commit,
-        "exit_status": int(exit_status),
-    },
-    "phase_markers": phases,
-    "aggregates": aggregates,
-    "summary_lines": summary,
-    "log": {
-        "filename": Path(log_path).name,
-        "bytes": Path(log_path).stat().st_size,
-    },
-}
-Path(output_path).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
-PY
-    then
+    if python3 "$ROOT/scripts/diagnostics/build-report.py" \
+      "$LOG" "$json_report" "$commit" "$status" "$STAMP"; then
       printf 'Machine-readable diagnostic report: %s\n' "$json_report"
     else
       printf 'JSON report generation failed; retaining the original diagnostic log.\n'
