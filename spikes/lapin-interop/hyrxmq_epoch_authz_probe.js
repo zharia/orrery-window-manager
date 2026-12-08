@@ -19,8 +19,18 @@ const credentials = {
   spatialReply: { username: 'orrery-spatial-reply', password: 'spatial-reply-secret', vhost: 'orrery-replies' },
 };
 
+function withTimeout(promise, label, milliseconds = 5000) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label} timed out after ${milliseconds}ms`)), milliseconds);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 async function connect(identity) {
-  const connection = await amqp.connect({
+  const connection = await withTimeout(amqp.connect({
     protocol: 'amqp',
     hostname: host,
     port,
@@ -28,7 +38,7 @@ async function connect(identity) {
     password: identity.password,
     vhost: identity.vhost,
     heartbeat: 10,
-  });
+  }), `connect ${identity.username}`);
   connection.on('error', () => {});
   return connection;
 }
@@ -57,15 +67,16 @@ async function closeQuietly(...resources) {
 }
 
 async function main() {
+  console.log('HYRXMQ_EPOCH_AUTHZ: connect command identities');
   const nodeCommandConnection = await connect(credentials.nodeCommand);
-  const nodeCommandChannel = await nodeCommandConnection.createChannel();
+  const nodeCommandChannel = await withTimeout(nodeCommandConnection.createChannel(), 'create Node command channel');
   nodeCommandChannel.on('error', () => {});
-  await nodeCommandChannel.assertExchange(commandExchange, 'direct', { durable: false });
-  await nodeCommandChannel.assertQueue(commandQueue, { durable: false });
-  await nodeCommandChannel.bindQueue(commandQueue, commandExchange, 'reserve');
+  await withTimeout(nodeCommandChannel.assertExchange(commandExchange, 'direct', { durable: false }), 'declare command exchange');
+  await withTimeout(nodeCommandChannel.assertQueue(commandQueue, { durable: false }), 'declare command queue');
+  await withTimeout(nodeCommandChannel.bindQueue(commandQueue, commandExchange, 'reserve'), 'bind command queue');
 
   const spatialCommandConnection = await connect(credentials.spatialCommand);
-  const spatialCommandChannel = await spatialCommandConnection.createConfirmChannel();
+  const spatialCommandChannel = await withTimeout(spatialCommandConnection.createConfirmChannel(), 'create spatial command channel');
   spatialCommandChannel.on('error', () => {});
 
   const receivedCommand = new Promise((resolve, reject) => {
@@ -88,7 +99,7 @@ async function main() {
       openRequestId: 'authz-probe-open',
     },
   })), { contentType: 'application/json', correlationId: 'authz-probe-001' });
-  await spatialCommandChannel.waitForConfirms();
+  await withTimeout(spatialCommandChannel.waitForConfirms(), 'confirm spatial command publish');
   const command = await receivedCommand;
   assert.equal(command.messageType, 'scene.session.epoch.reserve');
   console.log('HYRXMQ_EPOCH_COMMAND_WRITE_TO_READ=PASS');
@@ -115,15 +126,16 @@ async function main() {
   });
   console.log('HYRXMQ_EPOCH_COMMAND_ACL=PASS (spatial command identity cannot read)');
 
+  console.log('HYRXMQ_EPOCH_AUTHZ: connect reply identities');
   const nodeReplyConnection = await connect(credentials.nodeReply);
-  const nodeReplyChannel = await nodeReplyConnection.createConfirmChannel();
+  const nodeReplyChannel = await withTimeout(nodeReplyConnection.createConfirmChannel(), 'create Node reply channel');
   nodeReplyChannel.on('error', () => {});
-  await nodeReplyChannel.assertExchange(replyExchange, 'direct', { durable: false });
-  await nodeReplyChannel.assertQueue(replyQueue, { durable: false });
-  await nodeReplyChannel.bindQueue(replyQueue, replyExchange, 'reply');
+  await withTimeout(nodeReplyChannel.assertExchange(replyExchange, 'direct', { durable: false }), 'declare reply exchange');
+  await withTimeout(nodeReplyChannel.assertQueue(replyQueue, { durable: false }), 'declare reply queue');
+  await withTimeout(nodeReplyChannel.bindQueue(replyQueue, replyExchange, 'reply'), 'bind reply queue');
 
   const spatialReplyConnection = await connect(credentials.spatialReply);
-  const spatialReplyChannel = await spatialReplyConnection.createChannel();
+  const spatialReplyChannel = await withTimeout(spatialReplyConnection.createChannel(), 'create spatial reply channel');
   spatialReplyChannel.on('error', () => {});
   const receivedReply = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('reply delivery timed out')), 5000);
@@ -139,7 +151,7 @@ async function main() {
     contentType: 'text/plain',
     correlationId: 'authz-probe-001',
   });
-  await nodeReplyChannel.waitForConfirms();
+  await withTimeout(nodeReplyChannel.waitForConfirms(), 'confirm Node reply publish');
   assert.equal(await receivedReply, 'epoch-authority-reply');
   console.log('HYRXMQ_EPOCH_REPLY_WRITE_TO_READ=PASS');
 
@@ -167,16 +179,16 @@ async function main() {
   console.log('HYRXMQ_EPOCH_REPLY_ACL=PASS (Node reply identity cannot read)');
 
   // Same exchange/queue names in separate vhosts must denote separate resources.
-  await nodeReplyChannel.assertQueue(isolationQueue, { durable: false });
-  await nodeReplyChannel.bindQueue(isolationQueue, replyExchange, isolationQueue);
+  await withTimeout(nodeReplyChannel.assertQueue(isolationQueue, { durable: false }), 'declare reply isolation queue');
+  await withTimeout(nodeReplyChannel.bindQueue(isolationQueue, replyExchange, isolationQueue), 'bind reply isolation queue');
   nodeReplyChannel.publish(replyExchange, isolationQueue, Buffer.from('private-vhost-message'));
-  await nodeReplyChannel.waitForConfirms();
+  await withTimeout(nodeReplyChannel.waitForConfirms(), 'confirm isolated reply publish');
 
-  await nodeCommandChannel.assertExchange(replyExchange, 'direct', { durable: false });
-  const nodeCommandIsolationQueue = await nodeCommandChannel.assertQueue(isolationQueue, { durable: false });
+  await withTimeout(nodeCommandChannel.assertExchange(replyExchange, 'direct', { durable: false }), 'declare command-side isolation exchange');
+  const nodeCommandIsolationQueue = await withTimeout(nodeCommandChannel.assertQueue(isolationQueue, { durable: false }), 'declare command-side isolation queue');
   assert.equal(nodeCommandIsolationQueue.queue, isolationQueue);
-  await nodeCommandChannel.bindQueue(isolationQueue, replyExchange, isolationQueue);
-  const isolated = await nodeCommandChannel.get(isolationQueue, { noAck: true });
+  await withTimeout(nodeCommandChannel.bindQueue(isolationQueue, replyExchange, isolationQueue), 'bind command-side isolation queue');
+  const isolated = await withTimeout(nodeCommandChannel.get(isolationQueue, { noAck: true }), 'read command-side isolation queue');
   assert.equal(isolated, false);
   console.log('HYRXMQ_EPOCH_VHOST_ISOLATION=PASS');
 
