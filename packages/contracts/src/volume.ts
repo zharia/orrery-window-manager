@@ -1,0 +1,111 @@
+/**
+ * Versioned scene-to-asset descriptor for sparse volumetric fields.
+ *
+ * This describes a resolved field without exposing OpenVDB native objects.
+ * Loading policy (URI resolver, byte/voxel ceilings and cancellation) remains
+ * a service concern and must be applied before materialising a grid.
+ */
+import type { SceneId, SceneMatrix4x4, SceneRevision } from "./scene.js";
+import type { SpatialAabb } from "./spatial.js";
+
+export const VOLUME_ASSET_CONTRACT_VERSION = 1 as const;
+
+export type VolumeFieldType = "float" | "vec3f";
+export type VolumeFieldSemantic =
+  | "density"
+  | "extinction"
+  | "temperature"
+  | "velocity"
+  | "level-set"
+  | "occupancy"
+  | "emission"
+  | "custom";
+export type VolumeGridClass = "fog-volume" | "level-set" | "staggered" | "unknown";
+
+export interface VolumeAssetDescriptor {
+  readonly contractVersion: typeof VOLUME_ASSET_CONTRACT_VERSION;
+  readonly sceneId: SceneId;
+  readonly sceneRevision: SceneRevision;
+  readonly volumeEntityId: string;
+  /** Resolver-relative asset URI; native absolute filesystem paths are forbidden. */
+  readonly assetUri: string;
+  /** Content-addressed cache identity supplied by the asset resolver. */
+  readonly assetSha256: string;
+  readonly gridName: string;
+  readonly fieldType: VolumeFieldType;
+  readonly semantic: VolumeFieldSemantic;
+  readonly gridClass: VolumeGridClass;
+  readonly boundsWorldMeters: SpatialAabb;
+  /** Affine OpenUSD Gf row-vector matrix mapping grid index to world metres. */
+  readonly indexToWorld: SceneMatrix4x4;
+  readonly voxelSizeMeters: number;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === "string"
+    && value.length > 0
+    && value.length <= 128
+    && value.trim() === value
+    && /^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(value);
+}
+
+function isBounds(value: unknown): value is SpatialAabb {
+  if (!isRecord(value)
+    || !Array.isArray(value.min)
+    || !Array.isArray(value.max)
+    || value.min.length !== 3
+    || value.max.length !== 3
+    || !value.min.every((n) => typeof n === "number" && Number.isFinite(n))
+    || !value.max.every((n) => typeof n === "number" && Number.isFinite(n))) return false;
+  return value.min[0] <= value.max[0]
+    && value.min[1] <= value.max[1]
+    && value.min[2] <= value.max[2];
+}
+
+function isAffineMatrix(value: unknown): value is SceneMatrix4x4 {
+  if (!Array.isArray(value)
+    || value.length !== 16
+    || !value.every((n) => typeof n === "number" && Number.isFinite(n))) return false;
+  if (Math.abs(value[3]) > 1e-9
+    || Math.abs(value[7]) > 1e-9
+    || Math.abs(value[11]) > 1e-9
+    || Math.abs(value[15] - 1) > 1e-9) return false;
+  const determinant =
+    value[0] * (value[5] * value[10] - value[6] * value[9])
+    - value[1] * (value[4] * value[10] - value[6] * value[8])
+    + value[2] * (value[4] * value[9] - value[5] * value[8]);
+  return Number.isFinite(determinant) && Math.abs(determinant) > 1e-12;
+}
+
+export function isVolumeAssetDescriptor(value: unknown): value is VolumeAssetDescriptor {
+  if (!isRecord(value)
+    || value.contractVersion !== VOLUME_ASSET_CONTRACT_VERSION
+    || !isId(value.sceneId)
+    || !Number.isSafeInteger(value.sceneRevision)
+    || (value.sceneRevision as number) < 0
+    || !isId(value.volumeEntityId)
+    || typeof value.assetUri !== "string"
+    || value.assetUri.length === 0
+    || value.assetUri.length > 2048
+    || value.assetUri.trim() !== value.assetUri
+    || value.assetUri.startsWith("/")
+    || value.assetUri.startsWith("file:")
+    || value.assetUri.split(/[\\/]/).includes("..")
+    || typeof value.assetSha256 !== "string"
+    || !/^[a-f0-9]{64}$/.test(value.assetSha256)
+    || !isId(value.gridName)
+    || !["float", "vec3f"].includes(String(value.fieldType))
+    || !["density", "extinction", "temperature", "velocity", "level-set", "occupancy", "emission", "custom"].includes(String(value.semantic))
+    || !["fog-volume", "level-set", "staggered", "unknown"].includes(String(value.gridClass))
+    || !isBounds(value.boundsWorldMeters)
+    || !isAffineMatrix(value.indexToWorld)
+    || typeof value.voxelSizeMeters !== "number"
+    || !Number.isFinite(value.voxelSizeMeters)
+    || value.voxelSizeMeters <= 0) return false;
+  if (value.semantic === "velocity") return value.fieldType === "vec3f";
+  return value.fieldType === "float" || value.fieldType === "vec3f";
+}
