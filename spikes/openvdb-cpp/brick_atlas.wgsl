@@ -63,6 +63,9 @@ fn fetch_voxel(coord: vec3<i32>) -> f32 {
         return 0.0;
     }
     let value_index = brick_index * params.brick_voxel_count + local_index;
+    if value_index >= arrayLength(&brick_values) {
+        return 0.0;
+    }
     return brick_values[value_index];
 }
 
@@ -130,6 +133,7 @@ fn raymarch_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
 
     let image_size = raymarch_params.counts.x;
     if image_size <= 1u {
+        raymarch_results[ray_index] = vec4<f32>(0.0, 1.0, 0.0, 1.0);
         return;
     }
     let pixel_count = image_size * image_size;
@@ -144,13 +148,14 @@ fn raymarch_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
     let step_size = raymarch_params.raymarch.y;
     let extinction = raymarch_params.raymarch.z;
     if step_size <= 0.0 || extinction < 0.0 {
+        raymarch_results[ray_index] = vec4<f32>(0.0, 1.0, 0.0, 1.0);
         return;
     }
 
     var z = camera_z;
     var transmittance = 1.0;
     var integrated_samples = 0u;
-    loop {
+    for (var step = 0u; step < raymarch_params.counts.z; step = step + 1u) {
         if z <= opaque_depth || transmittance < 0.01 {
             break;
         }

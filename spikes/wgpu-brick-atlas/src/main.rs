@@ -13,6 +13,7 @@ const WORKGROUP_SIZE: u32 = 64;
 const RAYMARCH_IMAGE_SIZE: usize = 96;
 const RAYMARCH_PIXELS: usize = RAYMARCH_IMAGE_SIZE * RAYMARCH_IMAGE_SIZE;
 const RAYMARCH_SCENARIOS: usize = 4;
+const MAX_RAYMARCH_STEPS: u32 = 96;
 const RAYMARCH_COUNT: usize = RAYMARCH_PIXELS * RAYMARCH_SCENARIOS;
 
 #[repr(C, align(16))]
@@ -183,15 +184,15 @@ fn raymarch_cpu(atlas: &BrickAtlas, x: f32, y: f32, opaque_depth: f32) -> (f32, 
     let mut z = 12.0f32;
     let mut transmittance = 1.0f32;
     let mut integrated_samples = 0u32;
-    while z > opaque_depth {
+    for _ in 0..MAX_RAYMARCH_STEPS {
+        if z <= opaque_depth || transmittance < 0.01 {
+            break;
+        }
         let density = sample_index(atlas, [x, y, z]);
         if density > 0.0 {
             transmittance *= (-density * 1.2 * 0.25).exp();
         }
         integrated_samples += 1;
-        if transmittance < 0.01 {
-            break;
-        }
         z -= 0.25;
     }
     (1.0 - transmittance, integrated_samples)
@@ -474,7 +475,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         counts: [
             RAYMARCH_IMAGE_SIZE as u32,
             RAYMARCH_COUNT as u32,
-            0,
+            MAX_RAYMARCH_STEPS,
             0,
         ],
     };
