@@ -168,4 +168,4 @@ jobs:
           echo "== HyrxMQ epoch authority vhost and ACL identity contract =="
           NODE_PATH="$node_dir/node_modules" \
             HYRX_HOST=127.0.0.1 HYRX_PORT=5673 \
-            node spikes/lapin-interop/hyrxmq_epoch_authz_probe.js
+            timeout 60s node spikes/lapin-interop/hyrxmq_epoch_authz_probe.js
