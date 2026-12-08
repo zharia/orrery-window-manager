@@ -14,6 +14,8 @@ The launcher checks the active VT and DRM device, enters the Nix development she
 
 The lower-level Cargo invocation remains available for development and debugging, but is not the normal operator path.
 
+The Nix development shell supplies the compositor's runtime graphics libraries, including `libgbm` (GBM), as well as the Wayland, DRM, EGL/Mesa and input libraries. Keep these in the runtime library path when launching the built executable; successful compilation alone does not prove that the dynamic loader can start it.
+
 Use the actual primary DRM node for the machine. The compositor prints the Wayland socket name and the selected DRM device. `--compositor-smoke` is the persistent interactive compositor path; despite the historical option name, it runs the Wayland server, libinput, client-surface renderer and DRM output in one event loop.
 
 Do not use `--monitor-drm` to evaluate client presentation. That mode is a diagnostic monitor and presents diagnostic frames, not application windows.
