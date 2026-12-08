@@ -168,11 +168,15 @@ The test pattern is a dark-blue field with a cyan frame counter and orientation 
 
 ### Current status
 
-This repository is an early-stage implementation, not yet a usable desktop. The Rust/Smithay foundation now includes a live Wayland client smoke path, XDG/SHM lifecycle handling, client-buffer rendering, a diagnostic DRM/KMS output path and a software mouse cursor in the persistent diagnostic renderer. The cursor consumes physical libinput motion and is composited into GBM frames; pointer focus, button routing, hit-testing and Wayland client delivery remain outstanding. Target-hardware cursor tracking and the full interactive compositor remain unverified. The Node runtime and compositor IPC foundations are implemented as bounded protocol primitives, but the complete supervised Rust/Node endpoint is not yet wired. M003's ontology and semantic-record foundations are implemented, with registry-aware graph validation outstanding. M004 has an evaluation-only OpenUSD stage adapter, layer/persistence tests and a shared Python/TypeScript scene snapshot contract; production scene-service binding and live Wayland projection remain outstanding. Follow the delivery plan for the corrected dependency order. Container runtime integration, terminal-host integration, renderer host, production OpenUSD binding/process, and final persistence backend remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
+**ORRERY is not yet a usable desktop. The active strategy is Working Core MVP first; M001 is the only active milestone.** The repository has a persistent diagnostic DRM/KMS/GBM output path, a live Wayland client protocol path, XDG/SHM lifecycle handling and client-buffer presentation groundwork. These components do not yet amount to a complete interactive desktop: functional keyboard/pointer delivery and focus, basic window-management operations and full target-hardware acceptance remain outstanding.
+
+The immediate objective is deliberately narrow: start on the target VT, display an ordinary XDG/SHM client on one physical output, operate it with keyboard and pointer, manage two ordinary clients with basic focus/stacking/move/resize/close behaviour, and shut down cleanly. No Node runtime, Hyrx, OpenUSD, strategic UI, launcher, terminal hosting, multi-output policy or advanced rendering feature may block this core. M002–M012 are parked until M001 passes its target-hardware acceptance gate. Existing work in those areas is retained as groundwork, not active scope.
+
+Future messaging integration may use HyrxCore/HyrxMQ only; Hyrx++ is not part of ORRERY. See the [Working Core delivery plan](project/DELIVERY_PLAN.md), [M001 acceptance criteria](project/milestones/m001-native-compositor-foundation.md) and [sprint status](project/tracking/SPRINT_STATUS.md).
 
 ### Delivery plan
 
-- [Implementation Plan and 45-sprint breakdown](project/DELIVERY_PLAN.md)
+- [Implementation Plan and 47-sprint breakdown](project/DELIVERY_PLAN.md)
 - [Architecture and delivery audit](project/ARCHITECTURE_AND_DELIVERY_AUDIT.md)
 - [Roadmap](project/ROADMAP.md) · [Sprint index](project/sprints/SPRINT_INDEX.md) · [Project status](project/tracking/STATUS.md)
 
