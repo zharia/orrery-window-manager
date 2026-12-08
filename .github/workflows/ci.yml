@@ -122,6 +122,8 @@ jobs:
         run: npm install --no-save --no-package-lock
       - name: Test SQLite repository adapter
         run: npm test
+      - name: Measure diagnostic SQLite latency and memory
+        run: npm run benchmark
 
   lapin-spike:
     name: Lapin runtime compatibility spike
