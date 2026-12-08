@@ -702,13 +702,14 @@ impl DrmResourceOwner {
 
         Ok(submitted)
     }
-    /// Retire a queued GBM buffer after its matching DRM page-flip/vblank event.
-    ///
     /// Outputs that can accept a frame now. A pending page flip must retire first.
     pub fn available_buffered_crtcs(&self) -> Vec<crtc::Handle> {
         self.outputs
             .iter()
-            .filter(|output| output.pending_frame.is_none() && matches!(output.surface, ManagedOutputSurface::Buffered(_)))
+            .filter(|output| {
+                output.pending_frame.is_none()
+                    && matches!(&output.surface, ManagedOutputSurface::Buffered(_))
+            })
             .map(|output| output.crtc)
             .collect()
     }
