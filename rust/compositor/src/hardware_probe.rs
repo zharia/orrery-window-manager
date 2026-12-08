@@ -114,9 +114,14 @@ impl InputLatencyStats {
     fn record_input_to_frame(&mut self, delay: Duration) {
         let delay_ms = delay.as_millis().min(u128::from(u32::MAX)) as u32;
         self.input_to_frame_count = self.input_to_frame_count.saturating_add(1);
-        self.input_to_frame_total_ms = self.input_to_frame_total_ms.saturating_add(u128::from(delay_ms));
+        self.input_to_frame_total_ms = self
+            .input_to_frame_total_ms
+            .saturating_add(u128::from(delay_ms));
         self.input_to_frame_max_ms = self.input_to_frame_max_ms.max(delay_ms);
-        let index = Self::LIMITS_MS.iter().position(|limit| delay_ms <= *limit).unwrap_or(7);
+        let index = Self::LIMITS_MS
+            .iter()
+            .position(|limit| delay_ms <= *limit)
+            .unwrap_or(7);
         self.input_to_frame_buckets[index] = self.input_to_frame_buckets[index].saturating_add(1);
     }
 
@@ -161,8 +166,14 @@ impl InputLatencyStats {
                 cumulative = cumulative.saturating_add(*count);
                 if cumulative >= target {
                     frame_p95 = match index {
-                        0 => "<=1", 1 => "<=2", 2 => "<=4", 3 => "<=8",
-                        4 => "<=16", 5 => "<=33", 6 => "<=100", _ => "<=500",
+                        0 => "<=1",
+                        1 => "<=2",
+                        2 => "<=4",
+                        3 => "<=8",
+                        4 => "<=16",
+                        5 => "<=33",
+                        6 => "<=100",
+                        _ => "<=500",
                     };
                     break;
                 }
