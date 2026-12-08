@@ -138,9 +138,7 @@ export ORRERY_DRM_DEVICE
 export RUST_BACKTRACE="${RUST_BACKTRACE:-full}"
 
 if command -v nix >/dev/null 2>&1 && [[ -f flake.nix ]]; then
-  nix develop --command bash scripts/diagnostics/run-traced.sh "$TRACE_DIR" \
-    cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --compositor-smoke
+  nix develop --command bash scripts/diagnostics/build-and-trace.sh "$TRACE_DIR"
 else
-  bash scripts/diagnostics/run-traced.sh "$TRACE_DIR" \
-    cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --compositor-smoke
+  bash scripts/diagnostics/build-and-trace.sh "$TRACE_DIR"
 fi
