@@ -96,3 +96,11 @@ This establishes recovery after abrupt process termination following acknowledge
 The spike now performs a cold backup: it closes the source datastore, copies the complete SurrealKV directory, opens the copied directory independently, verifies both reserved and retired records, mutates the restored copy, then reopens the source and verifies it is unchanged. This passed on Node 22.16.0 and in both x86_64/aarch64 Nix devShell jobs.
 
 This verifies a closed-store filesystem copy and restore. It does not establish online backup consistency, incremental backups, backup encryption, retention, cross-device recovery, or power-loss durability.
+
+### Initial memory/latency footprint — DIAGNOSTIC ONLY (2026-12-08)
+
+A 200-scene / 600-transaction session-epoch workload was measured in CI on Node 22.16.0 x64 and Node 22.22.2 under x86_64/aarch64 Nix devShells. Observed median latency was 1.86–2.69 ms, with roughly 50–52 MB process-RSS growth from the Node process baseline. The x86_64 Nix run had a 55.84 ms p99 outlier; shared CI timing is noisy and these are not production SLOs. RSS includes the entire Node process, not just the engine.
+
+The active WAL file was 33,587,200 bytes before clean close. After close, it had been flushed into a 51,111-byte SSTable plus manifest, and the directory was approximately 51 KB. Reopen and record verification passed. The apparent size contraction is therefore the WAL-to-SSTable transition, not data loss.
+
+This is a narrow epoch-store dataset, not a representative ORRERY scene/domain workload. The measurement supports continuing the evaluation but does not justify final backend adoption. Sustained mixed workloads, larger record volumes, target-filesystem latency, compaction behaviour and total application RSS remain to be measured.
