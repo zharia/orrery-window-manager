@@ -5,6 +5,7 @@ on:
     branches: [main, development]
     paths:
       - "spikes/openusd-rust/**"
+      - "spikes/wgpu-brick-atlas/**"
       - ".github/workflows/openusd-rust-spike.yml"
   pull_request:
     paths:
