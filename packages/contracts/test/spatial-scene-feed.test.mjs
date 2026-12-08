@@ -191,5 +191,28 @@ test("requires a stable session epoch in native build requests", async () => {
   assert.equal(isSpatialSceneIndexBuildRequest(request), true);
   assert.equal(isSpatialSceneIndexBuildRequest({ ...request, sessionEpoch: "" }), false);
   assert.equal(isSpatialSceneIndexBuildRequest({ ...request, sessionEpoch: " bad" }), false);
-  assert.equal(isSpatialSceneIndexBuildRequest(({ sessionEpoch, ...rest }) => rest)(request), false);
+  const { sessionEpoch, ...withoutEpoch } = request;
+  assert.equal(isSpatialSceneIndexBuildRequest(withoutEpoch), false);
+});
+
+test("validates explicit scene session open and close control messages", async () => {
+  const { isSpatialSceneSessionRequest } = await import("../dist/spatial-scene-feed.js");
+  const base = {
+    protocolVersion: 2,
+    sceneId: "scene-main",
+    sessionEpoch: "epoch-contract-001",
+  };
+  assert.equal(isSpatialSceneSessionRequest({
+    ...base, messageType: "spatial.scene.open",
+  }), true);
+  assert.equal(isSpatialSceneSessionRequest({
+    ...base, messageType: "spatial.scene.close",
+  }), true);
+  assert.equal(isSpatialSceneSessionRequest({
+    ...base, messageType: "spatial.scene.reopen",
+  }), false);
+  assert.equal(isSpatialSceneSessionRequest({
+    ...base, sessionEpoch: "",
+    messageType: "spatial.scene.open",
+  }), false);
 });
