@@ -392,7 +392,9 @@ async function main() {
     // delivers them in this channel's order; the server must preserve that
     // order even while other scenes are processed concurrently.
     const orderedScene = 'scene-ordered-delivery';
-    const orderedResponses = await Promise.all([
+    let orderedResponses;
+    try {
+      orderedResponses = await Promise.all([
       sendRequest({
         messageType: 'spatial.scene.open',
         protocolVersion: 3,
@@ -419,7 +421,14 @@ async function main() {
         sceneId: orderedScene,
         sessionEpoch: 1,
       }, 'orrery-ordered-close-24'),
-    ]);
+      ]);
+    } catch (error) {
+      console.error('SPATIAL_ORDERED_RESPONSE_DIAGNOSTICS=' + JSON.stringify({
+        pendingCorrelationIds: [...pending.keys()],
+        receivedCorrelationIds: responseSequence.filter((id) => id.startsWith('orrery-ordered-')),
+      }));
+      throw error;
+    }
     const orderedBuildResponses = orderedResponses.slice(1, 9);
     const orderedCorrelationIds = [
       'orrery-ordered-open-15',
