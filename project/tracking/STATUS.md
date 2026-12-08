@@ -16,12 +16,12 @@ The repository contains a native Rust/Smithay compositor path with:
 - frame callbacks associated with the exact completed DRM page-flip;
 - libinput device discovery, dynamic wl_seat capability updates, pointer motion/button forwarding, keyboard event forwarding, pointer hit-testing and click-to-focus/raise logic.
 
-The client-presentation path is implemented in code, but its full physical-output behaviour is not yet accepted on target hardware. The latest input/focus increment requires a completed CI build and target-machine verification. Do not confuse protocol-level client smoke coverage or diagnostic output with a usable desktop.
+The client-presentation path is implemented in code, but its full physical-output behaviour is not yet accepted on target hardware. The latest input/focus increments include a correction to preserve libinput's millisecond timestamps (the previous code divided them by 1000) and independent tracking of left/right Alt state. A completed CI build and target-machine verification are still required. Do not confuse protocol-level client smoke coverage or diagnostic output with a usable desktop.
 
 ## Remaining M001 work
 
-1. Complete and verify input/focus delivery against ordinary Wayland clients, including keyboard repeat/keymap behaviour and pointer focus.
-2. Implemented basic compositor controls: middle-button drag moves the topmost window; Alt+Arrow resizes it in 40-logical-pixel steps (minimum 320×200); Alt+F4 sends XDG close. These controls still require CI and target-hardware verification.
+1. Rebuild and verify input/focus delivery against ordinary Wayland clients, including keyboard repeat/keymap behaviour, pointer focus and millisecond event timestamps.
+2. Implemented basic compositor controls: middle-button drag moves the topmost window; Alt+Arrow resizes it in 40-logical-pixel steps (minimum 320×200); Alt+F4 sends XDG close. These controls still require CI and target-hardware verification. Keyboard shortcuts now select the topmost mapped window, and destroyed windows release any active drag state.
 3. Exercise two ordinary clients in one session, with no Node or broker dependency.
 4. Verify clean VT/DRM/input shutdown and the full launch → interact → shutdown journey on target hardware.
 
