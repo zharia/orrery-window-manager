@@ -24,8 +24,11 @@ use calloop::{
     EventLoop, Interest, Mode as PollMode, PostAction,
 };
 use smithay::{
-    backend::renderer::utils::{
-        on_commit_buffer_handler, with_renderer_surface_state, RendererSurfaceStateUserData,
+    backend::{
+        input::{ButtonState, KeyState, Keycode},
+        renderer::utils::{
+            on_commit_buffer_handler, with_renderer_surface_state, RendererSurfaceStateUserData,
+        },
     },
     delegate_compositor, delegate_seat, delegate_shm, delegate_xdg_shell,
     input::{
@@ -40,7 +43,6 @@ use smithay::{
         Client, Display, DisplayHandle, Resource,
     },
     utils::{Logical, Point, Serial, Transform, SERIAL_COUNTER},
-    backend::input::{ButtonState, KeyState, Keycode},
     wayland::{
         buffer::BufferHandler,
         compositor::{
