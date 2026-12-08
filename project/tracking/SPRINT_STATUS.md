@@ -756,3 +756,10 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - This is a fail-fast configuration invariant for the Lapin 4.13.0 decision; it does not add Lapin, alter Cargo.lock or claim broker interoperability.
 - Source commit: `b225fa9`; architecture note: `25064fe`.
 - CI is triggered by the script change. The previous toolchain-upgrade CI attempt (run 745) was cancelled by subsequent pushes before verification; no Rust 1.89 baseline pass is claimed until the new run completes.
+
+### M007 — Lapin async-runtime isolation review (2026-12-08)
+
+- Lapin 4.13.0 defaults to Tokio but supports `smol` and `async-global-executor` as alternative, mutually exclusive runtime integrations. Consumers are async streams; deliveries require explicit acknowledgement and publisher confirms are futures enabled by confirm-select.
+- ORRERY's current Rust lockfile contains none of Tokio, smol or async-global-executor. The compositor's calloop/Smithay event loop must not become the AMQP executor.
+- Added an explicit spike gate to compare Tokio on a dedicated broker-I/O thread with Lapin's smol integration on a dedicated thread, including idle/loaded overhead, cancellation and orderly shutdown. No runtime selection or Lapin dependency is committed.
+- References: [Lapin 4.13.0 crate documentation](https://docs.rs/lapin/4.13.0/lapin/); [4.13.0 changelog](https://docs.rs/crate/lapin/4.13.0/source/CHANGELOG.md).
