@@ -203,7 +203,7 @@ fn register_drm_notifier(
                                 match monotonic_millis() {
                                     Ok(time_ms) => {
                                         for frame_id in &completed {
-                                            let callbacks = server.complete_frame_callbacks(*frame_id, time_ms);
+                                            let _callbacks = server.complete_frame_callbacks(*frame_id, time_ms);
                                         }
                                     }
                                     Err(error) => {
@@ -215,7 +215,6 @@ fn register_drm_notifier(
                                     }
                                 }
                             }
-                                            }
                             // The diagnostic-only monitor retains its continuous test
                             // pattern. The interactive compositor is rendered below,
                             // after event dispatch, when its scene is dirty.
