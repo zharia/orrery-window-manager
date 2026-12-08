@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pxr import Sdf, Usd, UsdGeom
+from pxr import Gf, Sdf, Usd, UsdGeom
 
 from stage import OpenUsdStage
 
