@@ -310,6 +310,47 @@ mod tests {
     }
 
     #[test]
+    fn retirement_is_atomic_and_prevents_same_epoch_resurrection() {
+        let store = InMemorySceneSessionEpochStore::new();
+        assert_eq!(
+            store.reserve("scene.retire", 9, "open-9").unwrap(),
+            ReservationOutcome::Reserved
+        );
+        assert_eq!(
+            store.retire("scene.retire", 9).unwrap(),
+            RetirementOutcome::Retired
+        );
+        assert_eq!(
+            store.retire("scene.retire", 9).unwrap(),
+            RetirementOutcome::AlreadyRetired
+        );
+        assert_eq!(
+            store.reserve("scene.retire", 9, "open-9").unwrap(),
+            ReservationOutcome::RetiredEpoch
+        );
+        assert_eq!(
+            store.reserve("scene.retire", 8, "open-8").unwrap(),
+            ReservationOutcome::StaleEpoch
+        );
+        assert_eq!(
+            store.retire("scene.retire", 8).unwrap(),
+            RetirementOutcome::StaleEpoch
+        );
+        assert_eq!(
+            store.retire("scene.retire", 10).unwrap(),
+            RetirementOutcome::EpochNotReserved
+        );
+
+        assert_eq!(
+            store.reserve("scene.retire", 10, "open-10").unwrap(),
+            ReservationOutcome::Reserved
+        );
+        let record = store.get("scene.retire").unwrap().unwrap();
+        assert_eq!(record.session_epoch, 10);
+        assert_eq!(record.state, SceneSessionEpochState::Reserved);
+    }
+
+    #[test]
     fn rejects_invalid_inputs() {
         let store = InMemorySceneSessionEpochStore::new();
         assert_eq!(
