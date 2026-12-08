@@ -19,7 +19,7 @@ use std::{
 #[path = "../../../../rust/compositor/src/spatial.rs"]
 mod spatial;
 
-const REQUEST_QUEUE: &str = "orrery.spatial.index.build";
+const REQUEST_QUEUE: &str = "orrery.spatial.requests";
 const MESSAGE_TYPE: &str = "spatial.index.build";
 const OPEN_TYPE: &str = "spatial.scene.open";
 const CLOSE_TYPE: &str = "spatial.scene.close";
