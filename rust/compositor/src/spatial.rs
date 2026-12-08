@@ -906,6 +906,242 @@ pub enum SpatialSnapshotPublishError {
     Poisoned,
 }
 
+/// Median-split BVH over stable-ID bounds, built as an immutable generation.
+#[derive(Debug, Clone, PartialEq)]
+struct SpatialBvhNode {
+    bounds: SpatialAabb,
+    left: Option<usize>,
+    right: Option<usize>,
+    start: usize,
+    end: usize,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpatialBvhSnapshot {
+    scene_revision: u64,
+    index_generation: u64,
+    records: Vec<SpatialBoundsRecord>,
+    order: Vec<usize>,
+    nodes: Vec<SpatialBvhNode>,
+}
+
+impl SpatialBvhSnapshot {
+    const LEAF_SIZE: usize = 8;
+
+    pub fn new(
+        scene_revision: u64,
+        index_generation: u64,
+        records: Vec<SpatialBoundsRecord>,
+    ) -> Result<Self, SpatialIndexError> {
+        let linear = SpatialIndexSnapshot::new(scene_revision, index_generation, records)?;
+        let records = linear.records;
+        let mut snapshot = Self {
+            scene_revision,
+            index_generation,
+            order: (0..records.len()).collect(),
+            records,
+            nodes: Vec::new(),
+        };
+        if !snapshot.records.is_empty() {
+            let count = snapshot.records.len();
+            Self::build_node(
+                &snapshot.records,
+                &mut snapshot.order,
+                &mut snapshot.nodes,
+                0,
+                count,
+            );
+        }
+        Ok(snapshot)
+    }
+
+    fn build_node(
+        records: &[SpatialBoundsRecord],
+        order: &mut [usize],
+        nodes: &mut Vec<SpatialBvhNode>,
+        start: usize,
+        end: usize,
+    ) -> usize {
+        let mut node_bounds = records[order[start]].bounds;
+        for index in order[start + 1..end].iter().copied() {
+            node_bounds = node_bounds.union(records[index].bounds);
+        }
+        let node_index = nodes.len();
+        nodes.push(SpatialBvhNode {
+            bounds: node_bounds,
+            left: None,
+            right: None,
+            start,
+            end,
+        });
+        if end - start <= Self::LEAF_SIZE {
+            return node_index;
+        }
+
+        let min = node_bounds.min;
+        let max = node_bounds.max;
+        let extents = [max.x - min.x, max.y - min.y, max.z - min.z];
+        let axis = if extents[0] >= extents[1] && extents[0] >= extents[2] {
+            0
+        } else if extents[1] >= extents[2] {
+            1
+        } else {
+            2
+        };
+        let center = |bounds: SpatialAabb| {
+            let low = [bounds.min.x, bounds.min.y, bounds.min.z][axis];
+            let high = [bounds.max.x, bounds.max.y, bounds.max.z][axis];
+            (low + high) * 0.5
+        };
+        order[start..end].sort_by(|left, right| {
+            center(records[*left].bounds)
+                .total_cmp(&center(records[*right].bounds))
+                .then_with(|| records[*left].entity_id.cmp(&records[*right].entity_id))
+        });
+        let middle = start + (end - start) / 2;
+        let left = Self::build_node(records, order, nodes, start, middle);
+        let right = Self::build_node(records, order, nodes, middle, end);
+        nodes[node_index].left = Some(left);
+        nodes[node_index].right = Some(right);
+        node_index
+    }
+
+    pub const fn scene_revision(&self) -> u64 {
+        self.scene_revision
+    }
+
+    pub const fn index_generation(&self) -> u64 {
+        self.index_generation
+    }
+
+    pub fn len(&self) -> usize {
+        self.records.len()
+    }
+
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    pub fn query_aabb(
+        &self,
+        expected_scene_revision: u64,
+        query: SpatialAabb,
+    ) -> Option<Vec<&SpatialBoundsRecord>> {
+        if expected_scene_revision != self.scene_revision {
+            return None;
+        }
+        let mut hits = Vec::new();
+        let mut stack = Vec::new();
+        if !self.nodes.is_empty() {
+            stack.push(0);
+        }
+        while let Some(index) = stack.pop() {
+            let node = &self.nodes[index];
+            if !node.bounds.intersects(query) {
+                continue;
+            }
+            if let (Some(left), Some(right)) = (node.left, node.right) {
+                stack.push(right);
+                stack.push(left);
+            } else {
+                hits.extend(
+                    self.order[node.start..node.end]
+                        .iter()
+                        .filter_map(|record_index| {
+                            let record = &self.records[*record_index];
+                            record.bounds.intersects(query).then_some(record)
+                        }),
+                );
+            }
+        }
+        hits.sort_by(|left, right| left.entity_id.cmp(&right.entity_id));
+        Some(hits)
+    }
+
+    pub fn query_frustum(
+        &self,
+        expected_scene_revision: u64,
+        frustum: SpatialFrustum,
+    ) -> Option<Vec<&SpatialBoundsRecord>> {
+        if expected_scene_revision != self.scene_revision {
+            return None;
+        }
+        let mut hits = Vec::new();
+        let mut stack = Vec::new();
+        if !self.nodes.is_empty() {
+            stack.push(0);
+        }
+        while let Some(index) = stack.pop() {
+            let node = &self.nodes[index];
+            if !frustum.intersects_aabb(node.bounds) {
+                continue;
+            }
+            if let (Some(left), Some(right)) = (node.left, node.right) {
+                stack.push(right);
+                stack.push(left);
+            } else {
+                hits.extend(
+                    self.order[node.start..node.end]
+                        .iter()
+                        .filter_map(|record_index| {
+                            let record = &self.records[*record_index];
+                            frustum.intersects_aabb(record.bounds).then_some(record)
+                        }),
+                );
+            }
+        }
+        hits.sort_by(|left, right| left.entity_id.cmp(&right.entity_id));
+        Some(hits)
+    }
+
+    pub fn query_ray(
+        &self,
+        expected_scene_revision: u64,
+        ray: SpatialRay,
+        max_distance: f64,
+    ) -> Option<Vec<(&SpatialBoundsRecord, f64)>> {
+        if expected_scene_revision != self.scene_revision
+            || !max_distance.is_finite()
+            || max_distance < 0.0
+        {
+            return None;
+        }
+        let mut hits = Vec::new();
+        let mut stack = Vec::new();
+        if !self.nodes.is_empty() {
+            stack.push(0);
+        }
+        while let Some(index) = stack.pop() {
+            let node = &self.nodes[index];
+            if node.bounds.ray_entry_distance(ray, max_distance).is_none() {
+                continue;
+            }
+            if let (Some(left), Some(right)) = (node.left, node.right) {
+                stack.push(right);
+                stack.push(left);
+            } else {
+                hits.extend(
+                    self.order[node.start..node.end]
+                        .iter()
+                        .filter_map(|record_index| {
+                            let record = &self.records[*record_index];
+                            record
+                                .bounds
+                                .ray_entry_distance(ray, max_distance)
+                                .map(|distance| (record, distance))
+                        }),
+                );
+            }
+        }
+        hits.sort_by(|left, right| {
+            left.1
+                .total_cmp(&right.1)
+                .then_with(|| left.0.entity_id.cmp(&right.0.entity_id))
+        });
+        Some(hits)
+    }
+}
+
 /// Metadata required by the atomic spatial-generation publisher.
 pub trait SpatialSnapshotMetadata {
     fn scene_revision(&self) -> u64;
