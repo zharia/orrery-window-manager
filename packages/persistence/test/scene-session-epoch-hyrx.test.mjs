@@ -29,8 +29,8 @@ class FakeHyrxEndpoint {
 }
 
 const createBinding = (endpoint, authorize = async (context) => {
-  if (context.authenticatedPrincipalId !== "orrery-spatial") {
-    throw new Error("unauthorized Hyrx principal");
+  if (context.authenticatedPrincipalId !== "orrery-spatial" || context.contextId !== null) {
+    throw new Error("unauthorized Hyrx principal or Context scope");
   }
 }) => new SceneSessionEpochHyrxBinding(
   endpoint,
@@ -91,6 +91,15 @@ test("registers both epoch routes and dispatches validated reserve/retire comman
       },
     }, { ...trustedContext, authenticatedPrincipalId: "untrusted-client" }),
     /unauthorized Hyrx principal/,
+  );
+  await assert.rejects(
+    endpoint.handlers.get("scene.session.epoch.retire")({
+      messageType: "scene.session.epoch.retire",
+      contractVersion: 1,
+      sceneId: "scene.beta",
+      sessionEpoch: 1,
+    }, { ...trustedContext, contextId: "context.alpha" }),
+    /unauthorized Hyrx principal or Context scope/,
   );
   await binding.stop();
   assert.equal(endpoint.handlers.size, 0);
