@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import {
   decideSceneSessionReservation,
   decideSceneSessionRetirement,
-} from "@orrery/contracts";
+} from "../../packages/contracts/dist/index.js";
 
 /** SQLite candidate; Node runtime owns this connection. */
 export class SqliteSceneSessionEpochRepository {
