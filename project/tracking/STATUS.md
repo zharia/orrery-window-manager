@@ -403,3 +403,13 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Compares scalar sampling with bounded batch sizes 1, 16, 64, 256, 1,024, 4,096, 16,384 and 65,536. Each path receives two warm-up passes and seven measured passes; median nanoseconds/sample are reported.
 - The benchmark verifies every sampled value and active flag against the scalar reference. Timing is diagnostic only; CI does not assert a speedup.
 - GitHub Actions publishes the CSV in the job log and retains it in the workspace for the duration of the run. No benchmark artifact upload is configured yet.
+
+
+## OpenVDB scalar/batch sampling benchmark results — 2026-12-08
+
+- Benchmark commit: `9166c542a047ec9405ec15a1e70d3f65b1429bd6`.
+- OpenVDB evaluation [48068648056](https://github.com/zharia/orrery-window-manager/actions/runs/48068648056) passed all steps: native build, C ABI smoke, Rust live-grid integration, point-index checks, normalized metadata verification and scalar/batch benchmark.
+- Full repository CI [48068648160](https://github.com/zharia/orrery-window-manager/actions/runs/48068648160) passed all seven jobs: Rust compositor, TypeScript workspace, Lapin compatibility, SQLite persistence, SurrealKV comparison, x86_64/aarch64 Nix persistence evaluations.
+- On the CI runner, scalar sampling measured 167.433 ns/sample. Batch sizes 16, 64, 256, 1,024, 4,096, 16,384 and 65,536 measured 91.005, 85.141, 83.355, 82.890, 82.827, 82.733 and 82.582 ns/sample respectively (1.84×–2.03× speedup). Batch size 1 was marginally slower than scalar (169.585 ns/sample).
+- The curve flattens substantially by batch size 256. This is evidence for bounded batches, not a production tuning decision. The synthetic workload and shared runner do not represent target hardware or real scene distributions.
+- Next gate: measure representative volume workloads on target hardware and assess lock contention/concurrent readers before introducing a persistent worker or asynchronous scheduling. No PR opened; this is an incremental development update.

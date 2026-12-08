@@ -105,3 +105,21 @@ The C ABI minor version is now 1 (`0x00010001`). It adds `orrery_openvdb_grid_sa
 The dedicated `orrery_openvdb_sampling_benchmark` compares the scalar and batch C ABI against the same reopened synthetic density grid and deterministic 65,536-position workload. It exercises active and background regions, warms each path twice, records seven measured passes, and reports median nanoseconds per sample for batch sizes 1 through 65,536. It checks every value and active flag for parity; timing is diagnostic and is never a CI pass/fail threshold.
 
 The benchmark preallocates coordinate and output buffers, so its timed loops exclude per-pass application-side allocation. Scalar calls incur one ABI/registry-lock/sampler construction per point; batch calls amortise that boundary and sampler construction across each chunk. The reported comparison therefore measures the actual current public C ABI paths, not an isolated sampler microbenchmark. Results are runner- and workload-specific; use target hardware and representative scene distributions before choosing a production batch size.
+
+
+### Latest CI measurement (2026-12-08)
+
+OpenVDB evaluation run [48068648056](https://github.com/zharia/orrery-window-manager/actions/runs/48068648056), on Ubuntu 24.04 / OpenVDB 10.0.1, completed the benchmark successfully. For the 65,536-position workload, scalar sampling measured **167.433 ns/sample**. Batch results were:
+
+| Batch size | Batch ns/sample | Speedup |
+|---:|---:|---:|
+| 1 | 169.585 | 0.99× |
+| 16 | 91.005 | 1.84× |
+| 64 | 85.141 | 1.97× |
+| 256 | 83.355 | 2.01× |
+| 1,024 | 82.890 | 2.02× |
+| 4,096 | 82.827 | 2.02× |
+| 16,384 | 82.733 | 2.02× |
+| 65,536 | 82.582 | 2.03× |
+
+The principal improvement appears between batch sizes 1 and 16; gains largely flatten by 256. This supports bounded batches and argues against unbounded accumulation solely for throughput. It does **not** establish a production batch size: the workload is synthetic, timings are from a shared CI runner, and the current API serializes native access through the grid registry. Target-hardware measurements and representative scene distributions are still required. The benchmark checks value and active-flag parity; CI has no timing threshold.
