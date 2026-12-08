@@ -1962,4 +1962,52 @@ mod tests {
             1
         );
     }
+    #[test]
+    fn background_bvh_builder_publishes_complete_generations_and_rejects_stale() {
+        use super::{
+            SpatialBvhBuildError, SpatialBvhBuildWorker, SpatialBoundsRecord,
+            SpatialSnapshotPublishError,
+        };
+        use std::time::Duration;
+
+        let worker = SpatialBvhBuildWorker::new(2).unwrap();
+        let records = vec![SpatialBoundsRecord {
+            entity_id: "async-entity".into(),
+            bounds: bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
+        }];
+        let response = worker.submit(7, 1, records.clone()).unwrap();
+        let published = response
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap()
+            .unwrap();
+        assert_eq!(published.scene_revision(), 7);
+        assert_eq!(published.index_generation(), 1);
+        assert_eq!(published.len(), 1);
+        assert_eq!(
+            worker.published().unwrap().unwrap().index_generation(),
+            1
+        );
+
+        let stale = worker.submit(7, 1, records).unwrap();
+        assert_eq!(
+            stale.recv_timeout(Duration::from_secs(5)).unwrap(),
+            Err(SpatialBvhBuildError::Publication(
+                SpatialSnapshotPublishError::NonIncreasingGeneration,
+            )),
+        );
+        assert_eq!(
+            worker.published().unwrap().unwrap().index_generation(),
+            1
+        );
+    }
+
+    #[test]
+    fn background_bvh_builder_requires_a_bounded_positive_queue() {
+        use super::{SpatialBvhBuildError, SpatialBvhBuildWorker};
+        assert_eq!(
+            SpatialBvhBuildWorker::new(0).unwrap_err(),
+            SpatialBvhBuildError::InvalidQueueCapacity
+        );
+    }
+
 }
