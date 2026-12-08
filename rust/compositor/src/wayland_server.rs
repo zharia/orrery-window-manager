@@ -255,6 +255,10 @@ struct WaylandState {
     keyboard: Option<KeyboardHandle<Self>>,
     pointer: Option<PointerHandle<Self>>,
     pointer_location: Point<f64, Logical>,
+    /// Active middle-button drag; the compositor owns top-level placement.
+    move_drag: Option<(WlSurface, Point<f64, Logical>)>,
+    /// Tracks physical Alt state for the minimal Alt+F4 close binding.
+    alt_pressed: bool,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
 }
@@ -504,6 +508,8 @@ impl WaylandServer {
             keyboard: None,
             pointer: None,
             pointer_location: Point::from((0.0, 0.0)),
+            move_drag: None,
+            alt_pressed: false,
             shutdown_requested: false,
             dispatch_error: None,
         }));
@@ -764,6 +770,25 @@ impl WaylandServer {
     /// Deliver a keyboard event to the currently focused Wayland client.
     pub fn keyboard_input(&self, keycode: Keycode, key_state: KeyState, time: u32) {
         let mut state = self.state.borrow_mut();
+
+        // Linux evdev keycodes: left/right Alt = 56/100, F4 = 62.
+        // This gives the minimal compositor a predictable close operation
+        // without requiring a panel, decoration protocol or shell process.
+        if keycode == 56 || keycode == 100 {
+            state.alt_pressed = key_state == KeyState::Pressed;
+        } else if keycode == 62 && key_state == KeyState::Pressed && state.alt_pressed {
+            if let Some(surface) = state.scene_toplevels.last().map(|window| window.surface.clone()) {
+                if let Some(toplevel) = state
+                    .xdg_shell
+                    .toplevel_surfaces()
+                    .iter()
+                    .find(|toplevel| toplevel.wl_surface() == &surface)
+                {
+                    toplevel.send_close();
+                }
+            }
+        }
+
         if let Some(keyboard) = state.keyboard.clone() {
             keyboard.input(
                 &mut *state,
@@ -806,6 +831,23 @@ impl WaylandServer {
     /// Route pointer motion through Smithay's pointer state and current scene hit test.
     pub fn pointer_motion(&self, location: Point<f64, Logical>, time: u32) {
         let mut state = self.state.borrow_mut();
+
+        // Middle-button drag is the deliberately small MVP move interaction.
+        // It moves the compositor-owned toplevel, not the client's surface.
+        if let Some((surface, previous)) = state.move_drag.clone() {
+            let dx = (location.x - previous.x).round() as i32;
+            let dy = (location.y - previous.y).round() as i32;
+            if let Some(toplevel) = state
+                .scene_toplevels
+                .iter_mut()
+                .find(|toplevel| toplevel.surface == surface)
+            {
+                toplevel.location.0 = toplevel.location.0.saturating_add(dx);
+                toplevel.location.1 = toplevel.location.1.saturating_add(dy);
+            }
+            state.move_drag = Some((surface, location));
+        }
+
         state.pointer_location = location;
         let focus = Self::surface_under_pointer(&state, location);
         if let Some(pointer) = state.pointer.clone() {
@@ -825,6 +867,21 @@ impl WaylandServer {
     /// Focus and raise a toplevel on a primary-button press, then forward the button.
     pub fn pointer_button(&self, button: u32, button_state: ButtonState, time: u32) {
         let mut state = self.state.borrow_mut();
+
+        // BTN_MIDDLE (0x112) starts/stops compositor-side window movement.
+        if button == 0x112 {
+            match button_state {
+                ButtonState::Pressed => {
+                    if let Some((surface, _)) =
+                        Self::surface_under_pointer(&state, state.pointer_location)
+                    {
+                        state.move_drag = Some((surface, state.pointer_location));
+                    }
+                }
+                ButtonState::Released => state.move_drag = None,
+            }
+        }
+
         if button == 0x110 && button_state == ButtonState::Pressed {
             let location = state.pointer_location;
             if let Some((surface, _)) = Self::surface_under_pointer(&state, location) {
