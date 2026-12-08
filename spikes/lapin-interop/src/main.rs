@@ -73,6 +73,12 @@ fn main() -> lapin::Result<()> {
             Some(correlation_id.as_str()),
             "correlation_id did not survive the broker round trip"
         );
+        let actual_reply_to = delivery.properties.reply_to();
+        assert_eq!(
+            actual_reply_to.as_ref().map(|value| value.as_str()),
+            Some(queue.name().as_str()),
+            "reply_to did not survive the broker round trip"
+        );
         delivery.ack(BasicAckOptions::default()).await?;
         eprintln!("AMQP publish/consume/correlation/ack round trip succeeded.");
 
