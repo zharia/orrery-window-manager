@@ -35,6 +35,22 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+  surrealdb-node-spike:
+    name: SurrealDB embedded Node / SurrealKV evaluation
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: spikes/surrealdb-node
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Install pinned SurrealDB spike dependencies
+        run: npm install --no-save --no-package-lock
+      - name: Test embedded SurrealKV session epoch repository
+        run: npm test
+
   lapin-spike:
     name: Lapin runtime compatibility spike
     runs-on: ubuntu-24.04
