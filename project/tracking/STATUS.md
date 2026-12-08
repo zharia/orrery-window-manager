@@ -21,7 +21,7 @@ The client-presentation path is implemented in code, but its full physical-outpu
 ## Remaining M001 work
 
 1. Rebuild and verify input/focus delivery against ordinary Wayland clients, including keyboard repeat/keymap behaviour, pointer focus and millisecond event timestamps.
-2. Implemented basic compositor controls: middle-button drag moves the topmost window; Alt+Arrow resizes it in 40-logical-pixel steps (minimum 320×200); Alt+F4 sends XDG close. These controls still require CI and target-hardware verification. Keyboard shortcuts now select the topmost mapped window, and destroyed windows release any active drag state.
+2. Implemented basic compositor controls: middle-button drag moves the topmost window; Alt+Arrow resizes it in 40-logical-pixel steps (minimum 320×200); Alt+F4 sends XDG close. These controls still require CI and target-hardware verification. Keyboard shortcuts now target the actual keyboard-focused mapped toplevel rather than assuming the topmost stacked window; destroyed windows release any active drag state. The latest change is committed, but its CI verification and physical-client behaviour are still pending.
 3. Exercise two ordinary clients in one session, with no Node or broker dependency.
 4. Verify clean VT/DRM/input shutdown and the full launch → interact → shutdown journey on target hardware.
 
