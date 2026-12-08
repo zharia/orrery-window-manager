@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isSpatialSceneFeedConsistent, isSpatialSceneFeedSnapshot } from "../dist/spatial-scene-feed.js";
+import { createSpatialSceneIndexBuildInput, isSpatialSceneFeedConsistent, isSpatialSceneFeedSnapshot } from "../dist/spatial-scene-feed.js";
 
 const valid = {
   contractVersion: 1,
@@ -104,4 +104,31 @@ test("rejects stale scene, wrong mapping owner and mismatched surface revision",
 
 test("rejects a surface binding not present in the composed window projection", () => {
   assert.equal(isSpatialSceneFeedConsistent(valid, { ...matchingScene, nodes: [] }, matchingGeometry), false);
+});
+
+
+test("creates deterministic native build input from a coherent feed", () => {
+  const input = createSpatialSceneIndexBuildInput(valid, matchingScene, matchingGeometry);
+  assert.deepEqual(input, {
+    sceneId: "scene-main",
+    sceneRevision: 12,
+    indexGeneration: 4,
+    records: [{
+      entityId: "window-1",
+      min: [0, 0, 0],
+      max: [1.2, 0.8, 0.01],
+    }],
+  });
+  assert.equal(Object.isFrozen(input), false);
+  assert.equal(createSpatialSceneIndexBuildInput(valid, { ...matchingScene, revision: 11 }, matchingGeometry), undefined);
+});
+
+test("does not index invisible entities but preserves their canonical source", () => {
+  const hiddenOnly = {
+    ...valid,
+    entities: [{ ...valid.entities[1] }],
+  };
+  const input = createSpatialSceneIndexBuildInput(hiddenOnly, matchingScene, matchingGeometry);
+  assert.equal(input.indexGeneration, 4);
+  assert.deepEqual(input.records, []);
 });
