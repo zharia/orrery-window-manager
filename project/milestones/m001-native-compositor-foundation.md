@@ -24,13 +24,13 @@ A protocol smoke harness or diagnostic test pattern does not satisfy client pres
 |---|---|---|
 | S001-01 | Reproducible build and safe VT/DRM lifecycle | Repeatable target-machine start/stop without stranded display resources |
 | S001-02 | Native client buffer presentation | A real XDG/SHM client window is visible on the physical output |
-| S001-03 | Seat, keyboard, pointer and focus | Physical input operates the focused client |
-| S001-04 | Minimal window management | Two ordinary clients can be focused, stacked, moved/resized and closed |
+| S001-03 | Seat, keyboard, pointer and focus | Input forwarding, dynamic seat capabilities, hit-testing and click-to-focus are implemented; physical client operation verified on target hardware |
+| S001-04 | Minimal window management | Map/unmap, stacking, middle-button drag move and Alt+F4 close; add resize; two ordinary clients can be operated together |
 | S001-05 | Integrated Core MVP acceptance | Full launch → operate clients → shutdown journey passes on target hardware |
 
 ## Strict scope boundary
 
-**Included:** Rust/Smithay, one DRM/KMS output, libseat, Wayland core, XDG-Shell, SHM client buffers, basic seat/input/focus, basic toplevel policy and safe shutdown.
+**Included:** Rust/Smithay, one DRM/KMS output, libseat, Wayland core, XDG-Shell, SHM client buffers, seat/input/focus, basic toplevel move/resize/close policy and safe shutdown.
 
 **Deferred:** multiple outputs, layer-shell, clipboard, XWayland, custom launcher, terminal emulator/hosting, Node runtime, Hyrx messaging, Context containers, OpenUSD scene projection, spatial navigation, gesture engine, volumetric effects, clouds/smoke/fog, advanced GPU/DMA-BUF optimisation and production packaging.
 
