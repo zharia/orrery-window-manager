@@ -966,7 +966,7 @@ impl WaylandServer {
         }
 
         if let Some(keyboard) = state.keyboard.clone() {
-            keyboard.input(
+            let dispatch = keyboard.input(
                 &mut *state,
                 keycode,
                 key_state,
@@ -980,6 +980,14 @@ impl WaylandServer {
                     }
                 },
             );
+            println!(
+                "Keyboard seat dispatch: xkb={} intercepted={} forwarded={}",
+                keycode.raw(),
+                dispatch.is_some(),
+                dispatch.is_none()
+            );
+        } else {
+            eprintln!("Keyboard seat dispatch unavailable: no keyboard handle");
         }
     }
 
@@ -1053,6 +1061,11 @@ impl WaylandServer {
     /// Focus and raise a toplevel on a primary-button press, then forward the button.
     pub fn pointer_button(&self, button: u32, button_state: ButtonState, time: u32) {
         let mut state = self.state.borrow_mut();
+        println!(
+            "Pointer button: code={button:#x} state={button_state:?} location=({:.1},{:.1})",
+            state.pointer_location.x,
+            state.pointer_location.y
+        );
 
         // BTN_MIDDLE (0x112) starts/stops compositor-side window movement.
         if button == 0x112 {
