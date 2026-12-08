@@ -57,7 +57,7 @@ async function main() {
 
   const receivedCommand = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('command delivery timed out')), 5000);
-    nodeCommandChannel.consume(queue, (message) => {
+    nodeCommandChannel.consume(commandQueue, (message) => {
       if (!message) return;
       clearTimeout(timer);
       nodeCommandChannel.ack(message);
@@ -94,7 +94,7 @@ async function main() {
   await expectDenied('write-only spatial command identity cannot consume', async () => {
     const channel = await spatialCommandConnection.createChannel();
     try {
-      await channel.consume(queue, () => {});
+      await channel.consume(commandQueue, () => {});
     } finally {
       await channel.close().catch(() => {});
     }
@@ -150,6 +150,7 @@ async function main() {
 
   // Same exchange/queue names in separate vhosts must denote separate resources.
   await nodeReplyChannel.assertQueue(isolationQueue, { durable: false });
+  await nodeReplyChannel.bindQueue(isolationQueue, replyExchange, isolationQueue);
   nodeReplyChannel.publish(replyExchange, isolationQueue, Buffer.from('private-vhost-message'));
   await nodeReplyChannel.waitForConfirms();
 
