@@ -25,7 +25,7 @@ A protocol smoke harness or diagnostic test pattern does not satisfy client pres
 | S001-01 | Reproducible build and safe VT/DRM lifecycle | Repeatable target-machine start/stop without stranded display resources |
 | S001-02 | Native client buffer presentation | A real XDG/SHM client window is visible on the physical output |
 | S001-03 | Seat, keyboard, pointer and focus | Input forwarding, dynamic seat capabilities, hit-testing and click-to-focus are implemented; physical client operation verified on target hardware |
-| S001-04 | Minimal window management | Map/unmap, stacking, middle-button drag move and Alt+F4 close; add resize; two ordinary clients can be operated together |
+| S001-04 | Minimal window management | Map/unmap, stacking, middle-button drag move, Alt+Arrow resize and Alt+F4 close; two ordinary clients can be operated together |
 | S001-05 | Integrated Core MVP acceptance | Full launch → operate clients → shutdown journey passes on target hardware |
 
 ## Strict scope boundary
