@@ -14,6 +14,9 @@ use std::{
     error::Error,
     sync::{mpsc::Receiver, Arc, Mutex},
 };
+use orrery_session_store::{
+    InMemorySceneSessionEpochStore, ReservationOutcome, SceneSessionEpochStore,
+};
 
 #[allow(dead_code)]
 #[path = "../../../../rust/compositor/src/spatial.rs"]
@@ -25,6 +28,7 @@ const OPEN_TYPE: &str = "spatial.scene.open";
 const CLOSE_TYPE: &str = "spatial.scene.close";
 const RESPONSE_TYPE: &str = "spatial.index.build.result";
 const PROTOCOL_VERSION: u16 = 2;
+const SESSION_CONTROL_PROTOCOL_VERSION: u16 = 3;
 const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SCENE_WORKERS: usize = 8;
 const SCENE_QUEUE_CAPACITY: usize = 4;
@@ -59,6 +63,8 @@ struct SpatialSceneSessionWireRequest {
     protocol_version: u16,
     scene_id: String,
     session_epoch: u64,
+    #[serde(default)]
+    open_request_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -68,6 +74,8 @@ struct SpatialSceneSessionResponse {
     protocol_version: u16,
     scene_id: String,
     session_epoch: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    open_request_id: Option<String>,
     status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     error_code: Option<&'static str>,
@@ -99,6 +107,7 @@ struct SpatialIndexBuildResponse {
 
 struct SceneWorkerRegistry {
     state: Mutex<SceneWorkerRegistryState>,
+    epoch_store: Arc<dyn SceneSessionEpochStore>,
     max_scenes: usize,
     queue_capacity: usize,
     max_tracked_scenes: usize,
@@ -120,8 +129,24 @@ impl SceneWorkerRegistry {
         if max_scenes == 0 || queue_capacity == 0 {
             return Err("worker registry limits must be non-zero");
         }
+        Self::new_with_store(
+            max_scenes,
+            queue_capacity,
+            Arc::new(InMemorySceneSessionEpochStore::new()),
+        )
+    }
+
+    fn new_with_store(
+        max_scenes: usize,
+        queue_capacity: usize,
+        epoch_store: Arc<dyn SceneSessionEpochStore>,
+    ) -> Result<Self, &'static str> {
+        if max_scenes == 0 || queue_capacity == 0 {
+            return Err("worker registry limits must be non-zero");
+        }
         Ok(Self {
             state: Mutex::new(SceneWorkerRegistryState::default()),
+            epoch_store,
             max_scenes,
             queue_capacity,
             max_tracked_scenes: max_scenes.saturating_mul(128),
@@ -142,29 +167,52 @@ impl SceneWorkerRegistry {
     }
 
     fn open(&self, scene_id: &str, session_epoch: u64) -> Result<(), &'static str> {
+        self.open_with_request(scene_id, session_epoch, &format!("legacy-open-{session_epoch}"))
+    }
+
+    fn open_with_request(
+        &self,
+        scene_id: &str,
+        session_epoch: u64,
+        open_request_id: &str,
+    ) -> Result<(), &'static str> {
         if !valid_scene_id(scene_id) {
             return Err("invalid_scene_id");
         }
         if !valid_session_epoch(session_epoch) {
             return Err("invalid_session_epoch");
         }
+        if !valid_stable_id(open_request_id) {
+            return Err("invalid_open_request_id");
+        }
         let mut state = self.state.lock().map_err(|_| "worker_registry_poisoned")?;
         if state.closing.contains(scene_id) {
             return Err("scene_closing");
         }
         if let Some(active) = state.active_sessions.get(scene_id) {
-            return if *active == session_epoch { Ok(()) } else { Err("scene_already_open") };
+            if *active != session_epoch {
+                return Err("scene_already_open");
+            }
+        } else {
+            if state.active_sessions.len() >= self.max_scenes {
+                return Err("scene_capacity_reached");
+            }
+            if !state.last_epochs.contains_key(scene_id)
+                && state.last_epochs.len() >= self.max_tracked_scenes
+            {
+                return Err("scene_history_capacity_reached");
+            }
         }
-        if state.active_sessions.len() >= self.max_scenes {
-            return Err("scene_capacity_reached");
-        }
-        if state.last_epochs.get(scene_id).is_some_and(|last| session_epoch <= *last) {
-            return Err("stale_session_epoch");
-        }
-        if !state.last_epochs.contains_key(scene_id)
-            && state.last_epochs.len() >= self.max_tracked_scenes
-        {
-            return Err("scene_history_capacity_reached");
+
+        // Reserve before activating the session. The registry lock prevents a
+        // competing local open from passing this boundary; the store itself
+        // must provide cross-process atomicity and durability in production.
+        let outcome = self.epoch_store.reserve(scene_id, session_epoch, open_request_id)
+            .map_err(|_| "session_store_unavailable")?;
+        match outcome {
+            ReservationOutcome::Reserved | ReservationOutcome::Duplicate => {}
+            ReservationOutcome::StaleEpoch => return Err("stale_session_epoch"),
+            ReservationOutcome::EpochConflict => return Err("session_epoch_conflict"),
         }
         state.last_epochs.insert(scene_id.to_owned(), session_epoch);
         state.active_sessions.insert(scene_id.to_owned(), session_epoch);
@@ -419,14 +467,16 @@ fn session_response(
     message_type: &'static str,
     scene_id: String,
     session_epoch: u64,
+    open_request_id: Option<String>,
     status: &'static str,
     error_code: Option<&'static str>,
 ) -> SpatialSceneSessionResponse {
     SpatialSceneSessionResponse {
         message_type,
-        protocol_version: PROTOCOL_VERSION,
+        protocol_version: SESSION_CONTROL_PROTOCOL_VERSION,
         scene_id,
         session_epoch,
+        open_request_id,
         status,
         error_code,
     }
@@ -651,12 +701,20 @@ async fn handle_delivery(
                         }),
                         Ok(wire) => {
                             let is_open = wire.message_type == OPEN_TYPE;
-                            let result = if wire.protocol_version != PROTOCOL_VERSION {
+                            let open_request_id = wire.open_request_id.clone();
+                            let result = if wire.protocol_version != SESSION_CONTROL_PROTOCOL_VERSION {
                                 Err("unsupported_protocol")
                             } else if !valid_session_epoch(wire.session_epoch) {
                                 Err("invalid_session_epoch")
                             } else if is_open {
-                                workers.open(&wire.scene_id, wire.session_epoch)
+                                match open_request_id.as_deref() {
+                                    Some(request_id) => workers.open_with_request(
+                                        &wire.scene_id, wire.session_epoch, request_id,
+                                    ),
+                                    None => Err("invalid_open_request_id"),
+                                }
+                            } else if open_request_id.is_some() {
+                                Err("invalid_payload")
                             } else {
                                 workers.close(&wire.scene_id, wire.session_epoch)
                             };
@@ -668,6 +726,7 @@ async fn handle_delivery(
                                 if is_open { "spatial.scene.open.result" } else { "spatial.scene.close.result" },
                                 wire.scene_id,
                                 wire.session_epoch,
+                                open_request_id,
                                 status,
                                 error_code,
                             ))?
