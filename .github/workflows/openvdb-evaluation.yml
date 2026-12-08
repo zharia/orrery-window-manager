@@ -24,7 +24,7 @@ jobs:
       - name: Install OpenVDB development package
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends build-essential cmake libboost-dev libboost-iostreams-dev libopenvdb-dev
+          sudo apt-get install --yes --no-install-recommends build-essential cmake libboost-dev libboost-iostreams-dev libopenvdb-dev libnanovdb-dev
       - name: Configure isolated evaluation
         run: cmake -S spikes/openvdb-cpp -B build/openvdb-evaluation -DCMAKE_BUILD_TYPE=Release
       - name: Build evaluation
@@ -52,6 +52,8 @@ jobs:
 
       - name: Compare scalar and bounded batch sampling
         run: ./build/openvdb-evaluation/orrery_openvdb_sampling_benchmark | tee build/openvdb-evaluation/sampling-benchmark.csv
+      - name: Compare OpenVDB and NanoVDB host sampling
+        run: ./build/openvdb-evaluation/orrery_nanovdb_evaluation | tee build/openvdb-evaluation/nanovdb-benchmark.csv
       - name: Retain OpenVDB evaluation diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -62,5 +64,6 @@ jobs:
             build/openvdb-evaluation/evaluation-100k.log
             build/openvdb-evaluation/metadata-output.log
             build/openvdb-evaluation/sampling-benchmark.csv
+            build/openvdb-evaluation/nanovdb-benchmark.csv
           if-no-files-found: warn
           retention-days: 14
