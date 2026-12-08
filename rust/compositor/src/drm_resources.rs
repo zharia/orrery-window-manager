@@ -42,8 +42,8 @@ use smithay::{
 /// A cursor image imported into the generation-owned GLES renderer.
 #[derive(Debug)]
 struct CursorSprite {
-    _texture: GlesTexture,
-    _hotspot: (i32, i32),
+    texture: GlesTexture,
+    hotspot: (i32, i32),
 }
 
 /// Rasterise the bundled ORRERY SVG cursor into the generation-owned GLES renderer.
@@ -71,54 +71,47 @@ fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite
     )?;
     println!("ORRERY SVG cursor loaded: {}x{} hotspot=5,4", width, height);
     Ok(Some(CursorSprite {
-        _texture: texture,
-        _hotspot: (5, 4),
+        texture,
+        hotspot: (5, 4),
     }))
 }
 
-/// Draw the bundled SVG cursor, retaining a procedural emergency fallback.
+/// Draw the imported SVG cursor above the client scene. The raster texture is
+/// generation-owned and remains alive for the lifetime of the renderer.
 fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
     frame: &mut F,
     size: Size<i32, Physical>,
     position: (f64, f64),
-    _sprite: Option<&CursorSprite>,
+    sprite: Option<&CursorSprite>,
 ) -> Result<(), F::Error> {
-    // Keep the cursor on the proven GLES rectangle path until the SVG
-    // texture import and sampling format are independently validated.
-    // High-contrast software pointer: always drawn above client surfaces.
+    if let Some(sprite) = sprite {
+        // The cursor hotspot, not its upper-left corner, follows pointer motion.
+        // Keep the 64px SVG at native physical size on both HD and 4K outputs.
+        let cursor_size = 64;
+        let pointer_x = (position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32;
+        let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
+        let x = (pointer_x - sprite.hotspot.0).clamp(0, (size.w - cursor_size).max(0));
+        let y = (pointer_y - sprite.hotspot.1).clamp(0, (size.h - cursor_size).max(0));
+        let bounds = Rectangle::new((x, y).into(), (cursor_size, cursor_size).into());
+        frame.render_texture_at(
+            &sprite.texture,
+            (x, y).into(),
+            1,
+            1.0,
+            Transform::Normal,
+            &[bounds],
+            &[],
+            1.0,
+        )?;
+        return Ok(());
+    }
+
+    // Procedural fallback is retained only when SVG rasterisation/import fails.
     const SPANS: [(i32, i32); 32] = [
-        (0, 1),
-        (0, 3),
-        (0, 4),
-        (0, 6),
-        (0, 7),
-        (0, 9),
-        (0, 10),
-        (0, 12),
-        (0, 14),
-        (0, 15),
-        (0, 17),
-        (0, 18),
-        (0, 20),
-        (0, 22),
-        (0, 24),
-        (0, 24),
-        (0, 12),
-        (0, 12),
-        (0, 11),
-        (0, 10),
-        (0, 10),
-        (0, 9),
-        (0, 8),
-        (0, 8),
-        (7, 9),
-        (8, 10),
-        (9, 11),
-        (10, 12),
-        (11, 13),
-        (12, 14),
-        (13, 15),
-        (14, 16),
+        (0, 1), (0, 3), (0, 4), (0, 6), (0, 7), (0, 9), (0, 10), (0, 12),
+        (0, 14), (0, 15), (0, 17), (0, 18), (0, 20), (0, 22), (0, 24), (0, 24),
+        (0, 12), (0, 12), (0, 11), (0, 10), (0, 10), (0, 9), (0, 8), (0, 8),
+        (7, 9), (8, 10), (9, 11), (10, 12), (11, 13), (12, 14), (13, 15), (14, 16),
     ];
     let scale = (size.w / 1920).clamp(1, 4);
     let cursor_width = 24 * scale;
@@ -127,37 +120,23 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
         .clamp(0, (size.w - cursor_width).max(0));
     let y = ((position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32)
         .clamp(0, (size.h - cursor_height).max(0));
-
     for (row, (first, last)) in SPANS.iter().copied().enumerate() {
         let row_y = y + row as i32 * scale;
         let left = x + first * scale;
         let width = (last - first + 1) * scale;
-        frame.clear(
-            Color32F::new(0.0, 0.0, 0.0, 0.58),
-            &[Rectangle::new(
-                (left + scale, row_y + scale).into(),
-                (width + 2 * scale, scale).into(),
-            )],
-        )?;
-        frame.clear(
-            Color32F::new(0.012, 0.025, 0.045, 1.0),
-            &[Rectangle::new(
-                (left - scale, row_y - scale).into(),
-                (width + 2 * scale, 3 * scale).into(),
-            )],
-        )?;
-        frame.clear(
-            Color32F::new(0.94, 0.97, 1.0, 1.0),
-            &[Rectangle::new((left, row_y).into(), (width, scale).into())],
-        )?;
+        frame.clear(Color32F::new(0.0, 0.0, 0.0, 0.58), &[Rectangle::new(
+            (left + scale, row_y + scale).into(), (width + 2 * scale, scale).into(),
+        )])?;
+        frame.clear(Color32F::new(0.012, 0.025, 0.045, 1.0), &[Rectangle::new(
+            (left - scale, row_y - scale).into(), (width + 2 * scale, 3 * scale).into(),
+        )])?;
+        frame.clear(Color32F::new(0.94, 0.97, 1.0, 1.0), &[Rectangle::new(
+            (left, row_y).into(), (width, scale).into(),
+        )])?;
         if (3..=18).contains(&row) {
-            frame.clear(
-                Color32F::new(0.18, 0.82, 1.0, 1.0),
-                &[Rectangle::new(
-                    (left + 3 * scale, row_y).into(),
-                    (scale, scale).into(),
-                )],
-            )?;
+            frame.clear(Color32F::new(0.18, 0.82, 1.0, 1.0), &[Rectangle::new(
+                (left + 3 * scale, row_y).into(), (scale, scale).into(),
+            )])?;
         }
     }
     Ok(())
