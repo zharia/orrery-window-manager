@@ -1466,3 +1466,44 @@ mod tests {
         assert_eq!(identity.generation(), 7);
     }
 }
+
+
+#[cfg(test)]
+mod screenshot_tests {
+    use super::write_screenshot_bmp;
+    use std::{fs, path::PathBuf};
+
+    #[test]
+    fn screenshot_bmp_preserves_rgba_channels_and_flips_gl_rows() {
+        let path: PathBuf = std::env::temp_dir().join(format!(
+            "orrery-screenshot-test-{}.bmp",
+            std::process::id()
+        ));
+        // Two GL rows, bottom first: red/green then blue/white.
+        let rgba = [
+            255, 0, 0, 255, 0, 255, 0, 255,
+            0, 0, 255, 255, 255, 255, 255, 255,
+        ];
+        write_screenshot_bmp(&path, 2, 2, &rgba, true).expect("write BMP screenshot");
+        let bytes = fs::read(&path).expect("read BMP screenshot");
+        assert_eq!(&bytes[0..2], b"BM");
+        assert_eq!(u32::from_le_bytes(bytes[18..22].try_into().unwrap()), 2);
+        assert_eq!(i32::from_le_bytes(bytes[22..26].try_into().unwrap()), -2);
+        assert_eq!(u16::from_le_bytes(bytes[28..30].try_into().unwrap()), 32);
+        // Top row is blue/white; BMP pixels are BGRA.
+        assert_eq!(&bytes[54..62], &[255, 0, 0, 255, 255, 255, 255, 255]);
+        // Bottom row is red/green.
+        assert_eq!(&bytes[62..70], &[0, 0, 255, 255, 0, 255, 0, 255]);
+        fs::remove_file(path).expect("remove BMP screenshot");
+    }
+
+    #[test]
+    fn screenshot_bmp_rejects_incomplete_pixel_data() {
+        let path = std::env::temp_dir().join(format!(
+            "orrery-screenshot-invalid-{}.bmp",
+            std::process::id()
+        ));
+        assert!(write_screenshot_bmp(&path, 2, 2, &[0; 4], false).is_err());
+        assert!(!path.exists());
+    }
+}
