@@ -13,7 +13,7 @@ const USER = process.env.HYRX_USER || 'admin';
 const PASS = process.env.HYRX_PASS || 'password';
 const URL = `amqp://${encodeURIComponent(USER)}:${encodeURIComponent(PASS)}@${HOST}:${PORT}/`;
 const REQUEST_QUEUE = 'orrery.spatial.index.build';
-const SESSION_EPOCH = 'epoch-contract-001';
+const SESSION_EPOCH = 1;
 
 function timeout(promise, ms, label) {
   let timer;
@@ -281,7 +281,7 @@ async function main() {
       messageType: 'spatial.index.build',
       protocolVersion: 2,
       sceneId: 'scene-contract',
-      sessionEpoch: 'epoch-stale-000',
+      sessionEpoch: 2,
       sceneRevision: 49,
       indexGeneration: 6,
       records: [],
