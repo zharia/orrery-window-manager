@@ -24,58 +24,44 @@ run_gh() {
   nix-shell -p gh --run "gh $quoted"
 }
 
-submit_failure() {
+submit_diagnostics() {
   local status="$1"
-  printf '\nORRERY launch failed (exit %s).\n' "$status"
-  printf 'Full log: %s\n' "$LOG"
+  local outcome="session"
+  if (( status != 0 )); then outcome="launch failure"; fi
 
-  if [[ ! -r /dev/tty || ! -w /dev/tty ]]; then
-    printf 'No interactive terminal; log retained locally.\n'
-    return
-  fi
+  printf '\nORRERY %s (exit %s).\n' "$outcome" "$status"
+  printf 'Full local log: %s\n' "$LOG"
 
+  # Transfer diagnostics automatically; no manual copy or confirmation prompt.
   if ! run_gh auth status >/dev/null 2>&1; then
-    printf 'GitHub CLI could not authenticate through nix-shell; log retained locally.\n'
-    printf 'Your log is preserved at: %s\n' "$LOG"
+    printf 'Automatic GitHub log transfer unavailable (gh authentication failed).\n'
+    printf 'Log retained locally: %s\n' "$LOG"
     return
   fi
 
-  printf '\nSubmit this launch log to the ORRERY GitHub issue tracker?\n'
-  printf 'The log may contain local file paths and device information.\n'
-  printf '[y/N] ' > /dev/tty
-  local answer=''
-  IFS= read -r answer < /dev/tty || true
-  if [[ "$answer" =~ ^[Yy]$ ]]; then
-    local report
-    report="$(mktemp)"
-    {
-      printf '## Launch failure\n\n'
-      printf -- '- Commit: %s\n' "$(git rev-parse HEAD 2>/dev/null || printf unknown)"
-      printf -- '- Exit status: %s\n' "$status"
-      printf -- '- Log file: %s\n\n' "$LOG"
-      printf '## Complete launch log\n\n```text\n'
-      tail -c 50000 "$LOG"
-      printf '\n```\n'
-    } > "$report"
-    if run_gh issue create --repo zharia/orrery-window-manager --title "ORRERY launch failure ($STAMP)" --body-file "$report"; then
-      printf 'Failure report submitted to GitHub.\n'
-    else
-      printf 'GitHub submission failed. The original log remains at: %s\n' "$LOG"
-    fi
-    rm -f "$report"
-  else
-    printf 'Not submitted. Log retained at: %s\n' "$LOG"
-  fi
-}
+  local report
+  report="$(mktemp)"
+  {
+    printf '## ORRERY %s\n\n' "$outcome"
+    printf -- '- Commit: %s\n' "$(git rev-parse HEAD 2>/dev/null || printf unknown)"
+    printf -- '- Exit status: %s\n' "$status"
+    printf -- '- Log file: %s\n\n' "$LOG"
+    printf '## Complete launch and runtime log\n\n```text\n'
+    tail -c 50000 "$LOG"
+    printf '\n```\n'
+  } > "$report"
 
+  if run_gh issue create --repo zharia/orrery-window-manager --title "ORRERY ${outcome} (${STAMP})" --body-file "$report"; then
+    printf 'Diagnostic log transferred to the ORRERY GitHub issue tracker.\n'
+  else
+    printf 'Automatic GitHub transfer failed. Original log retained: %s\n' "$LOG"
+  fi
+  rm -f "$report"
+}
 on_exit() {
   local status=$?
   trap - EXIT
-  if (( status != 0 )); then
-    submit_failure "$status"
-  else
-    printf '\nORRERY exited successfully. Launch log: %s\n' "$LOG"
-  fi
+  submit_diagnostics "$status"
   exit "$status"
 }
 trap on_exit EXIT
