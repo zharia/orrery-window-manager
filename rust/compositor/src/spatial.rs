@@ -1744,6 +1744,64 @@ mod tests {
     }
 
     #[test]
+    fn bounded_worker_queue_rejects_overload_deterministically() {
+        use super::{
+            SpatialBvhBuildError, SpatialBvhBuildWorker, SpatialSceneIndexBuildRecord,
+            SpatialSceneIndexBuildRequest,
+        };
+        use std::sync::{Arc, Condvar, Mutex};
+        use std::time::Duration;
+
+        let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
+        let worker = SpatialBvhBuildWorker::new_with_gate(1, Arc::clone(&gate)).unwrap();
+        let make_request = |generation| {
+            SpatialSceneIndexBuildRequest::new(
+                "scene-backpressure",
+                generation,
+                generation,
+                vec![SpatialSceneIndexBuildRecord {
+                    entity_id: format!("entity-{generation}"),
+                    min: [0.0, 0.0, 0.0],
+                    max: [1.0, 1.0, 1.0],
+                }],
+            )
+            .unwrap()
+        };
+
+        let active = worker.submit_request(make_request(1)).unwrap();
+        {
+            let (state, changed) = &*gate;
+            let mut state = state.lock().unwrap();
+            while !state.0 {
+                state = changed.wait(state).unwrap();
+            }
+        }
+
+        // The worker is known to be occupied; one request fills its queue.
+        let queued = worker.submit_request(make_request(2)).unwrap();
+        assert!(matches!(
+            worker.submit_request(make_request(3)),
+            Err(SpatialBvhBuildError::QueueFull),
+        ));
+
+        {
+            let (state, changed) = &*gate;
+            let mut state = state.lock().unwrap();
+            state.1 = true;
+            changed.notify_all();
+        }
+
+        assert_eq!(
+            active.recv_timeout(Duration::from_secs(5)).unwrap().unwrap().index_generation(),
+            1,
+        );
+        assert_eq!(
+            queued.recv_timeout(Duration::from_secs(5)).unwrap().unwrap().index_generation(),
+            2,
+        );
+    }
+
+    #[test]
     fn worker_accepts_validated_native_build_request() {
         use super::{
             SpatialBvhBuildWorker, SpatialSceneIndexBuildRecord, SpatialSceneIndexBuildRequest,
