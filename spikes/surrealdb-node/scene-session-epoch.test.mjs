@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { fileURLToPath } from "node:url";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -15,6 +18,7 @@ const open = (sessionEpoch, openRequestId = `open-${sessionEpoch}`) => ({
 test("SurrealKV atomically fences epochs and preserves acknowledged state across reopen", async () => {
   const directory = await mkdtemp(join(tmpdir(), "orrery-surrealkv-"));
   let repository;
+  let crashWorker;
 
   try {
     repository = await SurrealSceneSessionEpochRepository.open(resolve(directory));
@@ -60,7 +64,48 @@ test("SurrealKV atomically fences epochs and preserves acknowledged state across
     );
 
     await repository.close();
+    repository = undefined;
+
+    crashWorker = spawn(
+      process.execPath,
+      [
+        fileURLToPath(new URL("./crash-worker.mjs", import.meta.url)),
+        resolve(directory),
+        "scene.crash",
+        "17",
+        "open-after-crash",
+      ],
+      { stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let workerStderr = "";
+    crashWorker.stderr.setEncoding("utf8");
+    crashWorker.stderr.on("data", (chunk) => { workerStderr += chunk; });
+    const workerResult = await new Promise((resolveLine, rejectLine) => {
+      crashWorker.once("error", rejectLine);
+      crashWorker.once("exit", (code, signal) => {
+        rejectLine(new Error(`crash worker exited before commit signal: code=${code}, signal=${signal}, stderr=${workerStderr}`));
+      });
+      let pending = "";
+      crashWorker.stdout.setEncoding("utf8");
+      crashWorker.stdout.on("data", (chunk) => {
+        pending += chunk;
+        const newline = pending.indexOf("\\n");
+        if (newline >= 0) resolveLine(JSON.parse(pending.slice(0, newline)));
+      });
+    });
+    assert.equal(workerResult.outcome, "reserve");
+
+    crashWorker.kill("SIGKILL");
+    const [, signal] = await once(crashWorker, "exit");
+    assert.equal(signal, "SIGKILL");
+    crashWorker = undefined;
+
     repository = await SurrealSceneSessionEpochRepository.open(resolve(directory));
+
+    const crashRecord = await repository.get("scene.crash");
+    assert.equal(crashRecord.highestReservedEpoch, 17);
+    assert.equal(crashRecord.openRequestId, "open-after-crash");
+    assert.equal(crashRecord.state, "reserved");
 
     const restored = await repository.get("scene.alpha");
     assert.equal(restored.highestReservedEpoch, 3);
@@ -79,6 +124,10 @@ test("SurrealKV atomically fences epochs and preserves acknowledged state across
       "reserve",
     );
   } finally {
+    if (crashWorker && crashWorker.exitCode === null && crashWorker.signalCode === null) {
+      crashWorker.kill("SIGKILL");
+      await once(crashWorker, "exit").catch(() => undefined);
+    }
     await repository?.close().catch(() => undefined);
     await rm(directory, { recursive: true, force: true });
   }
