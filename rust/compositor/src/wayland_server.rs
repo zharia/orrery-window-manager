@@ -24,7 +24,9 @@ use calloop::{
     EventLoop, Interest, Mode as PollMode, PostAction,
 };
 use smithay::{
-    backend::renderer::utils::on_commit_buffer_handler,
+    backend::renderer::utils::{
+        on_commit_buffer_handler, with_renderer_surface_state,
+    },
     delegate_compositor, delegate_seat, delegate_shm, delegate_xdg_shell,
     input::{pointer::CursorImageStatus, Seat, SeatHandler, SeatState},
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
@@ -136,6 +138,8 @@ struct SceneToplevel {
     binding_id: SurfaceBindingId,
     location: (i32, i32),
     mapped: bool,
+    /// Monotonic root-surface commit revision; scopes the captured logical size.
+    surface_revision: u64,
 }
 
 /// Mapped XDG toplevel and its compositor-owned physical position.
@@ -145,6 +149,10 @@ pub struct MappedToplevel {
     /// Generation-scoped identity used to join this native surface to the scene projection.
     pub binding_id: SurfaceBindingId,
     pub location: (i32, i32),
+    /// Current committed logical surface size, including viewporter destination size.
+    pub surface_size: Option<(i32, i32)>,
+    /// Incremented for every root surface commit; pair with surface_size.
+    pub surface_revision: u64,
 }
 
 struct WaylandState {
@@ -195,6 +203,7 @@ impl CompositorHandler for WaylandState {
                 .iter_mut()
                 .find(|toplevel| toplevel.surface == *surface)
             {
+                toplevel.surface_revision = toplevel.surface_revision.saturating_add(1);
                 if toplevel.mapped != mapped {
                     toplevel.mapped = mapped;
                     println!(
@@ -268,6 +277,7 @@ impl XdgShellHandler for WaylandState {
             binding_id,
             location,
             mapped: false,
+            surface_revision: 0,
         });
         println!(
             "Scene toplevel created: {:?} location={location:?}",
@@ -571,15 +581,39 @@ impl WaylandServer {
     /// The returned protocol objects keep surfaces alive while a frame is built;
     /// scene geometry and workspace assignment are intentionally not implied.
     pub fn mapped_toplevels(&self) -> Vec<MappedToplevel> {
-        self.state
+        let mapped = self
+            .state
             .borrow()
             .scene_toplevels
             .iter()
             .filter(|toplevel| toplevel.mapped)
-            .map(|toplevel| MappedToplevel {
-                surface: toplevel.surface.clone(),
-                binding_id: toplevel.binding_id,
-                location: toplevel.location,
+            .map(|toplevel| (
+                toplevel.surface.clone(),
+                toplevel.binding_id,
+                toplevel.location,
+                toplevel.surface_revision,
+            ))
+            .collect::<Vec<_>>();
+
+        mapped
+            .into_iter()
+            .map(|(surface, binding_id, location, surface_revision)| {
+                // RendererSurfaceState exposes the current logical surface
+                // extent after Smithay has processed the committed buffer and
+                // viewporter state. Never derive it from output DPI or buffer
+                // pixels. None means no valid current geometry is available.
+                let surface_size = with_renderer_surface_state(&surface, |state| {
+                    state.surface_size()
+                })
+                .flatten()
+                .map(|size| (size.w, size.h));
+                MappedToplevel {
+                    surface,
+                    binding_id,
+                    location,
+                    surface_size,
+                    surface_revision,
+                }
             })
             .collect()
     }
