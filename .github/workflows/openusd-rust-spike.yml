@@ -2,7 +2,7 @@ name: Rust OpenUSD evaluation
 
 on:
   push:
-    branches: [main]
+    branches: [main, development]
     paths:
       - "spikes/openusd-rust/**"
       - ".github/workflows/openusd-rust-spike.yml"
@@ -44,6 +44,11 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: surfaceless
         run: cargo test --test wgpu_gles -- --nocapture
+      - name: Execute WGSL density brick-atlas compute and readback
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: surfaceless
+        run: cargo test --test wgpu_brick_atlas -- --nocapture
       - run: cargo test
       - name: Generate reproducible Cargo lockfile
         run: cargo generate-lockfile
