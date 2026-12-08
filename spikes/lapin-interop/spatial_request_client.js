@@ -13,6 +13,7 @@ const USER = process.env.HYRX_USER || 'admin';
 const PASS = process.env.HYRX_PASS || 'password';
 const URL = `amqp://${encodeURIComponent(USER)}:${encodeURIComponent(PASS)}@${HOST}:${PORT}/`;
 const REQUEST_QUEUE = 'orrery.spatial.index.build';
+const SESSION_EPOCH = 'epoch-contract-001';
 
 function timeout(promise, ms, label) {
   let timer;
@@ -87,12 +88,26 @@ async function main() {
     }
 
     async function sendRequest(request, correlationId) {
-      return sendBody(Buffer.from(JSON.stringify(request), 'utf8'), correlationId);
+      const payload = request.messageType === 'spatial.index.build'
+        ? { ...request, sessionEpoch: request.sessionEpoch || SESSION_EPOCH }
+        : request;
+      return sendBody(Buffer.from(JSON.stringify(payload), 'utf8'), correlationId);
     }
+
+    const opened = await sendRequest({
+      messageType: 'spatial.scene.open',
+      protocolVersion: 2,
+      sceneId: 'scene-contract',
+      sessionEpoch: SESSION_EPOCH,
+    }, 'orrery-contract-scene-open-0');
+    if (opened.status !== 'opened' || opened.sessionEpoch !== SESSION_EPOCH) {
+      throw new Error('scene session did not open: ' + JSON.stringify(opened));
+    }
+    console.log('SPATIAL_SCENE_SESSION_OPEN=PASS');
 
     const valid = await sendRequest({
       messageType: 'spatial.index.build',
-      protocolVersion: 1,
+      protocolVersion: 2,
       sceneId: 'scene-contract',
       sceneRevision: 42,
       indexGeneration: 1,
@@ -116,7 +131,7 @@ async function main() {
 
     const invalid = await sendRequest({
       messageType: 'spatial.index.build',
-      protocolVersion: 1,
+      protocolVersion: 2,
       sceneId: 'scene-contract',
       sceneRevision: 43,
       indexGeneration: 2,
@@ -139,7 +154,7 @@ async function main() {
 
     const invalidBounds = await sendRequest({
       messageType: 'spatial.index.build',
-      protocolVersion: 1,
+      protocolVersion: 2,
       sceneId: 'scene-contract',
       sceneRevision: 44,
       indexGeneration: 3,
@@ -154,7 +169,7 @@ async function main() {
 
     const zeroGeneration = await sendRequest({
       messageType: 'spatial.index.build',
-      protocolVersion: 1,
+      protocolVersion: 2,
       sceneId: 'scene-contract',
       sceneRevision: 45,
       indexGeneration: 0,
@@ -167,7 +182,7 @@ async function main() {
 
     const unsupportedProtocol = await sendRequest({
       messageType: 'spatial.index.build',
-      protocolVersion: 2,
+      protocolVersion: 3,
       sceneId: 'scene-contract',
       sceneRevision: 46,
       indexGeneration: 4,
@@ -180,7 +195,7 @@ async function main() {
 
     const unknownField = await sendRequest({
       messageType: 'spatial.index.build',
-      protocolVersion: 1,
+      protocolVersion: 2,
       sceneId: 'scene-contract',
       sceneRevision: 47,
       indexGeneration: 5,
@@ -194,7 +209,7 @@ async function main() {
 
     const repeatedGeneration = await sendRequest({
       messageType: 'spatial.index.build',
-      protocolVersion: 1,
+      protocolVersion: 2,
       sceneId: 'scene-contract',
       sceneRevision: 48,
       indexGeneration: 1,
@@ -210,7 +225,7 @@ async function main() {
 
     const regressedRevision = await sendRequest({
       messageType: 'spatial.index.build',
-      protocolVersion: 1,
+      protocolVersion: 2,
       sceneId: 'scene-contract',
       sceneRevision: 41,
       indexGeneration: 2,
@@ -235,7 +250,7 @@ async function main() {
 
     const poisonBody = Buffer.from(JSON.stringify({
       messageType: 'spatial.index.build',
-      protocolVersion: 1,
+      protocolVersion: 2,
       sceneId: 'scene-poison',
       sceneRevision: 1,
       indexGeneration: 1,
@@ -251,7 +266,7 @@ async function main() {
 
     const sentinel = await sendRequest({
       messageType: 'spatial.index.build',
-      protocolVersion: 1,
+      protocolVersion: 2,
       sceneId: 'scene-poison-sentinel',
       sceneRevision: 1,
       indexGeneration: 1,
@@ -261,6 +276,31 @@ async function main() {
       throw new Error(`post-poison sentinel failed: ${JSON.stringify(sentinel)}`);
     }
     console.log('SPATIAL_BUILD_POISON_DELIVERIES_NOT_REQUEUED=PASS');
+
+    const staleEpoch = await sendRequest({
+      messageType: 'spatial.index.build',
+      protocolVersion: 2,
+      sceneId: 'scene-contract',
+      sessionEpoch: 'epoch-stale-000',
+      sceneRevision: 49,
+      indexGeneration: 6,
+      records: [],
+    }, 'orrery-contract-stale-epoch-13');
+    if (staleEpoch.status !== 'rejected' || staleEpoch.errorCode !== 'stale_session_epoch') {
+      throw new Error('stale session epoch was not rejected: ' + JSON.stringify(staleEpoch));
+    }
+    console.log('SPATIAL_SCENE_STALE_EPOCH_REJECT=PASS');
+
+    const closed = await sendRequest({
+      messageType: 'spatial.scene.close',
+      protocolVersion: 2,
+      sceneId: 'scene-contract',
+      sessionEpoch: SESSION_EPOCH,
+    }, 'orrery-contract-scene-close-14');
+    if (closed.status !== 'closed' || closed.sessionEpoch !== SESSION_EPOCH) {
+      throw new Error('scene session did not close: ' + JSON.stringify(closed));
+    }
+    console.log('SPATIAL_SCENE_SESSION_CLOSE=PASS');
     console.log('ORRERY_SPATIAL_AMQP_CONTRACT=PASS');
   } finally {
     if (channel) {
