@@ -452,3 +452,12 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - NanoVDB 10.0.1 is treated as a read-mostly/static-topology derived representation. It may be cached per source asset revision; topology changes require rebuilding/reconversion. The pointerless PNanoVDB surface is C99/GLSL/HLSL-oriented; a WGSL traversal implementation remains unbuilt.
 - Full CI [48075986516](https://github.com/zharia/orrery-window-manager/actions/runs/48075986516) passed all seven jobs. OpenVDB workflow retains evaluation logs and CSVs as a 14-day artifact.
 - Next gate: prototype a WGSL-compatible NanoVDB traversal from the 10.0.1 pointerless format, then compare GPU buffer size/upload and raymarch results against the CPU reference. Do not promote NanoVDB into production dependencies until shader parity, license and hardware gates are satisfied.
+
+## PNanoVDB pointerless traversal parity — 2026-12-08
+
+- Extended the NanoVDB evaluation to exercise the OpenVDB 10.0.1 `PNanoVDB.h` pointerless C API with 32-bit offsets and bounds checking. The test uses the contiguous NanoVDB buffer, its embedded inverse map, the pointerless read accessor and explicit eight-corner trilinear interpolation.
+- All 65,536 deterministic world-space samples were checked against OpenVDB and the NanoVDB C++ sampler (1e-4 value tolerance; exact nearest-voxel active-flag parity). OpenVDB evaluation [48076840784](https://github.com/zharia/orrery-window-manager/actions/runs/48076840784) passed.
+- Median host sampling: OpenVDB 48.117 ns/sample (20.78 M/s); NanoVDB C++ 41.131 ns/sample (24.31 M/s); PNanoVDB pointerless C 43.175 ns/sample (23.16 M/s). All report 16,258 active samples. Pointerless checksum differs by 0.0002 aggregate and remains within per-sample tolerance.
+- This is a CPU C reference for a future WGSL port, not GPU validation. NanoVDB 10.0.1 headers used by the evaluation declare MPL-2.0; licensing review is a production gate. Official documented graphics languages include C99/GLSL/HLSL; WGSL traversal must be implemented and tested separately.
+- Full CI [48076840693](https://github.com/zharia/orrery-window-manager/actions/runs/48076840693) passed all seven jobs. OpenVDB evaluation artifacts are retained for 14 days.
+- Next: port the smallest required PNanoVDB read-only subset to WGSL (grid header, map inverse, root/upper/lower/leaf lookup, active mask, float read and trilinear sampling), then validate GPU compute output against the CPU C++/C references. Keep upload lifetime and device-memory budgeting separate from the CPU evaluation.

@@ -200,3 +200,19 @@ NanoVDB conversion took 2.775 ms. Its buffer was 584 bytes (0.021%) larger than 
 NanoVDB is a static-topology representation: it is suited to read-heavy volume playback/rendering, not topology mutation as a substitute for OpenVDB authoring/simulation. The 10.0.1 `PNanoVDB` surface is pointerless and provides C99/GLSL/HLSL-oriented access; it is not a WGSL implementation. The wgpu path therefore still needs a deliberate WGSL traversal port or another compatible representation. No GPU sampling or rendering claim is made.
 
 The GitHub Actions workflow now retains the 10k/100k evaluation logs, metadata records, scalar/batch benchmark and NanoVDB comparison CSV as a 14-day artifact for each run. The artifact for [48075986502](https://github.com/zharia/orrery-window-manager/actions/runs/48075986502) is `openvdb-evaluation-f32fcdc8d8313630251eba5130fe6159305eb851`.
+
+### Pointerless NanoVDB C traversal parity (2026-12-08)
+
+The comparison now includes the OpenVDB 10.0.1 `PNanoVDB.h` pointerless C API, compiled in C mode with 32-bit offsets and buffer bounds checks enabled. The evaluation constructs a pointerless buffer view over the same contiguous NanoVDB `GridHandle`, applies the embedded inverse map, traverses the root/tree using a read accessor, and performs eight-corner trilinear interpolation. It compares 65,536 deterministic world-space samples against OpenVDB and the higher-level NanoVDB sampler; value tolerance is 1e-4 and nearest-voxel active flags must match exactly.
+
+OpenVDB evaluation [48076840784](https://github.com/zharia/orrery-window-manager/actions/runs/48076840784) passed. On that runner:
+
+| Representation | Median ns/sample | Throughput |
+|---|---:|---:|
+| OpenVDB | 48.117 | 20.78 M/s |
+| NanoVDB C++ accessor | 41.131 | 24.31 M/s |
+| PNanoVDB pointerless C traversal | 43.175 | 23.16 M/s |
+
+All paths reported 16,258 active samples. OpenVDB and NanoVDB checksums matched; pointerless C differed by 0.0002 in the aggregate checksum while meeting the per-sample 1e-4 tolerance. The pointerless C path was about 1.114× faster than OpenVDB and about 5% slower than the higher-level NanoVDB accessor in this synthetic CPU workload. The same conversion produced a 2,829,600-byte NanoVDB buffer from a 2,829,016-byte OpenVDB tree in 1.821 ms.
+
+This is a useful reference for the eventual WGSL port: it validates address arithmetic, root/tree traversal, map inversion, active masks and trilinear reconstruction against the official NanoVDB accessor. It is still CPU C code, not WGSL or GPU execution. The NanoVDB 10.0.1 `PNanoVDB.h`, `OpenToNanoVDB.h` and related headers declare MPL-2.0; production use and any shader-porting work require an explicit licensing review. The documented graphics-language surface includes C99/GLSL/HLSL but not WGSL, so WGSL traversal remains ORRERY implementation work.

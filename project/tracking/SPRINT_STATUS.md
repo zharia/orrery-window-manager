@@ -1022,3 +1022,9 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added OpenVDB 10.0.1 → NanoVDB 10.0.1 conversion evaluation. 65,536 deterministic world-space samples compare trilinear values and active flags before timing; 2 warm-up + 7 measured passes, median reported.
 - OpenVDB evaluation [48075986502](https://github.com/zharia/orrery-window-manager/actions/runs/48075986502) passed: 2,829,016-byte OpenVDB tree, 2,829,600-byte NanoVDB buffer, 2.775 ms conversion; 76.924 ns/sample OpenVDB vs 61.377 ns/sample NanoVDB (1.253× CPU speedup), exact active-count/checksum parity.
 - This is CPU-only evidence. NanoVDB static topology, the need for a WGSL traversal port, GPU upload/memory and target hardware remain open. Full CI [48075986516](https://github.com/zharia/orrery-window-manager/actions/runs/48075986516) passed all seven jobs.
+
+### S007-05 — PNanoVDB pointerless C reference (2026-12-08)
+
+- Added 32-bit, bounds-checked PNanoVDB C-mode traversal over the NanoVDB buffer. The test covers embedded map inversion, root/tree lookup, accessor cache, active-mask lookup and explicit trilinear interpolation.
+- OpenVDB evaluation [48076840784](https://github.com/zharia/orrery-window-manager/actions/runs/48076840784) passed 65,536-sample parity against both OpenVDB and NanoVDB C++ (1e-4 value tolerance, exact active flags). Median results: OpenVDB 48.117 ns/sample, NanoVDB 41.131, PNanoVDB pointerless C 43.175.
+- This gives a portable CPU reference for WGSL translation, not a WGSL implementation. Licensing review for MPL-2.0 NanoVDB 10.0.1 headers and GPU shader parity remain open.
