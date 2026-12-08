@@ -575,7 +575,7 @@ fn run_internal(
                             next_x * f64::from(width.max(1)),
                             next_y * f64::from(height.max(1)),
                         ));
-                        server.pointer_motion(location, event.time() as u32);
+                        server.pointer_motion(location, BackendInputEvent::time_msec(&event));
                     }
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
@@ -615,7 +615,7 @@ fn run_internal(
                                 server.keyboard_input(
                                     event.key_code(),
                                     event.state(),
-                                    BackendInputEvent::time(&event) as u32,
+                                    BackendInputEvent::time_msec(&event),
                                 );
                             }
                             event_counter.set(event_counter.get().saturating_add(1));
