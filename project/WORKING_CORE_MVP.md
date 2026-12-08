@@ -22,7 +22,7 @@ Do not use `--monitor-drm` to evaluate client presentation. That mode is a diagn
 
 ## Launch clients
 
-Press **Super+Enter** to launch Kitty from the compositor. ORRERY sets `WAYLAND_DISPLAY` to its own socket for the child process; `XDG_RUNTIME_DIR` is inherited from the compositor session. Kitty must be installed and discoverable through `PATH`. Other ordinary native Wayland applications may still be launched from another terminal/VT or a remote shell in the same user session. Begin with Kitty or another simple XDG-Shell client.
+Press **Super+Enter** to launch Kitty from the compositor. ORRERY sets `WAYLAND_DISPLAY` to its own socket for the child process; `XDG_RUNTIME_DIR` is inherited from the compositor session. Kitty must be installed and discoverable through `PATH`. During shortcut bring-up, every keyboard event is recorded in the launch log with its raw evdev keycode and press/release state; the log also records whether Kitty spawned or why spawning failed. Other ordinary native Wayland applications may still be launched from another terminal/VT or a remote shell in the same user session. Begin with Kitty or another simple XDG-Shell client.
 
 The first required client-buffer path is SHM. DMA-BUF optimisation, XWayland and shell-specific protocols are deliberately outside this MVP gate.
 
