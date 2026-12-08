@@ -329,8 +329,8 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 
 ## 2026-12-08 — Normalized OpenVDB metadata extraction
 
-- Extended the native round-trip probe to emit machine-readable JSON metadata for each reopened grid.
-- Derives the ORRERY row-vector index-to-world matrix from OpenVDB transform basis samples and computes world-space AABBs by transforming all eight corners of the active index-space bounds.
+- Extended the native round-trip probe to emit schema-versioned machine-readable JSON metadata for each reopened grid.
+- Derives the ORRERY row-vector index-to-world matrix from OpenVDB transform basis samples; emits active index bounds and computes conservative world-space AABBs from all eight voxel-cell corners (active bounds expanded by half a voxel).
 - Extracts native grid class, scalar field type, semantic mapping, grid count, active voxel count and isotropic voxel size; rejects empty grids, non-finite samples and transforms incompatible with the current isotropic affine descriptor.
 - Asset bytes and SHA-256 remain resolver-owned; native metadata does not duplicate or override the verified staged-file identity.
-- Added a Python standard-library CI verifier for the emitted records. This remains an evaluation boundary, not a production C ABI, Node/Rust adapter or live volume-service decoder.
+- Added a Python standard-library CI verifier for the emitted records, including independent recomputation of world bounds from the matrix and index bounds. This remains an evaluation boundary, not a production C ABI, Node/Rust adapter or live volume-service decoder.

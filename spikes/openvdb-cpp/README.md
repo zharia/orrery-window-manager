@@ -80,4 +80,4 @@ The round-trip probe now emits one schema-versioned JSON object per inspected gr
 
 The matrix and world bounds are derived from the reopened grid transform, not from the authoring parameters. The probe rejects transforms whose basis is not isotropic and orthogonal, because the current descriptor contract carries a scalar voxel size and cannot faithfully represent shear or anisotropic voxels. Asset byte count and SHA-256 remain resolver-owned inputs and are intentionally absent from native metadata output.
 
-These JSON records are a versioned-boundary prototype, not yet a stable C ABI or production decoder. The evaluation workflow parses every record and checks required fields, finite numeric values, expected grid identity/class and non-empty world bounds.
+These JSON records are a versioned-boundary prototype, not yet a stable C ABI or production decoder. The evaluation workflow parses every record and checks required fields, finite numeric values, expected grid identity/class, matrix convention, voxel scale, and world bounds recomputed independently from the emitted index bounds and transform.
