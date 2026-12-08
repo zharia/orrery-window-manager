@@ -150,12 +150,27 @@ jobs:
   rust:
     name: Rust compositor crate
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Install native compositor development dependencies
+      - name: Update apt package indexes (bounded)
+        timeout-minutes: 10
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes \
+          set -euxo pipefail
+          sudo timeout 8m apt-get \
+            -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 \
+            -o Acquire::https::Timeout=30 \
+            update
+      - name: Install native compositor development dependencies (bounded)
+        timeout-minutes: 10
+        run: |
+          set -euxo pipefail
+          sudo timeout 8m apt-get \
+            -o Acquire::Retries=3 \
+            -o Acquire::http::Timeout=30 \
+            -o Acquire::https::Timeout=30 \
+            install --yes --no-install-recommends \
             libdrm-dev \
             libegl-dev \
             libgbm-dev \
