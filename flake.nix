@@ -36,6 +36,7 @@
               just
               nix
               strace
+              linuxPackages.perf
             ];
 
             buildInputs = runtimeLibraries;
