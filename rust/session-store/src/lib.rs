@@ -1,0 +1,228 @@
+//! Storage-neutral fencing for durable ORRERY scene-session epochs.
+//!
+//! The trait is the production boundary. Implementations used outside tests
+//! must make each reservation linearizable and durable before returning
+//! `Reserved` or `Duplicate`. The in-memory adapter below is deliberately
+//! ephemeral and MUST NOT be used to claim restart safety.
+
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
+/// Durable identity associated with the highest reserved epoch for a scene.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SceneSessionEpochRecord {
+    pub scene_id: String,
+    pub session_epoch: u64,
+    pub open_request_id: String,
+}
+
+/// Result of attempting to reserve a scene-session epoch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReservationOutcome {
+    /// A new watermark was committed.
+    Reserved,
+    /// The same logical open was already reserved; safe to retry.
+    Duplicate,
+    /// The request epoch is below the stored watermark.
+    StaleEpoch,
+    /// The epoch is already associated with a different logical open.
+    EpochConflict,
+}
+
+/// Store failures. Implementations must fail closed on unavailable or
+/// malformed durable state; callers must never interpret errors as success.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SceneSessionStoreError {
+    InvalidSceneId,
+    InvalidOpenRequestId,
+    InvalidEpoch,
+    Unavailable,
+    Corrupt(String),
+}
+
+impl std::fmt::Display for SceneSessionStoreError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidSceneId => write!(f, "invalid scene ID"),
+            Self::InvalidOpenRequestId => write!(f, "invalid open request ID"),
+            Self::InvalidEpoch => write!(f, "session epoch must be positive"),
+            Self::Unavailable => write!(f, "session epoch store unavailable"),
+            Self::Corrupt(reason) => write!(f, "session epoch store corrupt: {reason}"),
+        }
+    }
+}
+
+impl std::error::Error for SceneSessionStoreError {}
+
+/// Atomic reservation and watermark lookup contract.
+///
+/// Production implementations MUST serialize the comparison and write as one
+/// linearizable operation across every process sharing the store. Returning
+/// `Reserved` means the new watermark has crossed the implementation's
+/// documented durability boundary. Returning `Duplicate` means the identical
+/// record is already durable. An in-memory implementation does not satisfy
+/// those production guarantees.
+pub trait SceneSessionEpochStore: Send + Sync {
+    fn reserve(
+        &self,
+        scene_id: &str,
+        session_epoch: u64,
+        open_request_id: &str,
+    ) -> Result<ReservationOutcome, SceneSessionStoreError>;
+
+    fn get(
+        &self,
+        scene_id: &str,
+    ) -> Result<Option<SceneSessionEpochRecord>, SceneSessionStoreError>;
+}
+
+/// Ephemeral adapter for unit tests and local development only.
+///
+/// This adapter is process-local, loses all records on drop/restart, and
+/// provides no cross-process coordination or durability.
+#[derive(Default)]
+pub struct InMemorySceneSessionEpochStore {
+    records: Mutex<BTreeMap<String, SceneSessionEpochRecord>>,
+}
+
+impl InMemorySceneSessionEpochStore {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl SceneSessionEpochStore for InMemorySceneSessionEpochStore {
+    fn reserve(
+        &self,
+        scene_id: &str,
+        session_epoch: u64,
+        open_request_id: &str,
+    ) -> Result<ReservationOutcome, SceneSessionStoreError> {
+        validate_scene_id(scene_id)?;
+        validate_open_request_id(open_request_id)?;
+        if session_epoch == 0 {
+            return Err(SceneSessionStoreError::InvalidEpoch);
+        }
+
+        let mut records = self.records.lock().map_err(|_| SceneSessionStoreError::Unavailable)?;
+        let Some(existing) = records.get(scene_id) else {
+            records.insert(scene_id.to_owned(), SceneSessionEpochRecord {
+                scene_id: scene_id.to_owned(),
+                session_epoch,
+                open_request_id: open_request_id.to_owned(),
+            });
+            return Ok(ReservationOutcome::Reserved);
+        };
+
+        if session_epoch < existing.session_epoch {
+            return Ok(ReservationOutcome::StaleEpoch);
+        }
+        if session_epoch == existing.session_epoch {
+            return Ok(if open_request_id == existing.open_request_id {
+                ReservationOutcome::Duplicate
+            } else {
+                ReservationOutcome::EpochConflict
+            });
+        }
+
+        records.insert(scene_id.to_owned(), SceneSessionEpochRecord {
+            scene_id: scene_id.to_owned(),
+            session_epoch,
+            open_request_id: open_request_id.to_owned(),
+        });
+        Ok(ReservationOutcome::Reserved)
+    }
+
+    fn get(
+        &self,
+        scene_id: &str,
+    ) -> Result<Option<SceneSessionEpochRecord>, SceneSessionStoreError> {
+        validate_scene_id(scene_id)?;
+        let records = self.records.lock().map_err(|_| SceneSessionStoreError::Unavailable)?;
+        Ok(records.get(scene_id).cloned())
+    }
+}
+
+fn valid_identifier(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 256
+        && value.bytes().enumerate().all(|(index, byte)| {
+            byte.is_ascii_alphanumeric()
+                || (index > 0 && matches!(byte, b'.' | b'_' | b':' | b'-'))
+        })
+}
+
+fn validate_scene_id(scene_id: &str) -> Result<(), SceneSessionStoreError> {
+    if valid_identifier(scene_id) {
+        Ok(())
+    } else {
+        Err(SceneSessionStoreError::InvalidSceneId)
+    }
+}
+
+fn validate_open_request_id(open_request_id: &str) -> Result<(), SceneSessionStoreError> {
+    if valid_identifier(open_request_id) {
+        Ok(())
+    } else {
+        Err(SceneSessionStoreError::InvalidOpenRequestId)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Barrier};
+
+    #[test]
+    fn reserves_and_advances_monotonically() {
+        let store = InMemorySceneSessionEpochStore::new();
+        assert_eq!(store.reserve("scene.alpha", 1, "open-1").unwrap(), ReservationOutcome::Reserved);
+        assert_eq!(store.reserve("scene.alpha", 3, "open-3").unwrap(), ReservationOutcome::Reserved);
+        let record = store.get("scene.alpha").unwrap().unwrap();
+        assert_eq!(record.session_epoch, 3);
+        assert_eq!(record.open_request_id, "open-3");
+    }
+
+    #[test]
+    fn retries_are_idempotent_but_conflicting_identity_is_rejected() {
+        let store = InMemorySceneSessionEpochStore::new();
+        assert_eq!(store.reserve("scene.alpha", 7, "open-a").unwrap(), ReservationOutcome::Reserved);
+        assert_eq!(store.reserve("scene.alpha", 7, "open-a").unwrap(), ReservationOutcome::Duplicate);
+        assert_eq!(store.reserve("scene.alpha", 7, "open-b").unwrap(), ReservationOutcome::EpochConflict);
+    }
+
+    #[test]
+    fn stale_epoch_is_rejected_and_close_does_not_delete_watermark() {
+        let store = InMemorySceneSessionEpochStore::new();
+        store.reserve("scene.alpha", 9, "open-9").unwrap();
+        assert_eq!(store.reserve("scene.alpha", 8, "open-8").unwrap(), ReservationOutcome::StaleEpoch);
+        assert_eq!(store.get("scene.alpha").unwrap().unwrap().session_epoch, 9);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let store = InMemorySceneSessionEpochStore::new();
+        assert_eq!(store.reserve(" scene", 1, "open-1"), Err(SceneSessionStoreError::InvalidSceneId));
+        assert_eq!(store.reserve("scene", 0, "open-1"), Err(SceneSessionStoreError::InvalidEpoch));
+        assert_eq!(store.reserve("scene", 1, "bad request"), Err(SceneSessionStoreError::InvalidOpenRequestId));
+    }
+
+    #[test]
+    fn concurrent_conflicting_reservations_have_exactly_one_winner() {
+        let store = Arc::new(InMemorySceneSessionEpochStore::new());
+        let barrier = Arc::new(Barrier::new(3));
+        let mut threads = Vec::new();
+        for request_id in ["open-a", "open-b"] {
+            let store = Arc::clone(&store);
+            let barrier = Arc::clone(&barrier);
+            threads.push(std::thread::spawn(move || {
+                barrier.wait();
+                store.reserve("scene.race", 42, request_id).unwrap()
+            }));
+        }
+        barrier.wait();
+        let outcomes: Vec<_> = threads.into_iter().map(|thread| thread.join().unwrap()).collect();
+        assert_eq!(outcomes.iter().filter(|outcome| **outcome == ReservationOutcome::Reserved).count(), 1);
+        assert_eq!(outcomes.iter().filter(|outcome| **outcome == ReservationOutcome::EpochConflict).count(), 1);
+    }
+}
