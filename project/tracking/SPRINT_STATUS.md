@@ -985,3 +985,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Initial observed p50 latency was 1.86–2.69 ms and process RSS growth about 50–52 MB. The x86_64 Nix p99 was a noisy 55.84 ms outlier. These are CI diagnostics, not target-hardware performance claims or SLOs.
 - The benchmark exposed a 33,587,200-byte active WAL before close, which was flushed to a 51,111-byte SSTable after clean shutdown; reopen and record checks passed. This explains the pre/post-close directory-size change.
 - The workload is only the epoch table. The unified ORRERY domain/scene workload, long-running compaction, target filesystem and whole-application RSS remain unmeasured.
+
+
+### M007 — Volumetric asset contract validation (2026-12-08)
+
+- Hardened VolumeAssetDescriptor validation: resolver-relative asset URI only; reject host paths, schemes, query/fragment, backslashes, empty segments, control characters, malformed encoding and encoded traversal/separators.
+- Validated that the declared isotropic voxel size agrees with the affine grid-to-world basis and that the basis is orthogonal; rotation/translation are accepted, shear and anisotropic scale are rejected.
+- Added negative and positive tests, including a rotated isotropic grid, and documented the contract/loader boundary in SPATIAL_INDEX_AND_VOLUMETRIC_FIELDS.md.
+- Commits: `3156bdc`, `4e30110`, `a020163`, `d0dcf22`. CI verification pending at log entry. This does not implement a VDB loader or production volume renderer.
