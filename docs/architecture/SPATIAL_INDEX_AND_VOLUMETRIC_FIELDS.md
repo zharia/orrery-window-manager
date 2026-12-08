@@ -103,6 +103,12 @@ Evaluate the supported OpenUSD volume schema and the relevant OpenVDB asset/plug
 
 Do not assume that a schema declaration alone supplies a working plugin, reader, renderer or GPU path. If native interoperability is unavailable or unsuitable, define a versioned service-local adapter that maps a USD volume description to OpenVDB assets. Keep implementation types out of public TypeScript/Hyrx contracts.
 
+## Renderer-facing volume pass contract
+
+`packages/contracts/src/volume-render-pass.ts` defines a backend-neutral, versioned frame descriptor for a volume pass. It binds the pass to a scene revision and output, declares the viewport and world-to-clip transform, identifies camera position in world metres, and fixes the opaque-depth interpretation to linear camera-space metres with volume-before-opaque ordering. Integration is bounded by a positive step size, non-negative extinction, a maximum of 4,096 steps and a transmittance termination threshold. Linear-light RGB is carried as material input; HDR values above 1 are allowed.
+
+The descriptor contains no GPU handles, textures or native OpenVDB objects. The renderer adapter owns actual depth attachment binding and resource lifetime. A renderer must reject a descriptor whose scene revision or output no longer matches its prepared frame; validation alone does not schedule or execute a pass. The current wgpu brick-atlas spike remains an isolated evaluation harness and is not yet connected to the compositor's frame lifecycle.
+
 ## Rendering and runtime constraints
 
 - Rust/wgpu remains the selected strategic rendering direction; Smithay remains native presentation authority.
