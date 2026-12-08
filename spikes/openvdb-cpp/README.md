@@ -76,7 +76,7 @@ This remains an evaluation executable, not the production loader: it does not ye
 
 ## Normalized native metadata output
 
-The round-trip probe now emits one JSON object per inspected grid. Each record contains the grid name, native scalar field type, ORRERY semantic, normalized grid class, file grid count, active voxel count, isotropic voxel size, the 4×4 index-to-world matrix in ORRERY's row-vector convention, and world-space AABB derived by transforming all eight active index-bound corners.
+The round-trip probe now emits one schema-versioned JSON object per inspected grid. Each record contains the grid name, native scalar field type, ORRERY semantic, normalized grid class, file grid count, active voxel count, isotropic voxel size, the 4×4 index-to-world matrix in ORRERY's row-vector convention, and world-space AABB derived by transforming all eight active index-bound corners.
 
 The matrix and world bounds are derived from the reopened grid transform, not from the authoring parameters. The probe rejects transforms whose basis is not isotropic and orthogonal, because the current descriptor contract carries a scalar voxel size and cannot faithfully represent shear or anisotropic voxels. Asset byte count and SHA-256 remain resolver-owned inputs and are intentionally absent from native metadata output.
 

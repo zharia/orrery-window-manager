@@ -224,7 +224,7 @@ int main(int argc, char** argv) {
         const openvdb::Vec3d axisZ = transform.indexToWorld(openvdb::Vec3d(0.0, 0.0, 1.0)) - origin;
         const double voxelSize = axisX.length();
         const auto dot = [](const openvdb::Vec3d& a, const openvdb::Vec3d& b) {
-            return a.dot(b);
+            return a.x() * b.x() + a.y() * b.y() + a.z() * b.z();
         };
         const bool isotropicOrthonormal =
             std::abs(axisY.length() - voxelSize) <= 1e-8
