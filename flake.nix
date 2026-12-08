@@ -42,7 +42,7 @@
 
             shellHook = ''
               echo "ORRERY development shell"
-              echo "Node: $(node --version) (project baseline: 22.16.0)"
+              echo "Node: $(node --version) (Nixpkgs nodejs_22; CI patch pin: $(cat .node-version))"
               echo "Rust: toolchain selected by rust/rust-toolchain.toml"
               echo "pnpm: run 'corepack prepare pnpm@9.15.9 --activate' once if Corepack has not prepared it"
             '';
