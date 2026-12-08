@@ -23,7 +23,7 @@ jobs:
       - name: Install OpenVDB development package
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends build-essential cmake libopenvdb-dev
+          sudo apt-get install --yes --no-install-recommends build-essential cmake libboost-dev libboost-iostreams-dev libopenvdb-dev
       - name: Configure isolated evaluation
         run: cmake -S spikes/openvdb-cpp -B build/openvdb-evaluation -DCMAKE_BUILD_TYPE=Release
       - name: Build evaluation
