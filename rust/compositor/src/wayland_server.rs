@@ -27,9 +27,7 @@ use calloop::{
 use smithay::{
     backend::{
         input::{ButtonState, KeyState, Keycode},
-        renderer::utils::{
-            on_commit_buffer_handler, with_renderer_surface_state,
-        },
+        renderer::utils::{on_commit_buffer_handler, with_renderer_surface_state},
     },
     delegate_compositor, delegate_seat, delegate_shm, delegate_xdg_shell,
     input::{
