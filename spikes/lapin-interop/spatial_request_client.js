@@ -40,9 +40,11 @@ async function main() {
     );
 
     const pending = new Map();
+    const responseSequence = [];
     await timeout(channel.consume(replyQueue.queue, (message) => {
       if (!message) return;
       const correlationId = message.properties.correlationId;
+      responseSequence.push(correlationId);
       const waiter = pending.get(correlationId);
       if (waiter) {
         pending.delete(correlationId);
@@ -386,18 +388,28 @@ async function main() {
       }, 'orrery-ordered-close-24'),
     ]);
     const orderedBuildResponses = orderedResponses.slice(1, 9);
+    const orderedCorrelationIds = [
+      'orrery-ordered-open-15',
+      ...Array.from({ length: 8 }, (_, index) => 'orrery-ordered-build-' + (16 + index)),
+      'orrery-ordered-close-24',
+    ];
+    const orderedResponsePositions = orderedCorrelationIds.map((id) =>
+      responseSequence.indexOf(id));
     if (orderedResponses[0].status !== 'opened'
       || orderedResponses[9].status !== 'closed'
       || orderedBuildResponses.some((response) =>
         response.status === 'rejected' && response.errorCode !== 'worker_busy')
       || !orderedBuildResponses.some((response) =>
         response.status === 'rejected' && response.errorCode === 'worker_busy')
-      || !orderedBuildResponses.some((response) => response.status === 'built')) {
-      throw new Error('same-scene bounded admission or close barrier failed: '
-        + JSON.stringify(orderedResponses));
+      || !orderedBuildResponses.some((response) => response.status === 'built')
+      || orderedResponsePositions.some((position, index) =>
+        position < 0 || (index > 0 && position <= orderedResponsePositions[index - 1]))) {
+      throw new Error('same-scene bounded admission or response barrier failed: '
+        + JSON.stringify({ orderedResponses, responseSequence }));
     }
     console.log('SPATIAL_SAME_SCENE_FIFO=PASS');
-    console.log('SPATIAL_SAME_SCENE_BOUNDED_ADMISSION=PASS (worker_busy correlated; close drained prior builds)');
+    console.log('SPATIAL_SAME_SCENE_BOUNDED_ADMISSION=PASS (correlated worker_busy)');
+    console.log('SPATIAL_SAME_SCENE_CLOSE_BARRIER=PASS (all build replies precede close reply)');
 
     console.log('ORRERY_SPATIAL_AMQP_CONTRACT=PASS');
   } finally {
