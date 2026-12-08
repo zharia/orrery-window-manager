@@ -4,12 +4,21 @@ import {
   InMemorySceneSessionEpochRepository,
   SceneSessionEpochService,
 } from "../dist/scene-session-epoch.js";
+import { runSceneSessionEpochRepositoryContract } from "../dist/test-support.js";
 
 const openRequest = (sessionEpoch, openRequestId = `open-${sessionEpoch}`) => ({
   contractVersion: 1,
   sceneId: "scene.alpha",
   sessionEpoch,
   openRequestId,
+});
+
+test("in-memory repository passes the reusable repository adapter contract", async () => {
+  const primary = new InMemorySceneSessionEpochRepository();
+  const secondary = new InMemorySceneSessionEpochRepository();
+  // Both adapters must share one authority. The in-memory implementation
+  // cannot satisfy a multi-instance test; use the same instance here.
+  await runSceneSessionEpochRepositoryContract(primary);
 });
 
 test("repository reserves, retries, conflicts, and rejects stale epochs", async () => {
