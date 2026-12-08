@@ -220,14 +220,14 @@ int main(int argc, char** argv) {
                   << ",active_voxels=" << grid.activeVoxelCount()
                   << ",bbox_min=" << activeBounds.min()
                   << ",bbox_max=" << activeBounds.max()
-                  << ",valid=" << (valid ? "true" : "false") << '\\n';
+                  << ",valid=" << (valid ? "true" : "false") << '\n';
         return valid;
     };
     if (!inspectFloatGrid(*loadedDensity, "density")
         || !inspectFloatGrid(*loadedSmoke, "smoke_density")
         || !inspectFloatGrid(*loadedFog, "fog_density")
         || !inspectFloatGrid(*loadedLevelSet, "smoke_level_set")) {
-        std::cerr << "OpenVDB grid metadata extraction failed\\n";
+        std::cerr << "OpenVDB grid metadata extraction failed\n";
         return 1;
     }
 
