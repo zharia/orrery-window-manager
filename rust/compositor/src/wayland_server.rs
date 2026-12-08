@@ -222,7 +222,7 @@ pub struct MappedToplevel {
     /// Logical bounding rectangle of the committed root and subsurface tree.
     /// Origin may be negative when child surfaces extend above/left of root.
     pub surface_tree_bounds: Option<(i32, i32, i32, i32)>,
-    /// Incremented for every root surface commit; pair with geometry fields.
+    /// Incremented for root and descendant commits; pair with geometry fields.
     pub surface_revision: u64,
 }
 
