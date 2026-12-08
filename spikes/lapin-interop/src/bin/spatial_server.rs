@@ -117,6 +117,9 @@ impl SceneWorkerRegistry {
     }
 
     fn open(&self, scene_id: &str, session_epoch: &str) -> Result<(), &'static str> {
+        if !valid_scene_id(scene_id) {
+            return Err("invalid_scene_id");
+        }
         if !valid_session_epoch(session_epoch) {
             return Err("invalid_session_epoch");
         }
@@ -168,6 +171,12 @@ impl SceneWorkerRegistry {
 
     /// Close the exact active session, retire its epoch and drain accepted work.
     fn close(&self, scene_id: &str, session_epoch: &str) -> Result<(), &'static str> {
+        if !valid_scene_id(scene_id) {
+            return Err("invalid_scene_id");
+        }
+        if !valid_session_epoch(session_epoch) {
+            return Err("invalid_session_epoch");
+        }
         let worker = {
             let mut state = self.state.lock().map_err(|_| "worker_registry_poisoned")?;
             if state.closing.contains(scene_id) {
@@ -199,12 +208,20 @@ impl SceneWorkerRegistry {
     }
 }
 
-fn valid_session_epoch(value: &str) -> bool {
+fn valid_stable_id(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 256
         && value.trim() == value
         && value.as_bytes()[0].is_ascii_alphanumeric()
         && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._:-".contains(&byte))
+}
+
+fn valid_scene_id(value: &str) -> bool {
+    valid_stable_id(value)
+}
+
+fn valid_session_epoch(value: &str) -> bool {
+    valid_stable_id(value)
 }
 
 fn error_code(error: &spatial::SpatialIndexError) -> &'static str {
@@ -383,7 +400,6 @@ async fn handle_delivery(
                         }),
                         Ok(wire) => {
                             let is_open = wire.message_type == OPEN_TYPE;
-                            let expected_type = if is_open { OPEN_TYPE } else { CLOSE_TYPE };
                             let result = if wire.protocol_version != PROTOCOL_VERSION {
                                 Err("unsupported_protocol")
                             } else if !valid_session_epoch(&wire.session_epoch) {
@@ -560,6 +576,13 @@ mod tests {
         );
         let second = registry.submit(request("scene.reopen", 1), "epoch-new").unwrap();
         assert_eq!(second.recv().unwrap().unwrap().index_generation(), 1);
+    }
+
+    #[test]
+    fn rejects_invalid_scene_and_session_identifiers_at_open() {
+        let registry = SceneWorkerRegistry::new(1, 1).unwrap();
+        assert_eq!(registry.open(" bad-scene", EPOCH).unwrap_err(), "invalid_scene_id");
+        assert_eq!(registry.open("scene.valid", " bad-epoch").unwrap_err(), "invalid_session_epoch");
     }
 
     #[test]
