@@ -688,3 +688,10 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The bounded worker carries scene identity through its owned request; tests cover direct publisher rejection and worker-level cross-scene rejection while preserving the previously published snapshot.
 - Legacy unscoped APIs remain for compatibility; production callers must use the scene-scoped path. Session restart/epoch semantics and the Node-to-Rust transport remain outstanding.
 - CI was triggered for the preceding Rust change; the subsequent worker test commit is awaiting its own verification. No pass is claimed yet.
+
+
+### M007 — scene-aware BVH query gates (2026-12-08)
+
+- Added scene-and-revision checked AABB, frustum and ray query entry points to scene-scoped BVH snapshots. A query against another scene fails closed even when its numeric scene revision is identical.
+- Added regression coverage for same-revision cross-scene rejection. Revision-only query APIs remain for legacy single-scene callers; production multi-scene query routing must use the scene-aware methods.
+- Verification remains in CI; no pass claimed at this commit.
