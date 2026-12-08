@@ -118,8 +118,9 @@ async function main() {
     }, 'orrery-contract-valid-1');
 
     if (valid.messageType !== 'spatial.index.build.result'
-      || valid.protocolVersion !== 1
+      || valid.protocolVersion !== 2
       || valid.sceneId !== 'scene-contract'
+      || valid.sessionEpoch !== SESSION_EPOCH
       || valid.sceneRevision !== 42
       || valid.indexGeneration !== 1
       || valid.status !== 'built'
@@ -142,8 +143,9 @@ async function main() {
     }, 'orrery-contract-invalid-2');
 
     if (invalid.messageType !== 'spatial.index.build.result'
-      || invalid.protocolVersion !== 1
+      || invalid.protocolVersion !== 2
       || invalid.sceneId !== 'scene-contract'
+      || invalid.sessionEpoch !== SESSION_EPOCH
       || invalid.sceneRevision !== 43
       || invalid.indexGeneration !== 2
       || invalid.status !== 'rejected'
