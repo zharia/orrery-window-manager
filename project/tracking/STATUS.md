@@ -16,7 +16,7 @@ The repository contains a native Rust/Smithay compositor path with:
 - frame callbacks associated with the exact completed DRM page-flip;
 - libinput device discovery, dynamic wl_seat capability updates, pointer motion/button forwarding, keyboard event forwarding, pointer hit-testing and click-to-focus/raise logic.
 
-The client-presentation path is implemented in code, but its full physical-output behaviour is not yet accepted on target hardware. The latest input/focus increments include a correction to preserve libinput's millisecond timestamps (the previous code divided them by 1000) and independent tracking of left/right Alt state. A completed CI build and target-machine verification are still required. Do not confuse protocol-level client smoke coverage or diagnostic output with a usable desktop.
+The client-presentation path is implemented in code, but its full physical-output behaviour is not yet accepted on target hardware. The latest input/focus increments use Smithay's time_msec conversion for keyboard and pointer events, track left and right Alt independently, consume complete compositor-shortcut key sequences, and restore keyboard focus to the topmost remaining mapped client after unmap or destruction. Full CI now passes, including rustfmt, Clippy, workspace tests, compositor build and live Wayland SHM/XDG lifecycle smoke. Physical keyboard/pointer operation and client presentation still require target-machine verification. Do not confuse protocol-level client smoke coverage or diagnostic output with a usable desktop.
 
 ## Remaining M001 work
 
