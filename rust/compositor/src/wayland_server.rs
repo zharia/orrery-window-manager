@@ -38,6 +38,7 @@ use smithay::{
         Seat, SeatHandler, SeatState,
     },
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
+    reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as XdgDecorationMode,
     reexports::wayland_server::{
         backend::{ClientData, ClientId, DisconnectReason},
         protocol::{wl_buffer, wl_callback, wl_seat, wl_surface::WlSurface},
@@ -53,6 +54,7 @@ use smithay::{
         },
         output::OutputHandler,
         shell::xdg::{
+            decoration::{XdgDecorationHandler, XdgDecorationState},
             PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
         },
         shm::{ShmHandler, ShmState},
@@ -270,6 +272,7 @@ pub struct MappedToplevel {
 struct WaylandState {
     compositor: CompositorState,
     xdg_shell: XdgShellState,
+    xdg_decoration: XdgDecorationState,
     shm: ShmState,
     outputs: Vec<Output>,
     scene_toplevels: Vec<SceneToplevel>,
@@ -410,6 +413,32 @@ impl SeatHandler for WaylandState {
 
 impl OutputHandler for WaylandState {}
 
+/// ORRERY owns window presentation and therefore requires undecorated client
+/// surfaces. Negotiate server-side mode so clients do not draw their own
+/// title bars and controls; ORRERY deliberately draws no replacement chrome.
+impl XdgDecorationHandler for WaylandState {
+    fn new_decoration(&mut self, toplevel: ToplevelSurface) {
+        toplevel.with_pending_state(|pending| {
+            pending.decoration_mode = Some(XdgDecorationMode::ServerSide);
+        });
+        toplevel.send_configure();
+    }
+
+    fn request_mode(&mut self, toplevel: ToplevelSurface, _mode: XdgDecorationMode) {
+        toplevel.with_pending_state(|pending| {
+            pending.decoration_mode = Some(XdgDecorationMode::ServerSide);
+        });
+        toplevel.send_configure();
+    }
+
+    fn unset_mode(&mut self, toplevel: ToplevelSurface) {
+        toplevel.with_pending_state(|pending| {
+            pending.decoration_mode = Some(XdgDecorationMode::ServerSide);
+        });
+        toplevel.send_configure();
+    }
+}
+
 impl BufferHandler for WaylandState {
     fn buffer_destroyed(&mut self, _buffer: &wl_buffer::WlBuffer) {
         // No renderer resources are attached to client buffers yet.
@@ -541,6 +570,7 @@ delegate_seat!(WaylandState);
 smithay::delegate_output!(WaylandState);
 delegate_shm!(WaylandState);
 delegate_xdg_shell!(WaylandState);
+smithay::delegate_xdg_decoration!(WaylandState);
 
 /// A Wayland server whose socket and display sources are registered on a calloop
 /// event loop owned by the caller. This permits DRM, libseat, udev and Wayland
@@ -559,6 +589,7 @@ impl WaylandServer {
 
         let compositor = CompositorState::new::<WaylandState>(&display_handle);
         let xdg_shell = XdgShellState::new::<WaylandState>(&display_handle);
+        let xdg_decoration = XdgDecorationState::new::<WaylandState>(&display_handle);
         let shm = ShmState::new::<WaylandState>(&display_handle, vec![]);
         let mut seat_state = SeatState::new();
         let seat = seat_state.new_wl_seat(&display_handle, "seat0");
@@ -573,6 +604,7 @@ impl WaylandServer {
         let state = Rc::new(RefCell::new(WaylandState {
             compositor,
             xdg_shell,
+            xdg_decoration,
             shm,
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
@@ -891,6 +923,9 @@ impl WaylandServer {
         // an unmatched release after the compositor handles a key press.
         let alt_pressed = state.left_alt_pressed || state.right_alt_pressed;
         let super_pressed = state.left_super_pressed || state.right_super_pressed;
+        // A key-repeat press must remain intercepted, but may not launch
+        // another terminal. The consumed set distinguishes the initial edge.
+        let shortcut_was_already_consumed = state.consumed_shortcut_keys.contains(&keycode);
         let intercept_shortcut = intercept_shortcut_key(
             &mut state.consumed_shortcut_keys,
             alt_pressed,
@@ -899,7 +934,12 @@ impl WaylandServer {
             key_state,
         );
 
-        if keycode.raw() == 36 && key_state == KeyState::Pressed && super_pressed {
+        if keycode.raw() == 36
+            && key_state == KeyState::Pressed
+            && super_pressed
+            && intercept_shortcut
+            && !shortcut_was_already_consumed
+        {
             match Command::new("kitty")
                 .env("WAYLAND_DISPLAY", &self.socket_name)
                 .spawn()
