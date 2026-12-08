@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build outside strace, then trace only the compositor runtime and its clients.
+# Build outside profiling, then profile only the compositor runtime and its clients.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
