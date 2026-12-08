@@ -893,3 +893,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Live HyrxMQ interop [run 48024367013](https://github.com/zharia/orrery-window-manager/actions/runs/48024367013) passed on code commit `abe59b394b1a244600316055ea5cecf219baa3d5`. All 52 server/spatial tests passed, followed by the live Node/Rust open, idempotent retry, conflicting-open, validation, malformed/poison delivery, four-scene concurrency, stale-epoch, close, same-scene FIFO, bounded-admission and strict close-barrier probes. HyrxMQ's Node client interoperability gate also passed.
 - Ordinary CI [run 48024366918](https://github.com/zharia/orrery-window-manager/actions/runs/48024366918) passed all three jobs on the same commit: Rust compositor, Lapin compatibility/registry tests and TypeScript workspace.
 - The live server probe now consumes all 39 request deliveries issued by the Node contract client; the previous finite count stopped before the complete expanded probe. The server remains a finite test harness, not a persistent production daemon.
+
+### M007 — durable close/retirement semantics (2026-12-08)
+
+- Extended `SceneSessionEpochRecord` with explicit `Reserved` and `Retired` lifecycle states and added the atomic `retire(sceneId, sessionEpoch)` store operation.
+- Retirement is exact-epoch fenced: older closes cannot mutate a newer watermark; repeated retirement is idempotent; an epoch marked retired cannot be reopened with the same request token; a strictly higher epoch may supersede it.
+- The registry commits retirement before removing local admission and draining the worker. Store errors fail the close operation closed rather than acknowledging an unrecorded retirement.
+- Added store-level retirement tests and a registry-restart test proving that a closed epoch remains rejected when a new registry is constructed over the same store instance. This is contract-level restart simulation, not process-crash durability; the in-memory adapter remains ephemeral.
+- Verification for this increment is pending on the latest code commit. A production durable adapter, reusable conformance suite, startup watermark validation and canonical scene-feed reconciliation remain outstanding.
