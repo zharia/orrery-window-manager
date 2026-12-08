@@ -15,7 +15,7 @@ DEFINE FUNCTION IF NOT EXISTS fn::scene_session_reserve(
   $session_epoch: int,
   $open_request_id: string
 ) -> string {
-  LET $record_id = type::thing("scene_session", $scene_id);
+  LET $record_id = type::record("scene_session", $scene_id);
   LET $current = SELECT * FROM $record_id;
 
   IF array::len($current) = 0 {
@@ -58,7 +58,7 @@ DEFINE FUNCTION IF NOT EXISTS fn::scene_session_retire(
   $scene_id: string,
   $session_epoch: int
 ) -> string {
-  LET $record_id = type::thing("scene_session", $scene_id);
+  LET $record_id = type::record("scene_session", $scene_id);
   LET $current = SELECT * FROM $record_id;
 
   IF array::len($current) = 0 {
