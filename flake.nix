@@ -16,6 +16,7 @@
             libinput
             libudev-zero
             libdrm
+            libgbm
             mesa
             wayland
             wayland-protocols
