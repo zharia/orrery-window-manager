@@ -1,0 +1,15 @@
+[package]
+name = "orrery-lapin-interop-spike"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+
+[features]
+default = ["runtime-tokio"]
+runtime-tokio = ["lapin/tokio"]
+runtime-smol = ["lapin/smol"]
+
+[dependencies]
+futures-lite = "=2.6.1"
+lapin = { version = "=4.13.0", default-features = false, features = ["rustls", "rustls--ring"] }
