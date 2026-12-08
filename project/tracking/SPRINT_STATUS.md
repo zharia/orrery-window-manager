@@ -749,3 +749,10 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Upgraded `rust/rust-toolchain.toml` and the CI toolchain to Rust 1.89.0. Declared `rust-version = "1.89"` in the Rust workspace package metadata and inherited it in the compositor crate, making the MSRV explicit and Cargo-enforced.
 - The dependency has deliberately **not** yet been added. Cargo.lock remains unchanged. This isolates the toolchain upgrade from AMQP implementation and ensures the existing compositor baseline is tested first.
 - **Verification pending:** the complete Rust and TypeScript CI must pass on the new toolchain. Only then proceed to the isolated Lapin 4.13.0/HyrxMQ interoperability spike. No transport interoperability is claimed.
+
+### M007 — Rust toolchain/MSRV parity guard (2026-12-08)
+
+- Extended `scripts/check-toolchain.sh rust` to verify that the exact installed compiler matches `rust/rust-toolchain.toml`, the workspace `rust-version` matches the toolchain's major/minor version, the compositor inherits the workspace MSRV, and CI installs the same exact toolchain.
+- This is a fail-fast configuration invariant for the Lapin 4.13.0 decision; it does not add Lapin, alter Cargo.lock or claim broker interoperability.
+- Source commit: `b225fa9`; architecture note: `25064fe`.
+- CI is triggered by the script change. The previous toolchain-upgrade CI attempt (run 745) was cancelled by subsequent pushes before verification; no Rust 1.89 baseline pass is claimed until the new run completes.
