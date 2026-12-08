@@ -842,3 +842,10 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added a unit test for the inclusive 64 MiB request-size boundary. This avoids allocating an oversized message through the broker; a true oversized transport test remains outstanding.
 - Ordinary CI run [785](https://github.com/zharia/orrery-window-manager/actions/runs/48006304137) passed TypeScript build/typecheck/tests, Rust formatting, Clippy with warnings denied, all Rust workspace tests, spatial benchmark, compositor build/live Wayland smoke, and both Lapin runtime compile profiles.
 - Remaining: deterministic worker-queue saturation, oversized-message transport behaviour, broker restart/reconciliation, explicit scene close/drain, session epochs, authentication/authorization, metrics, persistent service operation and production compositor query integration.
+
+### M007 — scene worker close/drain primitive (2026-12-08)
+
+- Added an explicit registry close operation. It removes the scene worker from admission under the registry mutex, permanently retires that scene ID for the registry lifetime, then drops/joins the worker outside the mutex.
+- Worker destruction closes the submission channel and drains all already-admitted builds before returning. New submissions to a retired scene are rejected as `scene_closed`; repeated close is `scene_already_closed`; closing an unknown scene returns `scene_not_found`.
+- Added tests proving accepted generations complete across close, the registry slot is released, retired identity cannot be reused, and closing an unknown scene does not consume capacity.
+- This is an internal primitive only. Wire-level close, session epochs, restart-safe epoch allocation, reader leases and broker-driven queue saturation remain outstanding. The current broker probe awaits one delivery at a time, so its live path cannot yet exercise worker queue saturation.
