@@ -551,10 +551,7 @@ fn run_internal(
                     // rather than the tty line discipline's SIGINT generation.
                     let key = event.key();
                     let pressed = event.key_state() == KeyState::Pressed;
-                    eprintln!(
-                        "libinput keyboard event: evdev_key={} smithay_keycode={} state={:?}",
-                        key, event.key_code().raw(), event.key_state()
-                    );
+                    event_counter.set(event_counter.get().saturating_add(1));
                     match key {
                         29 => left_ctrl.set(pressed),
                         97 => right_ctrl.set(pressed),
@@ -570,7 +567,6 @@ fn run_internal(
                                     BackendInputEvent::time_msec(&event),
                                 );
                             }
-                            event_counter.set(event_counter.get().saturating_add(1));
                         }
                     }
                 }
@@ -1019,6 +1015,11 @@ fn run_internal(
         "Diagnostic input aggregate: non_device_events_observed={}",
         input_events_seen.get()
     );
+    if let Some(server) = wayland_server.as_ref() {
+        let (received, forwarded, intercepted, unavailable) = server.keyboard_diagnostic_summary();
+        println!("Keyboard aggregate: received={} forwarded={} compositor_shortcuts={} unavailable={}",
+            received, forwarded, intercepted, unavailable);
+    }
 
     let input_capabilities = input_registry.borrow().capabilities();
     println!(
