@@ -695,3 +695,9 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added scene-and-revision checked AABB, frustum and ray query entry points to scene-scoped BVH snapshots. A query against another scene fails closed even when its numeric scene revision is identical.
 - Added regression coverage for same-revision cross-scene rejection. Revision-only query APIs remain for legacy single-scene callers; production multi-scene query routing must use the scene-aware methods.
 - Verification remains in CI; no pass claimed at this commit.
+
+
+### M007 — Rust formatting correction (2026-12-08)
+
+- The first Rust CI attempt reached the formatting gate and failed only because rustfmt required layout/import ordering changes in the new code and tests; Clippy and Rust tests were skipped by the workflow after that gate.
+- Applied the exact formatting changes reported by the runner. A fresh CI run is required to verify formatting, Clippy and the full Rust test suite. The TypeScript workspace passed build, typecheck and tests in run 736.
