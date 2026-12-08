@@ -24,6 +24,11 @@ importers:
         specifier: workspace:*
         version: link:../ontology
   packages/ontology: {}
+  packages/persistence:
+    dependencies:
+      '@orrery/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
 packages:
   '@types/node@22.15.30':
