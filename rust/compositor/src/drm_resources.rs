@@ -682,12 +682,12 @@ impl DrmResourceOwner {
             // separately so the next hardware report can distinguish that path
             // from a slow KMS commit/page-flip ioctl.
             let fence_probe_started = Instant::now();
-            let sync_has_fence = sync.contains_fence();
-            let sync_fence_reached = sync.is_reached();
-            let sync_fence_exportable = sync.is_exportable();
-            // Capability alone is insufficient: Smithay's queue_buffer calls
-            // sync.wait() if native export returns None. Probe the actual export
-            // and pass no SyncPoint on failure to avoid that event-loop wait.
+            // Do not call SyncPoint::is_reached() or is_exportable() on the
+            // compositor hot path: these status probes can synchronously wait
+            // for GPU completion. Export the native fence directly and let KMS
+            // consume it asynchronously through IN_FENCE_FD.
+            // If export fails, omit the SyncPoint so Smithay cannot fall back
+            // to its synchronous wait inside queue_buffer.
             let native_fence_exported =
                 *supports_explicit_fencing && sync.export().is_some();
             let fence_probe_elapsed = fence_probe_started.elapsed();
@@ -714,16 +714,13 @@ impl DrmResourceOwner {
             let total_elapsed = render_started.elapsed();
             if total_elapsed >= Duration::from_millis(8) {
                 eprintln!(
-                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms finish={:.2}ms unbind={:.2}ms fence_probe={:.2}ms fence_present={} fence_reached={} fence_exportable={} native_fence_exported={} queue={:.2}ms elements={} output={}x{}",
+                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms finish={:.2}ms unbind={:.2}ms fence_export={:.2}ms native_fence_exported={} queue={:.2}ms elements={} output={}x{}",
                     total_elapsed.as_secs_f64() * 1000.0,
                     scene_build_elapsed.as_secs_f64() * 1000.0,
                     draw_elapsed.as_secs_f64() * 1000.0,
                     finish_elapsed.as_secs_f64() * 1000.0,
                     unbind_elapsed.as_secs_f64() * 1000.0,
                     fence_probe_elapsed.as_secs_f64() * 1000.0,
-                    sync_has_fence,
-                    sync_fence_reached,
-                    sync_fence_exportable,
                     native_fence_exported,
                     queue_elapsed.as_secs_f64() * 1000.0,
                     elements.len(),
