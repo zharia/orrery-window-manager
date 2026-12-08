@@ -161,3 +161,11 @@ The live Smithay adapter now snapshots each mapped root surface's **committed lo
 The Rust `SurfacePlane::bounds()` method now computes a conservative AABB from all four calibrated corners, including rotated planes. The `SpatialSnapshotPublisher` publishes a fully constructed immutable snapshot through an `Arc` behind a short `RwLock` critical section. Readers retain a stable prior generation while a newer generation is published; generation must strictly increase and scene revision may not regress.
 
 **Remaining geometry caveat:** the current live snapshot captures the root surface's logical extent, not the full bounding rectangle of every subsurface/viewport child in the rendered tree. A complete Window presentation bound must aggregate the committed surface tree with each child's logical offset and view destination, or explicitly constrain the spatial plane to the XDG root geometry. Until that choice is implemented and tested, the root extent is a source geometry input, not a claim of complete visual-tree bounds.
+
+## BVH acceleration candidate
+
+The compositor now contains an immutable median-split `SpatialBvhSnapshot` for discrete AABB records. It builds over the longest node axis, uses bounded leaves, and supports AABB range, ray and frustum queries. The linear `SpatialIndexSnapshot` remains the correctness oracle. Deterministic tests compare candidate results and ordering against the linear implementation; the diagnostic benchmark records both build costs and query times at 100, 1,000 and 10,000 records, asserting equal hit counts.
+
+The generic `SpatialSnapshotPublisher<T>` accepts either the linear snapshot or BVH candidate through a metadata trait. It rejects non-increasing generations and regressed scene revisions, and atomically swaps a complete `Arc` after the build has finished. A reader that already holds an older `Arc` continues querying that complete generation. This is a publication primitive; the background builder, scene-delta invalidation coordinator and production query service are not yet wired.
+
+The next comparison must include an R-tree and workload-matched OpenVDB point/volume candidates, with build/update cost, memory and selectivity reported alongside query latency. The BVH is not yet selected as the production structure, and OpenVDB is not integrated.
