@@ -60,3 +60,11 @@ The evaluation stage now accepts a Node domain projection as a reconciliation op
 ## Scene contract v2 parity
 
 The evaluation adapter emits the shared SceneSnapshot v2 contract, including Workspace-local default camera views and the explicit `frameMappings` collection. Workspace mutation fixtures must provide the v2 `defaultView`; the adapter rejects incomplete v2 Workspace nodes. USD camera clipping range is stored as a single-precision vector, so the JSON snapshot rounds those values to six decimal places to avoid leaking binary float representation noise into the cross-language contract.
+
+## Spatial bounds extraction (evaluation)
+
+`OpenUsdStage.extract_spatial_bounds(time_code=None, included_purposes=("default", "render", "proxy"))` is a separate, read-only evaluation operation. It returns composed world-space AABBs in ORRERY metres, tied to the current scene revision and selected USD time code. It uses `UsdGeom.BBoxCache`, inherited visibility and stage metres-per-unit. Only prims with explicit `orrery.entityId` metadata are candidates; duplicate IDs fail closed. Missing IDs are not fabricated from prim paths. Non-boundable, invisible, empty or non-finite geometry is reported as an omission.
+
+This does not create bounds for Window Xforms. Window geometry must be sourced from the live compositor's committed logical surface size and the exact owner-matched `SceneFrameMapping`. The live Rust adapter now exposes the root surface's logical extent and commit revision. Subsurface-tree aggregation is still outstanding; therefore root extents must not be represented as complete visual-tree bounds until the geometry policy is settled and tested.
+
+The extractor tests cover composed parent transforms, rotation, inherited bounds, visibility, duplicate IDs and invalid time codes. The operation is deliberately outside the frame/input path.
