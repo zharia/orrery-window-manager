@@ -4,6 +4,10 @@ import {
   decideSceneSessionReservation,
   decideSceneSessionRetirement,
   isSceneSessionEpochRecord,
+  isSceneSessionEpochReserveCommandV1,
+  isSceneSessionEpochReserveResultV1,
+  isSceneSessionEpochRetireCommandV1,
+  isSceneSessionEpochRetireResultV1,
   isSceneSessionOpenRequest,
 } from "../dist/scene-session.js";
 
@@ -65,6 +69,42 @@ test("retirement is exact-epoch fenced and idempotent", () => {
 
 test("records from another scene cannot be used as the current watermark", () => {
   assert.equal(decideSceneSessionReservation({ ...record(3), sceneId: "scene.beta" }, open(4)), "epoch-conflict");
+});
+
+test("validates Node-owned Hyrx reservation and retirement service contracts", () => {
+  const reserveCommand = {
+    messageType: "scene.session.epoch.reserve",
+    contractVersion: 1,
+    request: open(3, "open-three"),
+  };
+  const reserveResult = {
+    messageType: "scene.session.epoch.reserve.result",
+    contractVersion: 1,
+    outcome: "reserve",
+    record: record(3, "open-three"),
+  };
+  const retireCommand = {
+    messageType: "scene.session.epoch.retire",
+    contractVersion: 1,
+    sceneId: "scene.alpha",
+    sessionEpoch: 3,
+  };
+  const retireResult = {
+    messageType: "scene.session.epoch.retire.result",
+    contractVersion: 1,
+    outcome: "retire",
+    record: { ...record(3, "open-three"), state: "retired" },
+  };
+
+  assert.equal(isSceneSessionEpochReserveCommandV1(reserveCommand), true);
+  assert.equal(isSceneSessionEpochReserveCommandV1({
+    ...reserveCommand,
+    request: { ...reserveCommand.request, contractVersion: 99 },
+  }), false);
+  assert.equal(isSceneSessionEpochReserveResultV1(reserveResult), true);
+  assert.equal(isSceneSessionEpochRetireCommandV1(retireCommand), true);
+  assert.equal(isSceneSessionEpochRetireCommandV1({ ...retireCommand, sessionEpoch: 0 }), false);
+  assert.equal(isSceneSessionEpochRetireResultV1(retireResult), true);
 });
 
 test("validates versioned session-control v3 opens and closes", async () => {
