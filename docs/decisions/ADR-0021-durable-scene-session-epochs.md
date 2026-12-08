@@ -122,7 +122,7 @@ An in-memory implementation is permitted for unit tests and ephemeral developmen
 
 ## Implementation progress
 
-The Rust workspace now contains `orrery-session-store`, a storage-neutral crate exposing `SceneSessionEpochStore`, `SceneSessionEpochRecord`, and explicit reservation outcomes. Its `InMemorySceneSessionEpochStore` adapter is intended only for tests and ephemeral development. It serializes reservations under one mutex and includes a concurrent conflicting-reservation test. This proves the adapter's process-local behaviour; it does not prove durable or cross-process semantics. No production adapter is selected or implemented, and the Lapin server is not yet wired to this trait.
+The Rust workspace contains `orrery-session-store`, a storage-neutral crate exposing `SceneSessionEpochStore`, `SceneSessionEpochRecord`, and explicit reservation outcomes. Its `InMemorySceneSessionEpochStore` adapter is intended only for tests and ephemeral development. It serializes reservations under one mutex and includes a concurrent conflicting-reservation test. The Lapin server is wired to this trait, but its default configuration still uses the ephemeral adapter. This proves only process-local behaviour; no production adapter or cross-process durability is implemented.
 
 
 ## Implementation update — protocol and registry integration
@@ -131,4 +131,4 @@ The Rust workspace now contains the storage-neutral `orrery-session-store` crate
 
 Session-control messages now use protocol version 3 independently of spatial build protocol version 2. Open requires a stable `openRequestId`; close rejects that field. The response echoes the open request ID. The live Node interoperability probe covers retrying the same open with a different AMQP correlation ID and rejecting a different open request at the same epoch.
 
-This is an integration milestone, not restart-safe deployment. The server still constructs an in-memory store by default, so its watermark is lost on process restart. A production durable adapter, explicit startup watermark validation, and canonical scene reconciliation remain outstanding.
+This is an integration milestone, not restart-safe deployment. The server still constructs an in-memory store by default, so its watermark is lost on process restart. The registry additionally tracks closed epochs only in process memory. The store record does not yet encode a retired/closed state, so restart after a completed close cannot yet be distinguished from a crash after reservation but before open acknowledgement. The durable lifecycle state machine, production adapter, explicit startup watermark validation, and canonical scene reconciliation remain outstanding.
