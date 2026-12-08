@@ -13,7 +13,7 @@ Lapin is pinned to 4.13.0. The crate has mutually exclusive runtime feature sele
 - `runtime-tokio` (default): Lapin's Tokio integration
 - `runtime-smol`: Lapin's smol integration
 
-Both use Lapin's `default_runtime()` abstraction. Both profiles compile under Rust 1.89.0 in [CI run 758](https://github.com/zharia/orrery-window-manager/actions/runs/48000964914). This is compile-time compatibility evidence only; no runtime is selected for production by this experiment alone.
+Both use Lapin's runtime abstraction. The Tokio profile owns a runtime with `async_rs::Runtime::tokio()`; Lapin's `default_runtime()` maps to `tokio_current()` and therefore requires an already-entered Tokio runtime. The smol profile uses Lapin's `default_runtime()` global smol executor. Both profiles compile under Rust 1.89.0 in [CI run 758](https://github.com/zharia/orrery-window-manager/actions/runs/48000964914).
 
 ## Compile both configurations
 
@@ -54,3 +54,8 @@ Lapin 4.13.0 was released against `amq-protocol` 10.7.0, but its compatible depe
 ## CI evidence and source-level corrections
 
 The first compile run exposed two source-level API issues after the dependency graph had resolved: `Connection::close` requires a `ShortString` reason, and the correlation-ID accessor returns an owned `Option<ShortString>` which must be borrowed for comparison. Both were corrected. [CI run 758](https://github.com/zharia/orrery-window-manager/actions/runs/48000964914) passed the Tokio and smol compile profiles, as well as the repository TypeScript and Rust compositor jobs. No live broker connection was made by that workflow.
+
+
+### Runtime-context finding
+
+The first live attempt reached the HyrxMQ TCP listener but panicked before opening an AMQP connection: Lapin's Tokio `default_runtime()` returns `async_rs::Runtime::tokio_current()`, which borrows an ambient Tokio runtime rather than creating one. The standalone probe had none. The Tokio profile now explicitly constructs an owned runtime with `async_rs::Runtime::tokio()`; within its `block_on` context, Lapin's internal default-runtime lookup can safely bind to that current runtime. This is a probe lifecycle correction, not evidence of a broker incompatibility.
