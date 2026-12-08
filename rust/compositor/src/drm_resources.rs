@@ -1007,13 +1007,20 @@ impl DrmResourceOwner {
                 .get_driver_capability(smithay::reexports::drm::DriverCapability::SyncObj)
                 .map(|value| value != 0)
                 .unwrap_or(false);
-            let supports_explicit_fencing =
+            let explicit_fencing_capable =
                 !surface.is_legacy() && supports_syncobj && has_in_fence_fd;
+            // Native SyncPoint::export() is not reliably non-blocking across
+            // EGL/DRM drivers. Issue #32 measured 260ms average / 431ms peak
+            // in this call, stalling input and every compositor frame.
+            // Use dma-buf implicit synchronization until an asynchronous
+            // fence-export path is available and verified on real hardware.
+            let supports_explicit_fencing = false;
             println!(
-                "DRM explicit fencing: atomic={} syncobj={} primary_in_fence_fd={} enabled={}",
+                "DRM explicit fencing: atomic={} syncobj={} primary_in_fence_fd={} capable={} enabled={}",
                 !surface.is_legacy(),
                 supports_syncobj,
                 has_in_fence_fd,
+                explicit_fencing_capable,
                 supports_explicit_fencing
             );
             ManagedOutputSurface::Buffered {
