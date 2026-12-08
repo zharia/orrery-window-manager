@@ -846,9 +846,9 @@ impl WaylandServer {
 
     /// Deliver a keyboard event to the currently focused Wayland client.
     pub fn keyboard_input(&self, keycode: Keycode, key_state: KeyState, time: u32) {
-        // Keep raw evdev values visible in the launch log while validating the
-        // first hardware shortcut path. This distinguishes missing input from
-        // an unrecognised modifier/key combination and a failed child spawn.
+        // Keep XKB keycodes visible in the launch log while validating the
+        // hardware shortcut path. This distinguishes missing input from an
+        // unrecognised modifier/key combination and a failed child spawn.
         println!("Keyboard event: xkb={} state={key_state:?}", keycode.raw());
         let mut state = self.state.borrow_mut();
         // Window shortcuts operate on the actual keyboard-focused toplevel,
