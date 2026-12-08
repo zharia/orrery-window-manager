@@ -148,8 +148,8 @@ int main() {
     std::cout << "concurrency_threads,samples_per_thread,total_samples,elapsed_ns,samples_per_second,scaling_vs_single\n";
     double singleThreadRate = 0.0;
     for (const std::size_t threadCount : {1U, 2U, 4U, 8U}) {
-        std::vector<double> trialRates;
-        double lastElapsedNs = 0.0;
+        std::vector<double> trialElapsedNs;
+        double medianElapsedNs = 0.0;
         for (int trial = 0; trial < 5; ++trial) {
             std::atomic<bool> start{false};
             std::vector<double> checksums(threadCount, 0.0);
@@ -189,13 +189,15 @@ int main() {
                     "concurrent sample result mismatch");
             }
             const double totalSamples = static_cast<double>(threadCount * kSampleCount);
-            trialRates.push_back(totalSamples / (lastElapsedNs / 1e9));
+            trialElapsedNs.push_back(lastElapsedNs);
         }
-        std::sort(trialRates.begin(), trialRates.end());
-        const double rate = trialRates[trialRates.size() / 2];
+        std::sort(trialElapsedNs.begin(), trialElapsedNs.end());
+        medianElapsedNs = trialElapsedNs[trialElapsedNs.size() / 2];
+        const double totalSamples = static_cast<double>(threadCount * kSampleCount);
+        const double rate = totalSamples / (medianElapsedNs / 1e9);
         if (threadCount == 1) singleThreadRate = rate;
         std::cout << threadCount << ',' << kSampleCount << ','
-                  << (threadCount * kSampleCount) << ',' << lastElapsedNs << ','
+                  << (threadCount * kSampleCount) << ',' << medianElapsedNs << ','
                   << rate << ',' << (rate / singleThreadRate) << '\n';
     }
 
