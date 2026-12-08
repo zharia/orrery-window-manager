@@ -903,3 +903,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Ordinary CI [run 48025422548](https://github.com/zharia/orrery-window-manager/actions/runs/48025422548) passed all three jobs on code commit `4e0e4e8cdb1a15328da21bff07732d206dcebe57`, including Rust formatting/Clippy/workspace tests, the TypeScript workspace, and all 53 Lapin server/spatial tests.
 - Live HyrxMQ [run 48025422568](https://github.com/zharia/orrery-window-manager/actions/runs/48025422568) passed on the same commit. The live contract confirmed open retry/conflict, scene close, and FIFO/close-barrier behaviour; the eight-build burst completed with seven built and one correlated `worker_busy` response in this run. Node `amqplib` interoperability also passed. Deterministic saturation remains covered by the gated Rust tests; the live burst deliberately permits either built or worker_busy outcomes.
 - A production durable adapter, reusable conformance suite, startup watermark validation and canonical scene-feed reconciliation remain outstanding.
+
+### M007 — reusable session-store adapter contract (2026-12-08)
+
+- Added the optional `test-support` feature and public `test_support::run_store_contract` harness. Adapter authors can run the same semantic suite against their own factory without coupling the core store crate to a backend.
+- The harness verifies reserve/duplicate/conflict/stale outcomes, retirement and no-resurrection, higher-epoch advancement, record enumeration, conflicting concurrent reservations, and the race between retiring epoch N and reserving epoch N+1.
+- The in-memory adapter passes the harness. The complete CI run [48026292066](https://github.com/zharia/orrery-window-manager/actions/runs/48026292066) passed Rust formatting, Clippy, workspace tests (including the conformance suite), Lapin compatibility/registry tests, and TypeScript build/typecheck/tests on commit `567b3079b82bf13f579ecc64a9f3b7310fba0f4e`.
+- Live HyrxMQ run [48026292027](https://github.com/zharia/orrery-window-manager/actions/runs/48026292027) also passed on that commit, including the 53-test spatial server suite and Node/Rust contract probe.
+- The next implementation increment is the durable local adapter. The core contract and reusable suite are now ready; the in-memory implementation remains explicitly non-production.
