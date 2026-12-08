@@ -1068,6 +1068,46 @@ impl SpatialBvhSnapshot {
         self.nodes.len()
     }
 
+    /// Query only when both stable scene identity and revision match.
+    pub fn query_aabb_for_scene(
+        &self,
+        expected_scene_id: &str,
+        expected_scene_revision: u64,
+        query: SpatialAabb,
+    ) -> Option<Vec<&SpatialBoundsRecord>> {
+        if self.scene_id.as_deref() != Some(expected_scene_id) {
+            return None;
+        }
+        self.query_aabb(expected_scene_revision, query)
+    }
+
+    /// Query only when both stable scene identity and revision match.
+    pub fn query_frustum_for_scene(
+        &self,
+        expected_scene_id: &str,
+        expected_scene_revision: u64,
+        frustum: SpatialFrustum,
+    ) -> Option<Vec<&SpatialBoundsRecord>> {
+        if self.scene_id.as_deref() != Some(expected_scene_id) {
+            return None;
+        }
+        self.query_frustum(expected_scene_revision, frustum)
+    }
+
+    /// Query only when both stable scene identity and revision match.
+    pub fn query_ray_for_scene(
+        &self,
+        expected_scene_id: &str,
+        expected_scene_revision: u64,
+        ray: SpatialRay,
+        max_distance: f64,
+    ) -> Option<Vec<(&SpatialBoundsRecord, f64)>> {
+        if self.scene_id.as_deref() != Some(expected_scene_id) {
+            return None;
+        }
+        self.query_ray(expected_scene_revision, ray, max_distance)
+    }
+
     pub fn query_aabb(
         &self,
         expected_scene_revision: u64,
@@ -1429,6 +1469,24 @@ mod tests {
             "scene-alpha", 11, 2, vec![record],
         ).unwrap();
         assert_eq!(publisher.publish(same_scene).unwrap().scene_id(), Some("scene-alpha"));
+    }
+
+    #[test]
+    fn scene_scoped_queries_reject_identity_mismatch_even_at_same_revision() {
+        use super::{SpatialBoundsRecord, SpatialBvhSnapshot};
+        let snapshot = SpatialBvhSnapshot::new_for_scene(
+            "scene-a",
+            5,
+            1,
+            vec![SpatialBoundsRecord {
+                entity_id: "entity-a".into(),
+                bounds: bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
+            }],
+        ).unwrap();
+        let query = bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0));
+        assert_eq!(snapshot.query_aabb_for_scene("scene-a", 5, query).unwrap().len(), 1);
+        assert!(snapshot.query_aabb_for_scene("scene-b", 5, query).is_none());
+        assert!(snapshot.query_aabb_for_scene("scene-a", 6, query).is_none());
     }
 
     #[test]
