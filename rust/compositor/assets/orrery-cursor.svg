@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>ORRERY navigation cursor</title>
+  <path d="M5 4 C4.1 3.4 3 4.1 3.1 5.2 L8.2 49.1 C8.4 51.1 10.8 51.8 12 50.2 L21.2 38.5 C22.1 37.4 23.5 37.1 24.8 37.8 L40.2 46.1 C42.1 47.1 44.2 45.2 43.3 43.2 L36.4 27.5 C35.8 26.2 36.2 24.8 37.3 23.9 L49.1 14.8 C50.8 13.5 50 10.9 47.9 10.7 Z"
+    fill="#020A13" stroke="#020A13" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M5 4 C4.1 3.4 3 4.1 3.1 5.2 L8.2 49.1 C8.4 51.1 10.8 51.8 12 50.2 L21.2 38.5 C22.1 37.4 23.5 37.1 24.8 37.8 L40.2 46.1 C42.1 47.1 44.2 45.2 43.3 43.2 L36.4 27.5 C35.8 26.2 36.2 24.8 37.3 23.9 L49.1 14.8 C50.8 13.5 50 10.9 47.9 10.7 Z"
+    fill="#F7FAFF" stroke="#F7FAFF" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M8.1 10.2 L11.4 39.1 C11.6 40.6 12.9 41.1 13.8 39.9 L19.1 33.1 C20.2 31.7 22.1 31.2 23.7 32.1 L35.2 38.3 C36.7 39.1 38.1 37.8 37.4 36.2 L32.1 24.2 C31.4 22.6 31.9 20.7 33.3 19.6 L40.1 14.3 S41.2 12.9 39.6 12.7 Z"
+    fill="#084386"/>
+  <path d="M8.1 10.2 L11.4 39.1 C11.6 40.6 12.9 41.1 13.8 39.9 L19.1 33.1 C20.2 31.7 22.1 31.2 23.7 32.1 L35.2 38.3"
+    fill="none" stroke="#64A6F7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M17.8 28.8 C20.4 26.8 23.4 26.3 26.4 27.8 S32.4 31.1 34.4 33.7"
+    fill="none" stroke="#64D9FF" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M21.5 21.2 C24.3 18.9 27.6 18.5 30.8 19.9 S36.2 23.2 38.1 25.9"
+    fill="none" stroke="#64A6F7" stroke-width="1.35" stroke-linecap="round" opacity=".9"/>
+  <circle cx="24.8" cy="26.3" r="1.8" fill="#64D9FF"/>
+</svg>
