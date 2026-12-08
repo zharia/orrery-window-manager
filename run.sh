@@ -11,6 +11,7 @@ LOG_DIR="$STATE_HOME/orrery/logs"
 mkdir -p "$LOG_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LOG="$LOG_DIR/launch-$STAMP.log"
+TRACE_DIR="$LOG_DIR/trace-$STAMP"
 : > "$LOG"
 exec > >(tee -a "$LOG") 2>&1
 
@@ -137,7 +138,9 @@ export ORRERY_DRM_DEVICE
 export RUST_BACKTRACE="${RUST_BACKTRACE:-full}"
 
 if command -v nix >/dev/null 2>&1 && [[ -f flake.nix ]]; then
-  nix develop --command cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --compositor-smoke
+  nix develop --command bash scripts/diagnostics/run-traced.sh "$TRACE_DIR" \
+    cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --compositor-smoke
 else
-  cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --compositor-smoke
+  bash scripts/diagnostics/run-traced.sh "$TRACE_DIR" \
+    cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --compositor-smoke
 fi
