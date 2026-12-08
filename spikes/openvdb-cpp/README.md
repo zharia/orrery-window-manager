@@ -234,3 +234,11 @@ For this compact spherical density field, 4³ bricks were both smallest and fast
 Important limitations: this is a density-only derived layout with zero background and a dense brick-index grid spanning the active bounding box. Widely separated active regions can make that map sparse and wasteful; inactive non-zero tiles and non-density grid semantics are not covered. The representation is a pair of linear CPU arrays suitable for a wgpu storage-buffer experiment, not an actual GPU texture, WGSL shader or renderer.
 
 The next test should move these arrays unchanged into WGSL storage buffers, implement world-to-index and trilinear sampling, and compare GPU outputs with this CPU reference. GPU upload lifetime, device memory, sparse map strategy and camera-depth compositing remain unverified.
+
+## WGSL brick-atlas sampling kernel — syntax/validation gate
+
+Added `brick_atlas.wgsl`, a compute-stage storage-buffer sampler for the CPU brick-atlas layout. Bindings are: dense `u32` brick map, contiguous `f32` voxel values, world-space sample positions, result storage, and a uniform block containing active-bounds origin/extent, brick dimensions/size, sample count and world-to-index matrix. The kernel performs bounds-checked brick lookup and eight-corner trilinear interpolation.
+
+OpenVDB evaluation [48078326044](https://github.com/zharia/orrery-window-manager/actions/runs/48078326044) passed WGSL parsing and semantic validation using Naga CLI 27.0.0. Full CI [48078326093](https://github.com/zharia/orrery-window-manager/actions/runs/48078326093) passed all seven jobs.
+
+This is shader validation only. No wgpu device, storage-buffer upload, compute dispatch, readback, GPU/CPU parity or physical GPU timing has yet been exercised. The next increment is a small wgpu compute harness that uploads the exact CPU brick buffers, dispatches this kernel and compares every result against the OpenVDB/CPU-brick reference.

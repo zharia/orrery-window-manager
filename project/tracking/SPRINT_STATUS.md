@@ -1034,3 +1034,8 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added a CPU linear-brick representation (dense brick map + contiguous float bricks), comparing 4³, 8³ and 16³ bricks. All 65,536 world-space trilinear samples are checked against OpenVDB before timing.
 - OpenVDB evaluation [48077607396](https://github.com/zharia/orrery-window-manager/actions/runs/48077607396) passed. 4³: 307,284 bytes / 2.224 ms build / 40.385 ns per sample; 8³: 378,204 bytes / 2.342 ms / 40.577 ns; 16³: 491,776 bytes / 2.565 ms / 41.111 ns.
 - This compact synthetic field favours 4³ bricks (about 9.2× less memory than NanoVDB, 1.54× its CPU sample throughput). Dense map spans the active bbox and may be poor for disconnected distant clusters. No GPU/WGSL result yet.
+
+### S007-05 — WGSL brick-atlas kernel syntax gate (2026-12-08)
+
+- Added a WGSL compute kernel for storage-buffer brick lookup and trilinear density sampling. Naga CLI 27.0.0 parses and validates the module in the OpenVDB evaluation workflow [48078326044](https://github.com/zharia/orrery-window-manager/actions/runs/48078326044).
+- This is not GPU execution. wgpu device creation, buffer upload, dispatch, readback, CPU/GPU parity and target-GPU profiling remain open. Full CI [48078326093](https://github.com/zharia/orrery-window-manager/actions/runs/48078326093) passed all seven jobs.

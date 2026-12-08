@@ -471,3 +471,10 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Limitations: dense brick map spans the active bounding box; widely separated sparse clusters may waste map memory. Prototype covers zero-background density voxels, not inactive non-zero tiles or generic OpenVDB semantics. It is not a GPU texture or WGSL renderer.
 - Full CI [48077607622](https://github.com/zharia/orrery-window-manager/actions/runs/48077607622) passed all seven jobs. The 14-day workflow artifact includes `brick-atlas-benchmark.csv`.
 - Next: use the same map/value arrays as wgpu storage buffers, implement WGSL world-to-index and trilinear sampling, and compare GPU output against the CPU reference. Add tests for far-separated sparse regions before considering a production brick-map layout.
+
+## WGSL brick-atlas kernel validation — 2026-12-08
+
+- Added a WGSL compute kernel for the linear density-brick layout: storage-buffer brick map and values, world-space sample input, output buffer, uniform index transform/bounds, bounds-checked brick fetch and eight-corner trilinear interpolation.
+- OpenVDB evaluation [48078326044](https://github.com/zharia/orrery-window-manager/actions/runs/48078326044) passed Naga CLI 27.0.0 parsing and semantic validation. Full CI [48078326093](https://github.com/zharia/orrery-window-manager/actions/runs/48078326093) passed all seven jobs.
+- No GPU execution is claimed. The kernel has not yet been dispatched through wgpu, nor have upload/readback, GPU-vs-CPU parity, device memory or target-hardware timing been measured.
+- Next: add an isolated wgpu compute runner to upload the exact CPU brick atlas and sample fixture, dispatch the kernel, read back all results and compare against CPU reference. Then run on software Vulkan in CI if available and provide a hardware-backed local test for the target GPU.
