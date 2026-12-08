@@ -217,6 +217,17 @@ mod tests {
     }
 
     #[test]
+    fn enumerates_a_consistent_watermark_snapshot() {
+        let store = InMemorySceneSessionEpochStore::new();
+        store.reserve("scene.beta", 2, "open-beta").unwrap();
+        store.reserve("scene.alpha", 5, "open-alpha").unwrap();
+        let records = store.list_records().unwrap();
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0].scene_id, "scene.alpha");
+        assert_eq!(records[1].scene_id, "scene.beta");
+    }
+
+    #[test]
     fn concurrent_conflicting_reservations_have_exactly_one_winner() {
         let store = Arc::new(InMemorySceneSessionEpochStore::new());
         let barrier = Arc::new(Barrier::new(3));
