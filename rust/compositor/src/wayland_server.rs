@@ -272,7 +272,7 @@ pub struct MappedToplevel {
 struct WaylandState {
     compositor: CompositorState,
     xdg_shell: XdgShellState,
-    xdg_decoration: XdgDecorationState,
+    _xdg_decoration: XdgDecorationState,
     shm: ShmState,
     outputs: Vec<Output>,
     scene_toplevels: Vec<SceneToplevel>,
@@ -604,7 +604,7 @@ impl WaylandServer {
         let state = Rc::new(RefCell::new(WaylandState {
             compositor,
             xdg_shell,
-            xdg_decoration,
+            _xdg_decoration: xdg_decoration,
             shm,
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
@@ -670,7 +670,7 @@ impl WaylandServer {
             })?;
 
         println!("Wayland core server registered: socket={socket_name}");
-        println!("Initial globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base");
+        println!("Initial globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base, zxdg_decoration_manager_v1");
         println!(
             "KMS-backed wl_output globals are published only after initial DRM frame submission."
         );
