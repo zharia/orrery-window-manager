@@ -19,13 +19,67 @@ export ORRERY_SCREENSHOT_PATH="$SCREENSHOT_PATH"
 exec > >(tee -a "$LOG") 2>&1
 
 run_gh() {
+  if command -v gh >/dev/null 2>&1; then
+    gh "$@"
+    return
+  fi
   command -v nix-shell >/dev/null 2>&1 || {
-    printf 'Nix is required to run GitHub CLI (gh).\n' >&2
+    printf 'GitHub CLI (gh) and Nix are unavailable.\n' >&2
     return 127
   }
   local quoted=''
   printf -v quoted '%q ' "$@"
   nix-shell -p gh --run "gh $quoted"
+}
+
+convert_screenshot_to_png() {
+  local source="$1" destination="$2"
+  if command -v magick >/dev/null 2>&1; then
+    magick "$source" -strip -define png:compression-level=9 "$destination"
+  elif command -v convert >/dev/null 2>&1; then
+    convert "$source" -strip -define png:compression-level=9 "$destination"
+  elif command -v nix-shell >/dev/null 2>&1; then
+    local quoted_source quoted_destination
+    printf -v quoted_source '%q' "$source"
+    printf -v quoted_destination '%q' "$destination"
+    nix-shell -p imagemagick --run "magick $quoted_source -strip -define png:compression-level=9 $quoted_destination"
+  else
+    printf 'ImageMagick is unavailable; cannot encode screenshot as PNG.\n' >&2
+    return 127
+  fi
+}
+
+upload_screenshot_to_github() {
+  local png="$1" stamp="$2" payload="$3" response="$4"
+  local repository_path="reports/screenshots/${stamp}.png"
+  # Keep the base64 payload in a file rather than the process argument list.
+  python3 - "$png" "$payload" "$stamp" <<'PY'
+import base64
+import json
+import sys
+from pathlib import Path
+
+image_path, payload_path, stamp = sys.argv[1:]
+document = {
+    "message": f"Add ORRERY runtime screenshot {stamp}",
+    "content": base64.b64encode(Path(image_path).read_bytes()).decode("ascii"),
+}
+Path(payload_path).write_text(json.dumps(document))
+PY
+  run_gh api --method PUT "repos/zharia/orrery-window-manager/contents/$repository_path" \
+    --input "$payload" > "$response"
+  python3 - "$response" "$repository_path" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+response_path, repository_path = sys.argv[1:]
+response = json.loads(Path(response_path).read_text())
+commit = response.get("commit", {}).get("sha")
+if not commit:
+    raise SystemExit("GitHub accepted no screenshot commit SHA")
+print(f"https://raw.githubusercontent.com/zharia/orrery-window-manager/{commit}/{repository_path}")
+PY
 }
 
 submit_diagnostics() {
@@ -62,18 +116,33 @@ submit_diagnostics() {
     json_report=''
   fi
 
+  local screenshot_url=''
+  if [[ -s "$SCREENSHOT_PATH" ]] && python3 "$ROOT/scripts/diagnostics/verify-screenshot.py" "$SCREENSHOT_PATH"; then
+    local screenshot_png="$TRACE_DIR/screenshot-$STAMP.png"
+    local screenshot_payload="$TRACE_DIR/screenshot-$STAMP-upload.json"
+    local screenshot_response="$TRACE_DIR/screenshot-$STAMP-response.json"
+    if convert_screenshot_to_png "$SCREENSHOT_PATH" "$screenshot_png" &&
+      upload_screenshot_to_github "$screenshot_png" "$STAMP" "$screenshot_payload" "$screenshot_response" > "$TRACE_DIR/screenshot-$STAMP-url.txt"; then
+      screenshot_url="$(cat "$TRACE_DIR/screenshot-$STAMP-url.txt")"
+      printf 'Screenshot uploaded to GitHub: %s\n' "$screenshot_url"
+    else
+      printf 'Screenshot upload failed; screenshot retained locally: %s\n' "$SCREENSHOT_PATH"
+    fi
+  else
+    printf 'No valid compositor screenshot was available for GitHub upload.\n'
+  fi
+
   report="$(mktemp)"
   {
     printf '## ORRERY %s\n\n' "$outcome"
     printf -- '- Commit: %s\n' "$commit"
     printf -- '- Exit status: %s\n' "$status"
     printf -- '- Log file: %s\n' "$LOG"
-    if [[ -s "$SCREENSHOT_PATH" ]]; then
-      if python3 "$ROOT/scripts/diagnostics/verify-screenshot.py" "$SCREENSHOT_PATH"; then
-        printf -- '- Compositor framebuffer screenshot: VERIFIED %s\n' "$SCREENSHOT_PATH"
-      else
-        printf -- '- Compositor framebuffer screenshot: INVALID %s\n' "$SCREENSHOT_PATH"
-      fi
+    if [[ -n "$screenshot_url" ]]; then
+      printf -- '- Compositor framebuffer screenshot: uploaded to GitHub\n\n'
+      printf '![ORRERY compositor framebuffer](%s)\n\n' "$screenshot_url"
+    elif [[ -s "$SCREENSHOT_PATH" ]]; then
+      printf -- '- Compositor framebuffer screenshot: captured locally but GitHub upload FAILED (%s)\n' "$SCREENSHOT_PATH"
     else
       printf -- '- Compositor framebuffer screenshot: NOT CAPTURED (no successful client frame or readback failure)\n'
     fi
