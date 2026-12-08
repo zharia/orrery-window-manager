@@ -118,7 +118,6 @@ pub fn validate_volume_pass_for_frame(
     Ok(())
 }
 
-
 /// Per-ray work budget after clipping against opaque depth.
 ///
 /// The returned step covers the entire clipped segment. If the nominal
@@ -160,8 +159,7 @@ pub fn volume_march_budget(
         });
     }
 
-    let nominal_count =
-        (segment_length_meters / descriptor.step_size_meters).ceil();
+    let nominal_count = (segment_length_meters / descriptor.step_size_meters).ceil();
     let sample_count = if nominal_count >= f64::from(descriptor.max_steps) {
         descriptor.max_steps
     } else {
@@ -198,7 +196,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn march_budget_covers_clipped_segment_with_bounded_samples() {
         let mut descriptor = valid_descriptor();
@@ -207,8 +204,7 @@ mod tests {
         let budget = volume_march_budget(&descriptor, 8.0).unwrap();
         assert_eq!(budget.sample_count, 100);
         assert!((budget.sample_step_meters - 0.08).abs() < 1e-12);
-        assert!((budget.sample_step_meters * f64::from(budget.sample_count) - 8.0).abs()
-            < 1e-12);
+        assert!((budget.sample_step_meters * f64::from(budget.sample_count) - 8.0).abs() < 1e-12);
     }
 
     #[test]
