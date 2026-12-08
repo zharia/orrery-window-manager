@@ -100,7 +100,7 @@ ORRERY is an integration and orchestration project, not an attempt to recreate a
 
 ### Architecture and governance
 
-- [ADR-0020: React DOM as the First-Party Desktop Application Stack](docs/decisions/ADR-0020-react-dom-desktop-application-stack.md)
+- [ADR-0021: React DOM as the First-Party Desktop Application Stack](docs/decisions/ADR-0020-react-dom-desktop-application-stack.md)
 - [ADR-0017: OpenUSD as the Canonical Scene Graph](docs/decisions/ADR-0017-openusd-canonical-scene-graph.md) · [OpenUSD Prim Schema](docs/architecture/OPENUSD_PRIM_SCHEMA.md) · [OpenUSD Scene Service](docs/architecture/OPENUSD_SCENE_SERVICE.md)
 
 - [ORRERY Ontology](docs/ontology/ORRERY_ONTOLOGY.md) · [Machine-readable ontology registry](packages/ontology/ontology.json) · [Ontology Governance](docs/ontology/ONTOLOGY_GOVERNANCE.md) · [Ontology Changelog](docs/ontology/ONTOLOGY_CHANGELOG.md)
