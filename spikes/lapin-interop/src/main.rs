@@ -67,8 +67,9 @@ fn main() -> lapin::Result<()> {
             .await
             .expect("consumer ended before the published probe arrived")?;
         assert_eq!(delivery.data.as_slice(), b"orrery-lapin-interop-probe");
+        let actual_correlation_id = delivery.properties.correlation_id();
         assert_eq!(
-            delivery.properties.correlation_id().map(|value| value.as_str()),
+            actual_correlation_id.as_ref().map(|value| value.as_str()),
             Some(correlation_id.as_str()),
             "correlation_id did not survive the broker round trip"
         );
