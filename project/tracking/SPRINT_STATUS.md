@@ -672,3 +672,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added tests for deterministic conversion, visibility filtering, stale-feed rejection and frozen ownership.
 - **Verification pending:** no GitHub Actions run/status is exposed for the commits made through the GitHub connector. The TypeScript contract suite must run in repository CI before treating this increment as verified.
 - **Still outstanding:** implement the concrete Node-to-Rust hand-off and lifecycle/generation scope; wire the OpenUSD and Smithay producers; enqueue into the bounded worker; expose the published BVH through a production query service.
+
+
+### M007 — versioned native spatial-build request (2026-12-08)
+
+- Added a deterministic JSON envelope for spatial.index.build protocol version 1. It preserves scene identity/revision and feed-derived index generation alongside the complete visible AABB record set.
+- Added boundary validation for protocol version, stable IDs, unique records, finite ordered bounds, positive safe-integer generation and a 1,000,000-record request ceiling; tests cover round-trip serialization and malformed/duplicate/oversized requests.
+- Not a transport integration: no Rust JSON decoder or IPC/Hyrx endpoint has been connected. The Rust publisher still lacks sceneId metadata and its generation ordering is only valid within one publisher/session lifetime. Cross-scene multiplexing and restart semantics remain explicit blockers.
+- Verification is pending; no CI pass is claimed for this increment.
