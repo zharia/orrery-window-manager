@@ -322,6 +322,7 @@ impl DurationStats {
 #[derive(Debug, Clone, Copy, Default)]
 struct FrameTimingStats {
     scene_build: DurationStats,
+    surface_tree_build: DurationStats,
     draw: DurationStats,
     render_target: DurationStats,
     render_begin: DurationStats,
@@ -338,8 +339,8 @@ struct FrameTimingStats {
 }
 impl FrameTimingStats {
     fn report(&self) {
-        println!("Frame timing aggregate: scene_build [{}] draw [{}] render_target [{}] render_begin [{}] target_clear [{}] surface_draw [{}] cursor_draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}] queue_to_flip [{}]",
-            self.scene_build.report(), self.draw.report(), self.render_target.report(),
+        println!("Frame timing aggregate: scene_build [{}] surface_tree_build [{}] draw [{}] render_target [{}] render_begin [{}] target_clear [{}] surface_draw [{}] cursor_draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}] queue_to_flip [{}]",
+            self.scene_build.report(), self.surface_tree_build.report(), self.draw.report(), self.render_target.report(),
             self.render_begin.report(), self.target_clear.report(), self.surface_draw.report(), self.cursor_draw.report(), self.finish.report(),
             self.unbind.report(), self.fence_probe.report(), self.queue.report(), self.queue_to_flip.report());
         println!(
@@ -640,15 +641,19 @@ impl DrmResourceOwner {
             let render_started = Instant::now();
             let scene_build_started = Instant::now();
             let mut elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> = Vec::new();
+            let mut surface_tree_build_elapsed = Duration::ZERO;
             for toplevel in surfaces {
-                elements.extend(render_elements_from_surface_tree(
+                let tree_started = Instant::now();
+                let tree_elements = render_elements_from_surface_tree(
                     renderer,
                     &toplevel.surface,
                     toplevel.location,
                     1.0,
                     1.0,
                     Kind::Unspecified,
-                ));
+                );
+                surface_tree_build_elapsed += tree_started.elapsed();
+                elements.extend(tree_elements);
             }
             let scene_build_elapsed = scene_build_started.elapsed();
 
@@ -714,6 +719,9 @@ impl DrmResourceOwner {
             buffered.queue_buffer(submit_sync, None, frame_id)?;
             let queue_elapsed = queue_started.elapsed();
             self.frame_timing.scene_build.record(scene_build_elapsed);
+            self.frame_timing
+                .surface_tree_build
+                .record(surface_tree_build_elapsed);
             self.frame_timing.draw.record(draw_elapsed);
             self.frame_timing
                 .render_target
