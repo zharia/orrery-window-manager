@@ -30,3 +30,7 @@ add_executable(orrery_nanovdb_evaluation nanovdb_benchmark.cpp)
 target_compile_features(orrery_nanovdb_evaluation PRIVATE cxx_std_17)
 target_include_directories(orrery_nanovdb_evaluation PRIVATE ${NANOVDB_INCLUDE_DIR})
 target_link_libraries(orrery_nanovdb_evaluation PRIVATE OpenVDB::openvdb)
+
+add_executable(orrery_brick_atlas_evaluation brick_atlas_benchmark.cpp)
+target_compile_features(orrery_brick_atlas_evaluation PRIVATE cxx_std_17)
+target_link_libraries(orrery_brick_atlas_evaluation PRIVATE OpenVDB::openvdb)

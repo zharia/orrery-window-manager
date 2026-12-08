@@ -54,6 +54,8 @@ jobs:
         run: ./build/openvdb-evaluation/orrery_openvdb_sampling_benchmark | tee build/openvdb-evaluation/sampling-benchmark.csv
       - name: Compare OpenVDB and NanoVDB host sampling
         run: ./build/openvdb-evaluation/orrery_nanovdb_evaluation | tee build/openvdb-evaluation/nanovdb-benchmark.csv
+      - name: Evaluate linear sparse brick atlas layouts
+        run: ./build/openvdb-evaluation/orrery_brick_atlas_evaluation | tee build/openvdb-evaluation/brick-atlas-benchmark.csv
       - name: Retain OpenVDB evaluation diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -65,5 +67,6 @@ jobs:
             build/openvdb-evaluation/metadata-output.log
             build/openvdb-evaluation/sampling-benchmark.csv
             build/openvdb-evaluation/nanovdb-benchmark.csv
+            build/openvdb-evaluation/brick-atlas-benchmark.csv
           if-no-files-found: warn
           retention-days: 14
