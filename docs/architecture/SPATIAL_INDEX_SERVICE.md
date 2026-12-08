@@ -55,9 +55,13 @@ The live CI workflow builds HyrxMQ from a pinned commit and verifies:
 - A valid two-entity build and deterministic duplicate-entity rejection.
 - Unit tests for independent per-scene publishers, bounded scene admission, invalid registry limits, close/drain of admitted work and permanent retirement of a closed scene identity.
 - A deterministic worker backpressure test holds one build active, fills the bounded queue, and verifies the next submission receives `QueueFull`.
+- A delivery-grouping unit test verifies same-scene messages retain their relative order while different scenes form independent concurrent groups.
+- The live client submits open/build/close for one scene without waiting between publishes and verifies the responses arrive in lifecycle order.
 - TypeScript contract tests cover protocol v2 build envelopes, positive safe-integer session epochs, and scene open/close control messages.
 
-Passing these checks establishes interoperability and the tested contract. It does not establish production reliability, authorization, durable epoch reconciliation across restarts, concurrent broker admission, or integration into compositor queries.
+AMQP delivery processing uses prefetch eight and bounded batches of eight. Each batch is grouped by validated scene ID in first-seen order; messages for one scene are processed sequentially in broker-delivery order, while independent scene groups execute concurrently. The server waits for the whole batch before consuming the next, preserving per-scene order across batch boundaries. Requests without a valid scene identity are handled independently. This deliberately trades some same-scene build parallelism for lifecycle correctness; the background worker still owns its bounded queue and independent scenes remain concurrent.
+
+Passing these checks establishes interoperability and the tested contract. It does not establish production reliability, authorization, durable epoch reconciliation across restarts, overload handling through a persistent broker consumer, or integration into compositor queries.
 
 ## Verification already completed
 
@@ -66,14 +70,15 @@ Passing these checks establishes interoperability and the tested contract. It do
 - Live interop run [30](https://github.com/zharia/orrery-window-manager/actions/runs/48006304305) passed with 40 server-binary unit tests. It also proved malformed-JSON rejection, missing-`reply_to` and missing-`correlation_id` rejection without requeue, and successful processing of a subsequent sentinel request.
 - Live interop run [33](https://github.com/zharia/orrery-window-manager/actions/runs/48007704724) passed with 43 server/spatial tests, including deterministic bounded-queue overload and close/drain lifecycle. Lapin Tokio/smol, all Node-to-Rust spatial cases and HyrxMQ's Node `amqplib` interoperability gate passed.
 - Live interop run [51](https://github.com/zharia/orrery-window-manager/actions/runs/48010608273) passed against the pinned HyrxMQ listener with protocol v2. It exercised scene open, a valid build carrying epoch 1, stale epoch 2 rejection, scene close/drain, all previous malformed/invalid request cases, Lapin Tokio/smol round trips and HyrxMQ's Node `amqplib` gate.
+- Live interop run [54](https://github.com/zharia/orrery-window-manager/actions/runs/48011159250) passed the bounded eight-delivery batch handler and four independent scene open/build/close sequences. The Node/Rust spatial contract and HyrxMQ Node interoperability gates passed.
 - Ordinary CI run [817](https://github.com/zharia/orrery-window-manager/actions/runs/48010608247) passed all three jobs: TypeScript build/typecheck/tests, Rust formatting/Clippy/full workspace tests/compositor Wayland smoke, and Lapin Tokio/smol compilation plus all 47 server/spatial tests.
 - Ordinary CI runs [783](https://github.com/zharia/orrery-window-manager/actions/runs/48005762235) and [785](https://github.com/zharia/orrery-window-manager/actions/runs/48006304137) passed the TypeScript workspace, Rust compositor, and Lapin runtime compatibility jobs.
 - Ordinary CI run [794](https://github.com/zharia/orrery-window-manager/actions/runs/48008240795) passed all three jobs, including formatting, Clippy with warnings denied, the full Rust workspace tests, compositor build/Wayland smoke, TypeScript build/typecheck/tests, both Lapin runtime compile profiles and the newly added spatial worker lifecycle/backpressure test suite.
 
 ## Next work
 
-1. Verify protocol v2 lifecycle open/build/stale-epoch/close over live HyrxMQ and ordinary CI; then retain the passing run evidence.
-2. Define and enforce per-scene request admission ordering under concurrent delivery. Add a broker-driven overload test proving saturation returns a correlated `worker_busy` response without unbounded task creation.
+1. Verify per-scene FIFO ordering and cross-scene concurrency in ordinary CI and live HyrxMQ; the latest runs are pending.
+2. Add a broker-driven overload test proving saturation returns a correlated `worker_busy` response without unbounded task creation. The current same-scene sequencer intentionally processes one delivery at a time.
 3. Persist/restore authoritative session epochs and reconcile active scenes after broker/service restart.
 4. Test actual oversized-message transport behaviour and broker restart/reconciliation.
 5. Add authentication/authorization, metrics and a reconnect policy before persistent service operation.
