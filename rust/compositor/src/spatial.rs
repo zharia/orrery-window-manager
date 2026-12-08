@@ -1778,18 +1778,23 @@ mod tests {
         }
 
         // The worker is known to be occupied; one request fills its queue.
-        let queued = worker.submit_request(make_request(2)).unwrap();
-        assert!(matches!(
-            worker.submit_request(make_request(3)),
-            Err(SpatialBvhBuildError::QueueFull),
-        ));
+        let queued_result = worker.submit_request(make_request(2));
+        let overloaded_result = worker.submit_request(make_request(3));
 
+        // Always release the worker before asserting, so a failed admission
+        // assertion cannot strand the test thread in worker destruction.
         {
             let (state, changed) = &*gate;
             let mut state = state.lock().unwrap();
             state.1 = true;
             changed.notify_all();
         }
+
+        let queued = queued_result.unwrap();
+        assert!(matches!(
+            overloaded_result,
+            Err(SpatialBvhBuildError::QueueFull),
+        ));
 
         assert_eq!(
             active.recv_timeout(Duration::from_secs(5)).unwrap().unwrap().index_generation(),
