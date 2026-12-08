@@ -2004,10 +2004,10 @@ mod tests {
     #[test]
     fn background_bvh_builder_requires_a_bounded_positive_queue() {
         use super::{SpatialBvhBuildError, SpatialBvhBuildWorker};
-        assert_eq!(
-            SpatialBvhBuildWorker::new(0).unwrap_err(),
-            SpatialBvhBuildError::InvalidQueueCapacity
-        );
+        assert!(matches!(
+            SpatialBvhBuildWorker::new(0),
+            Err(SpatialBvhBuildError::InvalidQueueCapacity)
+        ));
     }
 
 }
