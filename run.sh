@@ -132,6 +132,17 @@ fi
   fail "No usable DRM device found under /dev/dri. Check that the GPU driver is loaded."
 
 printf 'Repository: %s\nDisplay: %s\nTerminal: VT%s\n' "$ROOT" "$ORRERY_DRM_DEVICE" "$ACTIVE_VT"
+# Capture only graphics-selection overrides that can force a client onto
+# Mesa's software rasteriser. Kitty inherits this environment from ORRERY.
+printf 'Graphics environment inherited by compositor and clients:\n'
+for variable in LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE DRI_PRIME \
+  __GLX_VENDOR_LIBRARY_NAME __EGL_VENDOR_LIBRARY_FILENAMES GBM_BACKEND EGL_PLATFORM; do
+  if [[ -v "$variable" ]]; then
+    printf '  %s=%s\n' "$variable" "${!variable}"
+  else
+    printf '  %s=<unset>\n' "$variable"
+  fi
+done
 printf 'Starting compositor. Press Ctrl+C to stop.\n\n'
 
 export ORRERY_DRM_DEVICE
