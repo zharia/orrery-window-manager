@@ -911,3 +911,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The in-memory adapter passes the harness. The complete CI run [48026292066](https://github.com/zharia/orrery-window-manager/actions/runs/48026292066) passed Rust formatting, Clippy, workspace tests (including the conformance suite), Lapin compatibility/registry tests, and TypeScript build/typecheck/tests on commit `567b3079b82bf13f579ecc64a9f3b7310fba0f4e`.
 - Live HyrxMQ run [48026292027](https://github.com/zharia/orrery-window-manager/actions/runs/48026292027) also passed on that commit, including the 53-test spatial server suite and Node/Rust contract probe.
 - The next implementation increment is the durable local adapter. The core contract and reusable suite are now ready; the in-memory implementation remains explicitly non-production.
+
+### M007 — Node-owned epoch authority contract and service logic (2026-12-08)
+
+- Reconciled the initial Rust store spike with the governing ownership ADRs: **Node alone owns database access**. Rust must not embed SQLite/SurrealDB or open a persistence file. The production Rust spatial service will call the Node authority over Hyrx and await reserve/retire outcomes.
+- Added ADR-0022 defining the Node-owned authority, Hyrx reserve/retire commands, failure semantics and deferred async Rust client. ADR-0021 and `SCENE_SESSION_STORE.md` now state that the synchronous Rust store is a test seam only.
+- Added versioned transport-neutral Hyrx reserve/retire payloads and validators to `@orrery/contracts`.
+- Created `@orrery/persistence` as the Node-owned repository/service package: `SceneSessionEpochRepository`, `SceneSessionEpochService`, and a single-process in-memory test adapter. Added tests for idempotency, conflict, stale epochs, retirement/no-resurrection, concurrent conflicting opens, retire-versus-advance race, and Hyrx command validation.
+- The first CI run caught a stale pnpm lockfile after package creation; the workspace importer is now updated. Verification is pending on CI run [48027603191](https://github.com/zharia/orrery-window-manager/actions/runs/48027603191). No database backend or Hyrx transport binding is claimed yet.
