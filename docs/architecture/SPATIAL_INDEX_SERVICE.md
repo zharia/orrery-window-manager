@@ -53,6 +53,7 @@ The live CI workflow builds HyrxMQ from a pinned commit and verifies:
 - Node-to-Rust spatial request/reply through the live broker.
 - A valid two-entity build and deterministic duplicate-entity rejection.
 - Unit tests for independent per-scene publishers, bounded scene admission, invalid registry limits, close/drain of admitted work and permanent retirement of a closed scene identity.
+- A deterministic worker backpressure test holds one build active, fills the bounded queue, and verifies the next submission receives `QueueFull`.
 
 Passing these checks establishes interoperability and the tested contract. It does not establish production reliability, authorization, broker restart reconciliation, persistent scene lifecycle, or integration into compositor queries.
 
@@ -61,6 +62,7 @@ Passing these checks establishes interoperability and the tested contract. It do
 - Live interop run [25](https://github.com/zharia/orrery-window-manager/actions/runs/48005291181) passed against the pinned HyrxMQ listener, exercising the initial six Node-to-Rust spatial request cases.
 - Live interop run [28](https://github.com/zharia/orrery-window-manager/actions/runs/48005762271) passed with 39 server-binary unit tests and all eight initial Node-to-Rust cases, including repeated-generation and regressed-revision rejection.
 - Live interop run [30](https://github.com/zharia/orrery-window-manager/actions/runs/48006304305) passed with 40 server-binary unit tests. It also proved malformed-JSON rejection, missing-`reply_to` and missing-`correlation_id` rejection without requeue, and successful processing of a subsequent sentinel request.
+- Live interop run [33](https://github.com/zharia/orrery-window-manager/actions/runs/48007704724) passed with 43 server/spatial tests, including deterministic bounded-queue overload and close/drain lifecycle. Lapin Tokio/smol, all Node-to-Rust spatial cases and HyrxMQ's Node `amqplib` interoperability gate passed.
 - Ordinary CI runs [783](https://github.com/zharia/orrery-window-manager/actions/runs/48005762235) and [785](https://github.com/zharia/orrery-window-manager/actions/runs/48006304137) passed the TypeScript workspace, Rust compositor, and Lapin runtime compatibility jobs.
 
 ## Next work
