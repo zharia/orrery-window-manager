@@ -185,3 +185,18 @@ The first 10k-point run took 2.10 ms to build the index; query time was 8.63 µs
 The USD schema test successfully authors and reopens `UsdVol.Volume` with an `UsdVol.OpenVDBAsset` field relationship, stable ORRERY entity ID, field name/type, asset path and extent. The TypeScript `VolumeAssetDescriptor` adds a revisioned, content-addressed resolver URI, SHA-256, grid semantic/class/type, world-metre bounds, affine index-to-world transform and voxel size. Absolute filesystem paths and path traversal are rejected at contract validation.
 
 **Not yet production:** a privileged asset resolver/loader with byte and active-voxel budgets, cancellation, grid whitelist, content-hash verification and async streaming; OpenVDB-to-wgpu upload/texture representation; renderer-integrated volume compositing, temporal smoke/cloud animation and physical-GPU validation. The CPU raymarch is a capability smoke, not ORRERY's renderer.
+
+## 100k BVH comparison and query-specific decision
+
+CI run 714 passed with the expanded 100k benchmark (50 iterations at 100k; 500 at smaller datasets). On the Ubuntu runner:
+
+| 100k records | Linear | Median BVH |
+|---|---:|---:|
+| Build | 8.90 ms | 123.56 ms |
+| AABB query | 148.82 µs | 357.38 µs |
+| Ray query | 1.319 ms | 0.793 µs |
+| Frustum query | 643.65 µs | 2.821 ms |
+
+Hit counts matched. The current median-split BVH is therefore **not** a general AABB/frustum winner for this distribution: its build cost is about 13.9× the linear snapshot and its AABB/frustum traversal is slower. It is an excellent ray-query accelerator (about 1,660× faster than the linear ray scan in this benchmark). The 10k data showed the same direction: faster ray queries, slower AABB and frustum queries.
+
+The implementation decision is query-specific: retain linear AABB/frustum as the baseline for now; consider the BVH for ray picking/visibility rays only after amortisation and target hardware measurement. Next candidate for box/frustum workloads is an R-tree or SAH/packed hierarchy, with build/update cost and selectivity measured. Do not route all spatial queries through the current BVH simply because it is asymptotically appealing.
