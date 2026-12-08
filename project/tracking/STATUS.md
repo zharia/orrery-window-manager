@@ -299,3 +299,12 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Checks digest, asset byte limit, scene revision freshness, grid count/name/type/semantic/class, active-voxel ceiling, voxel size, grid-to-world transform and world bounds.
 - Default limits: 512 MiB per file, 128 grids per file, 100 million active voxels in the selected grid. These are configurable safety defaults, not production performance limits.
 - The gate performs no file I/O and owns no native grid. OpenVDB decoding, cancellation, immutable snapshot publication and wgpu integration remain future service/rendering work.
+
+
+## 2026-12-08 — OpenVDB resolver staging
+
+- Added @orrery/volume-resolver, a Node service package that resolves descriptor-relative asset URIs beneath an asset root, performs canonical path confinement checks and rejects non-regular/final-symlink files.
+- The resolver streams into a private staging directory, hashes the exact staged bytes, enforces a configurable byte ceiling during streaming, checks the declared SHA-256 and supports AbortSignal cancellation.
+- Returns a verified staging artifact with explicit dispose() ownership. Native decode must not begin before return and must dispose the artifact in a finally path.
+- Added tests for normal staging/cleanup, encoded traversal, absolute paths, symlink escape, byte ceiling, digest mismatch and cancellation.
+- The resolver package has been added to the pnpm workspace and lockfile. Native OpenVDB decoding, scene-revision scheduling, grid metadata extraction and immutable snapshot publication remain the next integration gates.

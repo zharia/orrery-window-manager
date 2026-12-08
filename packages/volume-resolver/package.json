@@ -1,0 +1,13 @@
+{
+  "name": "@orrery/volume-resolver",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@orrery/contracts": "workspace:*" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test"
+  },
+  "exports": { ".": "./dist/index.js" }
+}

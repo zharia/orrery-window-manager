@@ -377,3 +377,12 @@ A structurally valid descriptor is not sufficient authority to publish a decoded
 The default policy caps a VDB file at 512 MiB, grids per file at 128 and active voxels in the selected grid at 100 million. These are initial defensive defaults, not measured production limits; they must remain configurable and be tuned against representative cloud, smoke and fog assets. The native adapter must enforce byte limits while streaming (not after buffering an unbounded file), hash the exact bytes it decodes, and reject rather than truncate or silently substitute a grid.
 
 Admission is not a decoder, sandbox or renderer. The native OpenVDB reader remains outside the compositor hot path; accepted grids must next be converted into immutable, revision-tagged scene snapshots, with cancellation and lifecycle ownership in the volume service.
+
+
+## Resolver staging implementation
+
+The new @orrery/volume-resolver package implements the pre-decode byte gate as a Node-owned service boundary. It resolves the descriptor URI beneath a configured asset root, checks canonical-path confinement, rejects a final-component symlink/non-regular file, and stages the asset into a private temporary directory. SHA-256 is calculated over the exact stream written to staging; the file is returned to the caller only after the digest matches.
+
+The resolver enforces the caller-supplied byte ceiling both from file metadata and incrementally during streaming, and supports AbortSignal cancellation. The returned staged asset has explicit dispose() ownership: the native decoder must use it and dispose it after decode, including failure paths. The resolver does not parse VDB or expose native grid handles.
+
+Filesystem root confinement is enforced through realpath checks and a no-follow final open, but it is not a complete capability sandbox against hostile concurrent filesystem mutation. The asset root and staging root must be owned by the ORRERY service account and not writable by untrusted processes. Production integration must also guarantee cleanup in a finally block and apply the descriptor scene-revision admission check before scheduling native decode.
