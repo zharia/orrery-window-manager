@@ -1,21 +1,35 @@
 # Sprint Status
 
-"Complete" means the bounded sprint scope exists and its defined tests/evidence pass; it does not mean the whole milestone or product journey is complete.
+- Execution policy (2026-12-08): **Working Core MVP first. M001 is the only active milestone.**
+- Do not advance M002–M012 until S001-05 has passed on target hardware.
+- Sprint completion requires working behaviour and its acceptance evidence; tests and documentation alone are insufficient.
+
+The execution directive below supersedes historical status notes later in this file that describe parallel feature work as active. Historical implementation evidence is retained for traceability, not as a mandate to continue that work.
 
 | Milestone | Sprint count | Status |
 |---|---:|---|
-| M001 | 5 | S001-01 In progress; S001-02 In progress; S001-03 In progress (core server scaffold); S001-04/05 Planned |
-| M002 | 4 | S002-01 In progress; S002-02 In progress; S002-03/04 Planned |
-| M003 | 3 | S003-01 Complete; S003-02 Complete; S003-03 Planned |
-| M004 | 3 | S004-01 In progress; S004-02 in progress (view contract/evaluation); S004-03 in progress (navigation primitive) |
-| M005 | 3 | Planned |
-| M006 | 5 | Planned |
-| M007 | 5 | In progress (spatial index and volumetric presentation; renderer pass contract now defined) |
-| M008 | 6 | Planned |
-| M009 | 2 | Planned |
-| M010 | 3 | Planned |
-| M011 | 4 | Planned |
-| M012 | 4 | Planned |
+| M001 | 5 | **Only active** — S001-01/02 in progress; S001-03/04/05 gated sequentially |
+| M002 | 4 | Parked until M001 Core MVP acceptance |
+| M003 | 3 | Existing S003-01/02 groundwork retained; further work parked |
+| M004 | 3 | Parked |
+| M005 | 3 | Parked |
+| M006 | 5 | Parked |
+| M007 | 5 | Parked |
+| M008 | 6 | Parked |
+| M009 | 2 | Parked |
+| M010 | 3 | Parked |
+| M011 | 4 | Parked |
+| M012 | 4 | Parked |
+
+## Current acceptance gates
+
+1. **S001-01 — Build and VT/DRM lifecycle:** repeatable target-machine launch and clean release.
+2. **S001-02 — Client presentation:** ordinary XDG/SHM client pixels visible on the physical DRM/KMS output.
+3. **S001-03 — Seat and input:** keyboard, pointer and focus delivered to clients.
+4. **S001-04 — Basic window management:** map/unmap, stacking, focus, move/resize and close for two clients.
+5. **S001-05 — Core acceptance:** complete target-hardware session, with limitations recorded.
+
+Current code contains substantial diagnostic DRM/GBM output and Wayland XDG/SHM lifecycle/presentation work. This is not yet the Working Core MVP: physical input delivery/focus and basic interactive window management remain critical missing behaviours, and the complete journey still requires target-hardware verification. Work only on the next unmet gate; do not add tests-only, documentation-only or feature-expansion sprints.
 
 ## Active and completed sprint evidence
 
