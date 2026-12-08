@@ -258,7 +258,8 @@ struct WaylandState {
     /// Active middle-button drag; the compositor owns top-level placement.
     move_drag: Option<(WlSurface, Point<f64, Logical>)>,
     /// Tracks physical Alt state for the minimal Alt+F4 close binding.
-    alt_pressed: bool,
+    left_alt_pressed: bool,
+    right_alt_pressed: bool,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
 }
@@ -287,8 +288,8 @@ impl CompositorHandler for WaylandState {
             }
         });
 
-        // Let Smithay validate and track attached wl_buffer objects. Actual
-        // renderer import remains the responsibility of the compositor backend.
+        // Let Smithay validate and track attached wl_buffer objects. The DRM
+        // backend imports committed surface trees when constructing GLES elements.
         on_commit_buffer_handler::<Self>(surface);
 
         let mut newly_mapped = None;
@@ -424,6 +425,13 @@ impl XdgShellHandler for WaylandState {
             .position(|toplevel| toplevel.surface == wl_surface)
         {
             let toplevel = self.scene_toplevels.remove(index);
+            if self
+                .move_drag
+                .as_ref()
+                .is_some_and(|(dragged, _)| dragged == &wl_surface)
+            {
+                self.move_drag = None;
+            }
             let removed_binding = self.surface_bindings.remove(toplevel.binding_id);
             debug_assert!(removed_binding.is_some());
             println!(
@@ -509,7 +517,8 @@ impl WaylandServer {
             pointer: None,
             pointer_location: Point::from((0.0, 0.0)),
             move_drag: None,
-            alt_pressed: false,
+            left_alt_pressed: false,
+            right_alt_pressed: false,
             shutdown_requested: false,
             dispatch_error: None,
         }));
@@ -772,11 +781,16 @@ impl WaylandServer {
         let mut state = self.state.borrow_mut();
 
         // Linux evdev keycodes: left/right Alt = 56/100, F4 = 62.
-        // This gives the minimal compositor a predictable close operation
-        // without requiring a panel, decoration protocol or shell process.
-        if keycode == 56 || keycode == 100 {
-            state.alt_pressed = key_state == KeyState::Pressed;
-        } else if keycode == 62 && key_state == KeyState::Pressed && state.alt_pressed {
+        // Track both Alt keys independently so releasing one does not cancel
+        // the modifier while the other remains held.
+        if keycode == 56 {
+            state.left_alt_pressed = key_state == KeyState::Pressed;
+        } else if keycode == 100 {
+            state.right_alt_pressed = key_state == KeyState::Pressed;
+        } else if keycode == 62
+            && key_state == KeyState::Pressed
+            && (state.left_alt_pressed || state.right_alt_pressed)
+        {
             if let Some(surface) = state.scene_toplevels.last().map(|window| window.surface.clone()) {
                 if let Some(toplevel) = state
                     .xdg_shell
@@ -787,7 +801,8 @@ impl WaylandServer {
                     toplevel.send_close();
                 }
             }
-        } else if state.alt_pressed && key_state == KeyState::Pressed
+        } else if (state.left_alt_pressed || state.right_alt_pressed)
+            && key_state == KeyState::Pressed
             && matches!(keycode, 103 | 105 | 106 | 108)
         {
             // Alt+arrow resizes the topmost toplevel in 40 logical-pixel steps:
