@@ -371,6 +371,50 @@ async fn build_response(
     }
 }
 
+fn delivery_scene_id(delivery: &lapin::message::Delivery) -> Option<String> {
+    if payload_is_too_large(delivery.data.len()) {
+        return None;
+    }
+    let value = serde_json::from_slice::<serde_json::Value>(&delivery.data).ok()?;
+    let scene_id = value.get("sceneId")?.as_str()?;
+    valid_scene_id(scene_id).then(|| scene_id.to_owned())
+}
+
+/// Preserve first-seen scene order and message order within each scene.
+/// Messages without a trustworthy scene identity remain independent.
+fn group_delivery_indices(keys: &[Option<String>]) -> Vec<Vec<usize>> {
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut scene_positions: HashMap<String, usize> = HashMap::new();
+
+    for (index, key) in keys.iter().enumerate() {
+        if let Some(scene_id) = key {
+            if let Some(group_index) = scene_positions.get(scene_id) {
+                groups[*group_index].push(index);
+            } else {
+                let group_index = groups.len();
+                scene_positions.insert(scene_id.clone(), group_index);
+                groups.push(vec![index]);
+            }
+        } else {
+            groups.push(vec![index]);
+        }
+    }
+    groups
+}
+
+fn group_delivery_batch(
+    deliveries: Vec<lapin::message::Delivery>,
+) -> Vec<Vec<lapin::message::Delivery>> {
+    let keys = deliveries.iter().map(delivery_scene_id).collect::<Vec<_>>();
+    let groups = group_delivery_indices(&keys);
+    let mut slots = deliveries.into_iter().map(Some).collect::<Vec<_>>();
+    groups.into_iter().map(|indices| {
+        indices.into_iter().map(|index| {
+            slots[index].take().expect("delivery index belongs to one group")
+        }).collect()
+    }).collect()
+}
+
 async fn handle_delivery(
     runtime: &async_rs::TokioRuntime,
     workers: &SceneWorkerRegistry,
@@ -504,44 +548,59 @@ async fn run_server(
     );
     eprintln!("SPATIAL_SERVER_READY");
 
-    // This bounded request count and bounded task batch are intentional:
-    // the executable remains an interoperability probe, not a daemon.
-    let mut in_flight = Vec::with_capacity(MAX_IN_FLIGHT_DELIVERIES);
-    for _ in 0..27 {
-        let delivery = consumer.next().await
-            .ok_or("spatial request consumer ended")??;
-        let task_runtime = runtime.clone();
-        let task_workers = Arc::clone(&workers);
-        let task_channel = channel.clone();
-        in_flight.push(runtime.spawn(async move {
-            handle_delivery(&task_runtime, &task_workers, &task_channel, delivery).await
-        }));
+    // Pull a bounded batch in broker order, then serialize messages for
+    // each scene while allowing independent scenes to execute concurrently.
+    // Waiting for the whole batch before pulling the next preserves order
+    // within a scene across batch boundaries as well.
+    let mut remaining = 30usize;
+    while remaining > 0 {
+        let batch_size = remaining.min(MAX_IN_FLIGHT_DELIVERIES);
+        let mut deliveries = Vec::with_capacity(batch_size);
+        for _ in 0..batch_size {
+            let delivery = consumer.next().await
+                .ok_or("spatial request consumer ended")??;
+            deliveries.push(delivery);
+        }
+        remaining -= batch_size;
 
-        if in_flight.len() == MAX_IN_FLIGHT_DELIVERIES {
-            let mut first_error = None;
-            for task in in_flight.drain(..) {
-                if let Err(error) = task.await {
-                    if first_error.is_none() {
-                        first_error = Some(error);
+        let groups = group_delivery_batch(deliveries);
+        let mut in_flight = Vec::with_capacity(groups.len());
+        for scene_deliveries in groups {
+            let task_runtime = runtime.clone();
+            let task_workers = Arc::clone(&workers);
+            let task_channel = channel.clone();
+            in_flight.push(runtime.spawn(async move {
+                let mut first_error: Option<Box<dyn Error + Send + Sync>> = None;
+                for delivery in scene_deliveries {
+                    if let Err(error) = handle_delivery(
+                        &task_runtime,
+                        &task_workers,
+                        &task_channel,
+                        delivery,
+                    ).await {
+                        if first_error.is_none() {
+                            first_error = Some(error);
+                        }
                     }
                 }
-            }
-            if let Some(error) = first_error {
-                return Err(error);
-            }
+                match first_error {
+                    Some(error) => Err(error),
+                    None => Ok(()),
+                }
+            }));
         }
-    }
 
-    let mut first_error = None;
-    for task in in_flight {
-        if let Err(error) = task.await {
-            if first_error.is_none() {
-                first_error = Some(error);
+        let mut first_error = None;
+        for task in in_flight {
+            if let Err(error) = task.await {
+                if first_error.is_none() {
+                    first_error = Some(error);
+                }
             }
         }
-    }
-    if let Some(error) = first_error {
-        return Err(error);
+        if let Some(error) = first_error {
+            return Err(error);
+        }
     }
 
     connection.close(200, "spatial request probe complete".into()).await?;
@@ -563,6 +622,22 @@ mod tests {
                 max: [1.0, 1.0, 1.0],
             }],
         ).expect("valid request")
+    }
+
+    #[test]
+    fn delivery_batch_groups_scenes_without_reordering_their_messages() {
+        let keys = vec![
+            Some("scene.alpha".to_owned()),
+            Some("scene.beta".to_owned()),
+            Some("scene.alpha".to_owned()),
+            None,
+            Some("scene.beta".to_owned()),
+            Some("scene.alpha".to_owned()),
+        ];
+        assert_eq!(
+            group_delivery_indices(&keys),
+            vec![vec![0, 2, 5], vec![1, 4], vec![3]],
+        );
     }
 
     #[test]
