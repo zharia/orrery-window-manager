@@ -33,6 +33,10 @@ fn fetch_voxel(coord: vec3<i32>) -> f32 {
 
     let relative_u = vec3<u32>(coord - min_index);
 
+    if params.brick_size == 0u || params.brick_voxel_count == 0u {
+        return 0.0;
+    }
+
     let brick_size = vec3<u32>(params.brick_size);
     let brick_coord = relative_u / brick_size;
     if any(brick_coord >= params.brick_dims.xyz) {
@@ -45,7 +49,7 @@ fn fetch_voxel(coord: vec3<i32>) -> f32 {
         return 0.0;
     }
     let brick_index = brick_map[map_index];
-    if brick_index == 0xffffffffu || params.brick_voxel_count == 0u {
+    if brick_index == 0xffffffffu {
         return 0.0;
     }
     if brick_index >= arrayLength(&brick_values) / params.brick_voxel_count {
@@ -55,6 +59,9 @@ fn fetch_voxel(coord: vec3<i32>) -> f32 {
     let local = relative_u % brick_size;
     let local_index = (local.z * params.brick_size + local.y)
         * params.brick_size + local.x;
+    if local_index >= params.brick_voxel_count {
+        return 0.0;
+    }
     let value_index = brick_index * params.brick_voxel_count + local_index;
     return brick_values[value_index];
 }
