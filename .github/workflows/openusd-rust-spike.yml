@@ -59,7 +59,15 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: surfaceless
           CARGO_TARGET_DIR: ${{ github.workspace }}/spikes/openusd-rust/target
+          ORRERY_RAYMARCH_IMAGE: ${{ github.workspace }}/wgpu-raymarch.ppm
         run: cargo run --manifest-path ../wgpu-brick-atlas/Cargo.toml --release -- --fallback
+      - name: Retain deterministic raymarch image
+        uses: actions/upload-artifact@v4
+        with:
+          name: wgpu-raymarch-image-${{ github.sha }}
+          path: wgpu-raymarch.ppm
+          if-no-files-found: error
+          retention-days: 14
       - run: cargo test
       - name: Generate reproducible Cargo lockfile
         run: cargo generate-lockfile
