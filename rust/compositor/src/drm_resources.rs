@@ -69,10 +69,7 @@ fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite
         Size::<i32, BufferCoord>::from((width, height)),
         true,
     )?;
-    println!(
-        "ORRERY SVG cursor loaded: {}x{} hotspot=5,4",
-        width, height
-    );
+    println!("ORRERY SVG cursor loaded: {}x{} hotspot=5,4", width, height);
     Ok(Some(CursorSprite {
         texture,
         hotspot: (5, 4),
@@ -252,33 +249,59 @@ impl DurationStats {
         self.total_ns = self.total_ns.saturating_add(ns);
         self.max_ns = self.max_ns.max(ns);
         let ms = ns / 1_000_000;
-        let bucket = Self::LIMITS_MS.iter().position(|limit| ms <= *limit).unwrap_or(9);
+        let bucket = Self::LIMITS_MS
+            .iter()
+            .position(|limit| ms <= *limit)
+            .unwrap_or(9);
         self.buckets[bucket] = self.buckets[bucket].saturating_add(1);
     }
     fn percentile_bucket_ms(&self, percentile: u64) -> &'static str {
-        if self.count == 0 { return "n/a"; }
+        if self.count == 0 {
+            return "n/a";
+        }
         let target = (self.count.saturating_mul(percentile).saturating_add(99)) / 100;
         let mut cumulative = 0_u64;
         for (index, count) in self.buckets.iter().enumerate() {
             cumulative = cumulative.saturating_add(*count);
             if cumulative >= target {
-                return match index { 0 => "<=1", 1 => "<=2", 2 => "<=4", 3 => "<=8", 4 => "<=16", 5 => "<=33", 6 => "<=50", 7 => "<=100", 8 => "<=250", _ => ">250" };
+                return match index {
+                    0 => "<=1",
+                    1 => "<=2",
+                    2 => "<=4",
+                    3 => "<=8",
+                    4 => "<=16",
+                    5 => "<=33",
+                    6 => "<=50",
+                    7 => "<=100",
+                    8 => "<=250",
+                    _ => ">500",
+                };
             }
         }
         ">250"
     }
     fn report(&self) -> String {
-        if self.count == 0 { return "count=0".to_owned(); }
-        format!("count={} avg={:.2}ms p50={}ms p95={}ms max={:.2}ms", self.count,
+        if self.count == 0 {
+            return "count=0".to_owned();
+        }
+        format!(
+            "count={} avg={:.2}ms p50={}ms p95={}ms max={:.2}ms",
+            self.count,
             self.total_ns as f64 / self.count as f64 / 1_000_000.0,
-            self.percentile_bucket_ms(50), self.percentile_bucket_ms(95),
-            self.max_ns as f64 / 1_000_000.0)
+            self.percentile_bucket_ms(50),
+            self.percentile_bucket_ms(95),
+            self.max_ns as f64 / 1_000_000.0
+        )
     }
 }
 #[derive(Debug, Clone, Copy, Default)]
 struct FrameTimingStats {
-    scene_build: DurationStats, draw: DurationStats, finish: DurationStats,
-    unbind: DurationStats, fence_probe: DurationStats, queue: DurationStats,
+    scene_build: DurationStats,
+    draw: DurationStats,
+    finish: DurationStats,
+    unbind: DurationStats,
+    fence_probe: DurationStats,
+    queue: DurationStats,
     queue_to_flip: DurationStats,
 }
 impl FrameTimingStats {
@@ -358,9 +381,7 @@ impl ManagedDrmOutput {
             .map_err(|error| format!("{error} for CRTC {:?}", self.crtc))?;
         self.pending_frame = pending;
         Ok(completed.map(|frame_id| {
-            let elapsed = queued_at
-                .map(|queued| queued.elapsed())
-                .unwrap_or_default();
+            let elapsed = queued_at.map(|queued| queued.elapsed()).unwrap_or_default();
             (frame_id, elapsed)
         }))
     }
