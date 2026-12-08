@@ -658,3 +658,7 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Important boundary: the structural validator does not itself prove that a surface geometry snapshot and calibration mapping belong to the same scene revision/binding. The future adapter must perform that cross-document join before enqueueing a spatial rebuild.
 - **Verification pending:** GitHub Actions did not return a workflow run associated with the documentation commit at the time of this update. Do not treat this increment as CI-verified yet.
 - **Still outstanding:** implement and test the cross-document join/scene-delta adapter, connect OpenUSD and Smithay feeds, enqueue immutable records into the bounded background builder, and publish queryable generations to a service.
+
+
+- Follow-on adapter gate: `isSpatialSceneFeedConsistent` now joins the feed to the exact `SceneSnapshot`, confirms each live surface binding belongs to a composed Window node, verifies mapping ownership/source frame, and pairs committed geometry by scene revision, mapping ID and surface revision. Tests cover stale scene, wrong mapping owner, stale surface commit and missing Window binding.
+- CI remains unverified for this new contract increment; the GitHub Actions connector returned no workflow run/status for the new commits. Run the normal repository CI before merging or relying on the contract.
