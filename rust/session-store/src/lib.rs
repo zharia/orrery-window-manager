@@ -108,13 +108,19 @@ impl SceneSessionEpochStore for InMemorySceneSessionEpochStore {
             return Err(SceneSessionStoreError::InvalidEpoch);
         }
 
-        let mut records = self.records.lock().map_err(|_| SceneSessionStoreError::Unavailable)?;
+        let mut records = self
+            .records
+            .lock()
+            .map_err(|_| SceneSessionStoreError::Unavailable)?;
         let Some(existing) = records.get(scene_id) else {
-            records.insert(scene_id.to_owned(), SceneSessionEpochRecord {
-                scene_id: scene_id.to_owned(),
-                session_epoch,
-                open_request_id: open_request_id.to_owned(),
-            });
+            records.insert(
+                scene_id.to_owned(),
+                SceneSessionEpochRecord {
+                    scene_id: scene_id.to_owned(),
+                    session_epoch,
+                    open_request_id: open_request_id.to_owned(),
+                },
+            );
             return Ok(ReservationOutcome::Reserved);
         };
 
@@ -129,11 +135,14 @@ impl SceneSessionEpochStore for InMemorySceneSessionEpochStore {
             });
         }
 
-        records.insert(scene_id.to_owned(), SceneSessionEpochRecord {
-            scene_id: scene_id.to_owned(),
-            session_epoch,
-            open_request_id: open_request_id.to_owned(),
-        });
+        records.insert(
+            scene_id.to_owned(),
+            SceneSessionEpochRecord {
+                scene_id: scene_id.to_owned(),
+                session_epoch,
+                open_request_id: open_request_id.to_owned(),
+            },
+        );
         Ok(ReservationOutcome::Reserved)
     }
 
@@ -142,12 +151,18 @@ impl SceneSessionEpochStore for InMemorySceneSessionEpochStore {
         scene_id: &str,
     ) -> Result<Option<SceneSessionEpochRecord>, SceneSessionStoreError> {
         validate_scene_id(scene_id)?;
-        let records = self.records.lock().map_err(|_| SceneSessionStoreError::Unavailable)?;
+        let records = self
+            .records
+            .lock()
+            .map_err(|_| SceneSessionStoreError::Unavailable)?;
         Ok(records.get(scene_id).cloned())
     }
 
     fn list_records(&self) -> Result<Vec<SceneSessionEpochRecord>, SceneSessionStoreError> {
-        let records = self.records.lock().map_err(|_| SceneSessionStoreError::Unavailable)?;
+        let records = self
+            .records
+            .lock()
+            .map_err(|_| SceneSessionStoreError::Unavailable)?;
         Ok(records.values().cloned().collect())
     }
 }
@@ -156,8 +171,7 @@ fn valid_identifier(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 256
         && value.bytes().enumerate().all(|(index, byte)| {
-            byte.is_ascii_alphanumeric()
-                || (index > 0 && matches!(byte, b'.' | b'_' | b':' | b'-'))
+            byte.is_ascii_alphanumeric() || (index > 0 && matches!(byte, b'.' | b'_' | b':' | b'-'))
         })
 }
 
@@ -185,8 +199,14 @@ mod tests {
     #[test]
     fn reserves_and_advances_monotonically() {
         let store = InMemorySceneSessionEpochStore::new();
-        assert_eq!(store.reserve("scene.alpha", 1, "open-1").unwrap(), ReservationOutcome::Reserved);
-        assert_eq!(store.reserve("scene.alpha", 3, "open-3").unwrap(), ReservationOutcome::Reserved);
+        assert_eq!(
+            store.reserve("scene.alpha", 1, "open-1").unwrap(),
+            ReservationOutcome::Reserved
+        );
+        assert_eq!(
+            store.reserve("scene.alpha", 3, "open-3").unwrap(),
+            ReservationOutcome::Reserved
+        );
         let record = store.get("scene.alpha").unwrap().unwrap();
         assert_eq!(record.session_epoch, 3);
         assert_eq!(record.open_request_id, "open-3");
@@ -195,25 +215,46 @@ mod tests {
     #[test]
     fn retries_are_idempotent_but_conflicting_identity_is_rejected() {
         let store = InMemorySceneSessionEpochStore::new();
-        assert_eq!(store.reserve("scene.alpha", 7, "open-a").unwrap(), ReservationOutcome::Reserved);
-        assert_eq!(store.reserve("scene.alpha", 7, "open-a").unwrap(), ReservationOutcome::Duplicate);
-        assert_eq!(store.reserve("scene.alpha", 7, "open-b").unwrap(), ReservationOutcome::EpochConflict);
+        assert_eq!(
+            store.reserve("scene.alpha", 7, "open-a").unwrap(),
+            ReservationOutcome::Reserved
+        );
+        assert_eq!(
+            store.reserve("scene.alpha", 7, "open-a").unwrap(),
+            ReservationOutcome::Duplicate
+        );
+        assert_eq!(
+            store.reserve("scene.alpha", 7, "open-b").unwrap(),
+            ReservationOutcome::EpochConflict
+        );
     }
 
     #[test]
     fn stale_epoch_is_rejected_and_close_does_not_delete_watermark() {
         let store = InMemorySceneSessionEpochStore::new();
         store.reserve("scene.alpha", 9, "open-9").unwrap();
-        assert_eq!(store.reserve("scene.alpha", 8, "open-8").unwrap(), ReservationOutcome::StaleEpoch);
+        assert_eq!(
+            store.reserve("scene.alpha", 8, "open-8").unwrap(),
+            ReservationOutcome::StaleEpoch
+        );
         assert_eq!(store.get("scene.alpha").unwrap().unwrap().session_epoch, 9);
     }
 
     #[test]
     fn rejects_invalid_inputs() {
         let store = InMemorySceneSessionEpochStore::new();
-        assert_eq!(store.reserve(" scene", 1, "open-1"), Err(SceneSessionStoreError::InvalidSceneId));
-        assert_eq!(store.reserve("scene", 0, "open-1"), Err(SceneSessionStoreError::InvalidEpoch));
-        assert_eq!(store.reserve("scene", 1, "bad request"), Err(SceneSessionStoreError::InvalidOpenRequestId));
+        assert_eq!(
+            store.reserve(" scene", 1, "open-1"),
+            Err(SceneSessionStoreError::InvalidSceneId)
+        );
+        assert_eq!(
+            store.reserve("scene", 0, "open-1"),
+            Err(SceneSessionStoreError::InvalidEpoch)
+        );
+        assert_eq!(
+            store.reserve("scene", 1, "bad request"),
+            Err(SceneSessionStoreError::InvalidOpenRequestId)
+        );
     }
 
     #[test]
@@ -241,8 +282,23 @@ mod tests {
             }));
         }
         barrier.wait();
-        let outcomes: Vec<_> = threads.into_iter().map(|thread| thread.join().unwrap()).collect();
-        assert_eq!(outcomes.iter().filter(|outcome| **outcome == ReservationOutcome::Reserved).count(), 1);
-        assert_eq!(outcomes.iter().filter(|outcome| **outcome == ReservationOutcome::EpochConflict).count(), 1);
+        let outcomes: Vec<_> = threads
+            .into_iter()
+            .map(|thread| thread.join().unwrap())
+            .collect();
+        assert_eq!(
+            outcomes
+                .iter()
+                .filter(|outcome| **outcome == ReservationOutcome::Reserved)
+                .count(),
+            1
+        );
+        assert_eq!(
+            outcomes
+                .iter()
+                .filter(|outcome| **outcome == ReservationOutcome::EpochConflict)
+                .count(),
+            1
+        );
     }
 }
