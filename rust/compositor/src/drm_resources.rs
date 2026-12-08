@@ -274,11 +274,12 @@ impl DurationStats {
                     6 => "<=50",
                     7 => "<=100",
                     8 => "<=250",
+                    9 => "<=500",
                     _ => ">500",
                 };
             }
         }
-        ">250"
+        ">500"
     }
     fn report(&self) -> String {
         if self.count == 0 {
