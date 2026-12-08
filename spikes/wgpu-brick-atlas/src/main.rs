@@ -201,7 +201,7 @@ fn raymarch_cpu(atlas: &BrickAtlas, x: f32, y: f32, opaque_depth: f32) -> (f32, 
 fn make_depths() -> Vec<f32> {
     let mut depths = Vec::with_capacity(RAYMARCH_COUNT);
     for scenario in 0..RAYMARCH_SCENARIOS {
-        for py in 0..RAYMARCH_IMAGE_SIZE {
+        for _py in 0..RAYMARCH_IMAGE_SIZE {
             for px in 0..RAYMARCH_IMAGE_SIZE {
                 let depth = match scenario {
                     0 => 9.0,
@@ -654,9 +654,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let cxx_reference_alpha_sums = [
         0.0,
-        3403.1012062057189,
-        4036.6631365250578,
-        2868.8853494655132,
+        3_403.101_206_205_719,
+        4_036.663_136_525_058,
+        2_868.885_349_465_513,
     ];
     for scenario in 0..RAYMARCH_SCENARIOS {
         if (gpu_alpha_sums[scenario] - cxx_reference_alpha_sums[scenario]).abs() > 0.5 {
