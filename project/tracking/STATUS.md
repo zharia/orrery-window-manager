@@ -334,3 +334,12 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Extracts native grid class, scalar field type, semantic mapping, grid count, active voxel count and isotropic voxel size; rejects empty grids, non-finite samples and transforms incompatible with the current isotropic affine descriptor.
 - Asset bytes and SHA-256 remain resolver-owned; native metadata does not duplicate or override the verified staged-file identity.
 - Added a Python standard-library CI verifier for the emitted records, including independent recomputation of world bounds from the matrix and index bounds. This remains an evaluation boundary, not a production C ABI, Node/Rust adapter or live volume-service decoder.
+
+
+## OpenVDB metadata integration progress
+
+- Added `adaptOpenVdbMetadata(stdout, verifiedAsset)` to `@orrery/volume-service`, mapping the evaluation probe's four supported grids into the existing `VolumeGridMetadata` admission contract.
+- The adapter validates schema version, grid identity/completeness, semantic/class pairing, counts, finite affine row-vector transforms, isotropic orthogonal voxel basis, and independently recomputed world-space voxel-cell bounds.
+- Resolver-verified byte count and SHA-256 are injected into adapted metadata; native stdout cannot supply or override content identity. Existing volume admission still compares the result with the scene descriptor.
+- Tests cover successful density/level-set mapping, resolver identity ownership, malformed JSON, unknown schema, duplicate/incomplete grids, tampered bounds, non-finite, anisotropic and sheared transforms, and invalid resolver identity.
+- The adapter does not decode voxel data, spawn the probe or own native handles. A production native binding/process protocol and actual decoder remain outstanding. CI evidence is tracked separately; do not infer a green build from a Git commit.
