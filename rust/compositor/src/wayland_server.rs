@@ -484,6 +484,7 @@ impl XdgShellHandler for WaylandState {
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
+        self.render_requested = true;
         let wl_surface = surface.wl_surface().clone();
         if let Some(index) = self
             .scene_toplevels
@@ -858,10 +859,6 @@ impl WaylandServer {
 
     /// Deliver a keyboard event to the currently focused Wayland client.
     pub fn keyboard_input(&self, keycode: Keycode, key_state: KeyState, time: u32) {
-        // Keep XKB keycodes visible in the launch log while validating the
-        // hardware shortcut path. This distinguishes missing input from an
-        // unrecognised modifier/key combination and a failed child spawn.
-        println!("Keyboard event: xkb={} state={key_state:?}", keycode.raw());
         let mut state = self.state.borrow_mut();
         // Recover focus before forwarding input. This covers the race where a
         // client maps before the physical keyboard capability is announced.
@@ -878,11 +875,6 @@ impl WaylandServer {
                     .iter()
                     .any(|window| window.mapped && window.surface == *surface)
             });
-        println!(
-            "Keyboard routing: focused_surface={:?} mapped_toplevels={}",
-            focused_surface.as_ref().map(|surface| surface.id()),
-            state.scene_toplevels.iter().filter(|window| window.mapped).count()
-        );
 
         // XKB keycodes (evdev + 8): Alt=64/108, Super=133/134, Enter=36, F4=70.
         // Track left/right modifiers independently so releasing one does not
@@ -983,12 +975,6 @@ impl WaylandServer {
                         FilterResult::Forward
                     }
                 },
-            );
-            println!(
-                "Keyboard seat dispatch: xkb={} intercepted={} forwarded={}",
-                keycode.raw(),
-                dispatch.is_some(),
-                dispatch.is_none()
             );
         } else {
             eprintln!("Keyboard seat dispatch unavailable: no keyboard handle");
