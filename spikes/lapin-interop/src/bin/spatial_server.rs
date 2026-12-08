@@ -102,6 +102,8 @@ struct SceneWorkerRegistry {
     max_scenes: usize,
     queue_capacity: usize,
     max_tracked_scenes: usize,
+    #[cfg(test)]
+    worker_gate: Option<spatial::SpatialBuildGate>,
 }
 
 #[derive(Default)]
@@ -123,7 +125,20 @@ impl SceneWorkerRegistry {
             max_scenes,
             queue_capacity,
             max_tracked_scenes: max_scenes.saturating_mul(128),
+            #[cfg(test)]
+            worker_gate: None,
         })
+    }
+
+    #[cfg(test)]
+    fn new_with_gate(
+        max_scenes: usize,
+        queue_capacity: usize,
+        gate: spatial::SpatialBuildGate,
+    ) -> Result<Self, &'static str> {
+        let mut registry = Self::new(max_scenes, queue_capacity)?;
+        registry.worker_gate = Some(gate);
+        Ok(registry)
     }
 
     fn open(&self, scene_id: &str, session_epoch: u64) -> Result<(), &'static str> {
@@ -175,8 +190,23 @@ impl SceneWorkerRegistry {
             if state.workers.len() >= self.max_scenes {
                 return Err("scene_capacity_reached");
             }
-            let worker = spatial::SpatialBvhBuildWorker::new(self.queue_capacity)
-                .map_err(|_| "worker_start_failed")?;
+            let worker = {
+                #[cfg(test)]
+                {
+                    match &self.worker_gate {
+                        Some(gate) => spatial::SpatialBvhBuildWorker::new_with_gate(
+                            self.queue_capacity,
+                            Arc::clone(gate),
+                        ),
+                        None => spatial::SpatialBvhBuildWorker::new(self.queue_capacity),
+                    }
+                }
+                #[cfg(not(test))]
+                {
+                    spatial::SpatialBvhBuildWorker::new(self.queue_capacity)
+                }
+            }
+            .map_err(|_| "worker_start_failed")?;
             state.workers.insert(scene_id.clone(), worker);
         }
         state.workers.get(&scene_id)
@@ -810,6 +840,102 @@ mod tests {
         }
         assert!(pending_build_limit_reached(MAX_PENDING_BUILDS_PER_SCENE));
         assert!(pending_build_limit_reached(MAX_PENDING_BUILDS_PER_SCENE + 1));
+    }
+
+    #[test]
+    fn broker_admission_rejects_saturation_deterministically_and_preserves_correlation() {
+        use std::sync::{Condvar, Mutex};
+
+        let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
+        let workers = SceneWorkerRegistry::new_with_gate(1, SCENE_QUEUE_CAPACITY, Arc::clone(&gate))
+            .unwrap();
+        workers.open("scene.broker-backpressure", EPOCH).unwrap();
+
+        let make_delivery = |generation: u64| {
+            let payload = serde_json::json!({
+                "messageType": MESSAGE_TYPE,
+                "protocolVersion": PROTOCOL_VERSION,
+                "sceneId": "scene.broker-backpressure",
+                "sessionEpoch": EPOCH,
+                "sceneRevision": generation,
+                "indexGeneration": generation,
+                "records": [{
+                    "entityId": format!("entity.{generation}"),
+                    "min": [0.0, 0.0, 0.0],
+                    "max": [1.0, 1.0, 1.0]
+                }]
+            });
+            let mut delivery = lapin::message::Delivery::mock(
+                generation,
+                "".into(),
+                REQUEST_QUEUE.into(),
+                false,
+                serde_json::to_vec(&payload).unwrap(),
+            );
+            delivery.properties = BasicProperties::default()
+                .with_reply_to("orrery.spatial.replies".into())
+                .with_correlation_id(format!("build-{generation}").into());
+            delivery
+        };
+
+        let mut pending = VecDeque::new();
+        let first = prepare_build_delivery(&workers, make_delivery(1), pending.len());
+        let PreparedBuildDelivery::Pending(first) = first else {
+            panic!("first build must be admitted");
+        };
+        pending.push_back(first);
+
+        // The worker has taken the first request and is now held at the gate.
+        {
+            let (state, changed) = &*gate;
+            let mut state = state.lock().unwrap();
+            while !state.0 {
+                state = changed.wait(state).unwrap();
+            }
+        }
+
+        for generation in 2..=MAX_PENDING_BUILDS_PER_SCENE as u64 {
+            match prepare_build_delivery(&workers, make_delivery(generation), pending.len()) {
+                PreparedBuildDelivery::Pending(build) => pending.push_back(build),
+                _ => panic!("build {generation} should fit in the four queued slots"),
+            }
+        }
+        assert_eq!(pending.len(), MAX_PENDING_BUILDS_PER_SCENE);
+
+        let overloaded = prepare_build_delivery(
+            &workers,
+            make_delivery(MAX_PENDING_BUILDS_PER_SCENE as u64 + 1),
+            pending.len(),
+        );
+        let PreparedBuildDelivery::Rejected(delivery, response) = overloaded else {
+            panic!("the sixth build must be rejected at the admission boundary");
+        };
+        assert_eq!(response.status, "rejected");
+        assert_eq!(response.error_code, Some("worker_busy"));
+        assert_eq!(
+            delivery.properties.correlation_id().as_ref().map(|id| id.as_str()),
+            Some("build-6"),
+        );
+
+        // Release the worker before collecting results, including on assertion
+        // failures, so the test cannot strand its worker thread.
+        {
+            let (state, changed) = &*gate;
+            let mut state = state.lock().unwrap();
+            state.1 = true;
+            changed.notify_all();
+        }
+
+        for (offset, build) in pending.into_iter().enumerate() {
+            let generation = offset as u64 + 1;
+            assert_eq!(build.index_generation, generation);
+            assert_eq!(build.delivery.properties.correlation_id().as_ref()
+                .map(|id| id.as_str()), Some(format!("build-{generation}").as_str()));
+            assert_eq!(
+                build.completion.recv().unwrap().unwrap().index_generation(),
+                generation,
+            );
+        }
     }
 
     #[test]
