@@ -62,7 +62,8 @@ export class SceneSessionEpochHyrxBinding {
       for (const unregister of [...this.#registrations].reverse()) {
         try {
           await unregister();
-          this.#registrations.pop();
+          const index = this.#registrations.indexOf(unregister);
+          if (index >= 0) this.#registrations.splice(index, 1);
         } catch (cleanupError) {
           cleanupErrors.push(cleanupError);
         }
@@ -80,25 +81,17 @@ export class SceneSessionEpochHyrxBinding {
   async stop(): Promise<void> {
     if (!this.#started && this.#registrations.length === 0) return;
     const errors: unknown[] = [];
-    while (this.#registrations.length > 0) {
-      const unregister = this.#registrations[this.#registrations.length - 1]!;
+    for (const unregister of [...this.#registrations].reverse()) {
       try {
         await unregister();
-        this.#registrations.pop();
+        const index = this.#registrations.indexOf(unregister);
+        if (index >= 0) this.#registrations.splice(index, 1);
       } catch (error) {
         errors.push(error);
-        // Continue trying the other route; preserve the failed registration.
-        const failed = this.#registrations.pop()!;
-        this.#registrations.unshift(failed);
       }
-      // If the same failed registration has rotated to the front, do not
-      // retry it in this pass; Runtime may retry stop() after remediation.
-      if (errors.length > 0 && this.#registrations.length > 0
-        && this.#registrations[0] === unregister) break;
     }
     this.#started = this.#registrations.length > 0;
     if (errors.length > 0) {
       throw new AggregateError(errors, "One or more Hyrx epoch routes failed to unregister");
     }
-  }
-}
+  }}
