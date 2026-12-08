@@ -67,6 +67,26 @@ impl ClientData for WaylandClientState {
     }
 }
 
+fn include_logical_rect(
+    bounds: &mut Option<(i32, i32, i32, i32)>,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+) {
+    let right = x.saturating_add(width);
+    let bottom = y.saturating_add(height);
+    *bounds = Some(match *bounds {
+        None => (x, y, right, bottom),
+        Some((left, top, old_right, old_bottom)) => (
+            left.min(x),
+            top.min(y),
+            old_right.max(right),
+            old_bottom.max(bottom),
+        ),
+    });
+}
+
 /// Conservative logical rectangle of the committed root+subsurface tree.
 fn logical_surface_tree_bounds(surface: &WlSurface) -> Option<(i32, i32, i32, i32)> {
     let mut bounds: Option<(i32, i32, i32, i32)> = None;
@@ -93,17 +113,7 @@ fn logical_surface_tree_bounds(surface: &WlSurface) -> Option<(i32, i32, i32, i3
             };
             let x = location.x.saturating_add(view.offset.x);
             let y = location.y.saturating_add(view.offset.y);
-            let right = x.saturating_add(view.dst.w);
-            let bottom = y.saturating_add(view.dst.h);
-            bounds = Some(match bounds {
-                None => (x, y, right, bottom),
-                Some((left, top, old_right, old_bottom)) => (
-                    left.min(x),
-                    top.min(y),
-                    old_right.max(right),
-                    old_bottom.max(bottom),
-                ),
-            });
+            include_logical_rect(&mut bounds, x, y, view.dst.w, view.dst.h);
         },
         |_, _, _| true,
     );
@@ -719,6 +729,15 @@ mod tests {
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
         logical_output_size, Mode, Scale, Transform,
     };
+
+    #[test]
+    fn surface_tree_bounds_include_negative_and_overflowing_child_offsets() {
+        let mut bounds = None;
+        super::include_logical_rect(&mut bounds, 0, 0, 800, 600);
+        super::include_logical_rect(&mut bounds, -50, 20, 200, 100);
+        super::include_logical_rect(&mut bounds, 700, 550, 200, 100);
+        assert_eq!(bounds, Some((-50, 0, 900, 650)));
+    }
 
     #[test]
     fn bounded_cascade_stays_inside_output_with_suggested_window_size() {
