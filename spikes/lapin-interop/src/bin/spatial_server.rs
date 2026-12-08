@@ -171,7 +171,6 @@ async fn handle_delivery(
                             let built = runtime
                                 .spawn_blocking(move || completion.recv())
                                 .await?
-                                .map_err(|_| "spatial BVH worker stopped")?
                                 .map_err(|error| format!("spatial BVH build failed: {error:?}"))?;
 
                             SpatialIndexBuildResponse {
