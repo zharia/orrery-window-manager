@@ -1039,8 +1039,7 @@ impl WaylandServer {
                 state.diagnostic_intercepted_keys =
                     state.diagnostic_intercepted_keys.saturating_add(1);
             } else {
-                state.diagnostic_forwarded_keys =
-                    state.diagnostic_forwarded_keys.saturating_add(1);
+                state.diagnostic_forwarded_keys = state.diagnostic_forwarded_keys.saturating_add(1);
             }
         } else {
             state.diagnostic_unavailable_keys = state.diagnostic_unavailable_keys.saturating_add(1);
