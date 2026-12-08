@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: zharia/HyrxMQ
-          ref: main
+          ref: 1bceeaaddbcfead1af130266b3783dc3ff01691e
           path: hyrxmq
           submodules: recursive
 
@@ -48,6 +48,8 @@ jobs:
         run: |
           pixi install --locked
           pixi run hyrxmq-listen
+          # Match the runtime layout assembled by HyrxMQ's Dockerfile.
+          cp vendor/libflare_tls.so build/libflare_tls.so
 
       - name: Exercise Tokio and smol against the live broker
         shell: bash
