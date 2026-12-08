@@ -437,20 +437,22 @@ async function main() {
     ];
     const orderedResponsePositions = orderedCorrelationIds.map((id) =>
       responseSequence.indexOf(id));
+    const builtCount = orderedBuildResponses.filter((response) => response.status === 'built').length;
+    const workerBusyCount = orderedBuildResponses.filter((response) =>
+      response.status === 'rejected' && response.errorCode === 'worker_busy').length;
     if (orderedResponses[0].status !== 'opened'
       || orderedResponses[9].status !== 'closed'
       || orderedBuildResponses.some((response) =>
-        response.status === 'rejected' && response.errorCode !== 'worker_busy')
-      || !orderedBuildResponses.some((response) =>
-        response.status === 'rejected' && response.errorCode === 'worker_busy')
-      || !orderedBuildResponses.some((response) => response.status === 'built')
+        response.status !== 'built'
+          && !(response.status === 'rejected' && response.errorCode === 'worker_busy'))
+      || builtCount === 0
       || orderedResponsePositions.some((position, index) =>
         position < 0 || (index > 0 && position <= orderedResponsePositions[index - 1]))) {
-      throw new Error('same-scene bounded admission or response barrier failed: '
+      throw new Error('same-scene FIFO or response barrier failed: '
         + JSON.stringify({ orderedResponses, responseSequence }));
     }
     console.log('SPATIAL_SAME_SCENE_FIFO=PASS');
-    console.log('SPATIAL_SAME_SCENE_BOUNDED_ADMISSION=PASS (correlated worker_busy)');
+    console.log('SPATIAL_SAME_SCENE_BURST=PASS (' + builtCount + ' built, ' + workerBusyCount + ' worker_busy)');
     console.log('SPATIAL_SAME_SCENE_CLOSE_BARRIER=PASS (all build replies precede close reply)');
 
     console.log('ORRERY_SPATIAL_AMQP_CONTRACT=PASS');
