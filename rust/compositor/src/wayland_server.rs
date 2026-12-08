@@ -320,6 +320,10 @@ impl WaylandState {
             .find(|window| window.mapped)
             .map(|window| window.surface.clone());
         if let Some(keyboard) = self.keyboard.clone() {
+            println!(
+                "Keyboard focus repaired: target={:?}",
+                next_focus.as_ref().map(|surface| surface.id())
+            );
             keyboard.set_focus(self, next_focus, SERIAL_COUNTER.next_serial());
         }
     }
@@ -870,6 +874,11 @@ impl WaylandServer {
                     .iter()
                     .any(|window| window.mapped && window.surface == *surface)
             });
+        println!(
+            "Keyboard routing: focused_surface={:?} mapped_toplevels={}",
+            focused_surface.as_ref().map(|surface| surface.id()),
+            state.scene_toplevels.iter().filter(|window| window.mapped).count()
+        );
 
         // XKB keycodes (evdev + 8): Alt=64/108, Super=133/134, Enter=36, F4=70.
         // Track left/right modifiers independently so releasing one does not
