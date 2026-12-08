@@ -46,7 +46,7 @@ flowchart TD
 
 **Immediate critical path:** finish M001 and prove the Working Core MVP on the target machine. M002–M012 are gated until that acceptance. Once M001 is accepted, resume M002 → M003 → M008/M004 → M006. M005, M007, M009 and M010 remain deferred enhancements and must not displace the core or first usable desktop.
 
-**Accepted graphical application direction (post-M001):** ORRERY-authored graphical applications use TypeScript + React DOM with standard HTML/CSS/browser APIs, hosted as ordinary Wayland clients through the system browser runtime. No WebView framework, React Native renderer, browser host, launcher or strategic UI is introduced during M001. After S001-05 target-hardware acceptance, M006 may begin with a bounded React DOM client-host proof; the acceptance evidence and authority boundaries are specified in [ADR-0020](../docs/decisions/ADR-0020-react-dom-desktop-application-stack.md) and [Desktop Component Model](../docs/architecture/DESKTOP_COMPONENT_MODEL.md).
+**Accepted graphical application direction (post-M001):** ORRERY-authored graphical applications use TypeScript + React DOM with standard HTML/CSS/browser APIs, hosted as ordinary Wayland clients through the system browser runtime. No WebView framework, React Native renderer, browser host, launcher or strategic UI is introduced during M001. After S001-05 target-hardware acceptance, M006 may begin with a bounded React DOM client-host proof; the acceptance evidence and authority boundaries are specified in [ADR-0020](../docs/decisions/ADR-0021-react-dom-desktop-application-stack.md) and [Desktop Component Model](../docs/architecture/DESKTOP_COMPONENT_MODEL.md).
 
 ## 2. Milestone register
 
