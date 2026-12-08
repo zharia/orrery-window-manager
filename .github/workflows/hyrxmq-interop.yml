@@ -15,14 +15,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: hyrxmq-interop-${{ github.ref }}
+  group: hyrxmq-interop-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
   lapin-hyrxmq:
     name: Rust and Node clients against live HyrxMQ
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 8
     steps:
       - name: Check out ORRERY
         uses: actions/checkout@v4
