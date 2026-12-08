@@ -36,7 +36,6 @@ use smithay::{
         drm::control::{connector, crtc, encoder, Device, Mode},
         drm::Device as DrmDeviceTrait,
         rustix::fs::OFlags,
-        DriverCapability,
     },
     utils::{Buffer as BufferCoord, DeviceFd, Physical, Rectangle, Size, Transform},
 };
@@ -999,7 +998,7 @@ impl DrmResourceOwner {
             });
             let supports_syncobj = self
                 .drm
-                .get_driver_capability(DriverCapability::SyncObj)
+                .get_driver_capability(smithay::reexports::drm::DriverCapability::SyncObj
                 .map(|value| value != 0)
                 .unwrap_or(false);
             let supports_explicit_fencing =
