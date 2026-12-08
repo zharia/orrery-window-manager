@@ -2,6 +2,10 @@
 #include <openvdb/tools/Interpolation.h>
 #include <nanovdb/util/OpenToNanoVDB.h>
 #include <nanovdb/util/SampleFromVoxels.h>
+#define PNANOVDB_C
+#define PNANOVDB_ADDRESS_32
+#define PNANOVDB_BUF_BOUNDS_CHECK
+#include <nanovdb/PNanoVDB.h>
 
 #include <algorithm>
 #include <array>
@@ -71,6 +75,73 @@ void require(bool condition, const char* message) {
         std::exit(1);
     }
 }
+class PointerlessNanoSampler {
+public:
+    explicit PointerlessNanoSampler(nanovdb::GridHandle<nanovdb::HostBuffer>& handle) {
+        require(handle.size() % sizeof(std::uint32_t) == 0,
+            "NanoVDB buffer is not word aligned");
+        require(handle.size() <= std::numeric_limits<std::uint32_t>::max(),
+            "NanoVDB buffer exceeds 32-bit pointerless addressing");
+        mBuffer = pnanovdb_make_buf(
+            reinterpret_cast<std::uint32_t*>(handle.data()), handle.size() / sizeof(std::uint32_t));
+        mGrid.address.byte_offset = 0;
+        const auto tree = pnanovdb_grid_get_tree(mBuffer, mGrid);
+        const auto root = pnanovdb_tree_get_root(mBuffer, tree);
+        mMap = pnanovdb_grid_get_map(mBuffer, mGrid);
+        pnanovdb_readaccessor_init(&mAccessor, root);
+        require(pnanovdb_grid_get_grid_type(mBuffer, mGrid) == PNANOVDB_GRID_TYPE_FLOAT,
+            "pointerless grid type is not FloatGrid");
+    }
+
+    std::pair<float, bool> sample(const std::array<double, 3>& position) {
+        pnanovdb_vec3_t world{
+            static_cast<float>(position[0]),
+            static_cast<float>(position[1]),
+            static_cast<float>(position[2])
+        };
+        const pnanovdb_vec3_t index = pnanovdb_map_apply_inverse(mBuffer, mMap, &world);
+        const int x0 = static_cast<int>(std::floor(index.x));
+        const int y0 = static_cast<int>(std::floor(index.y));
+        const int z0 = static_cast<int>(std::floor(index.z));
+        const float fx = index.x - static_cast<float>(x0);
+        const float fy = index.y - static_cast<float>(y0);
+        const float fz = index.z - static_cast<float>(z0);
+
+        const auto valueAt = [&](int x, int y, int z) {
+            pnanovdb_coord_t coord{x, y, z};
+            const auto address = pnanovdb_readaccessor_get_value_address(
+                PNANOVDB_GRID_TYPE_FLOAT, mBuffer, &mAccessor, &coord);
+            return pnanovdb_read_float(mBuffer, address);
+        };
+        const float c00 = valueAt(x0, y0, z0) * (1.0f - fx)
+            + valueAt(x0 + 1, y0, z0) * fx;
+        const float c10 = valueAt(x0, y0 + 1, z0) * (1.0f - fx)
+            + valueAt(x0 + 1, y0 + 1, z0) * fx;
+        const float c01 = valueAt(x0, y0, z0 + 1) * (1.0f - fx)
+            + valueAt(x0 + 1, y0, z0 + 1) * fx;
+        const float c11 = valueAt(x0, y0 + 1, z0 + 1) * (1.0f - fx)
+            + valueAt(x0 + 1, y0 + 1, z0 + 1) * fx;
+        const float c0 = c00 * (1.0f - fy) + c10 * fy;
+        const float c1 = c01 * (1.0f - fy) + c11 * fy;
+        const float value = c0 * (1.0f - fz) + c1 * fz;
+
+        pnanovdb_coord_t nearest{
+            static_cast<int>(std::floor(index.x + 0.5f)),
+            static_cast<int>(std::floor(index.y + 0.5f)),
+            static_cast<int>(std::floor(index.z + 0.5f))
+        };
+        const bool active = pnanovdb_readaccessor_is_active(
+            PNANOVDB_GRID_TYPE_FLOAT, mBuffer, &mAccessor, &nearest) != 0;
+        return {value, active};
+    }
+
+private:
+    pnanovdb_buf_t mBuffer{};
+    pnanovdb_grid_handle_t mGrid{};
+    pnanovdb_map_handle_t mMap{};
+    pnanovdb_readaccessor_t mAccessor{};
+};
+
 } // namespace
 
 int main() {
@@ -108,6 +179,7 @@ int main() {
     using NanoSampler = nanovdb::SampleFromVoxels<decltype(nanoAccessor), 1>;
     OpenSampler openSampler(openAccessor, source->transform());
     NanoSampler nanoSampler(nanoAccessor);
+    PointerlessNanoSampler pointerlessSampler(nanoHandle);
 
     std::vector<std::array<double, 3>> positions(kSampleCount);
     for (std::size_t i = 0; i < kSampleCount; ++i) {
@@ -134,6 +206,11 @@ int main() {
             "OpenVDB and NanoVDB interpolation differ");
         require(openActive == nanoActive,
             "OpenVDB and NanoVDB active-state results differ");
+        const auto pointerless = pointerlessSampler.sample(position);
+        require(std::abs(openValue - pointerless.first) <= 1e-4f,
+            "NanoVDB pointerless interpolation differs");
+        require(openActive == pointerless.second,
+            "NanoVDB pointerless active-state result differs");
     }
 
     const auto openResult = measure([&] {
@@ -165,8 +242,30 @@ int main() {
     require(openResult.activeSamples == nanoResult.activeSamples,
         "timed active-sample counts differ");
 
+    const auto pointerlessResult = measure([&] {
+        double checksum = 0.0;
+        std::size_t active = 0;
+        for (const auto& position : positions) {
+            const auto sample = pointerlessSampler.sample(position);
+            checksum += sample.first;
+            active += sample.second ? 1u : 0u;
+        }
+        return std::make_pair(checksum, active);
+    });
+
+    const double checksumTolerance = 1e-5 * static_cast<double>(kSampleCount)
+        * static_cast<double>(kWarmupPasses + kMeasuredPasses);
+    require(std::abs(openResult.checksum - nanoResult.checksum) <= checksumTolerance,
+        "OpenVDB and NanoVDB timed checksums differ");
+    require(std::abs(nanoResult.checksum - pointerlessResult.checksum) <= checksumTolerance,
+        "NanoVDB and pointerless timed checksums differ");
+    require(openResult.activeSamples == nanoResult.activeSamples
+        && nanoResult.activeSamples == pointerlessResult.activeSamples,
+        "timed active-sample counts differ");
+
     const double openThroughput = 1e9 / openResult.nanosecondsPerSample;
     const double nanoThroughput = 1e9 / nanoResult.nanosecondsPerSample;
+    const double pointerlessThroughput = 1e9 / pointerlessResult.nanosecondsPerSample;
     std::cout << std::setprecision(9)
               << "nanovdb_conversion,source_bytes=" << source->memUsage()
               << ",nano_bytes=" << nanoHandle.size()
@@ -180,6 +279,10 @@ int main() {
               << ',' << openResult.checksum << '\n'
               << "nanovdb," << kSampleCount << ',' << nanoResult.nanosecondsPerSample << ','
               << nanoThroughput << ',' << nanoResult.activeSamples / (kWarmupPasses + kMeasuredPasses)
-              << ',' << nanoResult.checksum << '\n';
+              << ',' << nanoResult.checksum << '\n'
+              << "pnanovdb_pointerless," << kSampleCount << ','
+              << pointerlessResult.nanosecondsPerSample << ',' << pointerlessThroughput << ','
+              << pointerlessResult.activeSamples / (kWarmupPasses + kMeasuredPasses)
+              << ',' << pointerlessResult.checksum << '\n';
     return 0;
 }
