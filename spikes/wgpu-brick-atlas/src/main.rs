@@ -457,7 +457,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let raymarch_atlas = build_atlas(8.0, 9.0);
     let raymarch_grid_params = Params {
         min_index: [MIN_INDEX, MIN_INDEX, MIN_INDEX, 0],
-        voxel_extent: [VOXEL_EXTENT as u32, VOXEL_EXTENT as u32, VOXEL_EXTENT as u32, 0],
+        voxel_extent: [
+            VOXEL_EXTENT as u32,
+            VOXEL_EXTENT as u32,
+            VOXEL_EXTENT as u32,
+            0,
+        ],
         brick_dims: [BRICK_DIMS as u32, BRICK_DIMS as u32, BRICK_DIMS as u32, 0],
         brick_size: BRICK_SIZE as u32,
         brick_voxel_count: BRICK_VOXEL_COUNT as u32,
@@ -472,12 +477,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let raymarch_config = RaymarchParams {
         raymarch: [12.0, 0.25, 1.2, 0.0],
-        counts: [
-            RAYMARCH_IMAGE_SIZE as u32,
-            RAYMARCH_COUNT as u32,
-            MAX_RAYMARCH_STEPS,
-            0,
-        ],
+        counts: [RAYMARCH_IMAGE_SIZE as u32, RAYMARCH_COUNT as u32, MAX_RAYMARCH_STEPS, 0],
     };
     let depths = make_depths();
     let mut cpu_raymarch = Vec::with_capacity(RAYMARCH_COUNT);
@@ -488,14 +488,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             for px in 0..RAYMARCH_IMAGE_SIZE {
                 let x = (px as f32 / (RAYMARCH_IMAGE_SIZE - 1) as f32 - 0.5) * 20.0;
                 let y = (0.5 - py as f32 / (RAYMARCH_IMAGE_SIZE - 1) as f32) * 20.0;
-                let ray_index = scenario * RAYMARCH_PIXELS
-                    + py * RAYMARCH_IMAGE_SIZE + px;
-                let (alpha, _) = raymarch_cpu(
-                    &raymarch_atlas,
-                    x,
-                    y,
-                    depths[ray_index],
-                );
+                let ray_index = scenario * RAYMARCH_PIXELS + py * RAYMARCH_IMAGE_SIZE + px;
+                let (alpha, _) = raymarch_cpu(&raymarch_atlas, x, y, depths[ray_index]);
                 cpu_raymarch.push(alpha);
                 cpu_alpha_sums[scenario] += alpha as f64;
                 if alpha > 0.02 {
@@ -515,11 +509,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         contents: bytemuck::cast_slice(&raymarch_atlas.values),
         usage: wgpu::BufferUsages::STORAGE,
     });
-    let raymarch_grid_params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("raymarch grid parameters"),
-        contents: bytemuck::bytes_of(&raymarch_grid_params),
-        usage: wgpu::BufferUsages::UNIFORM,
-    });
+    let raymarch_grid_params_buffer =
+        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("raymarch grid parameters"),
+            contents: bytemuck::bytes_of(&raymarch_grid_params),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
     let raymarch_config_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("raymarch configuration"),
         contents: bytemuck::bytes_of(&raymarch_config),
@@ -556,12 +551,30 @@ fn main() -> Result<(), Box<dyn Error>> {
         label: Some("depth-aware volume raymarch bind group"),
         layout: &raymarch_bind_group_layout,
         entries: &[
-            wgpu::BindGroupEntry { binding: 0, resource: raymarch_map_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 1, resource: raymarch_values_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 4, resource: raymarch_grid_params_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 5, resource: depths_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 6, resource: raymarch_output_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 7, resource: raymarch_config_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: raymarch_map_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: raymarch_values_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: raymarch_grid_params_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: depths_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 6,
+                resource: raymarch_output_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 7,
+                resource: raymarch_config_buffer.as_entire_binding(),
+            },
         ],
     });
 
@@ -614,14 +627,16 @@ fn main() -> Result<(), Box<dyn Error>> {
         let (_, expected_samples) = raymarch_cpu(
             &raymarch_atlas,
             (index % RAYMARCH_PIXELS % RAYMARCH_IMAGE_SIZE) as f32
-                / (RAYMARCH_IMAGE_SIZE - 1) as f32 * 20.0 - 10.0,
+                / (RAYMARCH_IMAGE_SIZE - 1) as f32
+                * 20.0
+                - 10.0,
             10.0 - (index % RAYMARCH_PIXELS / RAYMARCH_IMAGE_SIZE) as f32
-                / (RAYMARCH_IMAGE_SIZE - 1) as f32 * 20.0,
+                / (RAYMARCH_IMAGE_SIZE - 1) as f32
+                * 20.0,
             depths[index],
         );
-        max_sample_count_delta = max_sample_count_delta.max(
-            (result[2] as u32).abs_diff(expected_samples),
-        );
+        max_sample_count_delta =
+            max_sample_count_delta.max((result[2] as u32).abs_diff(expected_samples));
     }
     drop(raymarch_mapped);
     raymarch_readback_buffer.unmap();
@@ -642,7 +657,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             return Err(format!(
                 "GPU/OpenVDB raymarch aggregate differs in scenario {scenario}: {}",
                 gpu_alpha_sums[scenario]
-            ).into());
+            )
+            .into());
         }
     }
     let raymarch_elapsed_ns = raymarch_start.elapsed().as_nanos();
