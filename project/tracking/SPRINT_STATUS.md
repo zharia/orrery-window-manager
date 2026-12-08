@@ -827,3 +827,10 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Ordinary CI run [780](https://github.com/zharia/orrery-window-manager/actions/runs/48005291233) passed all three jobs: TypeScript workspace, Rust compositor and Lapin runtime compatibility.
 - Remaining wire/lifecycle gaps: malformed raw JSON, missing AMQP properties, oversized payloads, stale-generation and regressed-revision publication outcomes, deterministic queue saturation, broker restart/reconciliation, scene close/drain, session epochs, authentication/authorization and production compositor query integration.
 - The live executable remains a six-request sequential probe with prefetch=1. The registry tests prove independent per-scene workers/publishers and bounded scene admission; they do not yet prove concurrent multi-scene service throughput or a persistent daemon.
+
+### M007 — live stale-generation and revision rejection (2026-12-08)
+
+- Live HyrxMQ interop run [28](https://github.com/zharia/orrery-window-manager/actions/runs/48005762271) passed against the pinned broker. The server binary passed 39 unit tests; all eight Node-to-Rust spatial contract cases passed, followed by the Node `amqplib` interoperability harness.
+- The live contract now confirms that an already-published generation is rejected as `non_increasing_generation`, and a higher generation with a lower scene revision is rejected as `regressed_scene_revision`. Native publisher failures are translated into stable wire error codes.
+- Ordinary CI run [783](https://github.com/zharia/orrery-window-manager/actions/runs/48005762235) passed TypeScript build/typecheck/tests, Rust formatting, Clippy with warnings denied, all Rust workspace tests, spatial benchmark, compositor build/live Wayland smoke, and both Lapin runtime compile profiles.
+- Remaining: malformed raw JSON, missing AMQP properties, oversized messages, deterministic queue saturation, broker restart/reconciliation, explicit scene close/drain, session epochs, authentication/authorization, metrics, persistent service operation and production compositor query integration.
