@@ -1195,7 +1195,6 @@ impl WaylandServer {
         Ok(child.id())
     }
 
-
     pub fn shutdown_requested(&self) -> bool {
         self.state.borrow().shutdown_requested
     }
