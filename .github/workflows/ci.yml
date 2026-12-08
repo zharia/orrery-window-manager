@@ -65,7 +65,7 @@ jobs:
         run: npm run benchmark
 
   surrealdb-nix-spike:
-    name: SurrealKV in Nix devShell (${{ matrix.arch }})
+    name: Native persistence spikes in Nix devShell (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
@@ -91,6 +91,10 @@ jobs:
             corepack pnpm --filter @orrery/contracts build
             corepack pnpm --filter @orrery/persistence build
             cd spikes/surrealdb-node
+            npm install --no-save --no-package-lock
+            npm test
+            npm run benchmark
+            cd ../sqlite-node
             npm install --no-save --no-package-lock
             npm test
             npm run benchmark
