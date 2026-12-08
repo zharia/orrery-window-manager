@@ -946,4 +946,4 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The Nix gate passed on x86_64 Ubuntu using Nixpkgs Node 22.22.2; the regular spike gate passed on Node 22.16.0. The native addon successfully loaded and exercised reserve/retire concurrency and reopen persistence in both environments.
 - Corrected the Nix shell status line to report its actual Node patch version and relaxed the isolated spike's Node engine constraint to the tested Node 22 LTS range (`>=22.16.0 <23`).
 - This validates the development shell, not a NixOS system deployment or aarch64 runtime. Those remain explicit gates.
-
+- A follow-up multi-client test opened two independent SurrealKV engine clients against the same directory and failed during the second engine initialization with `UnexpectedConnectionError`. The spike now uses one shared Surreal client per datastore and retains concurrent-query race tests through that client. Multi-client and cross-process access are not established; the Node runtime must enforce a single shared repository instance until this limitation is resolved.
