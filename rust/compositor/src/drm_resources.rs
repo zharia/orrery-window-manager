@@ -819,6 +819,7 @@ impl DrmResourceOwner {
             output.pending_frame = Some(PendingFrame {
                 id: frame_id,
                 queued_at: Instant::now(),
+            input_at: None,
             });
             println!(
                 "DRM: queued diagnostic frame={frame_id} crtc={:?} size={}x{}",
@@ -1094,6 +1095,7 @@ mod tests {
         let pending = super::PendingFrame {
             id: 42,
             queued_at: Instant::now(),
+        input_at: None,
         };
         let (remaining, completed) =
             super::reconcile_pending_frame(Some(pending), Some(42)).unwrap();
@@ -1109,6 +1111,7 @@ mod tests {
         let pending = super::PendingFrame {
             id: 42,
             queued_at: Instant::now(),
+        input_at: None,
         };
         let (remaining, completed) = super::reconcile_pending_frame(Some(pending), None).unwrap();
 
@@ -1123,6 +1126,7 @@ mod tests {
         let pending = super::PendingFrame {
             id: 42,
             queued_at: Instant::now(),
+        input_at: None,
         };
         assert!(super::reconcile_pending_frame(Some(pending), Some(43)).is_err());
     }
