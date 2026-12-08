@@ -77,6 +77,15 @@ impl ClientData for WaylandClientState {
     }
 }
 
+/// Return true only for the initial key-down edge of a shortcut.
+fn is_first_shortcut_press(
+    consumed: &HashSet<Keycode>,
+    keycode: Keycode,
+    key_state: KeyState,
+) -> bool {
+    key_state == KeyState::Pressed && !consumed.contains(&keycode)
+}
+
 /// Track compositor-owned shortcut keys so clients receive neither edge.
 fn intercept_shortcut_key(
     consumed: &mut HashSet<Keycode>,
@@ -925,7 +934,11 @@ impl WaylandServer {
         let super_pressed = state.left_super_pressed || state.right_super_pressed;
         // A key-repeat press must remain intercepted, but may not launch
         // another terminal. The consumed set distinguishes the initial edge.
-        let shortcut_was_already_consumed = state.consumed_shortcut_keys.contains(&keycode);
+        let launch_kitty = is_first_shortcut_press(
+            &state.consumed_shortcut_keys,
+            keycode,
+            key_state,
+        );
         let intercept_shortcut = intercept_shortcut_key(
             &mut state.consumed_shortcut_keys,
             alt_pressed,
@@ -938,7 +951,7 @@ impl WaylandServer {
             && key_state == KeyState::Pressed
             && super_pressed
             && intercept_shortcut
-            && !shortcut_was_already_consumed
+            && launch_kitty
         {
             match Command::new("kitty")
                 .env("WAYLAND_DISPLAY", &self.socket_name)
@@ -1228,6 +1241,24 @@ mod tests {
     fn super_enter_consumes_both_edges_and_ordinary_enter_is_forwarded() {
         let mut consumed = HashSet::new();
         let enter = Keycode::new(36);
+        assert!(super::is_first_shortcut_press(
+            &consumed,
+            enter,
+            KeyState::Pressed
+        ));
+        assert!(super::intercept_shortcut_key(
+            &mut consumed,
+            false,
+            true,
+            enter,
+            KeyState::Pressed
+        ));
+        assert!(!super::is_first_shortcut_press(
+            &consumed,
+            enter,
+            KeyState::Pressed
+        ));
+        // Key repeat is still consumed, but is not a new launch edge.
         assert!(super::intercept_shortcut_key(
             &mut consumed,
             false,
