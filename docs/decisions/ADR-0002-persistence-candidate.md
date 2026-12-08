@@ -84,3 +84,9 @@ The SurrealKV spike passed on both x86_64 and aarch64 Nix development shells. Th
 The SurrealKV spike now starts a separate Node writer process, commits one reserved epoch and one retired epoch with `sync=every`, waits for the acknowledgement marker, and terminates the writer with `SIGKILL` without calling the datastore close method. A fresh process reopens the same directory and verifies both acknowledged records, including that the retired epoch remains non-resurrectable. This gate passed in CI run [48032438566](https://github.com/zharia/orrery-window-manager/actions/runs/48032438566) on the Ubuntu 24.04 / Node 22.16.0 evaluation job.
 
 This is evidence of recovery after an unclean process termination following acknowledged commits. It is **not** a power-loss simulation and does not prove durability under storage-controller failure or filesystem corruption. Backup/restore, corrupt/unavailable-store fault injection and production memory use remain outstanding. The Nix architecture matrix is being rerun with the shared repository conformance harness and process-kill test.
+
+### SIGKILL recovery gate — PASS (2026-12-08)
+
+The spike now runs a writer in a separate Node process, waits until both a reservation and a retirement have returned successfully (the acknowledgement is emitted only after commit), then terminates that writer with `SIGKILL`. A fresh Node process reopens the same SurrealKV path and verifies both records, including the retired state and rejection of the retired epoch. This test passed on Node 22.16.0 and in both Nix devShell architecture jobs.
+
+This establishes recovery after abrupt process termination following acknowledged commits. It does not establish survival of power loss, kernel panic, torn writes, storage-controller cache loss, or filesystem corruption. The next durability gate is cold backup/restore and explicit target-filesystem testing; power-loss claims remain prohibited until separately tested.
