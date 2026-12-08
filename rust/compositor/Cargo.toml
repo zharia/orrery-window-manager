@@ -7,7 +7,7 @@ license.workspace = true
 [dependencies]
 calloop = { version = "0.14.5", features = ["signals"] }
 libc = "0.2"
-xcursor = "0.3.11"
+resvg = { version = "0.45.1", default-features = false }
 smithay = { version = "0.4", default-features = false, features = [
   "wayland_frontend",
   "backend_drm",
