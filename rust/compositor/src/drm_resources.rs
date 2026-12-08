@@ -833,8 +833,13 @@ impl DrmResourceOwner {
             // Read back only when explicitly requested, after scene and cursor
             // rendering, before unbinding the GBM target. Normal frames incur no
             // readback or synchronization penalty.
-            if let Some(path) = self.screenshot_path.take() {
-                let capture = (|| -> Result<(), Box<dyn Error>> {
+            // A toplevel can request a render before its first buffer commit.
+            // Keep the one-shot capture armed until at least one mapped client
+            // surface is actually composited; otherwise the uploaded image would
+            // merely show the compositor's initial background.
+            if !surfaces.is_empty() {
+                if let Some(path) = self.screenshot_path.take() {
+                    let capture = (|| -> Result<(), Box<dyn Error>> {
                     let capture_size = Size::<i32, BufferCoord>::from((size.w, size.h));
                     let mapping = renderer
                         .copy_framebuffer(Rectangle::from_size(capture_size), Fourcc::Abgr8888)?;
@@ -859,6 +864,7 @@ impl DrmResourceOwner {
                         "Compositor screenshot capture failed: path={} error={error}",
                         path.display()
                     ),
+                    }
                 }
             }
 
