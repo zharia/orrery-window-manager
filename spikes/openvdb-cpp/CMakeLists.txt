@@ -29,4 +29,5 @@ target_link_libraries(orrery_openvdb_sampling_benchmark PRIVATE Threads::Threads
 add_executable(orrery_nanovdb_evaluation nanovdb_benchmark.cpp)
 target_compile_features(orrery_nanovdb_evaluation PRIVATE cxx_std_17)
 target_include_directories(orrery_nanovdb_evaluation PRIVATE ${NANOVDB_INCLUDE_DIR})
+target_compile_definitions(orrery_nanovdb_evaluation PRIVATE NANOVDB_USE_OPENVDB)
 target_link_libraries(orrery_nanovdb_evaluation PRIVATE OpenVDB::openvdb)
