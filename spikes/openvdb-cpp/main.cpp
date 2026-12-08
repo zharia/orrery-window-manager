@@ -94,7 +94,7 @@ int main(int argc, char** argv) {
     std::size_t linearHits = 0;
     const auto linearNs = timeNanoseconds([&] {
         for (const auto& point : points.positions) {
-            if ((point - center).lengthSqr() <= radius * radius) ++linearHits;
+            if ((point - center).lengthSqr() < radius * radius) ++linearHits;
         }
     });
 
