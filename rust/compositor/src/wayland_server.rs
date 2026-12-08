@@ -286,6 +286,36 @@ struct WaylandState {
     dispatch_error: Option<String>,
 }
 
+impl WaylandState {
+    /// Keep keyboard focus on a mapped toplevel after unmap or destruction.
+    /// If the current focus is no longer eligible, fall back to the topmost
+    /// mapped toplevel; an empty scene receives no keyboard focus.
+    fn repair_keyboard_focus(&mut self) {
+        let focused_is_mapped = self
+            .keyboard
+            .as_ref()
+            .and_then(|keyboard| keyboard.current_focus())
+            .is_some_and(|focused| {
+                self.scene_toplevels
+                    .iter()
+                    .any(|window| window.mapped && window.surface == focused)
+            });
+        if focused_is_mapped {
+            return;
+        }
+
+        let next_focus = self
+            .scene_toplevels
+            .iter()
+            .rev()
+            .find(|window| window.mapped)
+            .map(|window| window.surface.clone());
+        if let Some(keyboard) = self.keyboard.clone() {
+            keyboard.set_focus(self, next_focus, SERIAL_COUNTER.next_serial());
+        }
+    }
+}
+
 impl CompositorHandler for WaylandState {
     fn compositor_state(&mut self) -> &mut CompositorState {
         &mut self.compositor
@@ -314,7 +344,7 @@ impl CompositorHandler for WaylandState {
         // backend imports committed surface trees when constructing GLES elements.
         on_commit_buffer_handler::<Self>(surface);
 
-        let mut newly_mapped = None;
+        let mut mapping_changed = false;
         if let Some(root) = root_surface(surface) {
             if let Some(toplevel) = self
                 .scene_toplevels
@@ -334,19 +364,17 @@ impl CompositorHandler for WaylandState {
                                 if mapped { "mapped" } else { "unmapped" },
                                 surface.id()
                             );
-                            if mapped {
-                                newly_mapped = Some(root.clone());
-                            }
+                            mapping_changed = true;
                         }
                     }
                 }
             }
         }
 
-        // Give the first mapped client keyboard focus. Further focus changes
-        // are driven by physical pointer-button events in the backend.
-        if let (Some(surface), Some(keyboard)) = (newly_mapped, self.keyboard.clone()) {
-            keyboard.set_focus(self, Some(surface), SERIAL_COUNTER.next_serial());
+        // Preserve valid focus, or select the topmost mapped client if the
+        // focused surface was unmapped. Pointer clicks handle ordinary changes.
+        if mapping_changed {
+            self.repair_keyboard_focus();
         }
     }
 }
@@ -461,6 +489,7 @@ impl XdgShellHandler for WaylandState {
                 wl_surface.id(),
                 toplevel.mapped
             );
+            self.repair_keyboard_focus();
         }
     }
 
