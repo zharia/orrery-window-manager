@@ -1,0 +1,103 @@
+name: HyrxMQ live AMQP interoperability
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/hyrxmq-interop.yml"
+      - "spikes/lapin-interop/**"
+      - "rust/rust-toolchain.toml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyrxmq-interop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lapin-hyrxmq:
+    name: Lapin against live HyrxMQ
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out ORRERY
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.89.0
+
+      - name: Check out HyrxMQ
+        uses: actions/checkout@v4
+        with:
+          repository: zharia/HyrxMQ
+          ref: main
+          path: hyrxmq
+          submodules: recursive
+
+      - name: Install Pixi
+        run: |
+          curl -fsSL https://pixi.sh/install.sh | bash
+          echo "$HOME/.pixi/bin" >> "$GITHUB_PATH"
+
+      - name: Build the HyrxMQ AMQP listener
+        working-directory: hyrxmq
+        run: |
+          pixi install --locked
+          pixi run hyrxmq-listen
+
+      - name: Exercise Tokio and smol against the live broker
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          broker_log="$RUNNER_TEMP/hyrxmq-listener.log"
+          HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT=5673 ./hyrxmq/build/hyrxmq-listen >"$broker_log" 2>&1 &
+          broker_pid=$!
+
+          cleanup() {
+            status=$?
+            if kill -0 "$broker_pid" 2>/dev/null; then
+              kill -TERM "$broker_pid" 2>/dev/null || true
+              for _ in {1..10}; do
+                kill -0 "$broker_pid" 2>/dev/null || break
+                sleep 0.5
+              done
+              kill -KILL "$broker_pid" 2>/dev/null || true
+            fi
+            wait "$broker_pid" 2>/dev/null || true
+            if [ "$status" -ne 0 ]; then
+              echo "::group::HyrxMQ listener log"
+              cat "$broker_log"
+              echo "::endgroup::"
+            fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+
+          python - <<'PY'
+          import socket
+          import time
+
+          deadline = time.monotonic() + 30
+          while time.monotonic() < deadline:
+              try:
+                  with socket.create_connection(("127.0.0.1", 5673), timeout=1):
+                      print("HyrxMQ TCP listener accepted a connection.")
+                      break
+              except OSError:
+                  time.sleep(0.25)
+          else:
+              raise SystemExit("HyrxMQ did not bind 127.0.0.1:5673 within 30 seconds")
+          PY
+
+          export AMQP_ADDR='amqp://admin:password@127.0.0.1:5673/'
+
+          echo "== Lapin Tokio runtime =="
+          cargo run --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-tokio
+
+          echo "== Lapin smol runtime =="
+          cargo run --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-smol
