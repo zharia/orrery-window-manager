@@ -13,4 +13,7 @@ runtime-smol = ["lapin/smol", "async-rs/smol", "async-rs/async-io"]
 [dependencies]
 async-rs = { version = "=0.8.14", default-features = false }
 futures-lite = "=2.6.1"
+# Lapin 4.13.0 was released against this protocol family; pin it because
+# newer compatible-range releases raised their MSRV beyond the workspace pin.
+amq-protocol = "=10.7.0"
 lapin = { version = "=4.13.0", default-features = false, features = ["rustls", "rustls--ring"] }
