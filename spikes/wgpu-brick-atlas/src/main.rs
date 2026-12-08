@@ -10,6 +10,10 @@ const BRICK_DIMS: usize = 13;
 const BRICK_VOXEL_COUNT: usize = BRICK_SIZE * BRICK_SIZE * BRICK_SIZE;
 const MISSING_BRICK: u32 = u32::MAX;
 const WORKGROUP_SIZE: u32 = 64;
+const RAYMARCH_IMAGE_SIZE: usize = 96;
+const RAYMARCH_PIXELS: usize = RAYMARCH_IMAGE_SIZE * RAYMARCH_IMAGE_SIZE;
+const RAYMARCH_SCENARIOS: usize = 4;
+const RAYMARCH_COUNT: usize = RAYMARCH_PIXELS * RAYMARCH_SCENARIOS;
 
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -27,6 +31,15 @@ struct Params {
 
 const _: () = assert!(size_of::<Params>() == 128);
 
+#[repr(C, align(16))]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct RaymarchParams {
+    raymarch: [f32; 4],
+    counts: [u32; 4],
+}
+
+const _: () = assert!(size_of::<RaymarchParams>() == 32);
+
 struct BrickAtlas {
     map: Vec<u32>,
     values: Vec<f32>,
@@ -37,7 +50,7 @@ fn map_offset(x: usize, y: usize, z: usize) -> usize {
     (z * BRICK_DIMS + y) * BRICK_DIMS + x
 }
 
-fn build_atlas() -> BrickAtlas {
+fn build_atlas(radius: f32, falloff: f32) -> BrickAtlas {
     let mut map = vec![MISSING_BRICK; BRICK_DIMS * BRICK_DIMS * BRICK_DIMS];
     let mut brick_count = 0u32;
 
@@ -49,7 +62,7 @@ fn build_atlas() -> BrickAtlas {
                 let iy = y as i32 + MIN_INDEX;
                 let iz = z as i32 + MIN_INDEX;
                 let distance_squared = (ix * ix + iy * iy + iz * iz) as f32;
-                if distance_squared > 24.0 * 24.0 {
+                if distance_squared > radius * radius {
                     continue;
                 }
                 let bx = x / BRICK_SIZE;
@@ -85,10 +98,10 @@ fn build_atlas() -> BrickAtlas {
                             let iy = y as i32 + MIN_INDEX;
                             let iz = z as i32 + MIN_INDEX;
                             let distance = ((ix * ix + iy * iy + iz * iz) as f32).sqrt();
-                            if distance <= 24.0 {
+                            if distance <= radius {
                                 let local = (lz * BRICK_SIZE + ly) * BRICK_SIZE + lx;
                                 values[brick as usize * BRICK_VOXEL_COUNT + local] =
-                                    1.0 - distance / 30.0;
+                                    1.0 - distance / falloff;
                             }
                         }
                     }
@@ -138,8 +151,7 @@ fn fetch_voxel(atlas: &BrickAtlas, coord: [i32; 3]) -> f32 {
     atlas.values[brick as usize * BRICK_VOXEL_COUNT + offset]
 }
 
-fn sample_cpu(atlas: &BrickAtlas, world: [f32; 3]) -> f32 {
-    let index = [world[0] * 2.0, world[1] * 2.0, world[2] * 2.0];
+fn sample_index(atlas: &BrickAtlas, index: [f32; 3]) -> f32 {
     let base = [
         index[0].floor() as i32,
         index[1].floor() as i32,
@@ -163,6 +175,46 @@ fn sample_cpu(atlas: &BrickAtlas, world: [f32; 3]) -> f32 {
     c0 * (1.0 - fraction[2]) + c1 * fraction[2]
 }
 
+fn sample_cpu(atlas: &BrickAtlas, world: [f32; 3]) -> f32 {
+    sample_index(atlas, [world[0] * 2.0, world[1] * 2.0, world[2] * 2.0])
+}
+
+fn raymarch_cpu(atlas: &BrickAtlas, x: f32, y: f32, opaque_depth: f32) -> (f32, u32) {
+    let mut z = 12.0f32;
+    let mut transmittance = 1.0f32;
+    let mut integrated_samples = 0u32;
+    while z > opaque_depth {
+        let density = sample_index(atlas, [x, y, z]);
+        if density > 0.0 {
+            transmittance *= (-density * 1.2 * 0.25).exp();
+        }
+        integrated_samples += 1;
+        if transmittance < 0.01 {
+            break;
+        }
+        z -= 0.25;
+    }
+    (1.0 - transmittance, integrated_samples)
+}
+
+fn make_depths() -> Vec<f32> {
+    let mut depths = Vec::with_capacity(RAYMARCH_COUNT);
+    for scenario in 0..RAYMARCH_SCENARIOS {
+        for py in 0..RAYMARCH_IMAGE_SIZE {
+            for px in 0..RAYMARCH_IMAGE_SIZE {
+                let depth = match scenario {
+                    0 => 9.0,
+                    1 => 0.0,
+                    2 => -12.0,
+                    _ => 12.0 - (px as f32 / (RAYMARCH_IMAGE_SIZE - 1) as f32) * 24.0,
+                };
+                depths.push(depth);
+            }
+        }
+    }
+    depths
+}
+
 fn make_positions() -> Vec<[f32; 4]> {
     (0..SAMPLE_COUNT)
         .map(|i| {
@@ -178,7 +230,7 @@ fn make_positions() -> Vec<[f32; 4]> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let fallback = std::env::args().any(|arg| arg == "--fallback");
-    let atlas = build_atlas();
+    let atlas = build_atlas(24.0, 30.0);
     if atlas.brick_count != 1166 {
         return Err(format!("unexpected 4^3 brick count: {}", atlas.brick_count).into());
     }
@@ -397,6 +449,216 @@ fn main() -> Result<(), Box<dyn Error>> {
         mean_error,
         checksum,
         dispatch_readback_ns
+    );
+
+    // Mirror the OpenVDB CPU depth-compositing fixture: the volume has an
+    // index/world radius of 8 and density falloff of 9, with a unit transform.
+    let raymarch_atlas = build_atlas(8.0, 9.0);
+    let raymarch_grid_params = Params {
+        min_index: [MIN_INDEX, MIN_INDEX, MIN_INDEX, 0],
+        voxel_extent: [VOXEL_EXTENT as u32, VOXEL_EXTENT as u32, VOXEL_EXTENT as u32, 0],
+        brick_dims: [BRICK_DIMS as u32, BRICK_DIMS as u32, BRICK_DIMS as u32, 0],
+        brick_size: BRICK_SIZE as u32,
+        brick_voxel_count: BRICK_VOXEL_COUNT as u32,
+        sample_count: 0,
+        padding: 0,
+        world_to_index: [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ],
+    };
+    let raymarch_config = RaymarchParams {
+        raymarch: [12.0, 0.25, 1.2, 0.0],
+        counts: [
+            RAYMARCH_IMAGE_SIZE as u32,
+            RAYMARCH_COUNT as u32,
+            0,
+            0,
+        ],
+    };
+    let depths = make_depths();
+    let mut cpu_raymarch = Vec::with_capacity(RAYMARCH_COUNT);
+    let mut cpu_alpha_sums = [0.0f64; RAYMARCH_SCENARIOS];
+    let mut cpu_visible_pixels = [0usize; RAYMARCH_SCENARIOS];
+    for scenario in 0..RAYMARCH_SCENARIOS {
+        for py in 0..RAYMARCH_IMAGE_SIZE {
+            for px in 0..RAYMARCH_IMAGE_SIZE {
+                let x = (px as f32 / (RAYMARCH_IMAGE_SIZE - 1) as f32 - 0.5) * 20.0;
+                let y = (0.5 - py as f32 / (RAYMARCH_IMAGE_SIZE - 1) as f32) * 20.0;
+                let ray_index = scenario * RAYMARCH_PIXELS
+                    + py * RAYMARCH_IMAGE_SIZE + px;
+                let (alpha, _) = raymarch_cpu(
+                    &raymarch_atlas,
+                    x,
+                    y,
+                    depths[ray_index],
+                );
+                cpu_raymarch.push(alpha);
+                cpu_alpha_sums[scenario] += alpha as f64;
+                if alpha > 0.02 {
+                    cpu_visible_pixels[scenario] += 1;
+                }
+            }
+        }
+    }
+
+    let raymarch_map_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("raymarch brick map"),
+        contents: bytemuck::cast_slice(&raymarch_atlas.map),
+        usage: wgpu::BufferUsages::STORAGE,
+    });
+    let raymarch_values_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("raymarch brick values"),
+        contents: bytemuck::cast_slice(&raymarch_atlas.values),
+        usage: wgpu::BufferUsages::STORAGE,
+    });
+    let raymarch_grid_params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("raymarch grid parameters"),
+        contents: bytemuck::bytes_of(&raymarch_grid_params),
+        usage: wgpu::BufferUsages::UNIFORM,
+    });
+    let raymarch_config_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("raymarch configuration"),
+        contents: bytemuck::bytes_of(&raymarch_config),
+        usage: wgpu::BufferUsages::UNIFORM,
+    });
+    let depths_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("opaque depth values"),
+        contents: bytemuck::cast_slice(&depths),
+        usage: wgpu::BufferUsages::STORAGE,
+    });
+    let raymarch_output_size = (RAYMARCH_COUNT * size_of::<[f32; 4]>()) as u64;
+    let raymarch_output_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("raymarch results"),
+        size: raymarch_output_size,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        mapped_at_creation: false,
+    });
+    let raymarch_readback_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("raymarch readback"),
+        size: raymarch_output_size,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let raymarch_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("depth-aware volume raymarch pipeline"),
+        layout: None,
+        module: &shader,
+        entry_point: Some("raymarch_main"),
+        compilation_options: wgpu::PipelineCompilationOptions::default(),
+        cache: None,
+    });
+    let raymarch_bind_group_layout = raymarch_pipeline.get_bind_group_layout(0);
+    let raymarch_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("depth-aware volume raymarch bind group"),
+        layout: &raymarch_bind_group_layout,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: raymarch_map_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: raymarch_values_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 4, resource: raymarch_grid_params_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 5, resource: depths_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 6, resource: raymarch_output_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 7, resource: raymarch_config_buffer.as_entire_binding() },
+        ],
+    });
+
+    let raymarch_start = Instant::now();
+    let mut raymarch_encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("depth-aware volume raymarch encoder"),
+    });
+    {
+        let mut pass = raymarch_encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("depth-aware volume raymarch pass"),
+            timestamp_writes: None,
+        });
+        pass.set_pipeline(&raymarch_pipeline);
+        pass.set_bind_group(0, &raymarch_bind_group, &[]);
+        pass.dispatch_workgroups((RAYMARCH_COUNT as u32).div_ceil(WORKGROUP_SIZE), 1, 1);
+    }
+    raymarch_encoder.copy_buffer_to_buffer(
+        &raymarch_output_buffer,
+        0,
+        &raymarch_readback_buffer,
+        0,
+        raymarch_output_size,
+    );
+    queue.submit(Some(raymarch_encoder.finish()));
+    let raymarch_slice = raymarch_readback_buffer.slice(..);
+    let (raymarch_sender, raymarch_receiver) = mpsc::channel();
+    raymarch_slice.map_async(wgpu::MapMode::Read, move |result| {
+        let _ = raymarch_sender.send(result);
+    });
+    device.poll(wgpu::PollType::wait_indefinitely())?;
+    raymarch_receiver.recv()??;
+    let raymarch_mapped = raymarch_slice
+        .get_mapped_range()
+        .expect("raymarch readback range should be mapped");
+    let gpu_raymarch: &[[f32; 4]] = bytemuck::cast_slice(&raymarch_mapped);
+    let mut raymarch_max_error = 0.0f32;
+    let mut raymarch_error_sum = 0.0f64;
+    let mut gpu_alpha_sums = [0.0f64; RAYMARCH_SCENARIOS];
+    let mut gpu_visible_pixels = [0usize; RAYMARCH_SCENARIOS];
+    let mut max_sample_count_delta = 0u32;
+    for (index, result) in gpu_raymarch.iter().enumerate() {
+        let scenario = index / RAYMARCH_PIXELS;
+        let error = (result[0] - cpu_raymarch[index]).abs();
+        raymarch_max_error = raymarch_max_error.max(error);
+        raymarch_error_sum += error as f64;
+        gpu_alpha_sums[scenario] += result[0] as f64;
+        if result[0] > 0.02 {
+            gpu_visible_pixels[scenario] += 1;
+        }
+        let (_, expected_samples) = raymarch_cpu(
+            &raymarch_atlas,
+            (index % RAYMARCH_PIXELS % RAYMARCH_IMAGE_SIZE) as f32
+                / (RAYMARCH_IMAGE_SIZE - 1) as f32 * 20.0 - 10.0,
+            10.0 - (index % RAYMARCH_PIXELS / RAYMARCH_IMAGE_SIZE) as f32
+                / (RAYMARCH_IMAGE_SIZE - 1) as f32 * 20.0,
+            depths[index],
+        );
+        max_sample_count_delta = max_sample_count_delta.max(
+            (result[2] as u32).abs_diff(expected_samples),
+        );
+    }
+    drop(raymarch_mapped);
+    raymarch_readback_buffer.unmap();
+
+    if raymarch_max_error > 1e-4 || max_sample_count_delta > 1 {
+        return Err(format!(
+            "GPU/CPU raymarch parity failed: max alpha error {raymarch_max_error}, max sample-count delta {max_sample_count_delta}"
+        ).into());
+    }
+    let cxx_reference_alpha_sums = [
+        0.0,
+        3403.1012062057189,
+        4036.6631365250578,
+        2868.8853494655132,
+    ];
+    for scenario in 0..RAYMARCH_SCENARIOS {
+        if (gpu_alpha_sums[scenario] - cxx_reference_alpha_sums[scenario]).abs() > 0.5 {
+            return Err(format!(
+                "GPU/OpenVDB raymarch aggregate differs in scenario {scenario}: {}",
+                gpu_alpha_sums[scenario]
+            ).into());
+        }
+    }
+    let raymarch_elapsed_ns = raymarch_start.elapsed().as_nanos();
+    println!(
+        "wgpu_raymarch_parity,adapter={},backend={:?},fallback={},rays={},volume_bricks={},max_abs_alpha_error={},mean_abs_alpha_error={},max_sample_count_delta={},alpha_sums={:?},visible_pixels={:?},cpu_alpha_sums={:?},dispatch_readback_ns={}",
+        adapter_info.name,
+        adapter_info.backend,
+        fallback,
+        RAYMARCH_COUNT,
+        raymarch_atlas.brick_count,
+        raymarch_max_error,
+        raymarch_error_sum / RAYMARCH_COUNT as f64,
+        max_sample_count_delta,
+        gpu_alpha_sums,
+        gpu_visible_pixels,
+        cpu_alpha_sums,
+        raymarch_elapsed_ns
     );
     Ok(())
 }
