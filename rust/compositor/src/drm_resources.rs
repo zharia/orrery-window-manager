@@ -33,8 +33,8 @@ use smithay::{
         session::{libseat::LibSeatSession, Session},
     },
     reexports::{
-        drm::DriverCapability,
         drm::control::{connector, crtc, encoder, Device, Mode},
+        drm::DriverCapability,
         rustix::fs::OFlags,
     },
     utils::{Buffer as BufferCoord, DeviceFd, Physical, Rectangle, Size, Transform},
