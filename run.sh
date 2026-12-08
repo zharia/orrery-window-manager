@@ -14,6 +14,20 @@ LOG="$LOG_DIR/launch-$STAMP.log"
 : > "$LOG"
 exec > >(tee -a "$LOG") 2>&1
 
+run_gh() {
+  if command -v gh >/dev/null 2>&1; then
+    gh "$@"
+    return
+  fi
+  if command -v nix-shell >/dev/null 2>&1; then
+    local quoted=''
+    printf -v quoted '%q ' "$@"
+    nix-shell -p gh --run "gh $quoted"
+    return
+  fi
+  return 127
+}
+
 submit_failure() {
   local status="$1"
   printf '\nORRERY launch failed (exit %s).\n' "$status"
@@ -53,7 +67,7 @@ submit_failure() {
       tail -c 50000 "$LOG"
       printf '\n```\n'
     } > "$report"
-    if gh issue create --repo zharia/orrery-window-manager --title "ORRERY launch failure ($STAMP)" --body-file "$report"; then
+    if run_gh issue create --repo zharia/orrery-window-manager --title "ORRERY launch failure ($STAMP)" --body-file "$report"; then
       printf 'Failure report submitted to GitHub.\n'
     else
       printf 'GitHub submission failed. The original log remains at: %s\n' "$LOG"
