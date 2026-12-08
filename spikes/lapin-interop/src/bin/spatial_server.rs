@@ -413,7 +413,7 @@ async fn handle_delivery(
                             let is_open = wire.message_type == OPEN_TYPE;
                             let result = if wire.protocol_version != PROTOCOL_VERSION {
                                 Err("unsupported_protocol")
-                            } else if !valid_session_epoch(&wire.session_epoch) {
+                            } else if !valid_session_epoch(wire.session_epoch) {
                                 Err("invalid_session_epoch")
                             } else if is_open {
                                 workers.open(&wire.scene_id, wire.session_epoch)
