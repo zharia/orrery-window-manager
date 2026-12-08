@@ -39,8 +39,8 @@ A safe first production lifecycle is explicit close plus drain, not time-based e
 ## AMQP failure semantics
 
 - A valid request is validated into the native `SpatialSceneIndexBuildRequest` before worker admission.
-- Invalid JSON, unknown JSON fields, unsupported protocol versions, oversized payloads and invalid native bounds produce a correlated rejection response when reply properties are present. The live contract suite explicitly exercises unknown fields, unsupported protocol v2, inverted bounds and generation zero.
-- A delivery missing `reply_to` or `correlation_id` is rejected with `requeue=false`; it cannot be answered and must not become a poison-message redelivery loop.
+- Invalid JSON, unknown JSON fields, unsupported protocol versions, oversized payloads and invalid native bounds produce a correlated rejection response when reply properties are present. The live contract suite explicitly exercises malformed JSON, unknown fields, unsupported protocol v2, inverted bounds and generation zero. A unit test verifies the inclusive 64 MiB payload boundary without allocating an oversized broker message.
+- A delivery missing `reply_to` or `correlation_id` is rejected with `requeue=false`; it cannot be answered and must not become a poison-message redelivery loop. Live CI sends both malformed-property variants and then a correlated sentinel request, proving that the poison deliveries were not requeued ahead of it.
 - A request is acknowledged only after its response publish receives broker confirmation. If publication fails, the delivery remains unacknowledged and channel/connection recovery is left to the broker/client.
 - Queue saturation is a normal overload outcome, not a reason to block the compositor or grow memory without bound.
 
@@ -58,8 +58,9 @@ Passing these checks establishes interoperability and the tested contract. It do
 ## Verification already completed
 
 - Live interop run [25](https://github.com/zharia/orrery-window-manager/actions/runs/48005291181) passed against the pinned HyrxMQ listener, exercising the initial six Node-to-Rust spatial request cases.
-- Live interop run [28](https://github.com/zharia/orrery-window-manager/actions/runs/48005762271) passed with 39 server-binary unit tests and all eight Node-to-Rust cases, including repeated-generation and regressed-revision rejection, followed by HyrxMQ's Node `amqplib` interop gate.
-- Ordinary CI runs [780](https://github.com/zharia/orrery-window-manager/actions/runs/48005291233) and [783](https://github.com/zharia/orrery-window-manager/actions/runs/48005762235) passed the TypeScript workspace, Rust compositor, and Lapin runtime compatibility jobs.
+- Live interop run [28](https://github.com/zharia/orrery-window-manager/actions/runs/48005762271) passed with 39 server-binary unit tests and all eight initial Node-to-Rust cases, including repeated-generation and regressed-revision rejection.
+- Live interop run [30](https://github.com/zharia/orrery-window-manager/actions/runs/48006304305) passed with 40 server-binary unit tests. It also proved malformed-JSON rejection, missing-`reply_to` and missing-`correlation_id` rejection without requeue, and successful processing of a subsequent sentinel request.
+- Ordinary CI runs [783](https://github.com/zharia/orrery-window-manager/actions/runs/48005762235) and [785](https://github.com/zharia/orrery-window-manager/actions/runs/48006304137) passed the TypeScript workspace, Rust compositor, and Lapin runtime compatibility jobs.
 
 ## Next work
 
