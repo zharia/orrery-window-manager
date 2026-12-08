@@ -358,6 +358,19 @@ async function main() {
     // delivers them in this channel's order; the server must preserve that
     // order even while other scenes are processed concurrently.
     const orderedScene = 'scene-ordered-delivery';
+    const orderedBuilds = Array.from({ length: 8 }, (_, index) => sendRequest({
+      messageType: 'spatial.index.build',
+      protocolVersion: 2,
+      sceneId: orderedScene,
+      sessionEpoch: 1,
+      sceneRevision: index + 1,
+      indexGeneration: index + 1,
+      records: [{
+        entityId: 'ordered.entity.' + index,
+        min: [index, 0, 0],
+        max: [index + 1, 1, 1],
+      }],
+    }, 'orrery-ordered-build-' + (16 + index)));
     const orderedResponses = await Promise.all([
       sendRequest({
         messageType: 'spatial.scene.open',
@@ -365,33 +378,27 @@ async function main() {
         sceneId: orderedScene,
         sessionEpoch: 1,
       }, 'orrery-ordered-open-15'),
-      sendRequest({
-        messageType: 'spatial.index.build',
-        protocolVersion: 2,
-        sceneId: orderedScene,
-        sessionEpoch: 1,
-        sceneRevision: 1,
-        indexGeneration: 1,
-        records: [{
-          entityId: 'ordered.entity',
-          min: [0, 0, 0],
-          max: [1, 1, 1],
-        }],
-      }, 'orrery-ordered-build-16'),
+      ...orderedBuilds,
       sendRequest({
         messageType: 'spatial.scene.close',
         protocolVersion: 2,
         sceneId: orderedScene,
         sessionEpoch: 1,
-      }, 'orrery-ordered-close-17'),
+      }, 'orrery-ordered-close-24'),
     ]);
+    const orderedBuildResponses = orderedResponses.slice(1, 9);
     if (orderedResponses[0].status !== 'opened'
-      || orderedResponses[1].status !== 'built'
-      || orderedResponses[2].status !== 'closed') {
-      throw new Error('same-scene delivery order was not preserved: '
+      || orderedResponses[9].status !== 'closed'
+      || orderedBuildResponses.some((response) =>
+        response.status === 'rejected' && response.errorCode !== 'worker_busy')
+      || !orderedBuildResponses.some((response) =>
+        response.status === 'rejected' && response.errorCode === 'worker_busy')
+      || !orderedBuildResponses.some((response) => response.status === 'built')) {
+      throw new Error('same-scene bounded admission or close barrier failed: '
         + JSON.stringify(orderedResponses));
     }
     console.log('SPATIAL_SAME_SCENE_FIFO=PASS');
+    console.log('SPATIAL_SAME_SCENE_BOUNDED_ADMISSION=PASS (worker_busy correlated; close drained prior builds)');
 
     console.log('ORRERY_SPATIAL_AMQP_CONTRACT=PASS');
   } finally {
