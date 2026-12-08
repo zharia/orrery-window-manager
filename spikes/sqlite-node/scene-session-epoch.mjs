@@ -90,6 +90,14 @@ export class SqliteSceneSessionEpochRepository {
     return this.#list.all().map((row) => this.#record(row));
   }
 
+  get diagnostics() {
+    return {
+      sqliteVersion: this.#db.prepare("SELECT sqlite_version() AS version").get().version,
+      journalMode: this.#db.pragma("journal_mode", { simple: true }),
+      synchronous: this.#db.pragma("synchronous", { simple: true }),
+    };
+  }
+
   close() {
     this.#db.close();
   }
