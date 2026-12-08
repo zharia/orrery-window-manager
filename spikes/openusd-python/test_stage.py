@@ -955,16 +955,20 @@ if __name__ == "__main__":
         cube.GetPrim().SetCustomDataByKey("orrery", {"entityId": "entity-visible"})
         hidden = UsdGeom.Cube.Define(self.scene.stage, "/ORRERY/SpatialTest/HiddenCube")
         hidden.GetPrim().SetCustomDataByKey("orrery", {"entityId": "entity-hidden"})
-        UsdGeom.Imageable(root).CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+        UsdGeom.Imageable(hidden.GetPrim()).CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
 
         result = self.scene.extract_spatial_bounds()
-        self.assertEqual(result["bounds"], [])
+        self.assertEqual(len(result["bounds"]), 1)
+        visible = result["bounds"][0]
+        self.assertEqual(visible["entityId"], "entity-visible")
+        expected_extent = 2.0 ** 0.5
+        for actual, expected in zip(visible["min"], [-expected_extent, -expected_extent, -1.0]):
+            self.assertAlmostEqual(actual, expected, places=5)
+        for actual, expected in zip(visible["max"], [expected_extent, expected_extent, 1.0]):
+            self.assertAlmostEqual(actual, expected, places=5)
         self.assertEqual(
             result["omissions"],
-            [
-                {"entityId": "entity-hidden", "reason": "invisible"},
-                {"entityId": "entity-visible", "reason": "invisible"},
-            ],
+            [{"entityId": "entity-hidden", "reason": "invisible"}],
         )
 
     def test_spatial_extractor_rejects_duplicate_entity_ids(self) -> None:
