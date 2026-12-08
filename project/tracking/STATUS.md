@@ -433,3 +433,12 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Full CI [48073216887](https://github.com/zharia/orrery-window-manager/actions/runs/48073216887) passed all seven jobs, including Rust formatting, Clippy and workspace tests.
 - Concurrent C ABI throughput on the shared Ubuntu 24.04 runner: 1 reader 11.79 M samples/s; 2 readers 23.65 M (2.01×); 4 readers 27.49 M (2.33×); 8 readers 23.30 M (1.98×). Thread creation excluded; barrier release, work and joins included. Diagnostic only, not production tuning evidence.
 - Next gate: run the same workload on target hardware and with representative scene distributions; profile the eight-reader regression before selecting any scheduler/worker policy. No PR opened; this remains an incremental integration capability.
+
+## S007-05 — Per-pixel depth-aware volume compositing reference — 2026-12-08
+
+- Extended the OpenVDB CPU raymarch prototype to consume a bounded 96×96 per-pixel opaque-depth buffer. Every ray integrates front-to-back from camera Z=12 m and stops at its pixel's opaque depth; invalid/non-finite/out-of-range depth inputs reject.
+- Added invariants for fully occluded volume (zero accumulated volume alpha), partial-depth integration, full-volume integration and horizontally varying opaque depth.
+- OpenVDB evaluation [48074234239](https://github.com/zharia/orrery-window-manager/actions/runs/48074234239) passed. Accumulated alpha: fully occluded 0; front-half 3,403.10; full volume 4,036.66; varying-depth 2,868.89. The varying-depth workload integrated 443,182 samples.
+- CPU diagnostic for a 96×96 image: cloud 14.68 ms, smoke 15.37 ms, fog 16.25 ms on the shared CI runner. This is an algorithmic reference only; no image is presented and no wgpu/Smithay renderer integration is claimed.
+- OpenVDB evaluation [48074234239](https://github.com/zharia/orrery-window-manager/actions/runs/48074234239) and full CI [48074234257](https://github.com/zharia/orrery-window-manager/actions/runs/48074234257) passed on `56fb51bae73890b05c035aaa7d01cf3813b59081`.
+- Remaining S007-05 gates: OpenUSD volume schema/plugin interoperability with real VDB asset references; NanoVDB/GPU texture-brick comparison; wgpu volume shader and compositing; actual depth-buffer hand-off during camera movement; bounded upload/streaming/eviction and target-GPU measurements.

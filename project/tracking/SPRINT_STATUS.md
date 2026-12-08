@@ -1009,3 +1009,10 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - All seven jobs passed: TypeScript workspace, Rust compositor/live Wayland smoke, Lapin compatibility, SQLite persistence/recovery, SurrealKV standalone evaluation, and SurrealKV Nix x86_64/aarch64 comparison.
 - SQLite prototype: independent-connection conformance, close/reopen, cold backup and SIGKILL recovery all passed. Diagnostic 200-scene/600-transaction run: p50 0.417 ms, p95 0.563 ms, p99 0.748 ms, max 2.782 ms; process RSS delta 3.70 MB. The active WAL was 2.55 MB before close and the closed database was 20 KB. Shared runner and /tmp results are not target SLOs.
 - The volume descriptor build/typecheck/tests passed. No production OpenVDB loader or wgpu volume renderer is claimed.
+
+### S007-05 — OpenVDB native bridge and CPU depth reference (2026-12-08)
+
+- Native OpenVDB metadata inspection, opaque grid handles, scalar/batch sampling and the Rust dynamic-loader bridge are implemented as evaluation components. Handle lookup now acquires shared ownership under a short registry lock; immutable grid sampling proceeds outside it. Released tokens are not reused, and in-flight operations retain their grid.
+- Native C ABI tests exercise eight concurrent readers, release races, stale-token rejection and token non-reuse. Rust integration tests exercise eight concurrent batch readers. Full CI and OpenVDB evaluation passed on `1c8415327d294d588d09d063d6d694a5c7e27cf1`.
+- The CPU volume reference now consumes per-pixel opaque depth and validates full occlusion, partial integration, full-volume integration and varying depth. OpenVDB evaluation [48074234239](https://github.com/zharia/orrery-window-manager/actions/runs/48074234239) and full CI [48074234257](https://github.com/zharia/orrery-window-manager/actions/runs/48074234257) passed on `56fb51bae73890b05c035aaa7d01cf3813b59081`.
+- This is not a completed sprint: actual OpenUSD/OpenVDB plugin composition, wgpu volume presentation, camera-motion integration, streaming/eviction, hardware validation and production packaging remain open.

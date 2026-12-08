@@ -42,9 +42,9 @@ jobs:
           ORRERY_OPENVDB_FIXTURE: /tmp/orrery-openvdb-c-api-smoke.vdb
         run: cargo test --manifest-path rust/Cargo.toml -p orrery-openvdb-bridge --test native_abi -- --ignored
       - name: Verify point-query parity and sparse-volume round trip at 10k
-        run: ./build/openvdb-evaluation/orrery_openvdb_evaluation 10000
+        run: ./build/openvdb-evaluation/orrery_openvdb_evaluation 10000 | tee build/openvdb-evaluation/evaluation-10k.log
       - name: Measure point-index crossover at 100k
-        run: ./build/openvdb-evaluation/orrery_openvdb_evaluation 100000
+        run: ./build/openvdb-evaluation/orrery_openvdb_evaluation 100000 | tee build/openvdb-evaluation/evaluation-100k.log
       - name: Verify normalized native metadata records
         run: |
           ./build/openvdb-evaluation/orrery_openvdb_evaluation 10000 > build/openvdb-evaluation/metadata-output.log
@@ -52,3 +52,15 @@ jobs:
 
       - name: Compare scalar and bounded batch sampling
         run: ./build/openvdb-evaluation/orrery_openvdb_sampling_benchmark | tee build/openvdb-evaluation/sampling-benchmark.csv
+      - name: Retain OpenVDB evaluation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openvdb-evaluation-${{ github.sha }}
+          path: |
+            build/openvdb-evaluation/evaluation-10k.log
+            build/openvdb-evaluation/evaluation-100k.log
+            build/openvdb-evaluation/metadata-output.log
+            build/openvdb-evaluation/sampling-benchmark.csv
+          if-no-files-found: warn
+          retention-days: 14

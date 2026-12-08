@@ -97,7 +97,7 @@ The C ABI smoke test writes a real VDB fixture and checks ABI versioning, buffer
 
 ## Native batch sampling boundary
 
-The C ABI minor version is now 1 (`0x00010001`). It adds `orrery_openvdb_grid_sample_world_batch_v1`, accepting 1–65,536 interleaved XYZ world-metre positions and writing scalar values plus nearest-voxel active flags into caller-owned arrays. A batch holds the native grid registry lock once and constructs one box sampler for the batch; it avoids one FFI crossing per sample. The Rust wrapper exposes `OpenVdbGrid::sample_world_batch`, validates finite coordinates and count bounds, and returns owned `GridSample` values. The original scalar sampling symbol remains available. ABI 1.0 libraries remain loadable by the Rust bridge; batch sampling is exposed only when the optional ABI 1.1 symbol is present. The native evaluation and Rust integration workflow passed run [48067234532](https://github.com/zharia/orrery-window-manager/actions/runs/48067234532), including the real VDB fixture, batch checks, sparse-volume round-trip and metadata verification. This is a CPU reference API; it is not a GPU upload path and no performance claim is made until representative benchmarks are added.
+The C ABI minor version is now 1 (`0x00010001`). It adds `orrery_openvdb_grid_sample_world_batch_v1`, accepting 1–65,536 interleaved XYZ world-metre positions and writing scalar values plus nearest-voxel active flags into caller-owned arrays. A batch acquires shared grid ownership once under the registry mutex and constructs one box sampler; the registry mutex is released before sampling begins. It avoids one FFI crossing per sample. The Rust wrapper exposes `OpenVdbGrid::sample_world_batch`, validates finite coordinates and count bounds, and returns owned `GridSample` values. The original scalar sampling symbol remains available. ABI 1.0 libraries remain loadable by the Rust bridge; batch sampling is exposed only when the optional ABI 1.1 symbol is present. The native evaluation and Rust integration workflow passed run [48067234532](https://github.com/zharia/orrery-window-manager/actions/runs/48067234532), including the real VDB fixture, batch checks, sparse-volume round-trip and metadata verification. This is a CPU reference API; it is not a GPU upload path and no performance claim is made until representative benchmarks are added.
 
 
 ## Scalar versus batch C ABI sampling benchmark
@@ -124,7 +124,7 @@ OpenVDB evaluation run [48068648056](https://github.com/zharia/orrery-window-man
 
 The principal improvement appears between batch sizes 1 and 16; gains largely flatten by 256. This supports bounded batches and argues against unbounded accumulation solely for throughput. It does **not** establish a production batch size: the workload is synthetic, timings are from a shared CI runner, and the registry mutex protects only handle lookup and shared-ownership acquisition; sampling proceeds outside the registry lock. Target-hardware measurements and representative scene distributions are still required. The benchmark checks value and active-flag parity; CI has no timing threshold.
 
-### Concurrent reader diagnostic (2026-12-08)
+### Pre-refinement concurrent-reader baseline (2026-12-08)
 
 OpenVDB evaluation run [48070329415](https://github.com/zharia/orrery-window-manager/actions/runs/48070329415) passed the scalar/batch parity checks and the concurrent-reader diagnostic. The benchmark launches 1, 2, 4 and 8 workers against one immutable grid; each worker processes 65,536 positions in 4,096-point batches with private output buffers. Five trials are reduced to median elapsed time, and every worker's checksum is checked against the scalar reference.
 
@@ -135,7 +135,7 @@ OpenVDB evaluation run [48070329415](https://github.com/zharia/orrery-window-man
 | 4 | 262,144 | 18.74 M | 1.09× |
 | 8 | 524,288 | 18.63 M | 1.08× |
 
-This diagnostic calls the C ABI directly and therefore isolates native-side contention from the additional Rust bridge mutex. The native registry mutex is currently held across each complete sampling operation, so the weak scaling is consistent with serialisation at that boundary. The timer starts after all worker threads have been created, and includes barrier release, worker execution and joins. The shared CI runner is not a controlled performance environment; the numbers are diagnostic, not a throughput claim. The next engineering gate is to establish and test concurrent-read and release semantics before changing handle ownership or lock scope. In particular, an in-flight sample must retain the grid after concurrent handle release, and stale handles must never alias subsequently loaded grids.
+This diagnostic calls the C ABI directly and therefore isolates native-side contention from the additional Rust bridge mutex. At the time of this baseline, the native registry mutex was held across each complete sampling operation, so the weak scaling was consistent with serialisation at that boundary. The timer starts after all worker threads have been created, and includes barrier release, worker execution and joins. The shared CI runner is not a controlled performance environment; the numbers are diagnostic, not a throughput claim. The next engineering gate is to establish and test concurrent-read and release semantics before changing handle ownership or lock scope. In particular, an in-flight sample must retain the grid after concurrent handle release, and stale handles must never alias subsequently loaded grids.
 
 ### Concurrent native and Rust readers (2026-12-08)
 
@@ -155,3 +155,29 @@ The same OpenVDB evaluation runner measured concurrent C ABI throughput as follo
 | 8 | 23.30 M | 1.98× |
 
 The best observed throughput occurred at four readers; eight readers regressed, consistent with saturation or contention elsewhere in the shared runner. Thread creation is excluded, while barrier release, worker execution and joins are included. These synthetic CI measurements validate that the previous near-flat scaling was not an unavoidable property of the API, but do not establish target-hardware scaling or an optimal production worker count.
+
+### Post-refinement scalar/batch and concurrent-reader measurements (2026-12-08)
+
+After narrowing registry locking and removing the Rust bridge-wide mutex, OpenVDB evaluation [48073216944](https://github.com/zharia/orrery-window-manager/actions/runs/48073216944) measured the following scalar/batch results for 65,536 positions:
+
+| Batch size | Batch ns/sample | Speedup vs scalar |
+|---:|---:|---:|
+| Scalar | 176.563 | 1.00× |
+| 1 | 171.177 | 1.03× |
+| 16 | 91.496 | 1.93× |
+| 64 | 85.345 | 2.07× |
+| 256 | 83.574 | 2.11× |
+| 1,024 | 83.085 | 2.13× |
+| 4,096 | 82.802 | 2.13× |
+| 16,384 | 82.802 | 2.13× |
+| 65,536 | 82.803 | 2.13× |
+
+The batch curve still flattens near 256 samples. The concurrency test on the same runner measured 11.79 M, 23.65 M, 27.49 M and 23.30 M samples/s at 1, 2, 4 and 8 readers (1.00×, 2.01×, 2.33× and 1.98×). Four readers were fastest in this run; eight readers regressed. Neither result selects a production batch size or worker count.
+
+## Per-pixel depth-aware CPU volume compositing reference (2026-12-08)
+
+The CPU reference raymarch now consumes a 96×96 per-pixel opaque-depth buffer rather than a single hard-coded depth plane. Each orthographic ray integrates front-to-back from camera Z=12 metres and stops at that pixel's first opaque depth. Depth samples are checked for finiteness and camera-range bounds. The prototype reports accumulated alpha and visible-pixel counts; it does not yet produce a displayable image or integrate with wgpu/Smithay.
+
+OpenVDB evaluation [48074234239](https://github.com/zharia/orrery-window-manager/actions/runs/48074234239) passed the depth invariants: a depth plane in front of the volume produced zero volume alpha; a plane through the volume produced accumulated alpha 3,403.10; the full volume produced 4,036.66; and a horizontally varying depth buffer produced 2,868.89. The varying-depth case integrated 443,182 sample positions. The same 96×96 CPU diagnostic measured approximately 14.68 ms for cloud, 15.37 ms for smoke and 16.25 ms for fog on the shared runner. These timings are diagnostic only.
+
+This establishes a CPU reference for per-pixel opaque-depth clipping and front-to-back density accumulation. It does not yet satisfy S007-05's GPU rendering, camera-motion presentation or hardware-performance exit criteria.
