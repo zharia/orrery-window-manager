@@ -593,7 +593,7 @@ fn run_internal(
                             position.0 * f64::from(width),
                             position.1 * f64::from(height),
                         ));
-                        server.pointer_motion(location, event.time() as u32);
+                        server.pointer_motion(location, BackendInputEvent::time_msec(&event));
                     }
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
@@ -627,7 +627,7 @@ fn run_internal(
                         server.pointer_button(
                             event.button_code(),
                             event.state(),
-                            event.time() as u32,
+                            BackendInputEvent::time_msec(&event),
                         );
                     }
                     event_counter.set(event_counter.get().saturating_add(1));
