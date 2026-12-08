@@ -977,3 +977,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The standalone Node job and both x86_64/aarch64 Nix devShell jobs passed the backup/restore test, shared repository conformance suite, concurrent epoch races and SIGKILL recovery.
 - Full CI run [48033348318](https://github.com/zharia/orrery-window-manager/actions/runs/48033348318) passed all six jobs on commit `cbc6882c59255cd0dd463ad387f117f6a9eae26c`: Rust compositor/Wayland smoke, TypeScript workspace, Lapin, standalone SurrealKV, Nix x86_64 SurrealKV, and Nix aarch64 SurrealKV.
 - This proves clean-close filesystem copy/restore, not online backup consistency or power-loss recovery. The next persistence gates are target NixOS deployment, resource/latency measurements under representative load, online backup semantics, and filesystem-level crash/power-loss testing.
+
+### M007 — SurrealKV diagnostic resource benchmark (2026-12-08)
+
+- Added a repeatable benchmark for 200 scene IDs and 600 reserve/retire transactions. It records p50/p95/p99/max latency, Node process RSS before/after engine open and writes, and a per-file datastore size breakdown before/after clean close.
+- Full CI run [48033886449](https://github.com/zharia/orrery-window-manager/actions/runs/48033886449) passed all six jobs on commit `6d9afbc7b4d934da965fb384645dcc6516cf0d96`, including benchmark execution on Node 22.16.0 x64 and Nix Node 22.22.2 on x86_64/aarch64.
+- Initial observed p50 latency was 1.86–2.69 ms and process RSS growth about 50–52 MB. The x86_64 Nix p99 was a noisy 55.84 ms outlier. These are CI diagnostics, not target-hardware performance claims or SLOs.
+- The benchmark exposed a 33,587,200-byte active WAL before close, which was flushed to a 51,111-byte SSTable after clean shutdown; reopen and record checks passed. This explains the pre/post-close directory-size change.
+- The workload is only the epoch table. The unified ORRERY domain/scene workload, long-running compaction, target filesystem and whole-application RSS remain unmeasured.
