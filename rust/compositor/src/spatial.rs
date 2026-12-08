@@ -1416,8 +1416,7 @@ impl SpatialBvhBuildWorker {
     pub fn submit_request(
         &self,
         request: SpatialSceneIndexBuildRequest,
-    ) -> Result<Receiver<Result<Arc<SpatialBvhSnapshot>, SpatialBvhBuildError>>, SpatialBvhBuildError>
-    {
+    ) -> Result<Receiver<Result<Arc<SpatialBvhSnapshot>, SpatialBvhBuildError>>, SpatialBvhBuildError> {
         let (scene_id, scene_revision, index_generation, records) = request.into_worker_parts();
         self.submit_for_scene(Some(scene_id), scene_revision, index_generation, records)
     }
@@ -1617,30 +1616,57 @@ mod tests {
 
     #[test]
     fn native_build_request_validates_and_converts_wire_bounds() {
-        use super::{SpatialIndexError, SpatialSceneIndexBuildRecord, SpatialSceneIndexBuildRequest};
+        use super::{
+            SpatialIndexError, SpatialSceneIndexBuildRecord, SpatialSceneIndexBuildRequest,
+        };
         let request = SpatialSceneIndexBuildRequest::new(
-            "scene-wire", 12, 4,
+            "scene-wire",
+            12,
+            4,
             vec![SpatialSceneIndexBuildRecord {
                 entity_id: "window-1".into(),
                 min: [0.0, 0.0, 0.0],
                 max: [1.2, 0.8, 0.01],
             }],
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(request.scene_id(), "scene-wire");
         assert_eq!(request.scene_revision(), 12);
         assert_eq!(request.index_generation(), 4);
         assert_eq!(request.len(), 1);
         assert_eq!(
-            SpatialSceneIndexBuildRequest::new("scene-wire", 12, 4, vec![
-                SpatialSceneIndexBuildRecord { entity_id: "duplicate".into(), min: [0.0; 3], max: [1.0; 3] },
-                SpatialSceneIndexBuildRecord { entity_id: "duplicate".into(), min: [0.0; 3], max: [1.0; 3] },
-            ]).unwrap_err(),
+            SpatialSceneIndexBuildRequest::new(
+                "scene-wire",
+                12,
+                4,
+                vec![
+                    SpatialSceneIndexBuildRecord {
+                        entity_id: "duplicate".into(),
+                        min: [0.0; 3],
+                        max: [1.0; 3],
+                    },
+                    SpatialSceneIndexBuildRecord {
+                        entity_id: "duplicate".into(),
+                        min: [0.0; 3],
+                        max: [1.0; 3],
+                    },
+                ],
+            )
+            .unwrap_err(),
             SpatialIndexError::DuplicateEntityId,
         );
         assert_eq!(
-            SpatialSceneIndexBuildRequest::new("scene-wire", 12, 4, vec![
-                SpatialSceneIndexBuildRecord { entity_id: "bad-bounds".into(), min: [2.0, 0.0, 0.0], max: [1.0, 1.0, 1.0] },
-            ]).unwrap_err(),
+            SpatialSceneIndexBuildRequest::new(
+                "scene-wire",
+                12,
+                4,
+                vec![SpatialSceneIndexBuildRecord {
+                    entity_id: "bad-bounds".into(),
+                    min: [2.0, 0.0, 0.0],
+                    max: [1.0, 1.0, 1.0],
+                }],
+            )
+            .unwrap_err(),
             SpatialIndexError::InvalidBuildRequestBounds,
         );
         assert_eq!(
@@ -1651,25 +1677,34 @@ mod tests {
 
     #[test]
     fn worker_accepts_validated_native_build_request() {
-        use super::{SpatialBvhBuildWorker, SpatialSceneIndexBuildRecord, SpatialSceneIndexBuildRequest};
+        use super::{
+            SpatialBvhBuildWorker, SpatialSceneIndexBuildRecord, SpatialSceneIndexBuildRequest,
+        };
         use std::time::Duration;
         let worker = SpatialBvhBuildWorker::new(1).unwrap();
         let request = SpatialSceneIndexBuildRequest::new(
-            "scene-native", 3, 1,
+            "scene-native",
+            3,
+            1,
             vec![SpatialSceneIndexBuildRecord {
                 entity_id: "entity-native".into(),
                 min: [0.0, 0.0, 0.0],
                 max: [1.0, 1.0, 1.0],
             }],
-        ).unwrap();
+        )
+        .unwrap();
         let response = worker.submit_request(request).unwrap();
-        let snapshot = response.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
+        let snapshot = response
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap()
+            .unwrap();
         assert_eq!(snapshot.scene_id(), Some("scene-native"));
         assert_eq!(snapshot.scene_revision(), 3);
         assert_eq!(snapshot.index_generation(), 1);
         assert_eq!(snapshot.len(), 1);
     }
 
+    #[test]
     fn scene_scoped_snapshot_rejects_invalid_identity() {
         assert_eq!(
             super::SpatialBvhSnapshot::new_for_scene(" ", 1, 1, vec![]).unwrap_err(),
