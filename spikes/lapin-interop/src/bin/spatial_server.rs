@@ -39,7 +39,7 @@ struct SpatialIndexBuildWireRequest {
     message_type: String,
     protocol_version: u16,
     scene_id: String,
-    session_epoch: String,
+    session_epoch: u64,
     scene_revision: u64,
     index_generation: u64,
     records: Vec<SpatialIndexBuildWireRecord>,
@@ -53,7 +53,7 @@ struct SpatialSceneSessionWireRequest {
     message_type: String,
     protocol_version: u16,
     scene_id: String,
-    session_epoch: String,
+    session_epoch: u64,
 }
 
 #[derive(Debug, Serialize)]
@@ -62,7 +62,7 @@ struct SpatialSceneSessionResponse {
     message_type: &'static str,
     protocol_version: u16,
     scene_id: String,
-    session_epoch: String,
+    session_epoch: u64,
     status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     error_code: Option<&'static str>,
@@ -80,7 +80,7 @@ struct SpatialIndexBuildResponse {
     message_type: &'static str,
     protocol_version: u16,
     scene_id: String,
-    session_epoch: String,
+    session_epoch: u64,
     scene_revision: u64,
     index_generation: u64,
     status: &'static str,
@@ -94,14 +94,16 @@ struct SceneWorkerRegistry {
     state: Mutex<SceneWorkerRegistryState>,
     max_scenes: usize,
     queue_capacity: usize,
+    max_tracked_scenes: usize,
 }
 
 #[derive(Default)]
 struct SceneWorkerRegistryState {
     workers: HashMap<String, spatial::SpatialBvhBuildWorker>,
-    active_sessions: HashMap<String, String>,
+    active_sessions: HashMap<String, u64>,
+    last_epochs: HashMap<String, u64>,
     closing: HashSet<String>,
-    retired: HashSet<(String, String)>,
+
 }
 
 impl SceneWorkerRegistry {
@@ -113,10 +115,11 @@ impl SceneWorkerRegistry {
             state: Mutex::new(SceneWorkerRegistryState::default()),
             max_scenes,
             queue_capacity,
+            max_tracked_scenes: max_scenes.saturating_mul(128),
         })
     }
 
-    fn open(&self, scene_id: &str, session_epoch: &str) -> Result<(), &'static str> {
+    fn open(&self, scene_id: &str, session_epoch: u64) -> Result<(), &'static str> {
         if !valid_scene_id(scene_id) {
             return Err("invalid_scene_id");
         }
@@ -127,25 +130,34 @@ impl SceneWorkerRegistry {
         if state.closing.contains(scene_id) {
             return Err("scene_closing");
         }
-        if state.retired.contains(&(scene_id.to_owned(), session_epoch.to_owned())) {
+        if let Some(active) = state.active_sessions.get(scene_id) {
+            return if *active == session_epoch { Ok(()) } else { Err("scene_already_open") };
+        }
+        if state.active_sessions.len() >= self.max_scenes {
+            return Err("scene_capacity_reached");
+        }
+        if state.last_epochs.get(scene_id).is_some_and(|last| session_epoch <= *last) {
             return Err("stale_session_epoch");
         }
-        if let Some(active) = state.active_sessions.get(scene_id) {
-            return if active == session_epoch { Ok(()) } else { Err("scene_already_open") };
+        if !state.last_epochs.contains_key(scene_id)
+            && state.last_epochs.len() >= self.max_tracked_scenes
+        {
+            return Err("scene_history_capacity_reached");
         }
-        state.active_sessions.insert(scene_id.to_owned(), session_epoch.to_owned());
+        state.last_epochs.insert(scene_id.to_owned(), session_epoch);
+        state.active_sessions.insert(scene_id.to_owned(), session_epoch);
         Ok(())
     }
 
     fn submit(
         &self,
         request: spatial::SpatialSceneIndexBuildRequest,
-        session_epoch: &str,
+        session_epoch: u64,
     ) -> Result<Receiver<Result<std::sync::Arc<spatial::SpatialBvhSnapshot>, spatial::SpatialBvhBuildError>>, &'static str> {
         let scene_id = request.scene_id().to_owned();
         let mut state = self.state.lock().map_err(|_| "worker_registry_poisoned")?;
         match state.active_sessions.get(&scene_id) {
-            Some(active) if active == session_epoch => {}
+            Some(active) if *active == session_epoch => {}
             Some(_) => return Err("stale_session_epoch"),
             None => return Err("scene_not_open"),
         }
@@ -170,7 +182,7 @@ impl SceneWorkerRegistry {
     }
 
     /// Close the exact active session, retire its epoch and drain accepted work.
-    fn close(&self, scene_id: &str, session_epoch: &str) -> Result<(), &'static str> {
+    fn close(&self, scene_id: &str, session_epoch: u64) -> Result<(), &'static str> {
         if !valid_scene_id(scene_id) {
             return Err("invalid_scene_id");
         }
@@ -183,13 +195,12 @@ impl SceneWorkerRegistry {
                 return Err("scene_closing");
             }
             match state.active_sessions.get(scene_id) {
-                Some(active) if active == session_epoch => {}
+                Some(active) if *active == session_epoch => {}
                 Some(_) => return Err("stale_session_epoch"),
                 None => return Err("scene_not_open"),
             }
             state.closing.insert(scene_id.to_owned());
             state.active_sessions.remove(scene_id);
-            state.retired.insert((scene_id.to_owned(), session_epoch.to_owned()));
             state.workers.remove(scene_id)
         };
 
@@ -220,8 +231,8 @@ fn valid_scene_id(value: &str) -> bool {
     valid_stable_id(value)
 }
 
-fn valid_session_epoch(value: &str) -> bool {
-    valid_stable_id(value)
+fn valid_session_epoch(value: u64) -> bool {
+    value > 0
 }
 
 fn error_code(error: &spatial::SpatialIndexError) -> &'static str {
@@ -262,7 +273,7 @@ fn build_error_code(error: &spatial::SpatialBvhBuildError) -> &'static str {
 
 fn rejected_response(
     scene_id: String,
-    session_epoch: String,
+    session_epoch: u64,
     scene_revision: u64,
     index_generation: u64,
     code: &'static str,
@@ -284,7 +295,7 @@ fn rejected_response(
 fn session_response(
     message_type: &'static str,
     scene_id: String,
-    session_epoch: String,
+    session_epoch: u64,
     status: &'static str,
     error_code: Option<&'static str>,
 ) -> SpatialSceneSessionResponse {
@@ -506,7 +517,7 @@ async fn run_server(
 mod tests {
     use super::*;
 
-    const EPOCH: &str = "epoch-test-001";
+    const EPOCH: u64 = 1;
 
     fn request(scene_id: &str, generation: u64) -> spatial::SpatialSceneIndexBuildRequest {
         spatial::SpatialSceneIndexBuildRequest::new(
@@ -564,12 +575,12 @@ mod tests {
     #[test]
     fn a_new_epoch_can_reopen_a_closed_scene_but_old_epoch_stays_rejected() {
         let registry = SceneWorkerRegistry::new(1, 2).unwrap();
-        registry.open("scene.reopen", "epoch-old").unwrap();
+        registry.open("scene.reopen", 1).unwrap();
         let first = registry.submit(request("scene.reopen", 1), "epoch-old").unwrap();
         registry.close("scene.reopen", "epoch-old").unwrap();
         assert_eq!(first.recv().unwrap().unwrap().index_generation(), 1);
 
-        registry.open("scene.reopen", "epoch-new").unwrap();
+        registry.open("scene.reopen", 2).unwrap();
         assert_eq!(
             registry.submit(request("scene.reopen", 1), "epoch-old").unwrap_err(),
             "stale_session_epoch",
@@ -582,7 +593,7 @@ mod tests {
     fn rejects_invalid_scene_and_session_identifiers_at_open() {
         let registry = SceneWorkerRegistry::new(1, 1).unwrap();
         assert_eq!(registry.open(" bad-scene", EPOCH).unwrap_err(), "invalid_scene_id");
-        assert_eq!(registry.open("scene.valid", " bad-epoch").unwrap_err(), "invalid_session_epoch");
+        assert_eq!(registry.open("scene.valid", 0).unwrap_err(), "invalid_session_epoch");
     }
 
     #[test]
@@ -591,7 +602,7 @@ mod tests {
         registry.open("scene.open", EPOCH).unwrap();
         registry.open("scene.open", EPOCH).unwrap();
         assert_eq!(
-            registry.open("scene.open", "epoch-other").unwrap_err(),
+            registry.open("scene.open", 2).unwrap_err(),
             "scene_already_open",
         );
     }
