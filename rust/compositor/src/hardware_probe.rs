@@ -87,6 +87,70 @@ use smithay::{
 };
 
 #[derive(Debug, Clone, Copy, Default)]
+struct InputCallbackStats {
+    count: u64,
+    total_ns: u128,
+    max_ns: u128,
+    buckets: [u64; 8],
+}
+
+impl InputCallbackStats {
+    const LIMITS_MS: [u128; 7] = [1, 2, 4, 8, 16, 33, 100];
+
+    fn record(&mut self, duration: Duration) {
+        let ns = duration.as_nanos();
+        self.count = self.count.saturating_add(1);
+        self.total_ns = self.total_ns.saturating_add(ns);
+        self.max_ns = self.max_ns.max(ns);
+        let ms = ns / 1_000_000;
+        let index = Self::LIMITS_MS
+            .iter()
+            .position(|limit| ms <= *limit)
+            .unwrap_or(7);
+        self.buckets[index] = self.buckets[index].saturating_add(1);
+    }
+
+    fn percentile_bucket_ms(&self, percentile: u64) -> &'static str {
+        if self.count == 0 {
+            return "n/a";
+        }
+        let target = self.count.saturating_mul(percentile).saturating_add(99) / 100;
+        let mut cumulative = 0_u64;
+        for (index, count) in self.buckets.iter().enumerate() {
+            cumulative = cumulative.saturating_add(*count);
+            if cumulative >= target {
+                return match index {
+                    0 => "<=1",
+                    1 => "<=2",
+                    2 => "<=4",
+                    3 => "<=8",
+                    4 => "<=16",
+                    5 => "<=33",
+                    6 => "<=100",
+                    _ => ">100",
+                };
+            }
+        }
+        ">100"
+    }
+
+    fn report(&self) {
+        if self.count == 0 {
+            println!("Input callback work aggregate: count=0");
+            return;
+        }
+        println!(
+            "Input callback work aggregate: count={} avg={:.2}ms p50={}ms p95={}ms max={:.2}ms",
+            self.count,
+            self.total_ns as f64 / self.count as f64 / 1_000_000.0,
+            self.percentile_bucket_ms(50),
+            self.percentile_bucket_ms(95),
+            self.max_ns as f64 / 1_000_000.0
+        );
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
 struct InputLatencyStats {
     count: u64,
     total_ms: u128,
@@ -565,6 +629,7 @@ fn run_internal(
     let input_registry = Rc::new(RefCell::new(InputDeviceRegistry::default()));
     let input_events_seen = Rc::new(std::cell::Cell::new(0_u64));
     let input_dispatch_latency = Rc::new(RefCell::new(InputLatencyStats::default()));
+    let input_callback_stats = Rc::new(RefCell::new(InputCallbackStats::default()));
     let last_input_at = Rc::new(std::cell::Cell::new(None::<Instant>));
     let shutdown_key_requested = Rc::new(std::cell::Cell::new(false));
     let cursor_position = Rc::new(std::cell::Cell::new((0.5_f64, 0.5_f64)));
@@ -581,6 +646,7 @@ fn run_internal(
         let registry = Rc::clone(&input_registry);
         let event_counter = Rc::clone(&input_events_seen);
         let dispatch_latency = Rc::clone(&input_dispatch_latency);
+        let callback_stats = Rc::clone(&input_callback_stats);
         let last_input = Rc::clone(&last_input_at);
         let shutdown_requested = Rc::clone(&shutdown_key_requested);
         let pointer_position = Rc::clone(&cursor_position);
@@ -592,7 +658,9 @@ fn run_internal(
         let right_ctrl = Rc::clone(&right_ctrl_pressed);
         event_loop.handle().insert_source(
             LibinputInputBackend::new(context.borrow().clone()),
-            move |event, _, _| match event {
+            move |event, _, _| {
+                let callback_started = Instant::now();
+                match event {
                 InputEvent::DeviceAdded { device } => {
                     let id = device.id();
                     let capabilities = DeviceCapabilities {
@@ -726,6 +794,10 @@ fn run_internal(
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
                 _ => event_counter.set(event_counter.get().saturating_add(1)),
+                }
+                callback_stats
+                    .borrow_mut()
+                    .record(callback_started.elapsed());
             },
         )?;
         Some(context)
@@ -1199,6 +1271,7 @@ fn run_internal(
         input_events_seen.get()
     );
     input_dispatch_latency.borrow().report();
+    input_callback_stats.borrow().report();
     if let Some(server) = wayland_server.as_ref() {
         let (received, forwarded, intercepted, unavailable) = server.keyboard_diagnostic_summary();
         println!(
