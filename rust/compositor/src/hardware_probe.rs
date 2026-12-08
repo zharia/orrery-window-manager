@@ -180,7 +180,7 @@ fn register_drm_notifier(
     cursor_position: Rc<std::cell::Cell<(f64, f64)>>,
 ) -> Result<RegistrationToken, String> {
     handle
-        .insert_source(notifier, move |event, metadata, _| {
+        .insert_source(notifier, move |event, _metadata, _| {
             if !state.borrow().accepts_generation(generation) {
                 return;
             }
@@ -218,11 +218,12 @@ fn register_drm_notifier(
                             // Drive the diagnostic swapchain from the matching
                             // output's vblank. This exercises the steady-state
                             // page-flip path without queuing against other CRTCs.
-                            let scene_needs_render = wayland_server
-                                .as_ref()
-                                .map(crate::wayland_server::WaylandServer::take_render_request)
-                                .unwrap_or(true);
-                            if !completed.is_empty() && scene_needs_render {
+                            let scene_needs_render = !completed.is_empty()
+                                && wayland_server
+                                    .as_ref()
+                                    .map(crate::wayland_server::WaylandServer::take_render_request)
+                                    .unwrap_or(true);
+                            if scene_needs_render {
                                 let mut callback_capture = None;
                                 let next_frame = match resources.borrow_mut().as_mut() {
                                     Some(owner) => match wayland_server.as_ref() {
