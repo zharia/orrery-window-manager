@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, development]
     paths-ignore: ["docs/**", "project/**", "**.md"]
   pull_request: {}
   workflow_dispatch: {}
@@ -101,7 +101,7 @@ jobs:
           '
 
   sqlite-node-spike:
-    name: SQLite embedded Node comparison
+    name: SQLite persistence adapter and recovery evaluation
     runs-on: ubuntu-24.04
     defaults:
       run:
