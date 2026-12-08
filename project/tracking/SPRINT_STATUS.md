@@ -1001,3 +1001,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added a dedicated CI job for the SQLite spike, including shared repository conformance across independent connections, backup API and acknowledged-commit SIGKILL recovery.
 - Enabled CI pushes on `development` as well as `main`; no feature branch or PR was created.
 - Remaining gates: native binding/Nix packaging, representative workload comparison, migration/backup policy, target filesystem and production adapter review. CI result pending.
+
+
+### M007 / M004 — Full CI verification (2026-12-08)
+
+- Full CI [run 48036154985](https://github.com/zharia/orrery-window-manager/actions/runs/48036154985) passed on `a71d553aad6a8a258a2214ad7e3e91d1eeaa2d15`.
+- All seven jobs passed: TypeScript workspace, Rust compositor/live Wayland smoke, Lapin compatibility, SQLite persistence/recovery, SurrealKV standalone evaluation, and SurrealKV Nix x86_64/aarch64 comparison.
+- SQLite prototype: independent-connection conformance, close/reopen, cold backup and SIGKILL recovery all passed. Diagnostic 200-scene/600-transaction run: p50 0.417 ms, p95 0.563 ms, p99 0.748 ms, max 2.782 ms; process RSS delta 3.70 MB. The active WAL was 2.55 MB before close and the closed database was 20 KB. Shared runner and /tmp results are not target SLOs.
+- The volume descriptor build/typecheck/tests passed. No production OpenVDB loader or wgpu volume renderer is claimed.
