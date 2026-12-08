@@ -47,12 +47,23 @@ def main():
             raise SystemExit(f"{name}: invalid grid or active voxel count")
         if not math.isfinite(record.get("voxelSizeMeters", float("nan"))) or record["voxelSizeMeters"] <= 0:
             raise SystemExit(f"{name}: invalid voxel size")
-        if not finite_vector(record.get("indexToWorld"), 16):
+        matrix = record.get("indexToWorld")
+        if not finite_vector(matrix, 16):
             raise SystemExit(f"{name}: invalid index-to-world matrix")
+        if any(abs(matrix[index]) > 1e-9 for index in (3, 7, 11)) or abs(matrix[15] - 1.0) > 1e-9:
+            raise SystemExit(f"{name}: matrix is not affine in ORRERY row-vector convention")
+        basis = [matrix[0:3], matrix[4:7], matrix[8:11]]
+        lengths = [math.sqrt(sum(component * component for component in axis)) for axis in basis]
+        if any(abs(length - record["voxelSizeMeters"]) > 1e-8 for length in lengths):
+            raise SystemExit(f"{name}: basis scale disagrees with voxel size")
+        for left, right in ((0, 1), (0, 2), (1, 2)):
+            dot = sum(basis[left][i] * basis[right][i] for i in range(3))
+            if abs(dot) > 1e-8:
+                raise SystemExit(f"{name}: basis contains shear")
         bounds = record.get("boundsWorldMeters", {})
         if not finite_vector(bounds.get("min"), 3) or not finite_vector(bounds.get("max"), 3):
             raise SystemExit(f"{name}: invalid world bounds")
-        if any(bounds["min"][axis] > bounds["max"][axis] for axis in range(3)):
+        if any(bounds["min"][axis] >= bounds["max"][axis] for axis in range(3)):
             raise SystemExit(f"{name}: inverted world bounds")
         if record.get("valid") is not True:
             raise SystemExit(f"{name}: native validation failed")

@@ -251,12 +251,20 @@ int main(int argc, char** argv) {
             -std::numeric_limits<double>::infinity(),
             -std::numeric_limits<double>::infinity(),
             -std::numeric_limits<double>::infinity());
+        bool affineTransform = true;
         for (int corner = 0; corner < 8; ++corner) {
+            // Bounds describe voxel cell extents, not merely the centres of
+            // the first and last active voxels.
             const openvdb::Vec3d index(
-                (corner & 1) ? activeBounds.max().x() : activeBounds.min().x(),
-                (corner & 2) ? activeBounds.max().y() : activeBounds.min().y(),
-                (corner & 4) ? activeBounds.max().z() : activeBounds.min().z());
+                (corner & 1) ? activeBounds.max().x() + 0.5 : activeBounds.min().x() - 0.5,
+                (corner & 2) ? activeBounds.max().y() + 0.5 : activeBounds.min().y() - 0.5,
+                (corner & 4) ? activeBounds.max().z() + 0.5 : activeBounds.min().z() - 0.5);
             const openvdb::Vec3d world = transform.indexToWorld(index);
+            const openvdb::Vec3d predicted = origin
+                + axisX * index.x() + axisY * index.y() + axisZ * index.z();
+            const double affineError = (world - predicted).length();
+            affineTransform = affineTransform
+                && affineError <= 1e-8 * std::max(1.0, world.length());
             for (int axis = 0; axis < 3; ++axis) {
                 worldMin[axis] = std::min(worldMin[axis], world[axis]);
                 worldMax[axis] = std::max(worldMax[axis], world[axis]);
@@ -269,6 +277,7 @@ int main(int argc, char** argv) {
             && grid.activeVoxelCount() > 0
             && !activeBounds.empty()
             && isotropicOrthonormal
+            && affineTransform
             && std::isfinite(grid.tree().getValue(activeBounds.min()))
             && std::isfinite(voxelSize) && voxelSize > 0.0;
         const auto vectorJson = [](const openvdb::Vec3d& value) {
