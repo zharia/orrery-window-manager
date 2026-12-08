@@ -44,7 +44,7 @@ status=$?
       sub(/^.*</, "", duration)
       sub(/>$/, "", duration)
       if ((duration + 0) >= 0.005) {
-        printf "%.6f %s\\n", duration, line
+        printf "%.6f %s\n", duration, line
       }
     }
   ' "$TRACE_PREFIX".* 2>/dev/null | sort -nr | head -n 100
