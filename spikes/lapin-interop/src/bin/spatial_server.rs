@@ -27,6 +27,10 @@ const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SCENE_WORKERS: usize = 8;
 const SCENE_QUEUE_CAPACITY: usize = 4;
 
+fn payload_is_too_large(length: usize) -> bool {
+    length > MAX_REQUEST_BYTES
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SpatialIndexBuildWireRequest {
@@ -181,7 +185,7 @@ async fn handle_delivery(
         return Ok(());
     };
 
-    let response = if delivery.data.len() > MAX_REQUEST_BYTES {
+    let response = if payload_is_too_large(delivery.data.len()) {
         rejected_response("unknown".to_owned(), 0, 1, "request_too_large")
     } else {
         match serde_json::from_slice::<SpatialIndexBuildWireRequest>(&delivery.data) {
@@ -289,7 +293,7 @@ async fn run_server(
 
     // This bounded request count is intentional: the executable remains an
     // interoperability probe, not a daemon or production service.
-    for _ in 0..8 {
+    for _ in 0..12 {
         let delivery = consumer.next().await
             .ok_or("spatial request consumer ended")??;
         handle_delivery(&runtime, &workers, &channel, delivery).await?;
@@ -335,6 +339,12 @@ mod tests {
         assert_eq!(registry.submit(request("scene.beta", 1)).unwrap_err(), "scene_capacity_reached");
         assert_eq!(first.recv().unwrap().unwrap().scene_id(), Some("scene.alpha"));
         assert_eq!(registry.scene_count(), 1);
+    }
+
+    #[test]
+    fn payload_size_limit_is_inclusive_at_the_boundary() {
+        assert!(!payload_is_too_large(MAX_REQUEST_BYTES));
+        assert!(payload_is_too_large(MAX_REQUEST_BYTES + 1));
     }
 
     #[test]
