@@ -31,3 +31,9 @@ The embedded engine enforces one datastore lock per process, not one independent
 The same test now passes inside the repository's locked Nix development shell on both `x86_64-linux` and `aarch64-linux`. The matrix runs on Ubuntu 24.04 x64 and ARM64 runners. The standard Node CI test passes on the pinned 22.16.0 runtime; the Nix flake currently resolves Node 22.22.2 from its locked Nixpkgs revision.
 
 This proves the native engine can load and operate on both supported Linux architectures in the development shell. It does not yet prove a full NixOS system deployment, boot-time service integration, or process-kill durability.
+
+## Process-kill recovery result — PASS
+
+The spike now launches a separate Node writer process, commits one reservation and one retirement, emits an acknowledgement only after both repository calls return, and is then terminated by the parent with `SIGKILL`. A fresh process reopens the same SurrealKV directory and verifies both records, including the retired state and rejection of the retired epoch. This passed in the standalone Node job and in both Nix architecture jobs.
+
+This is evidence of recovery after abrupt process termination once `sync=every` has returned. It is not a power-loss test: the kernel and storage device remain running, and the test does not simulate torn writes, controller cache loss, or filesystem corruption.
