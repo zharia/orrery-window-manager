@@ -969,4 +969,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Full CI run [48033076706](https://github.com/zharia/orrery-window-manager/actions/runs/48033076706) completed successfully on commit `00663620cf6e563fc33c4f3abd22d7599bb14141`.
 - All six jobs passed: Rust compositor (including Wayland smoke), TypeScript workspace (including the shared persistence conformance helper), Lapin compatibility, standalone SurrealKV, SurrealKV in the x86_64 Nix devShell, and SurrealKV in the aarch64 Nix devShell.
 - The SurrealKV test now includes concurrent reservation/retirement races, the shared repository conformance suite, clean close/reopen, and unclean SIGKILL recovery of acknowledged reserve and retire commits.
-- The embedded database remains an evaluation candidate, not yet the production adapter. Backup/restore, NixOS system integration, power-loss behaviour, target-filesystem guarantees and resource footprint remain open gates.
+- The embedded database remains an evaluation candidate, not yet the production adapter. Cold backup/restore has since passed; online backup consistency, NixOS system integration, power-loss behaviour, target-filesystem guarantees and resource footprint remain open gates.
+
+### M007 — SurrealKV cold backup/restore and full CI (2026-12-08)
+
+- Added a cold backup/restore test: close SurrealKV, copy the complete datastore directory, open the copy independently, verify reservation/retirement state, mutate the copy, then reopen the source and prove it remains unchanged.
+- The standalone Node job and both x86_64/aarch64 Nix devShell jobs passed the backup/restore test, shared repository conformance suite, concurrent epoch races and SIGKILL recovery.
+- Full CI run [48033348318](https://github.com/zharia/orrery-window-manager/actions/runs/48033348318) passed all six jobs on commit `cbc6882c59255cd0dd463ad387f117f6a9eae26c`: Rust compositor/Wayland smoke, TypeScript workspace, Lapin, standalone SurrealKV, Nix x86_64 SurrealKV, and Nix aarch64 SurrealKV.
+- This proves clean-close filesystem copy/restore, not online backup consistency or power-loss recovery. The next persistence gates are target NixOS deployment, resource/latency measurements under representative load, online backup semantics, and filesystem-level crash/power-loss testing.
