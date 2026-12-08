@@ -266,3 +266,12 @@ The candidate wgpu HAL-to-high-level bridge is now compile-checked in `spikes/op
 ### wgpu-owned EGL display availability verified
 
 The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_hal::<Gles>()` and asserts that the normal wgpu-owned EGL adapter exposes both a raw EGLDisplay and EGL version via `adapter_context()`. This is the prerequisite needed by wgpu-hal's stock DMA-BUF import helper; it does not establish that the EGL display maps to ORRERY's selected DRM/GBM device. Rust OpenUSD CI [47854167259](https://github.com/zharia/orrery-window-manager/actions/runs/47854167259) passed fmt, Clippy, EGL-display assertions, shader draw/readback, DMA-BUF API compile coverage and all Rust tests. Core CI [47854167137](https://github.com/zharia/orrery-window-manager/actions/runs/47854167137) passed TypeScript and compositor Rust. Device identity and real BO import remain outstanding.
+
+
+## 2026-12-08 — Volumetric asset contract refinement
+
+- Tightened the versioned volume descriptor's resolver-relative URI validation against absolute paths, URL schemes, query/fragment syntax, backslashes, empty segments, control characters, malformed percent escapes and percent-encoded traversal/separators.
+- Enforced the descriptor's stated isotropic voxel-size invariant against the affine grid-to-world basis; rotation and translation remain permitted, while shear and anisotropic scale are rejected.
+- Expanded contract tests for URI/path attacks and transform invariants. Updated the spatial/volumetric architecture record.
+- Implementation commits on development: `3156bdc` (initial validator hardening), `4e30110` (URI and transform guard correction), `a020163` (test coverage), `d0dcf22` (architecture documentation).
+- CI has not yet been observed for this increment. Do not mark it verified until the TypeScript workspace checks pass. Resolver root enforcement, resource ceilings and actual VDB loading remain service responsibilities.
