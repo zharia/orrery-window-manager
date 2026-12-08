@@ -67,9 +67,14 @@ jobs:
             HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT=5673 ./build/hyrxmq-listen
           ) >"$broker_log" 2>&1 &
           broker_pid=$!
+          server_pid=""
 
           cleanup() {
             status=$?
+            if [ -n "$server_pid" ] && kill -0 "$server_pid" 2>/dev/null; then
+              kill -TERM "$server_pid" 2>/dev/null || true
+              wait "$server_pid" 2>/dev/null || true
+            fi
             if kill -0 "$broker_pid" 2>/dev/null; then
               kill -TERM "$broker_pid" 2>/dev/null || true
               for _ in {1..10}; do
@@ -111,6 +116,33 @@ jobs:
 
           echo "== Lapin smol runtime =="
           cargo run --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-smol
+
+          echo "== Node to Rust spatial-index request/reply contract =="
+          server_log="$RUNNER_TEMP/orrery-spatial-server.log"
+          AMQP_ADDR="$AMQP_ADDR" cargo run --manifest-path spikes/lapin-interop/Cargo.toml --bin orrery-spatial-amqp-server --no-default-features --features runtime-tokio >"$server_log" 2>&1 &
+          server_pid=$!
+          ready=0
+          for _ in {1..120}; do
+            if grep -q "SPATIAL_SERVER_READY" "$server_log"; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat "$server_log"
+              exit 1
+            fi
+            sleep 0.25
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat "$server_log"
+            echo "Rust spatial server did not become ready"
+            exit 1
+          fi
+          NODE_PATH="$RUNNER_TEMP/hyrxmq-node-interop/node_modules" \
+            HYRX_HOST=127.0.0.1 HYRX_PORT=5673 \
+            node spikes/lapin-interop/spatial_request_client.js
+          wait "$server_pid"
+          server_pid=""
 
           echo "== Node amqplib interoperability =="
           node_dir="$RUNNER_TEMP/hyrxmq-node-interop"
