@@ -64,6 +64,19 @@ Interpretation:
 
 No synchronization workaround is to be merged until the report identifies which branch is occurring.
 
+## Kernel and syscall tracing
+
+The standard `run.sh` path builds the compositor first, then launches the compositor and its automatically spawned clients under `strace -ff`. Compilation is deliberately outside the trace so compiler activity cannot swamp the runtime evidence.
+
+The trace records epoch timestamps, syscall wall durations, file-descriptor paths and selected syscall classes covering file/memory operations, IPC/networking, futex waits, polling, reads/writes, and ioctls (including DRM interactions). Per-process trace files are retained under the session log directory. The launcher emits the 100 slowest syscalls (threshold 5 ms) into the consolidated session log, which is automatically attached to the GitHub issue.
+
+Interpretation:
+- Long `futex`, `poll` or `epoll_wait` calls identify blocking waits and their duration, but must be correlated with the owning thread and event-loop phase.
+- Long `ioctl` calls on DRM/GBM descriptors implicate kernel/driver interaction, not automatically the GPU itself.
+- Long `mmap`, `madvise`, `read`, `write` or page-fault-related activity helps distinguish memory/buffer handling and I/O from pure userspace work.
+- If the compositor's long scene-build interval contains no correspondingly long syscall, investigate userspace CPU execution and scheduling next (eBPF/perf sampling), rather than adding more application timers.
+- `strace` perturbs syscall-heavy workloads. Treat it as attribution evidence; compare the traced session with existing untraced frame timings and do not treat traced wall-time as a performance benchmark.
+
 ## Interpretation and acceptance
 
 The report must separate:
