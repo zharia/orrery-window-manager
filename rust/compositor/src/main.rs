@@ -57,7 +57,10 @@ fn main() {
                 "Keyboard events are delivered to the focused client; pointer motion/buttons use mapped XDG surface hit-testing and click-to-focus."
             );
             println!(
-                "Basic move/resize/close policy and target-hardware MVP acceptance remain outstanding."
+                "MVP controls: middle-button drag moves a window; Alt+Arrow resizes; Alt+F4 requests close."
+            );
+            println!(
+                "Target-hardware MVP acceptance and remaining interaction verification are still required."
             );
             return;
         }
