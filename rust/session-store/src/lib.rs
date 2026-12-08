@@ -74,6 +74,10 @@ pub trait SceneSessionEpochStore: Send + Sync {
         &self,
         scene_id: &str,
     ) -> Result<Option<SceneSessionEpochRecord>, SceneSessionStoreError>;
+
+    /// Enumerate a consistent view of persisted watermarks for startup
+    /// validation and backup/restore integrity checks.
+    fn list_records(&self) -> Result<Vec<SceneSessionEpochRecord>, SceneSessionStoreError>;
 }
 
 /// Ephemeral adapter for unit tests and local development only.
@@ -140,6 +144,11 @@ impl SceneSessionEpochStore for InMemorySceneSessionEpochStore {
         validate_scene_id(scene_id)?;
         let records = self.records.lock().map_err(|_| SceneSessionStoreError::Unavailable)?;
         Ok(records.get(scene_id).cloned())
+    }
+
+    fn list_records(&self) -> Result<Vec<SceneSessionEpochRecord>, SceneSessionStoreError> {
+        let records = self.records.lock().map_err(|_| SceneSessionStoreError::Unavailable)?;
+        Ok(records.values().cloned().collect())
     }
 }
 
