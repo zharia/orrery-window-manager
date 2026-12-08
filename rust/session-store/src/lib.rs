@@ -340,15 +340,17 @@ pub mod test_support {
         let barrier = Arc::new(Barrier::new(3));
         let first_store = Arc::clone(&race_store);
         let first_barrier = Arc::clone(&barrier);
+        let first_scene = race_scene.clone();
         let first = std::thread::spawn(move || {
             first_barrier.wait();
-            first_store.reserve(&race_scene, 1, "open-a").unwrap()
+            first_store.reserve(&first_scene, 1, "open-a").unwrap()
         });
         let second_store = Arc::clone(&race_store);
         let second_barrier = Arc::clone(&barrier);
+        let second_scene = race_scene.clone();
         let second = std::thread::spawn(move || {
             second_barrier.wait();
-            second_store.reserve(&race_scene, 1, "open-b").unwrap()
+            second_store.reserve(&second_scene, 1, "open-b").unwrap()
         });
         barrier.wait();
         let outcomes = [first.join().unwrap(), second.join().unwrap()];
@@ -372,16 +374,18 @@ pub mod test_support {
         let barrier = Arc::new(Barrier::new(3));
         let retire_store = Arc::clone(&transition_store);
         let retire_barrier = Arc::clone(&barrier);
+        let retire_scene = transition_scene.clone();
         let retire = std::thread::spawn(move || {
             retire_barrier.wait();
-            retire_store.retire(&transition_scene, 1).unwrap()
+            retire_store.retire(&retire_scene, 1).unwrap()
         });
         let advance_store = Arc::clone(&transition_store);
         let advance_barrier = Arc::clone(&barrier);
+        let advance_scene = transition_scene.clone();
         let advance = std::thread::spawn(move || {
             advance_barrier.wait();
             advance_store
-                .reserve(&transition_scene, 2, "open-two")
+                .reserve(&advance_scene, 2, "open-two")
                 .unwrap()
         });
         barrier.wait();
