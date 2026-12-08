@@ -92,9 +92,15 @@ impl fmt::Display for OpenVdbError {
             Self::InvalidGridName => {
                 f.write_str("grid name must be non-empty and contain no NUL bytes")
             }
-            Self::InvalidCoordinates => f.write_str("world-space sample coordinates must be finite"),
-            Self::InvalidBatchSize(size) => write!(f, "batch sample count {size} is outside the supported range"),
-            Self::BatchSamplingUnavailable => f.write_str("loaded OpenVDB ABI does not provide batch sampling"),
+            Self::InvalidCoordinates => {
+                f.write_str("world-space sample coordinates must be finite")
+            }
+            Self::InvalidBatchSize(size) => {
+                write!(f, "batch sample count {size} is outside the supported range")
+            }
+            Self::BatchSamplingUnavailable => {
+                f.write_str("loaded OpenVDB ABI does not provide batch sampling")
+            }
             Self::InvalidNativeHandle => f.write_str("native grid load returned a null handle"),
             Self::NativeStatus(code) => {
                 write!(f, "OpenVDB native operation failed with status {code}")

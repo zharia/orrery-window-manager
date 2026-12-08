@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "spikes/openvdb-cpp/**"
+      - "rust/openvdb-bridge/**"
       - ".github/workflows/openvdb-evaluation.yml"
   pull_request:
     paths:
