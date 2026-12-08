@@ -96,9 +96,9 @@ export function isSpatialSceneFeedConsistent(
     || scene.revision !== feed.sceneRevision) return false;
 
   const mappings = new Map(scene.frameMappings.map((mapping) => [mapping.mappingId, mapping]));
-  const windows = new Set(scene.nodes
-    .filter((node) => node.kind === "window")
-    .map((node) => node.surfaceBindingId));
+  const windows = new Set(scene.nodes.flatMap((node) =>
+    node.kind === "window" ? [node.surfaceBindingId] : [],
+  ));
   const geometryByBinding = new Map<string, SpatialSurfaceGeometrySnapshot>();
   for (const geometry of surfaceGeometry) {
     if (geometry.sceneId !== feed.sceneId || geometry.sceneRevision !== feed.sceneRevision
