@@ -31,7 +31,7 @@ The first required client-buffer path is SHM. DMA-BUF optimisation, XWayland and
 | Resize | Hold Alt and press an arrow key; each press changes the corresponding dimension by 40 logical pixels |
 | Close | Hold Alt and press F4; ORRERY sends the XDG toplevel close request |
 
-The resize floor is 320×200 logical pixels. The compositor tracks left and right Alt independently; libinput event timestamps are forwarded in milliseconds. These are intentionally provisional controls; no panel, title bar, window decoration or full desktop shell is required for the core acceptance gate.
+The resize floor is 320×200 logical pixels. The compositor tracks left and right Alt independently; libinput event timestamps are forwarded in milliseconds. Alt+Arrow and Alt+F4 are compositor-owned shortcuts: both the press and matching release are consumed rather than leaked to the focused application. Ordinary keyboard events continue to the focused client. These are intentionally provisional controls; no panel, title bar, window decoration or full desktop shell is required for the core acceptance gate.
 
 ## Acceptance sequence
 
