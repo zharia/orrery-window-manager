@@ -13,6 +13,7 @@
 #include <limits>
 #include <iomanip>
 #include <string>
+#include <stdexcept>
 #include <vector>
 
 struct PointArray {
@@ -34,31 +35,51 @@ std::uint64_t timeNanoseconds(F&& operation) {
             std::chrono::steady_clock::now() - start).count());
 }
 
+constexpr int kRaymarchImageSize = 96;
+constexpr double kRaymarchCameraZ = 12.0;
+constexpr double kRaymarchFarZ = -12.0;
+constexpr double kRaymarchStep = 0.25;
+
 struct RaymarchStats {
     std::size_t visiblePixels = 0;
     double accumulatedAlpha = 0.0;
+    std::size_t integratedSamples = 0;
 };
 
-RaymarchStats raymarchDensity(const openvdb::FloatGrid& grid) {
+RaymarchStats raymarchDensity(
+    const openvdb::FloatGrid& grid, const std::vector<double>& opaqueDepthBuffer) {
     using Sampler = openvdb::tools::GridSampler<
         openvdb::FloatGrid::ConstAccessor, openvdb::tools::BoxSampler>;
     Sampler sampler(grid.getConstAccessor(), grid.transform());
-    constexpr int imageSize = 96;
-    constexpr double step = 0.25;
     constexpr double extinction = 1.2;
-    RaymarchStats stats;
+    constexpr std::size_t expectedDepthSamples =
+        static_cast<std::size_t>(kRaymarchImageSize * kRaymarchImageSize);
+    if (opaqueDepthBuffer.size() != expectedDepthSamples) {
+        throw std::invalid_argument("opaque depth buffer has an unexpected size");
+    }
+    if (!std::all_of(opaqueDepthBuffer.begin(), opaqueDepthBuffer.end(), [](double depth) {
+            return std::isfinite(depth) && depth >= kRaymarchFarZ && depth <= kRaymarchCameraZ;
+        })) {
+        throw std::invalid_argument("opaque depth buffer contains invalid camera-space depth");
+    }
 
-    // Orthographic camera looking down -Z. The synthetic opaque depth plane
-    // at z=0 clips integration, preventing samples behind opaque geometry.
-    for (int py = 0; py < imageSize; ++py) {
-        for (int px = 0; px < imageSize; ++px) {
-            const double x = (static_cast<double>(px) / (imageSize - 1) - 0.5) * 20.0;
-            const double y = (0.5 - static_cast<double>(py) / (imageSize - 1)) * 20.0;
+    RaymarchStats stats;
+    // Orthographic camera looking down -Z. Each pixel has its own opaque
+    // world-space depth; integration stops at the first opaque surface.
+    for (int py = 0; py < kRaymarchImageSize; ++py) {
+        for (int px = 0; px < kRaymarchImageSize; ++px) {
+            const std::size_t pixel = static_cast<std::size_t>(
+                py * kRaymarchImageSize + px);
+            const double opaqueDepth = opaqueDepthBuffer[pixel];
+            const double x = (static_cast<double>(px) / (kRaymarchImageSize - 1) - 0.5) * 20.0;
+            const double y = (0.5 - static_cast<double>(py) / (kRaymarchImageSize - 1)) * 20.0;
             double transmittance = 1.0;
-            for (double z = 12.0; z > 0.0; z -= step) {
+            for (double z = kRaymarchCameraZ; z > opaqueDepth; z -= kRaymarchStep) {
+                ++stats.integratedSamples;
                 const float density = sampler.wsSample(openvdb::Vec3d(x, y, z));
                 if (density > 0.0f) {
-                    transmittance *= std::exp(-static_cast<double>(density) * extinction * step);
+                    transmittance *= std::exp(
+                        -static_cast<double>(density) * extinction * kRaymarchStep);
                 }
                 if (transmittance < 0.01) break;
             }
@@ -326,19 +347,52 @@ int main(int argc, char** argv) {
               << ",levelset_voxels=" << loadedLevelSet->activeVoxelCount()
               << '\n';
 
-    const auto raymarchAndReport = [](const char* effect, const openvdb::FloatGrid& grid) {
+    const std::size_t pixelCount = static_cast<std::size_t>(
+        kRaymarchImageSize * kRaymarchImageSize);
+    const std::vector<double> frontHalfDepth(pixelCount, 0.0);
+    const std::vector<double> fullyOccludedDepth(pixelCount, 9.0);
+    const std::vector<double> fullVolumeDepth(pixelCount, kRaymarchFarZ);
+    std::vector<double> varyingDepth(pixelCount);
+    for (int py = 0; py < kRaymarchImageSize; ++py) {
+        for (int px = 0; px < kRaymarchImageSize; ++px) {
+            const double horizontal = static_cast<double>(px) / (kRaymarchImageSize - 1);
+            varyingDepth[static_cast<std::size_t>(py * kRaymarchImageSize + px)] =
+                kRaymarchCameraZ - horizontal * (kRaymarchCameraZ - kRaymarchFarZ);
+        }
+    }
+
+    const auto occluded = raymarchDensity(*loadedDensity, fullyOccludedDepth);
+    const auto frontHalf = raymarchDensity(*loadedDensity, frontHalfDepth);
+    const auto fullVolume = raymarchDensity(*loadedDensity, fullVolumeDepth);
+    const auto varyingOcclusion = raymarchDensity(*loadedDensity, varyingDepth);
+    if (occluded.accumulatedAlpha != 0.0
+        || frontHalf.accumulatedAlpha <= 0.0
+        || fullVolume.accumulatedAlpha <= frontHalf.accumulatedAlpha
+        || varyingOcclusion.accumulatedAlpha <= 0.0
+        || varyingOcclusion.accumulatedAlpha >= fullVolume.accumulatedAlpha) {
+        std::cerr << "depth-aware volume compositing invariants failed\n";
+        return 1;
+    }
+    std::cout << "volume_depth_compositing,occluded_alpha=" << occluded.accumulatedAlpha
+              << ",front_half_alpha=" << frontHalf.accumulatedAlpha
+              << ",full_alpha=" << fullVolume.accumulatedAlpha
+              << ",varying_depth_alpha=" << varyingOcclusion.accumulatedAlpha
+              << ",varying_integrated_samples=" << varyingOcclusion.integratedSamples
+              << '\n';
+
+    const auto raymarchAndReport = [&frontHalfDepth](const char* effect, const openvdb::FloatGrid& grid) {
         RaymarchStats stats;
         const auto elapsed = timeNanoseconds([&] {
-            stats = raymarchDensity(grid);
+            stats = raymarchDensity(grid, frontHalfDepth);
         });
         if (stats.visiblePixels == 0 || !std::isfinite(stats.accumulatedAlpha)) {
             std::cerr << effect << " volume raymarch produced no valid samples\n";
             return false;
         }
         std::cout << "volume_cpu_raymarch,effect=" << effect
-                  << ",image=96x96,opaque_depth_z=0,ns=" << elapsed
+                  << ",image=96x96,depth_buffer=per_pixel,ns=" << elapsed
                   << ",visible_pixels=" << stats.visiblePixels
-                  << ",mean_alpha=" << stats.accumulatedAlpha / (96.0 * 96.0)
+                  << ",mean_alpha=" << stats.accumulatedAlpha / static_cast<double>(pixelCount)
                   << '\n';
         return true;
     };
