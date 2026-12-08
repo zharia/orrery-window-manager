@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   decideSceneSessionReservation,
+  decideSceneSessionRetirement,
   isSceneSessionEpochRecord,
   isSceneSessionOpenRequest,
 } from "../dist/scene-session.js";
@@ -14,10 +15,11 @@ const open = (sessionEpoch, openRequestId = "open-1") => ({
 });
 
 const record = (highestReservedEpoch, openRequestId = "open-1") => ({
-  recordVersion: 1,
+  recordVersion: 2,
   sceneId: "scene.alpha",
   highestReservedEpoch,
   openRequestId,
+  state: "reserved",
 });
 
 test("validates open requests and durable epoch records", () => {
@@ -43,6 +45,22 @@ test("same epoch with a different logical open is a conflict", () => {
 
 test("lower epochs are stale even after the prior session has closed", () => {
   assert.equal(decideSceneSessionReservation(record(8), open(7)), "stale-epoch");
+});
+
+test("a retired epoch cannot be reopened with its previous request identity", () => {
+  const retired = { ...record(7, "retry-token"), state: "retired" };
+  assert.equal(decideSceneSessionReservation(retired, open(7, "retry-token")), "retired-epoch");
+  assert.equal(decideSceneSessionReservation(retired, open(8, "open-8")), "reserve");
+});
+
+test("retirement is exact-epoch fenced and idempotent", () => {
+  const reserved = record(8, "open-8");
+  const retired = { ...reserved, state: "retired" };
+  assert.equal(decideSceneSessionRetirement(reserved, "scene.alpha", 8), "retire");
+  assert.equal(decideSceneSessionRetirement(retired, "scene.alpha", 8), "already-retired");
+  assert.equal(decideSceneSessionRetirement(reserved, "scene.alpha", 7), "stale-epoch");
+  assert.equal(decideSceneSessionRetirement(reserved, "scene.alpha", 9), "epoch-not-reserved");
+  assert.equal(decideSceneSessionRetirement(undefined, "scene.alpha", 8), "epoch-not-reserved");
 });
 
 test("records from another scene cannot be used as the current watermark", () => {
