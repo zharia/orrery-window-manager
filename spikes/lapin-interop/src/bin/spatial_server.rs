@@ -1,5 +1,5 @@
 use async_rs::traits::Executor;
-use futures_lite::StreamExt;
+use futures_lite::{future::poll_once, StreamExt};
 use lapin::{
     options::{
         BasicAckOptions, BasicConsumeOptions, BasicPublishOptions, BasicQosOptions,
@@ -554,14 +554,22 @@ async fn run_server(
     // within a scene across batch boundaries as well.
     let mut remaining = 30usize;
     while remaining > 0 {
-        let batch_size = remaining.min(MAX_IN_FLIGHT_DELIVERIES);
-        let mut deliveries = Vec::with_capacity(batch_size);
-        for _ in 0..batch_size {
-            let delivery = consumer.next().await
-                .ok_or("spatial request consumer ended")??;
-            deliveries.push(delivery);
+        // Never wait for a full batch: request/reply clients may publish the
+        // next message only after receiving the previous response. Drain only
+        // deliveries that are already ready, up to the prefetch bound.
+        let first = consumer.next().await
+            .ok_or("spatial request consumer ended")??;
+        let mut deliveries = Vec::with_capacity(MAX_IN_FLIGHT_DELIVERIES);
+        deliveries.push(first);
+        while deliveries.len() < MAX_IN_FLIGHT_DELIVERIES {
+            match poll_once(consumer.next()).await {
+                Some(Some(Ok(delivery))) => deliveries.push(delivery),
+                Some(Some(Err(error))) => return Err(Box::new(error)),
+                Some(None) => return Err("spatial request consumer ended".into()),
+                None => break,
+            }
         }
-        remaining -= batch_size;
+        remaining -= deliveries.len();
 
         let groups = group_delivery_batch(deliveries);
         let mut in_flight = Vec::with_capacity(groups.len());
