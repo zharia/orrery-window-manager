@@ -279,6 +279,7 @@ impl DurationStats {
 struct FrameTimingStats {
     scene_build: DurationStats, draw: DurationStats, finish: DurationStats,
     unbind: DurationStats, fence_probe: DurationStats, queue: DurationStats,
+    queue_to_flip: DurationStats,
 }
 impl FrameTimingStats {
     fn report(&self) {
