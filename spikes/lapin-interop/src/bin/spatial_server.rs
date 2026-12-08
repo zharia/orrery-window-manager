@@ -10,7 +10,7 @@ use lapin::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     error::Error,
     sync::{mpsc::Receiver, Arc, Mutex},
 };
@@ -28,6 +28,8 @@ const PROTOCOL_VERSION: u16 = 2;
 const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SCENE_WORKERS: usize = 8;
 const SCENE_QUEUE_CAPACITY: usize = 4;
+// One active build plus the worker's bounded queue; no unbounded completion tasks.
+const MAX_PENDING_BUILDS_PER_SCENE: usize = SCENE_QUEUE_CAPACITY + 1;
 const MAX_IN_FLIGHT_DELIVERIES: usize = 8;
 
 fn payload_is_too_large(length: usize) -> bool {
@@ -272,6 +274,92 @@ fn build_error_code(error: &spatial::SpatialBvhBuildError) -> &'static str {
     }
 }
 
+struct PendingBuildDelivery {
+    delivery: lapin::message::Delivery,
+    scene_id: String,
+    session_epoch: u64,
+    scene_revision: u64,
+    index_generation: u64,
+    entity_count: usize,
+    completion: Receiver<Result<Arc<spatial::SpatialBvhSnapshot>, spatial::SpatialBvhBuildError>>,
+}
+
+enum PreparedBuildDelivery {
+    Pending(PendingBuildDelivery),
+    Rejected(lapin::message::Delivery, SpatialIndexBuildResponse),
+    Unhandled(lapin::message::Delivery),
+}
+
+/// Admit a valid build synchronously, in broker delivery order. The caller
+/// retains the delivery until its result is published and broker-confirmed.
+fn prepare_build_delivery(
+    workers: &SceneWorkerRegistry,
+    delivery: lapin::message::Delivery,
+    pending_count: usize,
+) -> PreparedBuildDelivery {
+    if delivery.properties.reply_to().is_none()
+        || delivery.properties.correlation_id().is_none()
+        || payload_is_too_large(delivery.data.len())
+    {
+        return PreparedBuildDelivery::Unhandled(delivery);
+    }
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(&delivery.data) else {
+        return PreparedBuildDelivery::Unhandled(delivery);
+    };
+    if value.get("messageType").and_then(serde_json::Value::as_str) != Some(MESSAGE_TYPE) {
+        return PreparedBuildDelivery::Unhandled(delivery);
+    }
+    let Ok(wire) = serde_json::from_value::<SpatialIndexBuildWireRequest>(value) else {
+        return PreparedBuildDelivery::Unhandled(delivery);
+    };
+
+    let scene_id = wire.scene_id.clone();
+    let session_epoch = wire.session_epoch;
+    let scene_revision = wire.scene_revision;
+    let index_generation = wire.index_generation;
+    if wire.protocol_version != PROTOCOL_VERSION
+        || wire.records.len() > spatial::SpatialSceneIndexBuildRequest::MAX_RECORDS
+        || !valid_session_epoch(session_epoch)
+    {
+        return PreparedBuildDelivery::Unhandled(delivery);
+    }
+    let entity_count = wire.records.len();
+    let records = wire.records.into_iter().map(|record| spatial::SpatialSceneIndexBuildRecord {
+        entity_id: record.entity_id,
+        min: record.min,
+        max: record.max,
+    }).collect();
+    let request = match spatial::SpatialSceneIndexBuildRequest::new(
+        scene_id.clone(), scene_revision, index_generation, records,
+    ) {
+        Ok(request) => request,
+        Err(_) => return PreparedBuildDelivery::Unhandled(delivery),
+    };
+
+    if pending_count >= MAX_PENDING_BUILDS_PER_SCENE {
+        return PreparedBuildDelivery::Rejected(
+            delivery,
+            rejected_response(scene_id, session_epoch, scene_revision, index_generation, "worker_busy"),
+        );
+    }
+
+    match workers.submit(request, session_epoch) {
+        Ok(completion) => PreparedBuildDelivery::Pending(PendingBuildDelivery {
+            delivery,
+            scene_id,
+            session_epoch,
+            scene_revision,
+            index_generation,
+            entity_count,
+            completion,
+        }),
+        Err(code) => PreparedBuildDelivery::Rejected(
+            delivery,
+            rejected_response(scene_id, session_epoch, scene_revision, index_generation, code),
+        ),
+    }
+}
+
 fn rejected_response(
     scene_id: String,
     session_epoch: u64,
@@ -415,6 +503,81 @@ fn group_delivery_batch(
     }).collect()
 }
 
+async fn publish_delivery_response(
+    channel: &lapin::Channel,
+    delivery: lapin::message::Delivery,
+    response: serde_json::Value,
+) -> Result<(), Box<dyn Error + Send + Sync>> {
+    let Some(reply_to) = delivery.properties.reply_to().clone() else {
+        delivery.reject(BasicRejectOptions { requeue: false }).await?;
+        return Ok(());
+    };
+    let Some(correlation_id) = delivery.properties.correlation_id().clone() else {
+        delivery.reject(BasicRejectOptions { requeue: false }).await?;
+        return Ok(());
+    };
+    let body = serde_json::to_vec(&response)?;
+    let message_type = response.get("messageType")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("spatial.protocol.error");
+    let confirmation = channel.basic_publish(
+        "".into(), reply_to, BasicPublishOptions::default(), &body,
+        BasicProperties::default()
+            .with_content_type("application/json".into())
+            .with_type(message_type.into())
+            .with_correlation_id(correlation_id),
+    ).await?;
+    confirmation.await?;
+    delivery.ack(BasicAckOptions::default()).await?;
+    Ok(())
+}
+
+async fn finish_pending_build(
+    runtime: &async_rs::TokioRuntime,
+    channel: &lapin::Channel,
+    pending: PendingBuildDelivery,
+) -> Result<(), Box<dyn Error + Send + Sync>> {
+    let PendingBuildDelivery {
+        delivery,
+        scene_id,
+        session_epoch,
+        scene_revision,
+        index_generation,
+        entity_count,
+        completion,
+    } = pending;
+    let response = match runtime.spawn_blocking(move || completion.recv()).await? {
+        Ok(built) => serde_json::to_value(SpatialIndexBuildResponse {
+            message_type: RESPONSE_TYPE,
+            protocol_version: PROTOCOL_VERSION,
+            scene_id,
+            session_epoch,
+            scene_revision,
+            index_generation,
+            status: "built",
+            entity_count,
+            node_count: built.node_count(),
+            error_code: None,
+        })?,
+        Err(error) => serde_json::to_value(rejected_response(
+            scene_id, session_epoch, scene_revision, index_generation, build_error_code(&error),
+        ))?,
+    };
+    publish_delivery_response(channel, delivery, response).await
+}
+
+/// Complete and publish in admission order, not worker-completion race order.
+async fn flush_pending_builds(
+    runtime: &async_rs::TokioRuntime,
+    channel: &lapin::Channel,
+    pending: &mut VecDeque<PendingBuildDelivery>,
+) -> Result<(), Box<dyn Error + Send + Sync>> {
+    while let Some(build) = pending.pop_front() {
+        finish_pending_build(runtime, channel, build).await?;
+    }
+    Ok(())
+}
+
 async fn handle_delivery(
     runtime: &async_rs::TokioRuntime,
     workers: &SceneWorkerRegistry,
@@ -500,20 +663,36 @@ async fn handle_delivery(
         }
     };
 
-    let body = serde_json::to_vec(&response)?;
-    let message_type = response.get("messageType")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or("spatial.protocol.error");
-    let confirmation = channel.basic_publish(
-        "".into(), reply_to, BasicPublishOptions::default(), &body,
-        BasicProperties::default()
-            .with_content_type("application/json".into())
-            .with_type(message_type.into())
-            .with_correlation_id(correlation_id),
-    ).await?;
-    confirmation.await?;
-    delivery.ack(BasicAckOptions::default()).await?;
-    Ok(())
+    publish_delivery_response(channel, delivery, response).await
+}
+
+async fn process_scene_delivery_group(
+    runtime: &async_rs::TokioRuntime,
+    workers: &SceneWorkerRegistry,
+    channel: &lapin::Channel,
+    deliveries: Vec<lapin::message::Delivery>,
+) -> Result<(), Box<dyn Error + Send + Sync>> {
+    let mut pending = VecDeque::with_capacity(MAX_PENDING_BUILDS_PER_SCENE);
+    for delivery in deliveries {
+        match prepare_build_delivery(workers, delivery, pending.len()) {
+            PreparedBuildDelivery::Pending(build) => pending.push_back(build),
+            PreparedBuildDelivery::Rejected(delivery, response) => {
+                // Do not let a busy response overtake earlier builds.
+                flush_pending_builds(runtime, channel, &mut pending).await?;
+                publish_delivery_response(
+                    channel,
+                    delivery,
+                    serde_json::to_value(response)?,
+                ).await?;
+            }
+            PreparedBuildDelivery::Unhandled(delivery) => {
+                // Open/close and malformed requests are ordered barriers too.
+                flush_pending_builds(runtime, channel, &mut pending).await?;
+                handle_delivery(runtime, workers, channel, delivery).await?;
+            }
+        }
+    }
+    flush_pending_builds(runtime, channel, &mut pending).await
 }
 
 async fn run_server(
@@ -578,23 +757,12 @@ async fn run_server(
             let task_workers = Arc::clone(&workers);
             let task_channel = channel.clone();
             in_flight.push(runtime.spawn(async move {
-                let mut first_error: Option<Box<dyn Error + Send + Sync>> = None;
-                for delivery in scene_deliveries {
-                    if let Err(error) = handle_delivery(
-                        &task_runtime,
-                        &task_workers,
-                        &task_channel,
-                        delivery,
-                    ).await {
-                        if first_error.is_none() {
-                            first_error = Some(error);
-                        }
-                    }
-                }
-                match first_error {
-                    Some(error) => Err(error),
-                    None => Ok(()),
-                }
+                process_scene_delivery_group(
+                    &task_runtime,
+                    &task_workers,
+                    &task_channel,
+                    scene_deliveries,
+                ).await
             }));
         }
 
