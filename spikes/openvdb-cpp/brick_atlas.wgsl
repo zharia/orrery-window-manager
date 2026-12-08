@@ -153,7 +153,8 @@ fn raymarch_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
     let step_size = raymarch_params.raymarch.y;
     let extinction = raymarch_params.raymarch.z;
     if step_size <= 0.0 || extinction < 0.0 {
-        raymarch_results[ray_index] = vec4<f32>(0.0, 1.0, 0.0, 1.0);
+        raymarch_results[ray_index] = vec4<f32>(0.0);
+        raymarch_sample_counts[ray_index] = 0u;
         return;
     }
 

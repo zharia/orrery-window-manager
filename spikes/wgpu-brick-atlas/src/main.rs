@@ -687,7 +687,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             max_sample_count_delta.max(gpu_sample_counts[index].abs_diff(expected_samples));
     }
     let mut ppm = format!(
-        "P6\\n{} {}\\n255\\n",
+        "P6\n{} {}\n255\n",
         RAYMARCH_IMAGE_SIZE * 2,
         RAYMARCH_IMAGE_SIZE * 2
     )
@@ -711,15 +711,17 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
     }
-    let image_path = std::env::var_os("ORRERY_RAYMARCH_IMAGE")
-        .unwrap_or_else(|| "/tmp/orrery-brick-raymarch.ppm".into());
+    let image_path = std::path::PathBuf::from(
+        std::env::var_os("ORRERY_RAYMARCH_IMAGE")
+            .unwrap_or_else(|| "/tmp/orrery-brick-raymarch.ppm".into()),
+    );
     std::fs::write(&image_path, &ppm)?;
     drop(raymarch_mapped);
     raymarch_readback_buffer.unmap();
 
     if raymarch_max_error > 1e-4 || max_sample_count_delta > 0 {
         return Err(format!(
-            "GPU/CPU raymarch parity failed: max alpha error {raymarch_max_error}, max sample-count delta {max_sample_count_delta}"
+            "GPU/CPU raymarch parity failed: max RGBA error {raymarch_max_error}, max sample-count delta {max_sample_count_delta}"
         )
         .into());
     }
