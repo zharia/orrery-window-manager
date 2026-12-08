@@ -1,10 +1,5 @@
 use bytemuck::{Pod, Zeroable};
-use std::{
-    error::Error,
-    mem::size_of,
-    sync::mpsc,
-    time::Instant,
-};
+use std::{error::Error, mem::size_of, sync::mpsc, time::Instant};
 use wgpu::util::DeviceExt;
 
 const SAMPLE_COUNT: usize = 65_536;
@@ -115,10 +110,17 @@ fn fetch_voxel(atlas: &BrickAtlas, coord: [i32; 3]) -> f32 {
         coord[1] - MIN_INDEX,
         coord[2] - MIN_INDEX,
     ];
-    if relative.iter().any(|value| *value < 0 || *value >= VOXEL_EXTENT as i32) {
+    if relative
+        .iter()
+        .any(|value| *value < 0 || *value >= VOXEL_EXTENT as i32)
+    {
         return 0.0;
     }
-    let relative = [relative[0] as usize, relative[1] as usize, relative[2] as usize];
+    let relative = [
+        relative[0] as usize,
+        relative[1] as usize,
+        relative[2] as usize,
+    ];
     let brick = atlas.map[map_offset(
         relative[0] / BRICK_SIZE,
         relative[1] / BRICK_SIZE,
@@ -188,7 +190,12 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let params = Params {
         min_index: [MIN_INDEX, MIN_INDEX, MIN_INDEX, 0],
-        voxel_extent: [VOXEL_EXTENT as u32, VOXEL_EXTENT as u32, VOXEL_EXTENT as u32, 0],
+        voxel_extent: [
+            VOXEL_EXTENT as u32,
+            VOXEL_EXTENT as u32,
+            VOXEL_EXTENT as u32,
+            0,
+        ],
         brick_dims: [BRICK_DIMS as u32, BRICK_DIMS as u32, BRICK_DIMS as u32, 0],
         brick_size: BRICK_SIZE as u32,
         brick_voxel_count: BRICK_VOXEL_COUNT as u32,
@@ -215,9 +222,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     if adapter_info.backend != wgpu::Backend::Gl {
         return Err(format!("expected GLES backend, received {:?}", adapter_info.backend).into());
     }
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&wgpu::DeviceDescriptor::default())
-    )?;
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))?;
 
     let shader_source = include_str!("../../openvdb-cpp/brick_atlas.wgsl");
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -229,7 +235,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         binding,
         visibility: wgpu::ShaderStages::COMPUTE,
         ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Storage { read_only: binding != 3 },
+            ty: wgpu::BufferBindingType::Storage {
+                read_only: binding != 3,
+            },
             has_dynamic_offset: false,
             min_binding_size: None,
         },
@@ -293,11 +301,26 @@ fn main() -> Result<(), Box<dyn Error>> {
         label: Some("brick-atlas bind group"),
         layout: &bind_group_layout,
         entries: &[
-            wgpu::BindGroupEntry { binding: 0, resource: map_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 1, resource: values_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 2, resource: positions_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 3, resource: output_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 4, resource: params_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: map_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: values_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: positions_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: output_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: params_buffer.as_entire_binding(),
+            },
         ],
     });
 
@@ -338,7 +361,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     });
     device.poll(wgpu::PollType::wait_indefinitely())?;
     receiver.recv()??;
-    let mapped = readback_slice.get_mapped_range().expect("GPU readback range should be mapped");
+    let mapped = readback_slice
+        .get_mapped_range()
+        .expect("GPU readback range should be mapped");
     let gpu_results: &[[f32; 4]] = bytemuck::cast_slice(&mapped);
 
     let mut max_error = 0.0f32;
