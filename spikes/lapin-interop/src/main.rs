@@ -1,3 +1,4 @@
+use async_rs::traits::Executor;
 use futures_lite::StreamExt;
 use lapin::{
     options::{
@@ -64,19 +65,13 @@ fn main() -> lapin::Result<()> {
         let delivery = consumer
             .next()
             .await
-            .ok_or_else(|| lapin::Error::from(std::io::Error::other("consumer ended before delivery")))??;
-        if delivery.data.as_slice() != b"orrery-lapin-interop-probe" {
-            return Err(lapin::Error::from(std::io::Error::other(
-                "received payload did not match published probe",
-            )));
-        }
-        if delivery.properties.correlation_id().as_ref().map(|value| value.as_str())
-            != Some(correlation_id.as_str())
-        {
-            return Err(lapin::Error::from(std::io::Error::other(
-                "correlation_id did not survive broker round trip",
-            )));
-        }
+            .expect("consumer ended before the published probe arrived")?;
+        assert_eq!(delivery.data.as_slice(), b"orrery-lapin-interop-probe");
+        assert_eq!(
+            delivery.properties.correlation_id().map(|value| value.as_str()),
+            Some(correlation_id.as_str()),
+            "correlation_id did not survive the broker round trip"
+        );
         delivery.ack(BasicAckOptions::default()).await?;
         eprintln!("AMQP publish/consume/correlation/ack round trip succeeded.");
 
