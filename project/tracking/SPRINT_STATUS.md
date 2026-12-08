@@ -872,3 +872,12 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added packages/contracts/src/scene-session.ts with structural guards for open requests and persisted epoch records, plus a pure decision function for first reservation, monotonic advancement, duplicate retry, same-epoch conflict and stale epoch rejection.
 - Added six contract tests. These validate the decision model only; they do not claim that persistence is atomic or durable.
 - No storage engine has been selected and the current Lapin spike remains process-memory-only. The next implementation step is to integrate openRequestId into a versioned wire contract, then define and test the storage adapter interface before choosing an engine.
+
+
+### M007 — session store and control protocol v3 integration (2026-12-08)
+
+- Added the `orrery-session-store` Rust workspace crate with a storage-neutral `SceneSessionEpochStore` trait, typed record/outcome/error contracts, and a mutex-serialized in-memory adapter for tests and ephemeral development only. Rust tests cover monotonic reservation, retry idempotency, conflicts, stale epochs, invalid input, and concurrent conflicting reservations.
+- Injected the store contract into the Lapin scene worker registry. Session open now reserves before activation; stale epoch, same-epoch identity conflict, and store unavailability are distinct failures. The spike still constructs the in-memory adapter by default and therefore remains restart-unsafe.
+- Kept spatial-index build protocol v2 unchanged and advanced scene open/close controls to protocol v3. Open requires a stable `openRequestId`, independent of AMQP correlation ID; the response echoes it. Close does not accept an open request ID.
+- Extended the live Node AMQP probe to retry the same open under a different correlation ID and to verify that a different request ID at the same epoch is rejected. Live workflow path filters now include the session-store crate.
+- Verification is pending for the latest commits. Production durable storage, cross-process linearizability, startup watermark validation, and scene-feed reconciliation remain unimplemented.
