@@ -109,10 +109,26 @@ fn cpu_sample(map: &[u32], values: &[f32], index: [f32; 3]) -> f32 {
     let lerp = |a: f32, b: f32, t: f32| a * (1.0 - t) + b * t;
     let at = |x, y, z| fetch_voxel(map, values, [x, y, z]);
 
-    let c00 = lerp(at(base[0], base[1], base[2]), at(base[0] + 1, base[1], base[2]), fraction[0]);
-    let c10 = lerp(at(base[0], base[1] + 1, base[2]), at(base[0] + 1, base[1] + 1, base[2]), fraction[0]);
-    let c01 = lerp(at(base[0], base[1], base[2] + 1), at(base[0] + 1, base[1], base[2] + 1), fraction[0]);
-    let c11 = lerp(at(base[0], base[1] + 1, base[2] + 1), at(base[0] + 1, base[1] + 1, base[2] + 1), fraction[0]);
+    let c00 = lerp(
+        at(base[0], base[1], base[2]),
+        at(base[0] + 1, base[1], base[2]),
+        fraction[0],
+    );
+    let c10 = lerp(
+        at(base[0], base[1] + 1, base[2]),
+        at(base[0] + 1, base[1] + 1, base[2]),
+        fraction[0],
+    );
+    let c01 = lerp(
+        at(base[0], base[1], base[2] + 1),
+        at(base[0] + 1, base[1], base[2] + 1),
+        fraction[0],
+    );
+    let c11 = lerp(
+        at(base[0], base[1] + 1, base[2] + 1),
+        at(base[0] + 1, base[1] + 1, base[2] + 1),
+        fraction[0],
+    );
     let c0 = lerp(c00, c10, fraction[1]);
     let c1 = lerp(c01, c11, fraction[1]);
     lerp(c0, c1, fraction[2])
@@ -121,7 +137,10 @@ fn cpu_sample(map: &[u32], values: &[f32], index: [f32; 3]) -> f32 {
 #[test]
 fn wgsl_brick_atlas_compute_matches_cpu_reference() {
     let (map, values) = build_brick_atlas();
-    assert!(map.iter().any(|index| *index == u32::MAX), "fixture must exercise absent bricks");
+    assert!(
+        map.iter().any(|index| *index == u32::MAX),
+        "fixture must exercise absent bricks"
+    );
     assert!(!values.is_empty());
 
     let positions: Vec<[f32; 4]> = (0..SAMPLE_COUNT)
@@ -143,10 +162,7 @@ fn wgsl_brick_atlas_compute_matches_cpu_reference() {
         sample_count: SAMPLE_COUNT as u32,
         padding: 0,
         world_to_index: [
-            1.0, 0.0, 0.0, 0.0,
-            0.0, 1.0, 0.0, 0.0,
-            0.0, 0.0, 1.0, 0.0,
-            0.0, 0.0, 0.0, 1.0,
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
         ],
     };
 
@@ -161,8 +177,9 @@ fn wgsl_brick_atlas_compute_matches_cpu_reference() {
     }))
     .expect("Mesa software GLES adapter should be available");
     assert_eq!(adapter.get_info().backend, wgpu::Backend::Gl);
-    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-        .expect("wgpu should create a GLES compute device");
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("wgpu should create a GLES compute device");
 
     let map_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("orrery-brick-map"),
@@ -199,9 +216,7 @@ fn wgsl_brick_atlas_compute_matches_cpu_reference() {
 
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("orrery-brick-atlas-wgsl"),
-        source: wgpu::ShaderSource::Wgsl(
-            include_str!("../../openvdb-cpp/brick_atlas.wgsl").into(),
-        ),
+        source: wgpu::ShaderSource::Wgsl(include_str!("../../openvdb-cpp/brick_atlas.wgsl").into()),
     });
     let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some("orrery-brick-atlas-compute"),
@@ -215,11 +230,26 @@ fn wgsl_brick_atlas_compute_matches_cpu_reference() {
         label: Some("orrery-brick-atlas-bind-group"),
         layout: &pipeline.get_bind_group_layout(0),
         entries: &[
-            wgpu::BindGroupEntry { binding: 0, resource: map_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 1, resource: values_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 2, resource: positions_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 3, resource: results_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 4, resource: params_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: map_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: values_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: positions_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: results_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: params_buffer.as_entire_binding(),
+            },
         ],
     });
 
@@ -247,11 +277,20 @@ fn wgsl_brick_atlas_compute_matches_cpu_reference() {
     let slice = readback_buffer.slice(..);
     let (sender, receiver) = std::sync::mpsc::channel();
     slice.map_async(wgpu::MapMode::Read, move |result| {
-        sender.send(result).expect("map result receiver remains alive");
+        sender
+            .send(result)
+            .expect("map result receiver remains alive");
     });
-    device.poll(wgpu::PollType::wait_indefinitely()).expect("compute submission should complete");
-    receiver.recv().expect("map callback should run").expect("compute results should be readable");
-    let mapped = slice.get_mapped_range().expect("readback range should be mapped");
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("compute submission should complete");
+    receiver
+        .recv()
+        .expect("map callback should run")
+        .expect("compute results should be readable");
+    let mapped = slice
+        .get_mapped_range()
+        .expect("readback range should be mapped");
     let gpu_results: &[f32] = bytemuck::cast_slice(&mapped);
     assert_eq!(gpu_results.len(), SAMPLE_COUNT * 4);
 

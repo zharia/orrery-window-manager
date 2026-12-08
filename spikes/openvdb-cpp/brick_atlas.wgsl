@@ -25,15 +25,13 @@ var<storage, read_write> sample_results: array<vec4<f32>>;
 var<uniform> params: BrickAtlasParams;
 
 fn fetch_voxel(coord: vec3<i32>) -> f32 {
-    let relative = coord - params.min_index.xyz;
-    if any(relative < vec3<i32>(0)) {
+    let min_index = params.min_index.xyz;
+    let max_index = min_index + vec3<i32>(params.voxel_extent.xyz);
+    if any(coord < min_index) || any(coord >= max_index) {
         return 0.0;
     }
 
-    let relative_u = vec3<u32>(relative);
-    if any(relative_u >= params.voxel_extent.xyz) {
-        return 0.0;
-    }
+    let relative_u = vec3<u32>(coord - min_index);
 
     let brick_size = vec3<u32>(params.brick_size);
     let brick_coord = relative_u / brick_size;
@@ -43,8 +41,14 @@ fn fetch_voxel(coord: vec3<i32>) -> f32 {
 
     let map_index = (brick_coord.z * params.brick_dims.y + brick_coord.y)
         * params.brick_dims.x + brick_coord.x;
+    if map_index >= arrayLength(&brick_map) {
+        return 0.0;
+    }
     let brick_index = brick_map[map_index];
-    if brick_index == 0xffffffffu {
+    if brick_index == 0xffffffffu || params.brick_voxel_count == 0u {
+        return 0.0;
+    }
+    if brick_index >= arrayLength(&brick_values) / params.brick_voxel_count {
         return 0.0;
     }
 
