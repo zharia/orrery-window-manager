@@ -763,3 +763,5 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - ORRERY's current Rust lockfile contains none of Tokio, smol or async-global-executor. The compositor's calloop/Smithay event loop must not become the AMQP executor.
 - Added an explicit spike gate to compare Tokio on a dedicated broker-I/O thread with Lapin's smol integration on a dedicated thread, including idle/loaded overhead, cancellation and orderly shutdown. No runtime selection or Lapin dependency is committed.
 - References: [Lapin 4.13.0 crate documentation](https://docs.rs/lapin/4.13.0/lapin/); [4.13.0 changelog](https://docs.rs/crate/lapin/4.13.0/source/CHANGELOG.md).
+
+- Guard correction: CI run 749 reached the Rust toolchain guard on Rust 1.89.0 but exposed an incorrect matcher for Cargo's `rust-version.workspace = true` syntax. Corrected the matcher in commit `76f915d`; the failed run did not reach fmt, Clippy or Rust tests. The corrected guard still requires a fresh full CI pass before the toolchain baseline is accepted.
