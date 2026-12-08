@@ -283,3 +283,11 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Added a dedicated SQLite persistence evaluation job to CI. It builds the shared repository contract, installs the pinned binding, and runs independent-connection conformance, backup and SIGKILL recovery tests.
 - Updated the SQLite spike record to distinguish completed prototype gates from production integration requirements. Nix packaging, representative workload comparison, backup/migration policy and target-filesystem validation remain open.
 - CI workflow now includes `development` in its push branch filter. The new job and volumetric contract tests require a green run before this increment is considered verified.
+
+
+## CI verification — 2026-12-08
+
+- Full CI run [48036154985](https://github.com/zharia/orrery-window-manager/actions/runs/48036154985) passed on code commit `a71d553aad6a8a258a2214ad7e3e91d1eeaa2d15`.
+- Green jobs: TypeScript workspace (build, typecheck and tests), Rust compositor (format, Clippy, workspace tests, spatial diagnostic and live Wayland smoke), Lapin compatibility, SQLite persistence/recovery, SurrealKV standalone comparison and both x86_64/aarch64 Nix comparison jobs.
+- SQLite's four repository tests passed, including independent-connection conformance, close/reopen, cold backup and SIGKILL recovery. The benchmark ran successfully after adding the missing package script.
+- OpenVDB volume-contract validation is now TypeScript-tested; production VDB loading and wgpu volume rendering remain future integration work.
