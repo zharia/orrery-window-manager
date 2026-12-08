@@ -22,5 +22,5 @@ int main(){
  CHECK(orrery_openvdb_inspect_grid_v1(path.c_str(),"density",tiny,sizeof(tiny),&required)==6&&tiny[0]=='x'&&tiny[1]=='x');
  CHECK(orrery_openvdb_inspect_grid_v1(path.c_str(),"missing",output.data(),output.size(),&required)==3);
  CHECK(orrery_openvdb_inspect_grid_v1(nullptr,"density",output.data(),output.size(),&required)==1);
- std::remove(path.c_str());
+ if (std::getenv("ORRERY_KEEP_OPENVDB_C_API_FIXTURE") == nullptr) std::remove(path.c_str());
 }

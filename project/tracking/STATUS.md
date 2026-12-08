@@ -367,4 +367,4 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - The wrapper checks ABI major version 1, retains the library for function-pointer lifetime, serializes native calls, bounds metadata output to 64 KiB, and validates buffer sizing, NUL termination and UTF-8.
 - The wrapper accepts only trusted deployment-controlled library paths and resolver-staged file paths. Resolver digest identity and TypeScript scene admission remain authoritative; no OpenVDB pointer or decoded grid handle crosses the Rust interface.
 - Rust unit tests cover ABI major handling, status-code distinction and output bounds. The OpenVDB C ABI smoke test and full CI evidence are tracked by the native evaluation workflow.
-- End-to-end Rust-to-C ABI fixture testing, deployment/loading policy, decoded-grid ownership and sampling remain outstanding.
+- Added an opt-in Rust integration test that loads the built OpenVDB shared library and inspects the CTest-generated VDB fixture. The OpenVDB workflow invokes this ignored test explicitly, exercising the real Rust-to-C ABI path. Deployment/loading policy, decoded-grid ownership and sampling remain outstanding.

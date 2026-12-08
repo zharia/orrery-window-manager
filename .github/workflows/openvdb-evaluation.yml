@@ -29,7 +29,17 @@ jobs:
       - name: Build evaluation
         run: cmake --build build/openvdb-evaluation --parallel 2
       - name: Verify stable native C ABI
+        env:
+          ORRERY_KEEP_OPENVDB_C_API_FIXTURE: "1"
         run: ctest --test-dir build/openvdb-evaluation --output-on-failure
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.89.0
+      - name: Verify Rust bridge against the native OpenVDB ABI
+        env:
+          ORRERY_OPENVDB_NATIVE_LIBRARY: ${{ github.workspace }}/build/openvdb-evaluation/liborrery_openvdb_native.so
+          ORRERY_OPENVDB_FIXTURE: /tmp/orrery-openvdb-c-api-smoke.vdb
+        run: cargo test --manifest-path rust/Cargo.toml -p orrery-openvdb-bridge --test native_abi -- --ignored
       - name: Verify point-query parity and sparse-volume round trip at 10k
         run: ./build/openvdb-evaluation/orrery_openvdb_evaluation 10000
       - name: Measure point-index crossover at 100k
