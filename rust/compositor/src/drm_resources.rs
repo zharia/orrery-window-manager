@@ -33,10 +33,10 @@ use smithay::{
         session::{libseat::LibSeatSession, Session},
     },
     reexports::{
-        wayland_server::protocol::wl_surface::WlSurface,
         drm::control::{connector, crtc, encoder, Device, Mode},
         drm::Device as DrmDeviceTrait,
         rustix::fs::OFlags,
+        wayland_server::protocol::wl_surface::WlSurface,
     },
     utils::{Buffer as BufferCoord, DeviceFd, Physical, Rectangle, Size, Transform},
 };
