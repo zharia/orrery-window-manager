@@ -20,6 +20,7 @@ jobs:
           persist-credentials: true
       - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.86.0
           components: rustfmt
       - name: Format Rust workspace
         run: cargo fmt --manifest-path rust/Cargo.toml --all
