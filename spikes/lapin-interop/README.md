@@ -38,7 +38,7 @@ This proves only the AMQP primitives exercised against the broker. It does not y
 ## Acceptance gates
 
 1. **Complete:** both runtime configurations compile under Rust 1.89.0; see [CI run 758](https://github.com/zharia/orrery-window-manager/actions/runs/48000964914).
-2. Both complete the same live HyrxMQ round trip.
+2. **Complete:** both runtime profiles complete the live HyrxMQ AMQP round trip in [live interop run 6](https://github.com/zharia/orrery-window-manager/actions/runs/48002163181): Tokio and smol each received publisher `Ack(None)`, consumed the published body, validated `correlation_id` and `reply_to`, and acknowledged the delivery.
 3. Node `amqplib` and Rust Lapin exchange the same versioned request and correlated response.
 4. QoS/prefetch, confirms, ack/nack, bounded admission and broker restart behaviour are measured.
 5. Broker I/O is confined to a dedicated service thread; compositor dispatch/frame paths never await it.
@@ -59,3 +59,10 @@ The first compile run exposed two source-level API issues after the dependency g
 ### Runtime-context finding
 
 The first live attempt reached the HyrxMQ TCP listener but panicked before opening an AMQP connection: Lapin's Tokio `default_runtime()` returns `async_rs::Runtime::tokio_current()`, which borrows an ambient Tokio runtime rather than creating one. The standalone probe had none. The Tokio profile now explicitly constructs an owned runtime with `async_rs::Runtime::tokio()`; within its `block_on` context, Lapin's internal default-runtime lookup can safely bind to that current runtime. This is a probe lifecycle correction, not evidence of a broker incompatibility.
+
+
+## Live HyrxMQ evidence
+
+[Live interop run 6](https://github.com/zharia/orrery-window-manager/actions/runs/48002163181) passed against HyrxMQ commit `1bceeaaddbcfead1af130266b3783dc3ff01691e`. The workflow built and launched the actual HyrxMQ AMQP listener, then ran both Lapin runtime profiles against it. Each profile received publisher confirmation `Ack(None)`, consumed the message, verified the exact body plus `correlation_id` and `reply_to`, acknowledged the delivery, and closed the connection. This proves the tested AMQP primitives with this pinned broker revision; it does not prove restart recovery, queue saturation, throughput or compositor integration.
+
+The workflow has since been extended to run HyrxMQ's own Node `amqplib` interop gate against the same broker process. That cross-client gate is separate evidence and must pass before declaring Node/Rust interoperability. The Rust and Node tests currently exercise equivalent AMQP mechanics, but they do not yet exchange the ORRERY versioned spatial-index request/response contract with one another.
