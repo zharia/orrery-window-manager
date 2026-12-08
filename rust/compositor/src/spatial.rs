@@ -1416,7 +1416,8 @@ impl SpatialBvhBuildWorker {
     pub fn submit_request(
         &self,
         request: SpatialSceneIndexBuildRequest,
-    ) -> Result<Receiver<Result<Arc<SpatialBvhSnapshot>, SpatialBvhBuildError>>, SpatialBvhBuildError> {
+    ) -> Result<Receiver<Result<Arc<SpatialBvhSnapshot>, SpatialBvhBuildError>>, SpatialBvhBuildError>
+    {
         let (scene_id, scene_revision, index_generation, records) = request.into_worker_parts();
         self.submit_for_scene(Some(scene_id), scene_revision, index_generation, records)
     }
