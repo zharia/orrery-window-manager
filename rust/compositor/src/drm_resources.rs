@@ -998,7 +998,7 @@ impl DrmResourceOwner {
             });
             let supports_syncobj = self
                 .drm
-                .get_driver_capability(smithay::reexports::drm::DriverCapability::SyncObj
+                .get_driver_capability(smithay::reexports::drm::DriverCapability::SyncObj)
                 .map(|value| value != 0)
                 .unwrap_or(false);
             let supports_explicit_fencing =
