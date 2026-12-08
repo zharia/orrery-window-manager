@@ -105,7 +105,7 @@ export class SurrealSceneSessionEpochRepository {
   #db;
   #closed = false;
 
-  static async open(directory) {
+  static async open(directory, { initializeSchema = true } = {}) {
     const db = new Surreal({
       engines: {
         ...createRemoteEngines(),
@@ -120,7 +120,7 @@ export class SurrealSceneSessionEpochRepository {
       const endpoint = `surrealkv://${directory}?sync=every`;
       await db.connect(endpoint);
       await db.use({ namespace: "orrery", database: "session_epoch_spike" });
-      await db.query(SCHEMA).collect();
+      if (initializeSchema) await db.query(SCHEMA).collect();
       return new SurrealSceneSessionEpochRepository(db);
     } catch (error) {
       await db.close().catch(() => undefined);
@@ -181,6 +181,16 @@ export class SurrealSceneSessionEpochRepository {
       .query("SELECT * FROM scene_session ORDER BY scene_id ASC")
       .collect();
     return (records ?? []).map(toContractRecord);
+  }
+
+  async exportSql() {
+    this.#assertOpen();
+    return this.#db.export();
+  }
+
+  async importSql(sql) {
+    this.#assertOpen();
+    await this.#db.import(sql);
   }
 
   async close() {
