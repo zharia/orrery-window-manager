@@ -2,6 +2,7 @@
 #include <openvdb/io/File.h>
 #include <openvdb/tools/LevelSetSphere.h>
 #include <openvdb/tools/PointIndexGrid.h>
+#include <openvdb/tools/Interpolation.h>
 
 #include <algorithm>
 #include <chrono>
@@ -29,6 +30,42 @@ std::uint64_t timeNanoseconds(F&& operation) {
     return static_cast<std::uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now() - start).count());
+}
+
+struct RaymarchStats {
+    std::size_t visiblePixels = 0;
+    double accumulatedAlpha = 0.0;
+};
+
+RaymarchStats raymarchDensity(const openvdb::FloatGrid& grid) {
+    using Sampler = openvdb::tools::GridSampler<
+        openvdb::FloatGrid::ConstAccessor, openvdb::tools::BoxSampler>;
+    Sampler sampler(grid.getConstAccessor(), grid.transform());
+    constexpr int imageSize = 96;
+    constexpr double step = 0.25;
+    constexpr double extinction = 1.2;
+    RaymarchStats stats;
+
+    // Orthographic camera looking down -Z. The synthetic opaque depth plane
+    // at z=0 clips integration, preventing samples behind opaque geometry.
+    for (int py = 0; py < imageSize; ++py) {
+        for (int px = 0; px < imageSize; ++px) {
+            const double x = (static_cast<double>(px) / (imageSize - 1) - 0.5) * 20.0;
+            const double y = (0.5 - static_cast<double>(py) / (imageSize - 1)) * 20.0;
+            double transmittance = 1.0;
+            for (double z = 12.0; z > 0.0; z -= step) {
+                const float density = sampler.wsSample(openvdb::Vec3d(x, y, z));
+                if (density > 0.0f) {
+                    transmittance *= std::exp(-static_cast<double>(density) * extinction * step);
+                }
+                if (transmittance < 0.01) break;
+            }
+            const double alpha = 1.0 - transmittance;
+            stats.accumulatedAlpha += alpha;
+            if (alpha > 0.02) ++stats.visiblePixels;
+        }
+    }
+    return stats;
 }
 
 int main(int argc, char** argv) {
@@ -136,6 +173,22 @@ int main(int argc, char** argv) {
               << loadedDensity->activeVoxelCount()
               << ",levelset_voxels=" << loadedLevelSet->activeVoxelCount()
               << ",center_density=" << loadedDensity->tree().getValue(openvdb::Coord(0, 0, 0))
+              << '\n';
+
+    RaymarchStats volumeStats;
+    const auto raymarchNs = timeNanoseconds([&] {
+        volumeStats = raymarchDensity(*loadedDensity);
+    });
+    if (volumeStats.visiblePixels == 0
+        || !std::isfinite(volumeStats.accumulatedAlpha)) {
+        std::cerr << "depth-clipped volume raymarch produced no valid samples\n";
+        return 1;
+    }
+    std::cout << "volume_cpu_raymarch,image=96x96,opaque_depth_z=0,ns="
+              << raymarchNs
+              << ",visible_pixels=" << volumeStats.visiblePixels
+              << ",mean_alpha="
+              << volumeStats.accumulatedAlpha / (96.0 * 96.0)
               << '\n';
     return 0;
 }
