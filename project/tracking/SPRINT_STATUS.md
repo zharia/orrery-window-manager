@@ -777,3 +777,13 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 - First spike CI attempt [755](https://github.com/zharia/orrery-window-manager/actions/runs/48000087422) failed before compilation because Cargo selected `amq-protocol` 10.9.0 under Lapin 4.13.0's compatible version range; 10.9.0 and its subcrates require Rust 1.91. This is transitive dependency drift, not a Lapin 4.13.0 MSRV declaration change.
 - Added an exact `amq-protocol = 10.7.0` resolver constraint, matching the protocol family Lapin 4.13.0 was released against. The spike remains isolated; do not raise the compositor MSRV to 1.91 merely to accommodate an unpinned transitive upgrade. Re-run both runtime profiles and inspect the complete resolved graph.
+
+
+### M007 — Lapin compile compatibility verified; broker round trip still outstanding (2026-12-08)
+
+- CI run [758](https://github.com/zharia/orrery-window-manager/actions/runs/48000964914) passed all three jobs: TypeScript workspace, Rust compositor crate, and Lapin runtime compatibility spike.
+- Both Lapin 4.13.0 runtime profiles (`runtime-tokio` and `runtime-smol`) compile successfully under Rust 1.89.0. The exact `amq-protocol = 10.7.0` constraint prevented the resolver from selecting the Rust-1.91-only 10.9 protocol family.
+- The first source-level compile issue was corrected by converting the connection-close reason to `ShortString`. A second was corrected by retaining the owned correlation ID and borrowing it for comparison rather than moving from a shared properties reference.
+- The probe's live path covers exclusive auto-delete queue declaration, prefetch=1, publisher confirms, publish, consume, body/correlation validation, explicit ack and connection close. These behaviours are implemented in the probe but **not yet executed against HyrxMQ**.
+- Next: run both runtime profiles against a real HyrxMQ listener, then add a Node `amqplib` peer test using the same versioned request/reply envelope. Measure QoS, confirms, reconnect, cancellation, queue saturation and restart behaviour before selecting a runtime or adding a production adapter.
+- The spike remains outside the compositor workspace; no Lapin dependency or async runtime has entered Smithay/calloop. The spike lockfile is still outstanding, so the resolved transitive graph is not yet fully reproducible.
