@@ -86,9 +86,9 @@ jobs:
             corepack enable
             corepack prepare pnpm@9.15.9 --activate
             pnpm --version
-            pnpm install --frozen-lockfile
-            pnpm --filter @orrery/contracts build
-            pnpm --filter @orrery/persistence build
+            corepack pnpm install --frozen-lockfile
+            corepack pnpm --filter @orrery/contracts build
+            corepack pnpm --filter @orrery/persistence build
             cd spikes/surrealdb-node
             npm install --no-save --no-package-lock
             npm test
