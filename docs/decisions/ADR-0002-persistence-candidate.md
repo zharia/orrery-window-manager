@@ -71,6 +71,10 @@ This confirms the embedded Node engine can be installed and exercised in the Lin
 
 The same file-backed SurrealKV concurrency/reopen test also passed inside the repository's actual Nix development shell on Ubuntu 24.04. The locked Nixpkgs revision provides Node 22.22.2, while the ordinary CI job uses the project's explicit Node 22.16.0 patch pin; both passed the same spike. This confirms that the prebuilt native engine loads inside the Nix development environment on x86_64 Linux. The spike package's engine range is therefore `>=22.16.0 <23`, rather than an exact patch pin.
 
-This is a Nix devShell compatibility result, not yet a native NixOS deployment or aarch64 result. The current Nix job validates the flake shell on an Ubuntu runner; target NixOS runtime and aarch64 remain separate deployment gates.
+The same Nix devShell gate has now passed on both `x86_64-linux` and `aarch64-linux` GitHub runners using the flake's locked Nixpkgs revision. This verifies the native addon packages and SurrealKV operations on both architectures in the development shell. It is not yet a full NixOS system deployment or target-machine boot/runtime test.
 
 The embedded engine also serialises datastore ownership through a process lock: the application must use one engine/connection for a given SurrealKV path and inject repository instances over that shared connection. Creating a second embedded `Surreal` engine against the same path is rejected as a lock conflict, even when attempted from the same Node process. The runtime composition root must therefore own the single database connection.
+
+### Nix architecture matrix — PASS (2026-12-08)
+
+The SurrealKV spike passed on both x86_64 and aarch64 Nix development shells. The matrix uses `ubuntu-24.04` and `ubuntu-24.04-arm`, installs the locked flake, then installs the pinned Node SDK/native engine and runs the same transactional concurrency/reopen suite. This confirms the native engine package resolution and runtime operation for both architectures supported by `flake.nix`.
