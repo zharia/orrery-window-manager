@@ -57,7 +57,10 @@ jobs:
           set -euo pipefail
 
           broker_log="$RUNNER_TEMP/hyrxmq-listener.log"
-          HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT=5673 ./hyrxmq/build/hyrxmq-listen >"$broker_log" 2>&1 &
+          (
+            cd hyrxmq
+            HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT=5673 ./build/hyrxmq-listen
+          ) >"$broker_log" 2>&1 &
           broker_pid=$!
 
           cleanup() {
