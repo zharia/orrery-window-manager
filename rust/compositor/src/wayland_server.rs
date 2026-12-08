@@ -84,9 +84,8 @@ fn intercept_shortcut_key(
     key_state: KeyState,
 ) -> bool {
     let raw = keycode.raw();
-    // Smithay's XKB keycodes are evdev keycodes + 8.
-    let alt_shortcut_key = matches!(raw, 70 | 111 | 113 | 114 | 116);
-    let super_shortcut_key = raw == 36;
+    let alt_shortcut_key = matches!(raw, 62 | 103 | 105 | 106 | 108);
+    let super_shortcut_key = raw == 28;
     match key_state {
         KeyState::Pressed => {
             let intercept =
@@ -860,14 +859,14 @@ impl WaylandServer {
                     .any(|window| window.mapped && window.surface == *surface)
             });
 
-        // XKB keycodes (evdev + 8): Alt=64/108, Super=133/134, Enter=36, F4=70.
+        // Linux evdev: Alt=56/100, Super=125/126, Enter=28, F4=62.
         // Track left/right modifiers independently so releasing one does not
         // cancel a modifier that remains physically held.
         match keycode.raw() {
-            64 => state.left_alt_pressed = key_state == KeyState::Pressed,
-            108 => state.right_alt_pressed = key_state == KeyState::Pressed,
-            133 => state.left_super_pressed = key_state == KeyState::Pressed,
-            134 => state.right_super_pressed = key_state == KeyState::Pressed,
+            56 => state.left_alt_pressed = key_state == KeyState::Pressed,
+            100 => state.right_alt_pressed = key_state == KeyState::Pressed,
+            125 => state.left_super_pressed = key_state == KeyState::Pressed,
+            126 => state.right_super_pressed = key_state == KeyState::Pressed,
             _ => {}
         }
 
@@ -883,7 +882,7 @@ impl WaylandServer {
             key_state,
         );
 
-        if keycode.raw() == 36 && key_state == KeyState::Pressed && super_pressed {
+        if keycode.raw() == 28 && key_state == KeyState::Pressed && super_pressed {
             match Command::new("kitty")
                 .env("WAYLAND_DISPLAY", &self.socket_name)
                 .spawn()
@@ -893,7 +892,7 @@ impl WaylandServer {
             }
         }
 
-        if keycode.raw() == 70
+        if keycode.raw() == 62
             && key_state == KeyState::Pressed
             && (state.left_alt_pressed || state.right_alt_pressed)
         {
@@ -909,7 +908,7 @@ impl WaylandServer {
             }
         } else if (state.left_alt_pressed || state.right_alt_pressed)
             && key_state == KeyState::Pressed
-            && matches!(keycode.raw(), 111 | 113 | 114 | 116)
+            && matches!(keycode.raw(), 103 | 105 | 106 | 108)
         {
             // Alt+arrow resizes the focused toplevel in 40 logical-pixel steps:
             // Up/Down change height; Left/Right change width.
@@ -929,10 +928,10 @@ impl WaylandServer {
                     let mut width = size.w;
                     let mut height = size.h;
                     match keycode.raw() {
-                        111 => height = height.saturating_sub(40),
-                        116 => height = height.saturating_add(40),
-                        113 => width = width.saturating_sub(40),
-                        114 => width = width.saturating_add(40),
+                        103 => height = height.saturating_sub(40),
+                        108 => height = height.saturating_add(40),
+                        105 => width = width.saturating_sub(40),
+                        106 => width = width.saturating_add(40),
                         _ => {}
                     }
                     width = width.max(320);
@@ -1140,7 +1139,7 @@ mod tests {
     #[test]
     fn compositor_shortcut_consumes_matching_press_and_release() {
         let mut consumed = HashSet::new();
-        let f4 = Keycode::new(70);
+        let f4 = Keycode::new(62);
         assert!(super::intercept_shortcut_key(
             &mut consumed,
             true,
@@ -1161,7 +1160,7 @@ mod tests {
     #[test]
     fn super_enter_consumes_both_edges_and_ordinary_enter_is_forwarded() {
         let mut consumed = HashSet::new();
-        let enter = Keycode::new(36);
+        let enter = Keycode::new(28);
         assert!(super::intercept_shortcut_key(
             &mut consumed,
             false,
@@ -1189,7 +1188,7 @@ mod tests {
     #[test]
     fn ordinary_key_events_are_not_consumed_as_shortcuts() {
         let mut consumed = HashSet::new();
-        let letter = Keycode::new(38);
+        let letter = Keycode::new(30);
         assert!(!super::intercept_shortcut_key(
             &mut consumed,
             true,
