@@ -38,11 +38,13 @@ Sources:
 - [better-sqlite3 transaction API](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md)
 - [better-sqlite3 WAL and durability guidance](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/performance.md)
 
-### Current position
+### Current position — not yet selected
 
-**Preferred candidate for the unified ORRERY persistence layer: embedded SurrealDB 4.x on SurrealKV, owned exclusively by the Node runtime.** This is a candidate selection, not final adoption. It aligns with the existing one-store preference and avoids introducing a second database solely for session epochs. The one-process constraint is acceptable only while Node remains the single owner; no Rust process, Context, or second Node process may open the datastore path.
+No database has been approved as the production persistence backend. SurrealDB 4.x on SurrealKV remains the unified-store candidate under evaluation; its successful spike gates establish technical viability, not architectural necessity or superiority.
 
-SQLite remains the fallback if the embedded SurrealDB engine fails the actual Node 22.16/Nix packaging, transactional contention, process-crash recovery, backup/restore or memory-footprint gates. We will not substitute a different database merely because its API is easier to call.
+SQLite is also under active consideration. It is a mature transactional engine and is particularly well matched to a narrow durable ledger such as scene-session epochs. The SQLite spike uses `better-sqlite3` 13.2.0 with an explicit WAL + `synchronous=FULL` configuration and the same provider-independent repository conformance suite.
+
+Do not introduce a permanent dual-database architecture merely to place the epoch ledger in SQLite while using SurrealDB elsewhere. The comparison must answer whether ORRERY's actual persistence requirements justify one unified SurrealDB store, a SQLite-based persistence core, or another evidence-backed design. No choice is to be inferred from which spike was implemented first.
 
 ### Mandatory implementation spike before final adoption
 
