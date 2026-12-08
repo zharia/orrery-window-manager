@@ -202,24 +202,22 @@ fn main() -> Result<(), Box<dyn Error>> {
         ],
     };
 
-    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::VULKAN,
-        ..Default::default()
-    });
+    let mut instance_descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    instance_descriptor.backends = wgpu::Backends::GL;
+    let instance = wgpu::Instance::new(instance_descriptor);
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::LowPower,
         force_fallback_adapter: fallback,
         compatible_surface: None,
+        ..Default::default()
     }))?;
     let adapter_info = adapter.get_info();
-    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("ORRERY brick-atlas compute evaluation"),
-        required_features: wgpu::Features::empty(),
-        required_limits: wgpu::Limits::downlevel_defaults(),
-        experimental_features: wgpu::ExperimentalFeatures::disabled(),
-        memory_hints: wgpu::MemoryHints::MemoryUsage,
-        trace: wgpu::Trace::Off,
-    }))?;
+    if adapter_info.backend != wgpu::Backend::Gl {
+        return Err(format!("expected GLES backend, received {:?}", adapter_info.backend).into());
+    }
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&wgpu::DeviceDescriptor::default())
+    )?;
 
     let shader_source = include_str!("../../openvdb-cpp/brick_atlas.wgsl");
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -331,7 +329,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         pass.dispatch_workgroups((SAMPLE_COUNT as u32).div_ceil(WORKGROUP_SIZE), 1, 1);
     }
     encoder.copy_buffer_to_buffer(&output_buffer, 0, &readback_buffer, 0, output_size);
-    queue.submit([encoder.finish()]);
+    queue.submit(Some(encoder.finish()));
 
     let readback_slice = readback_buffer.slice(..);
     let (sender, receiver) = mpsc::channel();
@@ -340,7 +338,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     });
     device.poll(wgpu::PollType::wait_indefinitely())?;
     receiver.recv()??;
-    let mapped = readback_slice.get_mapped_range();
+    let mapped = readback_slice.get_mapped_range().expect("GPU readback range should be mapped");
     let gpu_results: &[[f32; 4]] = bytemuck::cast_slice(&mapped);
 
     let mut max_error = 0.0f32;
