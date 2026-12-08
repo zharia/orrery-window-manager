@@ -60,11 +60,35 @@ def main():
             dot = sum(basis[left][i] * basis[right][i] for i in range(3))
             if abs(dot) > 1e-8:
                 raise SystemExit(f"{name}: basis contains shear")
+        index_bounds = record.get("activeIndexBounds", {})
+        if not finite_vector(index_bounds.get("min"), 3) or not finite_vector(index_bounds.get("max"), 3):
+            raise SystemExit(f"{name}: invalid active index bounds")
+        if any(index_bounds["min"][axis] > index_bounds["max"][axis] for axis in range(3)):
+            raise SystemExit(f"{name}: inverted active index bounds")
         bounds = record.get("boundsWorldMeters", {})
         if not finite_vector(bounds.get("min"), 3) or not finite_vector(bounds.get("max"), 3):
             raise SystemExit(f"{name}: invalid world bounds")
         if any(bounds["min"][axis] >= bounds["max"][axis] for axis in range(3)):
             raise SystemExit(f"{name}: inverted world bounds")
+        transformed = []
+        for corner in range(8):
+            index = [
+                index_bounds["max"][axis] + 0.5 if corner & (1 << axis)
+                else index_bounds["min"][axis] - 0.5
+                for axis in range(3)
+            ]
+            transformed.append([
+                sum(index[row] * matrix[row * 4 + column] for row in range(3))
+                + matrix[12 + column]
+                for column in range(3)
+            ])
+        expected_min = [min(point[axis] for point in transformed) for axis in range(3)]
+        expected_max = [max(point[axis] for point in transformed) for axis in range(3)]
+        for axis in range(3):
+            if not math.isclose(bounds["min"][axis], expected_min[axis], rel_tol=1e-8, abs_tol=1e-8):
+                raise SystemExit(f"{name}: world minimum disagrees with transformed voxel bounds")
+            if not math.isclose(bounds["max"][axis], expected_max[axis], rel_tol=1e-8, abs_tol=1e-8):
+                raise SystemExit(f"{name}: world maximum disagrees with transformed voxel bounds")
         if record.get("valid") is not True:
             raise SystemExit(f"{name}: native validation failed")
     print(f"verified {len(records)} normalized OpenVDB metadata records")

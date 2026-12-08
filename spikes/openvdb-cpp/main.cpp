@@ -298,7 +298,13 @@ int main(int argc, char** argv) {
                   << axisY.x() << "," << axisY.y() << "," << axisY.z() << ",0,"
                   << axisZ.x() << "," << axisZ.y() << "," << axisZ.z() << ",0,"
                   << origin.x() << "," << origin.y() << "," << origin.z() << ",1]"
-                  << ",\"boundsWorldMeters\":{\"min\":";
+                  << ",\"activeIndexBounds\":{\"min\":";
+        vectorJson(openvdb::Vec3d(
+            activeBounds.min().x(), activeBounds.min().y(), activeBounds.min().z()));
+        std::cout << ",\"max\":";
+        vectorJson(openvdb::Vec3d(
+            activeBounds.max().x(), activeBounds.max().y(), activeBounds.max().z()));
+        std::cout << "},\"boundsWorldMeters\":{\"min\":";
         vectorJson(worldMin);
         std::cout << ",\"max\":";
         vectorJson(worldMax);
