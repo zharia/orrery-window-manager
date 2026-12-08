@@ -1019,6 +1019,10 @@ impl SpatialBvhSnapshot {
         self.records.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.records.is_empty()
+    }
+
     pub fn node_count(&self) -> usize {
         self.nodes.len()
     }
