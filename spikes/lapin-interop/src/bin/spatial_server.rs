@@ -47,8 +47,6 @@ struct SpatialIndexBuildWireRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SpatialSceneSessionWireRequest {
     message_type: String,
     protocol_version: u16,
@@ -68,6 +66,8 @@ struct SpatialSceneSessionResponse {
     error_code: Option<&'static str>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SpatialIndexBuildWireRecord {
     entity_id: String,
     min: [f64; 3],
@@ -325,7 +325,7 @@ async fn build_response(
     if wire.records.len() > spatial::SpatialSceneIndexBuildRequest::MAX_RECORDS {
         return Ok(rejected_response(scene_id, session_epoch, scene_revision, index_generation, "request_too_large"));
     }
-    if !valid_session_epoch(&session_epoch) {
+    if !valid_session_epoch(session_epoch) {
         return Ok(rejected_response(scene_id, session_epoch, scene_revision, index_generation, "invalid_session_epoch"));
     }
 
@@ -343,7 +343,7 @@ async fn build_response(
         )),
         Ok(request) => {
             let entity_count = request.len();
-            match workers.submit(request, &session_epoch) {
+            match workers.submit(request, session_epoch) {
                 Err(code) => Ok(rejected_response(
                     scene_id, session_epoch, scene_revision, index_generation, code,
                 )),
@@ -416,9 +416,9 @@ async fn handle_delivery(
                             } else if !valid_session_epoch(&wire.session_epoch) {
                                 Err("invalid_session_epoch")
                             } else if is_open {
-                                workers.open(&wire.scene_id, &wire.session_epoch)
+                                workers.open(&wire.scene_id, wire.session_epoch)
                             } else {
-                                workers.close(&wire.scene_id, &wire.session_epoch)
+                                workers.close(&wire.scene_id, wire.session_epoch)
                             };
                             let (status, error_code) = match result {
                                 Ok(()) => (if is_open { "opened" } else { "closed" }, None),
@@ -576,16 +576,16 @@ mod tests {
     fn a_new_epoch_can_reopen_a_closed_scene_but_old_epoch_stays_rejected() {
         let registry = SceneWorkerRegistry::new(1, 2).unwrap();
         registry.open("scene.reopen", 1).unwrap();
-        let first = registry.submit(request("scene.reopen", 1), "epoch-old").unwrap();
-        registry.close("scene.reopen", "epoch-old").unwrap();
+        let first = registry.submit(request("scene.reopen", 1), 1).unwrap();
+        registry.close("scene.reopen", 1).unwrap();
         assert_eq!(first.recv().unwrap().unwrap().index_generation(), 1);
 
         registry.open("scene.reopen", 2).unwrap();
         assert_eq!(
-            registry.submit(request("scene.reopen", 1), "epoch-old").unwrap_err(),
+            registry.submit(request("scene.reopen", 1), 1).unwrap_err(),
             "stale_session_epoch",
         );
-        let second = registry.submit(request("scene.reopen", 1), "epoch-new").unwrap();
+        let second = registry.submit(request("scene.reopen", 1), 2).unwrap();
         assert_eq!(second.recv().unwrap().unwrap().index_generation(), 1);
     }
 
