@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";\nimport { spawn } from "node:child_process";
+import test from "node:test";
+import { spawn } from "node:child_process";
 import { runSceneSessionEpochRepositoryContract } from "../../packages/persistence/dist/test-support.js";
 import { SqliteSceneSessionEpochRepository } from "./scene-session-epoch.mjs";
 
@@ -85,7 +86,8 @@ test("acknowledged SQLite commits survive SIGKILL without close", async () => {
           resolve();
         }
       };
-      child.stdout.on("data", check);\n      check();
+      child.stdout.on("data", check);
+      check();
       child.once("error", (error) => {
         clearTimeout(timeout);
         reject(error);
