@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <iomanip>
 #include <iostream>
 #include <numeric>
@@ -52,9 +53,9 @@ Result measure(Operation&& operation) {
 
 openvdb::Coord nearestOpenVdbIndex(const openvdb::Vec3d& index) {
     return openvdb::Coord(
-        static_cast<int>(std::floor(index.x() + 0.5)),
-        static_cast<int>(std::floor(index.y() + 0.5)),
-        static_cast<int>(std::floor(index.z() + 0.5)));
+        static_cast<int>(std::floor(index[0] + 0.5)),
+        static_cast<int>(std::floor(index[1] + 0.5)),
+        static_cast<int>(std::floor(index[2] + 0.5)));
 }
 
 nanovdb::Coord nearestNanoIndex(const nanovdb::Vec3d& index) {
@@ -170,7 +171,7 @@ int main() {
               << "nanovdb_conversion,source_bytes=" << source->memUsage()
               << ",nano_bytes=" << nanoHandle.size()
               << ",conversion_ns=" << conversionNs
-              << ",byte_ratio=" << static_cast<double>(nanoHandle.bufferSize())
+              << ",byte_ratio=" << static_cast<double>(nanoHandle.size())
                     / static_cast<double>(source->memUsage())
               << '\n'
               << "representation,sample_count,ns_per_sample,samples_per_second,active_samples,checksum\n"
