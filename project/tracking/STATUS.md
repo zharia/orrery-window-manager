@@ -386,4 +386,4 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Added Rust `OpenVdbGrid::sample_world_batch`, retaining the library/handle lifetime model and validating coordinate finiteness, batch size, native status and output values.
 - Extended native C API and Rust integration fixtures to check active density, background and interpolated samples, plus invalid batch arguments.
 - This reduces FFI crossings and sampler construction overhead; it does not yet establish throughput gains. GPU upload, renderer integration, async scheduling and representative CPU/GPU benchmarks remain open.
-- CI verification pending for this increment.
+- OpenVDB evaluation run [48066134315](https://github.com/zharia/orrery-window-manager/actions/runs/48066134315) passed all steps: native C++ build, C ABI smoke, Rust dynamic-loader integration and batch sampling against a real VDB fixture, 10k/100k point-index checks, sparse-volume round-trip and normalized metadata verification.
