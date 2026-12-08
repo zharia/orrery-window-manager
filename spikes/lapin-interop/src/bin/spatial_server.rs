@@ -1109,6 +1109,23 @@ mod tests {
     }
 
     #[test]
+    fn session_open_uses_stable_request_identity_for_retry_and_conflict() {
+        let registry = SceneWorkerRegistry::new(1, 1).unwrap();
+        registry.open_with_request("scene.idempotent", 12, "open-request-a").unwrap();
+        // The same logical operation is accepted again, including after the
+        // in-memory active session is retired and the store remains authoritative.
+        registry.open_with_request("scene.idempotent", 12, "open-request-a").unwrap();
+        assert_eq!(
+            registry.open_with_request("scene.idempotent", 12, "open-request-b").unwrap_err(),
+            "session_epoch_conflict",
+        );
+        assert_eq!(
+            registry.open_with_request("scene.idempotent", 11, "open-request-old").unwrap_err(),
+            "stale_session_epoch",
+        );
+    }
+
+    #[test]
     fn close_unknown_scene_does_not_consume_registry_capacity() {
         let registry = SceneWorkerRegistry::new(1, 1).unwrap();
         assert_eq!(registry.close("scene.missing", EPOCH).unwrap_err(), "scene_not_open");
