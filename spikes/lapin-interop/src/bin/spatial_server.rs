@@ -98,10 +98,12 @@ async fn handle_delivery(
     let reply_to = delivery
         .properties
         .reply_to()
+        .clone()
         .ok_or("request is missing AMQP reply_to")?;
     let correlation_id = delivery
         .properties
         .correlation_id()
+        .clone()
         .ok_or("request is missing AMQP correlation_id")?;
 
     let response = if delivery.data.len() > MAX_REQUEST_BYTES {
