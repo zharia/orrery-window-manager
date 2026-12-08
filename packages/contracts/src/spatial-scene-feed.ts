@@ -168,7 +168,7 @@ export function createSpatialSceneIndexBuildInput(
 
 // Native request envelope. The protocol is deliberately transport-neutral;
 // a future Hyrx/IPC adapter must preserve this envelope and its ordering.
-export const SPATIAL_INDEX_BUILD_PROTOCOL_VERSION = 1 as const;
+export const SPATIAL_INDEX_BUILD_PROTOCOL_VERSION = 2 as const;
 export const SPATIAL_INDEX_BUILD_MESSAGE_TYPE = "spatial.index.build" as const;
 export const SPATIAL_INDEX_BUILD_MAX_RECORDS = 1_000_000;
 
@@ -176,6 +176,7 @@ export interface SpatialSceneIndexBuildRequest {
   readonly messageType: typeof SPATIAL_INDEX_BUILD_MESSAGE_TYPE;
   readonly protocolVersion: typeof SPATIAL_INDEX_BUILD_PROTOCOL_VERSION;
   readonly sceneId: SceneId;
+  readonly sessionEpoch: string;
   readonly sceneRevision: SceneRevision;
   readonly indexGeneration: number;
   readonly records: SpatialSceneIndexBuildInput["records"];
@@ -187,6 +188,7 @@ export function isSpatialSceneIndexBuildRequest(value: unknown): value is Spatia
     || value.messageType !== SPATIAL_INDEX_BUILD_MESSAGE_TYPE
     || value.protocolVersion !== SPATIAL_INDEX_BUILD_PROTOCOL_VERSION
     || !isId(value.sceneId)
+    || !isId(value.sessionEpoch)
     || !isRevision(value.sceneRevision)
     || !Number.isSafeInteger(value.indexGeneration)
     || (value.indexGeneration as number) <= 0
@@ -208,11 +210,13 @@ export function isSpatialSceneIndexBuildRequest(value: unknown): value is Spatia
  */
 export function encodeSpatialSceneIndexBuildRequest(
   input: SpatialSceneIndexBuildInput,
+  sessionEpoch: string,
 ): string | undefined {
   const request: SpatialSceneIndexBuildRequest = {
     messageType: SPATIAL_INDEX_BUILD_MESSAGE_TYPE,
     protocolVersion: SPATIAL_INDEX_BUILD_PROTOCOL_VERSION,
     sceneId: input.sceneId,
+    sessionEpoch,
     sceneRevision: input.sceneRevision,
     indexGeneration: input.indexGeneration,
     records: input.records,
