@@ -353,6 +353,46 @@ async function main() {
       throw new Error('scene session did not close: ' + JSON.stringify(closed));
     }
     console.log('SPATIAL_SCENE_SESSION_CLOSE=PASS');
+
+    // Publish open/build/close without awaiting between publishes. The broker
+    // delivers them in this channel's order; the server must preserve that
+    // order even while other scenes are processed concurrently.
+    const orderedScene = 'scene-ordered-delivery';
+    const orderedResponses = await Promise.all([
+      sendRequest({
+        messageType: 'spatial.scene.open',
+        protocolVersion: 2,
+        sceneId: orderedScene,
+        sessionEpoch: 1,
+      }, 'orrery-ordered-open-15'),
+      sendRequest({
+        messageType: 'spatial.index.build',
+        protocolVersion: 2,
+        sceneId: orderedScene,
+        sessionEpoch: 1,
+        sceneRevision: 1,
+        indexGeneration: 1,
+        records: [{
+          entityId: 'ordered.entity',
+          min: [0, 0, 0],
+          max: [1, 1, 1],
+        }],
+      }, 'orrery-ordered-build-16'),
+      sendRequest({
+        messageType: 'spatial.scene.close',
+        protocolVersion: 2,
+        sceneId: orderedScene,
+        sessionEpoch: 1,
+      }, 'orrery-ordered-close-17'),
+    ]);
+    if (orderedResponses[0].status !== 'opened'
+      || orderedResponses[1].status !== 'built'
+      || orderedResponses[2].status !== 'closed') {
+      throw new Error('same-scene delivery order was not preserved: '
+        + JSON.stringify(orderedResponses));
+    }
+    console.log('SPATIAL_SAME_SCENE_FIFO=PASS');
+
     console.log('ORRERY_SPATIAL_AMQP_CONTRACT=PASS');
   } finally {
     if (channel) {
