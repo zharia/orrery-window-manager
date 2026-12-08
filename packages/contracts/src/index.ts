@@ -198,3 +198,5 @@ export * from "./spatial-surface-geometry.js";
 export * from "./volume.js";
 
 export * from "./spatial-scene-feed.js";
+
+export * from "./scene-session.js";
