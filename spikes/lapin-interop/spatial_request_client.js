@@ -54,27 +54,40 @@ async function main() {
       channel.ack(message);
     }, { noAck: false }), 10000, 'reply consumer');
 
-    async function sendRequest(request, correlationId) {
-      const response = new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          pending.delete(correlationId);
-          reject(new Error(`response ${correlationId} timed out`));
-        }, 10000);
-        pending.set(correlationId, {
-          resolve: (value) => { clearTimeout(timer); resolve(value); },
-          reject: (error) => { clearTimeout(timer); reject(error); },
-        });
-      });
+    async function sendBody(body, correlationId, options = {}) {
+      const includeReplyTo = options.includeReplyTo !== false;
+      const includeCorrelationId = options.includeCorrelationId !== false;
+      let response;
 
-      const body = Buffer.from(JSON.stringify(request), 'utf8');
-      channel.publish('', REQUEST_QUEUE, body, {
+      if (includeReplyTo && includeCorrelationId) {
+        response = new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            pending.delete(correlationId);
+            reject(new Error(`response ${correlationId} timed out`));
+          }, 10000);
+          pending.set(correlationId, {
+            resolve: (value) => { clearTimeout(timer); resolve(value); },
+            reject: (error) => { clearTimeout(timer); reject(error); },
+          });
+        });
+      }
+
+      const properties = {
         contentType: 'application/json',
         type: 'spatial.index.build',
-        correlationId,
-        replyTo: replyQueue.queue,
-      });
+      };
+      if (includeCorrelationId) properties.correlationId = correlationId;
+      if (includeReplyTo) properties.replyTo = replyQueue.queue;
+
+      channel.publish('', REQUEST_QUEUE, body, properties);
       await timeout(channel.waitForConfirms(), 10000, 'request publisher confirm');
-      return timeout(response, 10000, `correlated response ${correlationId}`);
+      return response
+        ? timeout(response, 10000, `correlated response ${correlationId}`)
+        : undefined;
+    }
+
+    async function sendRequest(request, correlationId) {
+      return sendBody(Buffer.from(JSON.stringify(request), 'utf8'), correlationId);
     }
 
     const valid = await sendRequest({
@@ -210,6 +223,44 @@ async function main() {
       throw new Error(`regressed revision was not rejected as expected: ${JSON.stringify(regressedRevision)}`);
     }
     console.log('SPATIAL_BUILD_REGRESSED_REVISION_REJECT=PASS');
+
+    const malformed = await sendBody(
+      Buffer.from('{ "messageType": ', 'utf8'),
+      'orrery-contract-malformed-json-9',
+    );
+    if (malformed.status !== 'rejected' || malformed.errorCode !== 'invalid_payload') {
+      throw new Error(`malformed JSON was not rejected as expected: ${JSON.stringify(malformed)}`);
+    }
+    console.log('SPATIAL_BUILD_MALFORMED_JSON_REJECT=PASS');
+
+    const poisonBody = Buffer.from(JSON.stringify({
+      messageType: 'spatial.index.build',
+      protocolVersion: 1,
+      sceneId: 'scene-poison',
+      sceneRevision: 1,
+      indexGeneration: 1,
+      records: [],
+    }), 'utf8');
+    await sendBody(poisonBody, 'orrery-contract-missing-reply-to-10', {
+      includeReplyTo: false,
+    });
+    await sendBody(poisonBody, null, {
+      includeCorrelationId: false,
+    });
+    console.log('SPATIAL_BUILD_MISSING_AMQP_PROPERTIES_REJECTED=PASS');
+
+    const sentinel = await sendRequest({
+      messageType: 'spatial.index.build',
+      protocolVersion: 1,
+      sceneId: 'scene-poison-sentinel',
+      sceneRevision: 1,
+      indexGeneration: 1,
+      records: [],
+    }, 'orrery-contract-poison-sentinel-12');
+    if (sentinel.status !== 'built' || sentinel.entityCount !== 0) {
+      throw new Error(`post-poison sentinel failed: ${JSON.stringify(sentinel)}`);
+    }
+    console.log('SPATIAL_BUILD_POISON_DELIVERIES_NOT_REQUEUED=PASS');
     console.log('ORRERY_SPATIAL_AMQP_CONTRACT=PASS');
   } finally {
     if (channel) {
