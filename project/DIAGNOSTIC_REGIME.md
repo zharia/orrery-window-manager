@@ -129,3 +129,17 @@ Next diagnostic increment:
 - Verify cursor pixels in a captured output frame or equivalent renderer-level test. A draw invocation counter is insufficient.
 
 Issue #40 is diagnostic evidence, not a performance fix and not completion of the input/cursor acceptance criteria.
+
+
+## Compositor framebuffer screenshots
+
+The compositor supports a one-shot output screenshot through `ORRERY_SCREENSHOT_PATH`. When set, the first successfully rendered client frame is read back from the currently bound GBM framebuffer **after** the mapped Wayland surfaces and compositor cursor have been drawn, and before the target is unbound. The capture therefore records the compositor's actual composed output, not a client window image or a separate cursor-draw counter.
+
+- Output is a top-down 32-bit BMP with the physical output dimensions.
+- The screenshot is captured once; subsequent frames do not incur readback or synchronization overhead.
+- Readback is deliberately a diagnostic/test operation and may synchronously wait for GPU completion.
+- The standard `run.sh` diagnostic session automatically sets the path to the session trace directory's `output.bmp` and includes its path and byte size in the uploaded issue report.
+- If no client frame is rendered, or readback fails, the issue report explicitly records that no screenshot was captured. A missing image must not be silently treated as a passing screenshot test.
+- Rust unit tests verify BMP header/dimensions, RGBA-to-BGRA conversion, framebuffer row orientation and rejection of incomplete pixel buffers.
+
+This is a real framebuffer capture of the compositor's rendered scene. It does not prove that the physical monitor successfully displayed the captured frame; that remains a separate KMS/presentation question.
