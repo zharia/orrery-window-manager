@@ -60,9 +60,9 @@ openvdb::Coord nearestOpenVdbIndex(const openvdb::Vec3d& index) {
 
 nanovdb::Coord nearestNanoIndex(const nanovdb::Vec3d& index) {
     return nanovdb::Coord(
-        static_cast<int>(std::floor(index.x() + 0.5)),
-        static_cast<int>(std::floor(index.y() + 0.5)),
-        static_cast<int>(std::floor(index.z() + 0.5)));
+        static_cast<int>(std::floor(index[0] + 0.5)),
+        static_cast<int>(std::floor(index[1] + 0.5)),
+        static_cast<int>(std::floor(index[2] + 0.5)));
 }
 
 void require(bool condition, const char* message) {
