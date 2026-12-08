@@ -544,8 +544,6 @@ impl DrmResourceOwner {
                 self.cursor_sprite.as_ref(),
             )?;
             let draw_elapsed = draw_started.elapsed();
-            let gpu_submit_started = Instant::now();
-
             let finish_started = Instant::now();
             let sync = frame.finish()?;
             let finish_elapsed = finish_started.elapsed();
@@ -560,7 +558,6 @@ impl DrmResourceOwner {
                 queued_at: Instant::now(),
             });
             let total_elapsed = render_started.elapsed();
-            let gpu_submit_elapsed = gpu_submit_started.elapsed();
             if total_elapsed >= Duration::from_millis(8) {
                 eprintln!(
                     "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms finish={:.2}ms unbind={:.2}ms queue={:.2}ms elements={} output={}x{}",
@@ -575,7 +572,6 @@ impl DrmResourceOwner {
                     size.h,
                 );
             }
-            let _ = (gpu_submit_started, gpu_submit_elapsed);
             return Ok(Some(frame_id));
         }
         Ok(None)
