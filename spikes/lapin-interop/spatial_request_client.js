@@ -12,7 +12,7 @@ const PORT = Number(process.env.HYRX_PORT || 5673);
 const USER = process.env.HYRX_USER || 'admin';
 const PASS = process.env.HYRX_PASS || 'password';
 const URL = `amqp://${encodeURIComponent(USER)}:${encodeURIComponent(PASS)}@${HOST}:${PORT}/`;
-const REQUEST_QUEUE = 'orrery.spatial.index.build';
+const REQUEST_QUEUE = 'orrery.spatial.requests';
 const SESSION_EPOCH = 1;
 
 function timeout(promise, ms, label) {
