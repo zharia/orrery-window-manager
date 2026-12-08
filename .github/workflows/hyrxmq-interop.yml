@@ -111,6 +111,9 @@ jobs:
 
           export AMQP_ADDR='amqp://admin:password@127.0.0.1:5673/'
 
+          echo "== Spatial worker registry unit tests =="
+          cargo test --manifest-path spikes/lapin-interop/Cargo.toml --bin orrery-spatial-amqp-server --no-default-features --features runtime-tokio
+
           echo "== Lapin Tokio runtime =="
           cargo run --manifest-path spikes/lapin-interop/Cargo.toml --bin orrery-lapin-interop-spike --no-default-features --features runtime-tokio
 
