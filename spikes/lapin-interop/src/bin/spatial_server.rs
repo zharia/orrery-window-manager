@@ -1126,6 +1126,47 @@ mod tests {
     }
 
     #[test]
+    fn registry_restart_reuses_durable_store_watermark_without_resurrecting_session() {
+        let store = Arc::new(InMemorySceneSessionEpochStore::new());
+        {
+            let registry = SceneWorkerRegistry::new_with_store(
+                1,
+                1,
+                Arc::clone(&store) as Arc<dyn SceneSessionEpochStore>,
+            )
+            .unwrap();
+            registry
+                .open_with_request("scene.restart", 4, "open-retry-token")
+                .unwrap();
+            assert_eq!(registry.scene_count(), 0);
+        }
+
+        let restarted = SceneWorkerRegistry::new_with_store(
+            1,
+            1,
+            Arc::clone(&store) as Arc<dyn SceneSessionEpochStore>,
+        )
+        .unwrap();
+        // The store retains the reservation, but the new registry has no
+        // active session. Retrying the identical logical open reactivates it.
+        restarted
+            .open_with_request("scene.restart", 4, "open-retry-token")
+            .unwrap();
+        assert_eq!(
+            restarted
+                .open_with_request("scene.restart", 3, "older-open")
+                .unwrap_err(),
+            "stale_session_epoch",
+        );
+        assert_eq!(
+            restarted
+                .open_with_request("scene.restart", 4, "different-open")
+                .unwrap_err(),
+            "session_epoch_conflict",
+        );
+    }
+
+    #[test]
     fn close_unknown_scene_does_not_consume_registry_capacity() {
         let registry = SceneWorkerRegistry::new(1, 1).unwrap();
         assert_eq!(registry.close("scene.missing", EPOCH).unwrap_err(), "scene_not_open");
