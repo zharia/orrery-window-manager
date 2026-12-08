@@ -1226,7 +1226,10 @@ impl SpatialBvhBuildWorker {
         records: Vec<SpatialBoundsRecord>,
     ) -> Result<Receiver<Result<Arc<SpatialBvhSnapshot>, SpatialBvhBuildError>>, SpatialBvhBuildError>
     {
-        let sender = self.sender.as_ref().ok_or(SpatialBvhBuildError::WorkerStopped)?;
+        let sender = self
+            .sender
+            .as_ref()
+            .ok_or(SpatialBvhBuildError::WorkerStopped)?;
         let (reply, response) = mpsc::sync_channel(1);
         let request = SpatialBvhBuildRequest {
             scene_revision,
@@ -1966,7 +1969,7 @@ mod tests {
     #[test]
     fn background_bvh_builder_publishes_complete_generations_and_rejects_stale() {
         use super::{
-            SpatialBvhBuildError, SpatialBvhBuildWorker, SpatialBoundsRecord,
+            SpatialBoundsRecord, SpatialBvhBuildError, SpatialBvhBuildWorker,
             SpatialSnapshotPublishError,
         };
         use std::time::Duration;
@@ -1984,10 +1987,7 @@ mod tests {
         assert_eq!(published.scene_revision(), 7);
         assert_eq!(published.index_generation(), 1);
         assert_eq!(published.len(), 1);
-        assert_eq!(
-            worker.published().unwrap().unwrap().index_generation(),
-            1
-        );
+        assert_eq!(worker.published().unwrap().unwrap().index_generation(), 1);
 
         let stale = worker.submit(7, 1, records).unwrap();
         assert_eq!(
@@ -1996,10 +1996,7 @@ mod tests {
                 SpatialSnapshotPublishError::NonIncreasingGeneration,
             )),
         );
-        assert_eq!(
-            worker.published().unwrap().unwrap().index_generation(),
-            1
-        );
+        assert_eq!(worker.published().unwrap().unwrap().index_generation(), 1);
     }
 
     #[test]
@@ -2010,5 +2007,4 @@ mod tests {
             Err(SpatialBvhBuildError::InvalidQueueCapacity)
         ));
     }
-
 }
