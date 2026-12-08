@@ -118,6 +118,63 @@ pub fn validate_volume_pass_for_frame(
     Ok(())
 }
 
+
+/// Per-ray work budget after clipping against opaque depth.
+///
+/// The returned step covers the entire clipped segment. If the nominal
+/// step count exceeds the descriptor's ceiling, sampling becomes coarser
+/// rather than silently truncating the ray.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VolumeMarchBudget {
+    pub segment_length_meters: f64,
+    pub sample_count: u32,
+    pub sample_step_meters: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VolumeMarchBudgetError {
+    InvalidSegmentLength,
+}
+
+/// Derive a bounded midpoint-integration budget for one camera ray.
+///
+/// `segment_length_meters` must already be clipped to the nearest opaque
+/// depth and must not exceed the pass's configured far distance.
+pub fn volume_march_budget(
+    descriptor: &VolumePassDescriptor<'_>,
+    segment_length_meters: f64,
+) -> Result<VolumeMarchBudget, VolumeMarchBudgetError> {
+    if validate_volume_pass(descriptor).is_err()
+        || !segment_length_meters.is_finite()
+        || segment_length_meters < 0.0
+        || segment_length_meters > descriptor.opaque_depth_far_meters
+    {
+        return Err(VolumeMarchBudgetError::InvalidSegmentLength);
+    }
+
+    if segment_length_meters == 0.0 {
+        return Ok(VolumeMarchBudget {
+            segment_length_meters,
+            sample_count: 0,
+            sample_step_meters: 0.0,
+        });
+    }
+
+    let nominal_count =
+        (segment_length_meters / descriptor.step_size_meters).ceil();
+    let sample_count = if nominal_count >= f64::from(descriptor.max_steps) {
+        descriptor.max_steps
+    } else {
+        nominal_count.max(1.0) as u32
+    };
+
+    Ok(VolumeMarchBudget {
+        segment_length_meters,
+        sample_count,
+        sample_step_meters: segment_length_meters / f64::from(sample_count),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,6 +196,35 @@ mod tests {
             termination_transmittance: 0.01,
             color_linear: [1.2, 0.5, 0.25],
         }
+    }
+
+
+    #[test]
+    fn march_budget_covers_clipped_segment_with_bounded_samples() {
+        let mut descriptor = valid_descriptor();
+        descriptor.step_size_meters = 0.01;
+        descriptor.max_steps = 100;
+        let budget = volume_march_budget(&descriptor, 8.0).unwrap();
+        assert_eq!(budget.sample_count, 100);
+        assert!((budget.sample_step_meters - 0.08).abs() < 1e-12);
+        assert!((budget.sample_step_meters * f64::from(budget.sample_count) - 8.0).abs()
+            < 1e-12);
+    }
+
+    #[test]
+    fn march_budget_handles_empty_segment_and_rejects_invalid_depth() {
+        let descriptor = valid_descriptor();
+        let empty = volume_march_budget(&descriptor, 0.0).unwrap();
+        assert_eq!(empty.sample_count, 0);
+        assert_eq!(empty.sample_step_meters, 0.0);
+        assert_eq!(
+            volume_march_budget(&descriptor, f64::INFINITY),
+            Err(VolumeMarchBudgetError::InvalidSegmentLength)
+        );
+        assert_eq!(
+            volume_march_budget(&descriptor, 101.0),
+            Err(VolumeMarchBudgetError::InvalidSegmentLength)
+        );
     }
 
     #[test]
