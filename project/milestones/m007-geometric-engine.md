@@ -1,6 +1,6 @@
 # M007 — Geometric Engine
 
-- Status: Planned
+- Status: In progress (S007-04 foundations; remaining S007-02, S007-03, S007-04 gates and S007-05)
 - Dependencies: M004, M005, M006
 - Objective: Provide efficient spatial queries and optional advanced geometric/volumetric capabilities without making them prerequisites for the first usable desktop.
 - Sprint count: 5
