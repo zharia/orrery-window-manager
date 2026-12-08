@@ -864,3 +864,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 - Live HyrxMQ interop run [33](https://github.com/zharia/orrery-window-manager/actions/runs/48007704724) passed the prior protocol-v1 transport and 43 server/spatial tests. It does not verify protocol v2 lifecycle.
 - Remaining: confirm v2 CI and live broker tests; persist/reconcile epochs across restarts; add authorization and metrics; implement bounded concurrent broker delivery; test transport-level oversized messages and broker restart; define reader leases; integrate a production query service without blocking compositor hot paths.
+
+
+### M007 — durable session recovery contract and typed fencing model (2026-12-08)
+
+- Added ADR-0021 defining monotonic epoch reservation, stable openRequestId idempotency, restart-as-reconciliation, fail-closed store errors, and the separation between durable fencing metadata and rebuildable spatial indexes.
+- Added packages/contracts/src/scene-session.ts with structural guards for open requests and persisted epoch records, plus a pure decision function for first reservation, monotonic advancement, duplicate retry, same-epoch conflict and stale epoch rejection.
+- Added six contract tests. These validate the decision model only; they do not claim that persistence is atomic or durable.
+- No storage engine has been selected and the current Lapin spike remains process-memory-only. The next implementation step is to integrate openRequestId into a versioned wire contract, then define and test the storage adapter interface before choosing an engine.
