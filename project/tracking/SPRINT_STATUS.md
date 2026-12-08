@@ -765,3 +765,12 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - References: [Lapin 4.13.0 crate documentation](https://docs.rs/lapin/4.13.0/lapin/); [4.13.0 changelog](https://docs.rs/crate/lapin/4.13.0/source/CHANGELOG.md).
 
 - Guard correction: CI run 749 reached the Rust toolchain guard on Rust 1.89.0 but exposed an incorrect matcher for Cargo's `rust-version.workspace = true` syntax. Corrected the matcher in commit `76f915d`; the failed run did not reach fmt, Clippy or Rust tests. The corrected guard still requires a fresh full CI pass before the toolchain baseline is accepted.
+
+### M007 — Rust 1.89 baseline verified; isolated Lapin spike added (2026-12-08)
+
+- CI run [750](https://github.com/zharia/orrery-window-manager/actions/runs/47999549594) passed both TypeScript and Rust jobs. Rust 1.89.0 guard, rustfmt, Clippy with warnings denied, all workspace tests, spatial benchmark, compositor build and live Wayland smoke all passed. This closes the toolchain-upgrade verification gate.
+- Added `spikes/lapin-interop` outside the compositor Cargo workspace. It pins Lapin 4.13.0 and async-rs 0.8.14 and provides mutually exclusive Tokio and smol compile profiles.
+- Added a live broker probe for queue declaration, QoS/prefetch=1, publisher confirms, publish/consume, correlation_id/reply_to validation, explicit ack and orderly close. The probe is opt-in via `AMQP_ADDR`; no broker credentials or endpoint are committed.
+- Added a separate CI job to compile both runtime profiles on Rust 1.89.0. This is compile-time API/feature validation only; it does not prove live HyrxMQ interoperability.
+- The compositor dependency graph and `rust/Cargo.lock` remain unchanged. No async runtime or Lapin code enters the Smithay/calloop process yet.
+- Next: resolve compile issues from the new spike CI job, then execute both profiles against HyrxMQ. After that, add a Node `amqplib` peer test using the same message properties and payload. Runtime choice must follow measurements, not preference.
