@@ -17,7 +17,7 @@ A sprint closes only with evidence for its user-visible exit criterion. Tests an
 
 ## Immediate work order
 
-1. Rebuild and exercise S001-03 after the timestamp-unit correction; verify keyboard/pointer events and focus with a real client.
+1. Verify keyboard/pointer events, focus changes and focus recovery with real clients on target hardware; CI and protocol-level SHM/XDG smoke now pass.
 2. Verify S001-04 controls with two mapped clients; fix only observed failures. Do not build a full shell.
 3. Verify two ordinary clients: mapping, stacking, click-to-focus, keyboard/pointer delivery, move, resize, close and continued compositor operation.
 4. Complete S001-05 target-hardware acceptance and document the exact tested environment and remaining limitations.
