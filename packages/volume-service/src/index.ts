@@ -62,7 +62,7 @@ export async function loadVolumeSnapshot<T>(options: LoadVolumeSnapshotOptions<T
   assertCurrent(descriptor, currentSceneRevision);
   if (signal?.aborted) throw new VolumeLoadError("aborted", "Volume load was cancelled");
 
-  const staged = await resolveVerifiedVolumeAsset(descriptor, { ...options.resolver, signal });
+  const staged = await resolveVerifiedVolumeAsset(descriptor, { ...options.resolver, ...(signal ? { signal } : {}) });
   let decoded: DecodedVolume<T> | undefined;
   let transferred = false;
   try {
