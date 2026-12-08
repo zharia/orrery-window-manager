@@ -13,6 +13,7 @@ use std::{
 use crate::wayland_server::MappedToplevel;
 
 use smithay::{
+    reexports::wayland_server::protocol::wl_surface::WlSurface,
     backend::{
         allocator::{
             dmabuf::AsDmabuf,
@@ -45,6 +46,15 @@ use smithay::{
 struct CursorSprite {
     texture: GlesTexture,
     hotspot: (i32, i32),
+}
+
+/// Cached render elements for a toplevel. Wayland buffer imports and surface
+/// tree traversal are repeated only when that surface tree commits or moves.
+struct CachedSurfaceElements {
+    surface: WlSurface,
+    surface_revision: u64,
+    location: (i32, i32),
+    elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>>,
 }
 
 /// Rasterise the bundled ORRERY SVG cursor into the generation-owned GLES renderer.
@@ -469,6 +479,7 @@ pub struct DrmResourceOwner {
     identity: SelectedDrmDevice,
     next_frame_id: u64,
     cursor_sprite: Option<CursorSprite>,
+    surface_element_cache: Vec<CachedSurfaceElements>,
     frame_timing: FrameTimingStats,
 }
 
@@ -529,6 +540,7 @@ impl DrmResourceOwner {
                 identity,
                 next_frame_id: 1,
                 cursor_sprite: None,
+                surface_element_cache: Vec::new(),
                 frame_timing: FrameTimingStats::default(),
             },
             notifier,
@@ -640,20 +652,54 @@ impl DrmResourceOwner {
             // stages only; per-frame logging would itself perturb this hot path.
             let render_started = Instant::now();
             let scene_build_started = Instant::now();
-            let mut elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> = Vec::new();
+            // Keep one renderer-element set per committed toplevel. The previous
+            // implementation rebuilt every surface tree on every output frame,
+            // even when the client had not committed a new buffer. On large SHM
+            // terminal surfaces that repeated import/traversal dominated frame time.
+            self.surface_element_cache.retain(|cached| {
+                surfaces.iter().any(|toplevel| toplevel.surface == cached.surface)
+            });
             let mut surface_tree_build_elapsed = Duration::ZERO;
             for toplevel in surfaces {
-                let tree_started = Instant::now();
-                let tree_elements = render_elements_from_surface_tree(
-                    renderer,
-                    &toplevel.surface,
-                    toplevel.location,
-                    1.0,
-                    1.0,
-                    Kind::Unspecified,
-                );
-                surface_tree_build_elapsed += tree_started.elapsed();
-                elements.extend(tree_elements);
+                let cached = self
+                    .surface_element_cache
+                    .iter_mut()
+                    .find(|cached| cached.surface == toplevel.surface);
+                if let Some(cached) = cached {
+                    if cached.surface_revision != toplevel.surface_revision
+                        || cached.location != toplevel.location
+                    {
+                        let tree_started = Instant::now();
+                        cached.elements = render_elements_from_surface_tree(
+                            renderer,
+                            &toplevel.surface,
+                            toplevel.location,
+                            1.0,
+                            1.0,
+                            Kind::Unspecified,
+                        );
+                        surface_tree_build_elapsed += tree_started.elapsed();
+                        cached.surface_revision = toplevel.surface_revision;
+                        cached.location = toplevel.location;
+                    }
+                } else {
+                    let tree_started = Instant::now();
+                    let elements = render_elements_from_surface_tree(
+                        renderer,
+                        &toplevel.surface,
+                        toplevel.location,
+                        1.0,
+                        1.0,
+                        Kind::Unspecified,
+                    );
+                    surface_tree_build_elapsed += tree_started.elapsed();
+                    self.surface_element_cache.push(CachedSurfaceElements {
+                        surface: toplevel.surface.clone(),
+                        surface_revision: toplevel.surface_revision,
+                        location: toplevel.location,
+                        elements,
+                    });
+                }
             }
             let scene_build_elapsed = scene_build_started.elapsed();
 
@@ -674,12 +720,21 @@ impl DrmResourceOwner {
             let target_clear_elapsed = target_clear_started.elapsed();
             let render_target_elapsed = target_started.elapsed();
             let surfaces_started = Instant::now();
-            draw_render_elements::<GlesRenderer, f64, WaylandSurfaceRenderElement<GlesRenderer>>(
-                &mut frame,
-                1.0,
-                &elements,
-                &[full],
-            )?;
+            let mut element_count = 0usize;
+            for toplevel in surfaces {
+                if let Some(cached) = self
+                    .surface_element_cache
+                    .iter()
+                    .find(|cached| cached.surface == toplevel.surface)
+                {
+                    element_count += cached.elements.len();
+                    draw_render_elements::<
+                        GlesRenderer,
+                        f64,
+                        WaylandSurfaceRenderElement<GlesRenderer>,
+                    >(&mut frame, 1.0, &cached.elements, &[full])?;
+                }
+            }
             let surface_draw_elapsed = surfaces_started.elapsed();
             let cursor_started = Instant::now();
             draw_mouse_cursor(
@@ -751,7 +806,7 @@ impl DrmResourceOwner {
                     fence_probe_elapsed.as_secs_f64() * 1000.0,
                     native_fence_exported,
                     queue_elapsed.as_secs_f64() * 1000.0,
-                    elements.len(),
+                    element_count,
                     size.w,
                     size.h,
                 );
