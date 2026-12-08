@@ -407,7 +407,10 @@ mod tests {
 
     #[test]
     fn in_memory_adapter_passes_the_reusable_store_contract() {
-        test_support::run_store_contract(|| Arc::new(InMemorySceneSessionEpochStore::new()));
+        test_support::run_store_contract(|| {
+            Arc::new(InMemorySceneSessionEpochStore::new())
+                as Arc<dyn SceneSessionEpochStore>
+        });
     }
 
     #[test]
