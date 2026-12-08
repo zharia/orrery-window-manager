@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/hyrxmq-interop.yml"
       - "spikes/lapin-interop/**"
+      - "rust/compositor/src/spatial.rs"
       - "rust/rust-toolchain.toml"
 
 permissions:
