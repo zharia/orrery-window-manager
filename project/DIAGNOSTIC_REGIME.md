@@ -66,15 +66,15 @@ No synchronization workaround is to be merged until the report identifies which 
 
 ## Kernel and syscall tracing
 
-The standard `run.sh` path builds the compositor first, then launches the compositor and its automatically spawned clients under `strace -ff`. Compilation is deliberately outside the trace so compiler activity cannot swamp the runtime evidence.
+The standard `run.sh` path builds the compositor first, then prefers `perf record` sampling of the compositor and inherited client process tree. It records 99 Hz userspace CPU-clock samples with DWARF call stacks and emits a symbol/call-graph report. The binary `perf.data` is retained in the local session trace directory. `perf` is used only when the host permits performance-counter access; otherwise the launcher falls back to `strace -ff`. Compilation is outside either profiler so compiler activity cannot swamp runtime evidence.
 
-The trace records epoch timestamps, syscall wall durations, file-descriptor paths and selected syscall classes covering file/memory operations, IPC/networking, futex waits, polling, reads/writes, and ioctls (including DRM interactions). Per-process trace files are retained under the session log directory. The launcher emits the 100 slowest syscalls (threshold 5 ms) into the consolidated session log, which is automatically attached to the GitHub issue.
+The `strace` fallback records epoch timestamps, syscall wall durations, file-descriptor paths and selected syscall classes covering file/memory operations, IPC/networking, futex waits, polling, reads/writes, and ioctls (including DRM interactions). Per-process trace files are retained under the session log directory. The launcher emits the 100 slowest syscalls (threshold 5 ms) into the consolidated session log, which is automatically attached to the GitHub issue. The `perf` report and bounded `strace` summary are included in the consolidated launch log; raw profile/trace data remains local.
 
 Interpretation:
 - Long `futex`, `poll` or `epoll_wait` calls identify blocking waits and their duration, but must be correlated with the owning thread and event-loop phase.
 - Long `ioctl` calls on DRM/GBM descriptors implicate kernel/driver interaction, not automatically the GPU itself.
 - Long `mmap`, `madvise`, `read`, `write` or page-fault-related activity helps distinguish memory/buffer handling and I/O from pure userspace work.
-- If the compositor's long scene-build interval contains no correspondingly long syscall, investigate userspace CPU execution and scheduling next (eBPF/perf sampling), rather than adding more application timers.
+- If the compositor's long surface-import interval contains no correspondingly long syscall, inspect the `perf` call graph for CPU-heavy Mesa/GLES upload, pixel conversion, allocation or copy paths. If samples show scheduler/context-switch effects rather than CPU consumption, use eBPF scheduler tracing as the next targeted step rather than adding more application timers.
 - `strace` perturbs syscall-heavy workloads. Treat it as attribution evidence; compare the traced session with existing untraced frame timings and do not treat traced wall-time as a performance benchmark.
 
 ## Interpretation and acceptance
