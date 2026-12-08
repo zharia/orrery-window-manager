@@ -69,8 +69,11 @@ submit_diagnostics() {
     printf -- '- Exit status: %s\n' "$status"
     printf -- '- Log file: %s\n' "$LOG"
     if [[ -s "$SCREENSHOT_PATH" ]]; then
-      printf -- '- Compositor framebuffer screenshot: %s\n' "$SCREENSHOT_PATH"
-      printf -- '- Screenshot bytes: %s\n' "$(stat -c '%s' "$SCREENSHOT_PATH" 2>/dev/null || wc -c < "$SCREENSHOT_PATH")"
+      if python3 "$ROOT/scripts/diagnostics/verify-screenshot.py" "$SCREENSHOT_PATH"; then
+        printf -- '- Compositor framebuffer screenshot: VERIFIED %s\n' "$SCREENSHOT_PATH"
+      else
+        printf -- '- Compositor framebuffer screenshot: INVALID %s\n' "$SCREENSHOT_PATH"
+      fi
     else
       printf -- '- Compositor framebuffer screenshot: NOT CAPTURED (no successful client frame or readback failure)\n'
     fi
