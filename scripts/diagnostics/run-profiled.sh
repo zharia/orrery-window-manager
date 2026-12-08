@@ -34,7 +34,7 @@ if command -v perf >/dev/null 2>&1 && perf stat -e task-clock -- true >/dev/null
     cat "$REPORT"
     echo "CPU_PROFILE=complete report=$REPORT data=$DATA"
   else
-    echo "CPU_PROFILE=failed (perf produced no sample data); see $STAT"
+    echo "CPU_PROFILE=failed (perf produced no sample data); see $DATA"
   fi
   exit "$status"
 fi
