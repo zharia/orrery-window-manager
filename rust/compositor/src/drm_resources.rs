@@ -86,24 +86,9 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
     position: (f64, f64),
     _sprite: Option<&CursorSprite>,
 ) -> Result<(), F::Error> {
-    if let Some(sprite) = _sprite {
-        let pointer_x = (position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32;
-        let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
-        let origin = (pointer_x - sprite.hotspot.0, pointer_y - sprite.hotspot.1);
-        frame.render_texture_at(
-            &sprite.texture,
-            origin.into(),
-            1,
-            1.0,
-            Transform::Normal,
-            &[Rectangle::from_size(size)],
-            &[],
-            1.0,
-        )?;
-        return Ok(());
-    }
-
-    // Last-resort primitive if SVG parsing or texture import failed.
+    // Keep the cursor on the proven GLES rectangle path until the SVG
+    // texture import and sampling format are independently validated.
+    // High-contrast software pointer: always drawn above client surfaces.
     const SPANS: [(i32, i32); 32] = [
         (0, 1),
         (0, 3),
