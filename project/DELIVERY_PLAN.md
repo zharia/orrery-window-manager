@@ -228,9 +228,10 @@ The following sequence overrides any broader feature inventory in this plan. His
 
 **Non-goals:** React as compositor component model; in-house terminal emulator; replacement of conventional desktop utilities where integration suffices.
 
-### S006-01 — Integration/Reuse and UI/Renderer Host Gate
-- **Work:** Inventory existing Wayland utilities; decide adopt/integrate/compose/build; compare React host strategies; validate GPU/focus/input/accessibility/multi-output; define renderer-neutral contracts; compare 2D/Three.js/React Three Fiber and WebGPU/WebGL.
-- **Exit:** Reuse assessment and host ADR evidence; Smithay owns native surfaces/components; React is optional client UI; 2D fallback works; no backend-specific types in contracts.
+### S006-01 — Integration/Reuse and React DOM Client Host Gate
+- **Work:** Inventory existing Wayland utilities and decide adopt/integrate/compose/build. Implement a bounded proof of one TypeScript + React DOM application hosted by the system browser runtime as an ordinary Wayland client. Validate browser launch/application mode, process and profile reuse/isolation, cold startup, resident memory, CPU/GPU use, focus/input, accessibility, native window lifecycle, permissions and failure isolation. Select a supported browser-host mechanism from evidence; do not reopen the framework decision. Define renderer-neutral contracts and evaluate 2D/Three.js/React Three Fiber and WebGPU/WebGL separately.
+- **Constraints:** No WebKit/Dioxus WebView dependency, no React Native renderer, no per-application bundled browser engine by default, no custom browser engine and no bespoke compositor UI protocol. The browser is a user-session runtime dependency; it is not a compositor dependency.
+- **Exit:** At least one React DOM application operates end to end as an ordinary Wayland client; startup/resource/acceleration/accessibility/lifecycle evidence is recorded; browser or application failure cannot impair compositor or unrelated clients; Smithay owns native surfaces and components; renderer-neutral contracts contain no backend-specific types; 2D fallback works.
 
 ### S006-02 — Strategic Overview and Presentation Engine
 - **Work:** Runtime snapshot/event client; OpenUSD stage service and layer composition; immutable revisioned scene snapshots; stable presentation IDs/canonical correspondence; 2D-first overview; renderer adapter evaluation; selection/picking; LOD/visibility; stale-result rejection; demand-driven rendering and bounded payload/asset paging.
