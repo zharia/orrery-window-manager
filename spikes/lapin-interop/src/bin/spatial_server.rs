@@ -10,7 +10,7 @@ use lapin::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     error::Error,
     sync::{mpsc::Receiver, Mutex},
 };
@@ -66,9 +66,16 @@ struct SpatialIndexBuildResponse {
 }
 
 struct SceneWorkerRegistry {
-    workers: Mutex<HashMap<String, spatial::SpatialBvhBuildWorker>>,
+    state: Mutex<SceneWorkerRegistryState>,
     max_scenes: usize,
     queue_capacity: usize,
+}
+
+#[derive(Default)]
+struct SceneWorkerRegistryState {
+    workers: HashMap<String, spatial::SpatialBvhBuildWorker>,
+    closing: HashSet<String>,
+    retired: HashSet<String>,
 }
 
 impl SceneWorkerRegistry {
@@ -77,7 +84,7 @@ impl SceneWorkerRegistry {
             return Err("worker registry limits must be non-zero");
         }
         Ok(Self {
-            workers: Mutex::new(HashMap::new()),
+            state: Mutex::new(SceneWorkerRegistryState::default()),
             max_scenes,
             queue_capacity,
         })
@@ -88,19 +95,22 @@ impl SceneWorkerRegistry {
         request: spatial::SpatialSceneIndexBuildRequest,
     ) -> Result<Receiver<Result<std::sync::Arc<spatial::SpatialBvhSnapshot>, spatial::SpatialBvhBuildError>>, &'static str> {
         let scene_id = request.scene_id().to_owned();
-        let mut workers = self.workers.lock().map_err(|_| "worker_registry_poisoned")?;
-
-        if !workers.contains_key(&scene_id) {
-            if workers.len() >= self.max_scenes {
+        let mut state = self.state.lock().map_err(|_| "worker_registry_poisoned")?;
+        if state.retired.contains(&scene_id) {
+            return Err("scene_closed");
+        }
+        if state.closing.contains(&scene_id) {
+            return Err("scene_closing");
+        }
+        if !state.workers.contains_key(&scene_id) {
+            if state.workers.len() >= self.max_scenes {
                 return Err("scene_capacity_reached");
             }
             let worker = spatial::SpatialBvhBuildWorker::new(self.queue_capacity)
                 .map_err(|_| "worker_start_failed")?;
-            workers.insert(scene_id.clone(), worker);
+            state.workers.insert(scene_id.clone(), worker);
         }
-
-        workers
-            .get(&scene_id)
+        state.workers.get(&scene_id)
             .expect("worker inserted or already present")
             .submit_request(request)
             .map_err(|error| match error {
@@ -109,9 +119,37 @@ impl SceneWorkerRegistry {
             })
     }
 
+    /// Close admission, retire this scene identity, and drain accepted work.
+    /// Reopening requires a future protocol carrying a distinct session epoch.
+    fn close(&self, scene_id: &str) -> Result<(), &'static str> {
+        let worker = {
+            let mut state = self.state.lock().map_err(|_| "worker_registry_poisoned")?;
+            if state.retired.contains(scene_id) {
+                return Err("scene_already_closed");
+            }
+            if !state.closing.insert(scene_id.to_owned()) {
+                return Err("scene_closing");
+            }
+            let Some(worker) = state.workers.remove(scene_id) else {
+                state.closing.remove(scene_id);
+                return Err("scene_not_found");
+            };
+            state.retired.insert(scene_id.to_owned());
+            worker
+        };
+
+        // Drop outside the registry mutex. Worker destruction closes its
+        // sender and joins the thread after it drains all accepted requests.
+        drop(worker);
+
+        let mut state = self.state.lock().map_err(|_| "worker_registry_poisoned")?;
+        state.closing.remove(scene_id);
+        Ok(())
+    }
+
     #[cfg(test)]
     fn scene_count(&self) -> usize {
-        self.workers.lock().expect("registry lock").len()
+        self.state.lock().expect("registry lock").workers.len()
     }
 }
 
@@ -338,6 +376,28 @@ mod tests {
         let first = registry.submit(request("scene.alpha", 1)).unwrap();
         assert_eq!(registry.submit(request("scene.beta", 1)).unwrap_err(), "scene_capacity_reached");
         assert_eq!(first.recv().unwrap().unwrap().scene_id(), Some("scene.alpha"));
+        assert_eq!(registry.scene_count(), 1);
+    }
+
+    #[test]
+    fn close_drains_admitted_work_and_retires_scene_identity() {
+        let registry = SceneWorkerRegistry::new(2, 4).unwrap();
+        let first = registry.submit(request("scene.retire", 1)).unwrap();
+        let second = registry.submit(request("scene.retire", 2)).unwrap();
+        registry.close("scene.retire").unwrap();
+        assert_eq!(first.recv().unwrap().unwrap().index_generation(), 1);
+        assert_eq!(second.recv().unwrap().unwrap().index_generation(), 2);
+        assert_eq!(registry.scene_count(), 0);
+        assert_eq!(registry.submit(request("scene.retire", 3)).unwrap_err(), "scene_closed");
+        assert_eq!(registry.close("scene.retire").unwrap_err(), "scene_already_closed");
+    }
+
+    #[test]
+    fn close_unknown_scene_does_not_consume_registry_capacity() {
+        let registry = SceneWorkerRegistry::new(1, 1).unwrap();
+        assert_eq!(registry.close("scene.missing").unwrap_err(), "scene_not_found");
+        let response = registry.submit(request("scene.live", 1)).unwrap();
+        assert_eq!(response.recv().unwrap().unwrap().scene_id(), Some("scene.live"));
         assert_eq!(registry.scene_count(), 1);
     }
 
