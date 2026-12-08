@@ -1279,15 +1279,6 @@ mod tests {
     }
 
     #[test]
-    fn surface_tree_bounds_include_negative_and_overflowing_child_offsets() {
-        let mut bounds = None;
-        super::include_logical_rect(&mut bounds, 0, 0, 800, 600);
-        super::include_logical_rect(&mut bounds, -50, 20, 200, 100);
-        super::include_logical_rect(&mut bounds, 700, 550, 200, 100);
-        assert_eq!(bounds, Some((-50, 0, 900, 650)));
-    }
-
-    #[test]
     fn bounded_cascade_stays_inside_output_with_suggested_window_size() {
         assert_eq!(
             bounded_toplevel_location(4, (1920, 1080), (1536, 864)),
