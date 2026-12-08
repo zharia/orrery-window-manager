@@ -306,6 +306,10 @@ struct WaylandState {
     shutdown_requested: bool,
     dispatch_error: Option<String>,
     render_requested: bool,
+    diagnostic_key_events: u64,
+    diagnostic_forwarded_keys: u64,
+    diagnostic_intercepted_keys: u64,
+    diagnostic_unavailable_keys: u64,
 }
 
 impl WaylandState {
@@ -634,6 +638,10 @@ impl WaylandServer {
             shutdown_requested: false,
             dispatch_error: None,
             render_requested: true,
+            diagnostic_key_events: 0,
+            diagnostic_forwarded_keys: 0,
+            diagnostic_intercepted_keys: 0,
+            diagnostic_unavailable_keys: 0,
         }));
 
         // The wl_seat global is present immediately; capabilities are added
@@ -916,12 +924,7 @@ impl WaylandServer {
                     .iter()
                     .any(|window| window.mapped && window.surface == *surface)
             });
-        eprintln!(
-            "Keyboard delivery: keycode={} state={:?} focused_surface={:?}",
-            keycode.raw(),
-            key_state,
-            focused_surface.as_ref().map(|surface| surface.id()),
-        );
+        state.diagnostic_key_events = state.diagnostic_key_events.saturating_add(1);
 
         // XKB keycodes (evdev + 8): Alt=64/108, Super=133/134, Enter=36, F4=70.
         // Track left/right modifiers independently so releasing one does not
@@ -1035,12 +1038,13 @@ impl WaylandServer {
                     }
                 },
             );
-            eprintln!(
-                "Keyboard dispatch complete: keycode={} state={:?} intercepted={}",
-                keycode.raw(), key_state, intercept_shortcut
-            );
+            if intercept_shortcut {
+                state.diagnostic_intercepted_keys = state.diagnostic_intercepted_keys.saturating_add(1);
+            } else {
+                state.diagnostic_forwarded_keys = state.diagnostic_forwarded_keys.saturating_add(1);
+            }
         } else {
-            eprintln!("Keyboard seat dispatch unavailable: no keyboard handle");
+            state.diagnostic_unavailable_keys = state.diagnostic_unavailable_keys.saturating_add(1);
         }
     }
 
@@ -1167,6 +1171,13 @@ impl WaylandServer {
             );
             pointer.frame(&mut *state);
         }
+    }
+
+    /// Return privacy-preserving aggregate keyboard delivery counters.
+    pub fn keyboard_diagnostic_summary(&self) -> (u64, u64, u64, u64) {
+        let state = self.state.borrow();
+        (state.diagnostic_key_events, state.diagnostic_forwarded_keys,
+         state.diagnostic_intercepted_keys, state.diagnostic_unavailable_keys)
     }
 
     pub fn socket_name(&self) -> &str {
