@@ -1,41 +1,59 @@
 # ORRERY Delivery Roadmap
 
-The roadmap is sequenced around a first usable and secure desktop. See the [canonical Implementation Plan](DELIVERY_PLAN.md) for all 47 sprint goals, work items and exit criteria.
+- Revision: 2026-12-08
+- Governing strategy: Working Core MVP first; feature expansion is gated
 
-## Delivery phases
+## Delivery rule
 
-| Phase | Milestones | Exit |
+**M001 is the only active milestone.** Do not advance runtime integration, ontology expansion, Context execution, spatial presentation, strategic UI, persistence or advanced rendering until a usable native Wayland compositor has been demonstrated on the target machine.
+
+The Working Core MVP is deliberately small:
+
+- Start and stop cleanly on a supported Linux VT using one DRM/KMS output
+- Accept an ordinary XDG-Shell Wayland client
+- Display committed SHM-backed client content on the physical output
+- Advertise a functional Wayland seat and deliver keyboard/pointer input to the focused client
+- Support basic map/unmap, stacking, focus, move/resize and close operations
+- Operate independently of Node, Hyrx, OpenUSD and higher-level ORRERY services
+- Launch test applications through a documented manual/external path; no custom launcher is required
+
+A passing unit test, protocol smoke harness, architectural decision, renderer benchmark or CI run is not a working desktop. The acceptance journey must be executed on target hardware and its evidence recorded.
+
+## Active critical path
+
+| Order | Sprint | Implementation objective | Acceptance evidence |
+|---:|---|---|---|
+| 1 | S001-01 | Reproducible build; safe VT, libseat and DRM lifecycle | Repeatable launch/shutdown on target hardware |
+| 2 | S001-02 | Present real XDG client SHM buffers through the native output | Visible ordinary Wayland client window |
+| 3 | S001-03 | Advertise seat; route keyboard, pointer and focus | Physical input operates the focused client |
+| 4 | S001-04 | Basic window management | Two clients can be focused, stacked, moved/resized and closed |
+| 5 | S001-05 | End-to-end Core MVP integration | Complete target-hardware acceptance journey |
+
+Only one sprint is the active implementation focus at a time. Reuse existing partial implementation; do not rewrite working infrastructure merely to match this table. The immediate work is missing behaviour, not another test framework or architecture layer.
+
+## Deferred milestones
+
+| Milestone | Purpose | Gate |
 |---|---|---|
-| P0 — Engineering foundation | M001, M002 | Native compositor foundation, runtime, versioned IPC and Hyrx topology proven |
-| P1 — Canonical model | M003 | Registry-aware semantic and graph validation |
-| P2 — Spatial and execution core | M004, M008 | Persistent Contexts, Dev Container execution, fail-closed isolation, process attribution and Workspace model |
-| P3 — First usable desktop | M006 | Strategic interface, safe commands/launcher and adopted terminal integration |
-| P4 — Advanced information experience | M005, M007, M009, M010 | Transformations, advanced geometry, representation transitions and temporal views |
-| P5 — Durability and release | M011, M012 | Deterministic recovery, security/performance validation, packaging and release readiness |
+| M002 | Runtime and messaging | M001 accepted |
+| M003 | Ontology and semantic validation | M002 accepted |
+| M008 | Context execution and Dev Containers | M002 and M003 accepted |
+| M004 | Workspace and spatial navigation | M001–M003 contracts stable; must not delay M008/M006 |
+| M006 | Strategic interface and desktop integration | M004 and M008 accepted |
+| M005 | Transformation engine | First usable desktop delivered |
+| M007 | Geometric engine, spatial indexing and volumetric fields | First usable desktop delivered |
+| M009 | Multidimensional representation | First usable desktop delivered |
+| M010 | Temporal and dynamic information | First usable desktop delivered |
+| M011 | Persistence and recovery | Context/runtime integration is real |
+| M012 | Production hardening and release | Required product milestones integrated |
 
-## Milestone register
-
-| ID | Milestone | Sprints | Dependencies | Status |
-|---|---|---:|---|---|
-| M001 | Native Compositor Foundation | 5 | Repository bootstrap | In progress — S001-02/03 (Wayland client rendering and spatial-input foundation) |
-| M002 | Runtime and Messaging Foundation | 4 | M001 assumptions; contracts in parallel | In progress — S002-01 scaffold |
-| M003 | Ontology and Semantic Record Foundation | 3 | M002 contract conventions | Partially complete — S003-01/02 |
-| M004 | Workspace, Spatial Model and Navigation | 3 | M001, M002, M003 | In progress — S004-01 OpenUSD foundation; S004-02 Workspace view contract/evaluation; S004-03 camera navigation primitive |
-| M005 | Transformation Engine | 3 | M003 | Planned |
-| M006 | Strategic Interface and Desktop Integration | 5 | M001, M002, M003, M004, M008 | Planned |
-| M007 | Geometric Engine | 5 | M004, M005, M006 | Planned — expanded to include spatial indexing and volumetric presentation |
-| M008 | Context Execution and Dev Container Integration | 6 | M002, M003; minimum durable registry port | Planned |
-| M009 | Multidimensional Representation and Interpolation | 2 | M005, M006, M007 | Planned |
-| M010 | Temporal and Dynamic Information | 3 | M003, M005, M008, M011 | Planned |
-| M011 | Persistence and Recovery | 4 | M002, M003, M008 | Planned |
-| M012 | Production Hardening and Release | 4 | M001–M011 | Planned |
-
-Workspaces are spatial work areas in one persistent shared 3D world, each with a Workspace-local frame and default camera view. Switching Workspaces is continuous camera navigation to the destination view, not a virtual-desktop hide/show or scene swap. See [ADR-0019](../docs/decisions/ADR-0019-spatial-workspaces-and-continuous-navigation.md).
-
-Spatial interaction is a first-order compositor capability, not a later immersive mode. The first code increment now defines world-space rays, finite transformed Wayland surface planes and conversion from geometric hits to surface-local logical coordinates. Generation-scoped native surface bindings are now assigned to live XDG toplevels and carried in mapped-surface snapshots. Joining these native tokens to Node runtime identities over Hyrx, consuming composed OpenUSD source-to-world transforms as validated SceneFrameMapping data is now supported by the geometry API; production USD snapshot ingestion and transform composition, Workspace-switch/session/renderer integration of the pure camera transition primitive, feeding composed visibility/occlusion/stacking data into the resolver, semantic dispatch and live Wayland input delivery remain open.
-
-**Critical path to first usable ORRERY:** M001 → M002 → M003 → M008 → M004 → M006. M004 can proceed in parallel with M008 after M003 contracts stabilise. Advanced milestones must not block this path. M007 now includes optional spatial acceleration and volumetric content (clouds, smoke and fog); these capabilities are not prerequisites for the first usable desktop. See [ADR-0020](../docs/decisions/ADR-0020-spatial-indexing-and-volumetric-fields.md).
+Deferred means parked, not cancelled. Existing code and decisions remain available, but no new scope is added while M001 is open. Future messaging may use HyrxCore/HyrxMQ only; Hyrx++ is not part of ORRERY.
 
 ## Governance
 
-A sprint closes only with recorded evidence. A milestone closes only when its integrated acceptance journey passes. Architectural documentation, a compiled scaffold or an unrelated green CI run is not proof of completion. Preserve milestone IDs; change dependencies only through an explicit reviewed plan update.
+- A sprint closes only with evidence for its user-visible exit criterion.
+- M001 closes only when the complete Core MVP journey works on target hardware.
+- Hardware acceptance is distinct from CI acceptance; never substitute one for the other.
+- Keep implementation sequential. Do not create parallel sprints to make progress appear broader.
+- File a pull request only for a significant milestone, not for each incremental commit.
+- Preserve milestone identifiers; the canonical [Implementation Plan](DELIVERY_PLAN.md) defines detailed work and exit criteria.
