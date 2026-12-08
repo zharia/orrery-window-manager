@@ -201,7 +201,10 @@ impl OpenVdbLibrary {
         staged_asset_path: &Path,
         grid_name: &str,
     ) -> Result<String, OpenVdbError> {
-        let _guard = self.call_lock.lock().map_err(|_| OpenVdbError::LockPoisoned)?;
+        let _guard = self
+            .call_lock
+            .lock()
+            .map_err(|_| OpenVdbError::LockPoisoned)?;
         let path = c_path(staged_asset_path)?;
         let grid_name = c_grid_name(grid_name)?;
         let mut required = 0usize;
@@ -247,9 +250,8 @@ impl OpenVdbLibrary {
         let path = c_path(staged_asset_path)?;
         let grid_name = c_grid_name(grid_name)?;
         let mut raw_handle = std::ptr::null_mut();
-        let status = unsafe {
-            (self.load_grid_fn)(path.as_ptr(), grid_name.as_ptr(), &mut raw_handle)
-        };
+        let status =
+            unsafe { (self.load_grid_fn)(path.as_ptr(), grid_name.as_ptr(), &mut raw_handle) };
         if status != STATUS_OK {
             return Err(OpenVdbError::NativeStatus(status));
         }
@@ -273,9 +275,8 @@ impl OpenVdbLibrary {
         handle: *mut std::ffi::c_void,
     ) -> Result<String, OpenVdbError> {
         let mut required = 0usize;
-        let status = unsafe {
-            (self.grid_metadata_fn)(handle, std::ptr::null_mut(), 0, &mut required)
-        };
+        let status =
+            unsafe { (self.grid_metadata_fn)(handle, std::ptr::null_mut(), 0, &mut required) };
         if status != STATUS_BUFFER_TOO_SMALL || required == 0 {
             return Err(OpenVdbError::NativeStatus(status));
         }
@@ -347,15 +348,28 @@ impl OpenVdbGrid<'_> {
         if positions_meters.is_empty() || positions_meters.len() > MAX_BATCH_SAMPLE_COUNT {
             return Err(OpenVdbError::InvalidBatchSize(positions_meters.len()));
         }
-        if !positions_meters.iter().flatten().all(|value| value.is_finite()) {
+        if !positions_meters
+            .iter()
+            .flatten()
+            .all(|value| value.is_finite())
+        {
             return Err(OpenVdbError::InvalidCoordinates);
         }
-        let flattened: Vec<f64> = positions_meters.iter().flat_map(|p| p.iter().copied()).collect();
+        let flattened: Vec<f64> = positions_meters
+            .iter()
+            .flat_map(|p| p.iter().copied())
+            .collect();
         let mut values = vec![0.0f32; positions_meters.len()];
         let mut active = vec![0u8; positions_meters.len()];
-        let _guard = self.library.call_lock.lock().map_err(|_| OpenVdbError::LockPoisoned)?;
+        let _guard = self
+            .library
+            .call_lock
+            .lock()
+            .map_err(|_| OpenVdbError::LockPoisoned)?;
+        let batch_fn = self.library.grid_sample_world_batch_fn
+            .ok_or(OpenVdbError::BatchSamplingUnavailable)?;
         let status = unsafe {
-            (self.library.grid_sample_world_batch_fn)(
+            batch_fn(
                 self.handle.as_ptr(),
                 flattened.as_ptr(),
                 positions_meters.len(),
@@ -369,10 +383,14 @@ impl OpenVdbGrid<'_> {
         if active.iter().any(|flag| *flag > 1) || !values.iter().all(|value| value.is_finite()) {
             return Err(OpenVdbError::InvalidNativeOutput);
         }
-        Ok(values.into_iter().zip(active).map(|(value, flag)| GridSample {
-            value,
-            active: flag == 1,
-        }).collect())
+        Ok(values
+            .into_iter()
+            .zip(active)
+            .map(|(value, flag)| GridSample {
+                value,
+                active: flag == 1,
+            })
+            .collect())
     }
 
     /// Sample a scalar value in ORRERY world-space metres.
@@ -452,7 +470,10 @@ mod tests {
     #[test]
     fn metadata_requires_exact_nul_terminated_buffer() {
         let valid = b"{\"ok\":true}\0".to_vec();
-        assert_eq!(decode_metadata(valid.clone(), valid.len(), valid.len()).unwrap(), "{\"ok\":true}");
+        assert_eq!(
+            decode_metadata(valid.clone(), valid.len(), valid.len()).unwrap(),
+            "{\"ok\":true}"
+        );
         assert!(matches!(
             decode_metadata(b"{\"ok\":true}".to_vec(), 11, 11),
             Err(OpenVdbError::InvalidNativeOutput)
