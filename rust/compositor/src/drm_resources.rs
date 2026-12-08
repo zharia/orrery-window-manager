@@ -561,10 +561,6 @@ impl DrmResourceOwner {
                 id: frame_id,
                 queued_at: Instant::now(),
             });
-            println!(
-                "DRM: queued client-scene frame={frame_id} crtc={crtc:?} mapped_toplevels={} size={}x{}",
-                surfaces.len(), size.w, size.h
-            );
             return Ok(Some(frame_id));
         }
         Ok(None)
