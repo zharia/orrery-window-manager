@@ -985,3 +985,27 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Initial observed p50 latency was 1.86–2.69 ms and process RSS growth about 50–52 MB. The x86_64 Nix p99 was a noisy 55.84 ms outlier. These are CI diagnostics, not target-hardware performance claims or SLOs.
 - The benchmark exposed a 33,587,200-byte active WAL before close, which was flushed to a 51,111-byte SSTable after clean shutdown; reopen and record checks passed. This explains the pre/post-close directory-size change.
 - The workload is only the epoch table. The unified ORRERY domain/scene workload, long-running compaction, target filesystem and whole-application RSS remain unmeasured.
+
+
+### M007 — Volumetric asset contract validation (2026-12-08)
+
+- Hardened VolumeAssetDescriptor validation: resolver-relative asset URI only; reject host paths, schemes, query/fragment, backslashes, empty segments, control characters, malformed encoding and encoded traversal/separators.
+- Validated that the declared isotropic voxel size agrees with the affine grid-to-world basis and that the basis is orthogonal; rotation/translation are accepted, shear and anisotropic scale are rejected.
+- Added negative and positive tests, including a rotated isotropic grid, and documented the contract/loader boundary in SPATIAL_INDEX_AND_VOLUMETRIC_FIELDS.md.
+- Commits: `3156bdc`, `4e30110`, `a020163`, `d0dcf22`. CI verification pending at log entry. This does not implement a VDB loader or production volume renderer.
+
+
+### M007 — SQLite-first persistence correction and CI coverage (2026-12-08)
+
+- Updated ADR-0002, README and SQLite spike documentation to make SQLite via `better-sqlite3` the preferred persistence core. SQLite supplies its own WAL and transaction machinery; ORRERY will not implement a WAL. SurrealKV remains comparative evidence only.
+- Added a dedicated CI job for the SQLite spike, including shared repository conformance across independent connections, backup API and acknowledged-commit SIGKILL recovery.
+- Enabled CI pushes on `development` as well as `main`; no feature branch or PR was created.
+- Remaining gates: native binding/Nix packaging, representative workload comparison, migration/backup policy, target filesystem and production adapter review. CI result pending.
+
+
+### M007 / M004 — Full CI verification (2026-12-08)
+
+- Full CI [run 48036154985](https://github.com/zharia/orrery-window-manager/actions/runs/48036154985) passed on `a71d553aad6a8a258a2214ad7e3e91d1eeaa2d15`.
+- All seven jobs passed: TypeScript workspace, Rust compositor/live Wayland smoke, Lapin compatibility, SQLite persistence/recovery, SurrealKV standalone evaluation, and SurrealKV Nix x86_64/aarch64 comparison.
+- SQLite prototype: independent-connection conformance, close/reopen, cold backup and SIGKILL recovery all passed. Diagnostic 200-scene/600-transaction run: p50 0.417 ms, p95 0.563 ms, p99 0.748 ms, max 2.782 ms; process RSS delta 3.70 MB. The active WAL was 2.55 MB before close and the closed database was 20 KB. Shared runner and /tmp results are not target SLOs.
+- The volume descriptor build/typecheck/tests passed. No production OpenVDB loader or wgpu volume renderer is claimed.

@@ -1,11 +1,11 @@
 # ADR-0002: Embedded Persistence Candidate
 
-- Status: Accepted for evaluation; not final lock-in
+- Status: SQLite preferred persistence core; production integration gated
 - Date: 2026-12-02
 
 ORRERY needs durable entities, typed relationships, contexts, sessions, transformation metadata and potentially vector indexes. Prefer one embedded store if reliability and operational simplicity are acceptable.
 
-Evaluate embedded SurrealDB with SurrealKV. Node runtime is sole database owner. Keep repository/adapter boundary provider-independent.
+Prefer SQLite through a maintained Node binding for durable transactional persistence. Node runtime is sole database owner. Use SQLite's established transaction and WAL implementation; ORRERY MUST NOT implement its own WAL. Keep repository/adapter boundary provider-independent.
 
 Before final adoption verify current TS SDK and Linux/Nix packaging; transaction/recovery semantics; graph traversal; vector index/query semantics; full-text needs; memory/performance; backup/export/migration; licence/maintenance; process-kill recovery.
 
@@ -38,13 +38,13 @@ Sources:
 - [better-sqlite3 transaction API](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md)
 - [better-sqlite3 WAL and durability guidance](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/performance.md)
 
-### Current position — not yet selected
+### Current position — SQLite preferred
 
-No database has been approved as the production persistence backend. SurrealDB 4.x on SurrealKV remains the unified-store candidate under evaluation; its successful spike gates establish technical viability, not architectural necessity or superiority.
+SQLite is the preferred persistence core for durable transactional state. The implementation spike uses `better-sqlite3` 13.2.0 with WAL mode, `synchronous=FULL`, `BEGIN IMMEDIATE` transactions and the shared provider-independent repository conformance suite. This delegates journaling, locking, crash recovery and transaction mechanics to the mature SQLite engine; ORRERY does not implement a WAL.
 
-SQLite is also under active consideration. It is a mature transactional engine and is particularly well matched to a narrow durable ledger such as scene-session epochs. The SQLite spike uses `better-sqlite3` 13.2.0 with an explicit WAL + `synchronous=FULL` configuration and the same provider-independent repository conformance suite.
+SurrealDB/SurrealKV remains an isolated comparative experiment. Its successful tests demonstrate that the engine can satisfy the tested session-epoch state machine, but do not make it the default or justify carrying a second database engine. The unified graph/document/vector question remains a separate requirements exercise: do not force SQLite to become a graph/vector database, and do not add a second durable store without a concrete workload and measured need.
 
-Do not introduce a permanent dual-database architecture merely to place the epoch ledger in SQLite while using SurrealDB elsewhere. The comparison must answer whether ORRERY's actual persistence requirements justify one unified SurrealDB store, a SQLite-based persistence core, or another evidence-backed design. No choice is to be inferred from which spike was implemented first.
+The SQLite spike has already exercised independent connections, close/reopen, the SQLite backup API and acknowledged-commit SIGKILL recovery. These are prototype gates, not production package integration. Remaining gates include Nix/native packaging, representative workload comparison, source/restore isolation, target filesystem behaviour, migration/backup policy and explicit approval before promotion.
 
 ### Mandatory implementation spike before final adoption
 
@@ -106,3 +106,8 @@ A 200-scene / 600-transaction session-epoch workload was measured in CI on Node 
 The active WAL file was 33,587,200 bytes before clean close. After close, it had been flushed into a 51,111-byte SSTable plus manifest, and the directory was approximately 51 KB. Reopen and record verification passed. The apparent size contraction is therefore the WAL-to-SSTable transition, not data loss.
 
 This is a narrow epoch-store dataset, not a representative ORRERY scene/domain workload. The measurement supports continuing the evaluation but does not justify final backend adoption. Sustained mixed workloads, larger record volumes, target-filesystem latency, compaction behaviour and total application RSS remain to be measured.
+
+
+## Direction correction — 2026-12-08
+
+The initial SurrealKV-first wording above is superseded by the SQLite-preferred position. Keep SurrealKV evaluation artifacts and historical results for comparison, but do not treat them as a production selection or introduce SurrealKV into the runtime composition root by default. The immediate implementation path is to run the SQLite spike in CI, complete its packaging/performance gates, then promote the adapter behind the existing Node-owned repository port only after review. Domain contracts and Rust remain database-vendor agnostic.

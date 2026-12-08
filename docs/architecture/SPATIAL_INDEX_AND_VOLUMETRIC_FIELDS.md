@@ -355,3 +355,13 @@ The live workflow has now been extended to execute HyrxMQ's existing Node `amqpl
 CI [live interop run 8](https://github.com/zharia/orrery-window-manager/actions/runs/48002504770) passed with the same pinned HyrxMQ listener. In addition to the two successful Lapin 4.13.0 runtime profiles, the workflow ran HyrxMQ's existing Node `amqplib` interop script. Node completed handshake, exchange/queue declaration, bind, consume, ten publishes, publisher confirms, body validation and acknowledgements; it also received `basic.return` for a mandatory unroutable message (reply code 312). The broker process was shared across the Rust and Node checks.
 
 This closes baseline AMQP client interoperability for the two runtimes ORRERY is considering. It is not yet the ORRERY application-level protocol test: the Node spatial-index build envelope has not yet been sent to Rust, admitted through `SpatialSceneIndexBuildRequest::new`, processed by the BVH worker and answered with a correlated result. That cross-language request/reply path is the next implementation gate.
+
+
+## Volumetric asset contract hardening — 2026-12-08
+
+The versioned VolumeAssetDescriptor is now stricter about two inputs that could otherwise produce silent spatial errors or unsafe resolver behaviour:
+
+- assetUri is a resolver-relative POSIX path, not a URL or host filesystem path. The contract rejects absolute/drive paths, URI schemes, query/fragment components, backslashes, empty path segments, control characters, malformed percent escapes, and decoded traversal/separator segments. The asset resolver must still enforce its configured root and resource ceilings; lexical validation is not a substitute for resolver sandboxing.
+- indexToWorld must be affine and its three grid basis vectors must be mutually orthogonal with the declared isotropic voxelSizeMeters. Anisotropic scale or shear is rejected rather than represented by a misleading scalar voxel-size field. Rotation and translation remain valid.
+
+The contract tests now cover encoded traversal, URI/path attacks, singular matrices, mismatched voxel scale, shear and a rotated isotropic basis. This is validation-only: no VDB file is loaded by the TypeScript contract, and no OpenVDB object crosses the service boundary. Grid class/semantic compatibility, bounds-versus-asset verification, byte/voxel budgets and resolver enforcement remain loader responsibilities.
