@@ -685,14 +685,19 @@ impl DrmResourceOwner {
             let sync_has_fence = sync.contains_fence();
             let sync_fence_reached = sync.is_reached();
             let sync_fence_exportable = sync.is_exportable();
+            // Capability alone is insufficient: Smithay's queue_buffer calls
+            // sync.wait() if native export returns None. Probe the actual export
+            // and pass no SyncPoint on failure to avoid that event-loop wait.
+            let native_fence_exported =
+                supports_explicit_fencing && sync.export().is_some();
             let fence_probe_elapsed = fence_probe_started.elapsed();
+            if supports_explicit_fencing && !native_fence_exported {
+                eprintln!(
+                    "DRM native fence export failed; using implicit dma-buf sync for frame={frame_id}"
+                );
+            }
             let queue_started = Instant::now();
-            // Smithay 0.4.4 waits synchronously on the GLES fence when DRM
-            // SyncObj or the primary plane's IN_FENCE_FD is unavailable. This
-            // NVIDIA path stalls the event loop for hundreds of milliseconds.
-            // On that fallback path, submit without an explicit fence and let
-            // the DRM driver's implicit dma-buf synchronisation govern scanout.
-            let submit_sync = supports_explicit_fencing.then_some(sync);
+            let submit_sync = native_fence_exported.then_some(sync);
             buffered.queue_buffer(submit_sync, None, frame_id)?;
             let queue_elapsed = queue_started.elapsed();
             self.frame_timing.scene_build.record(scene_build_elapsed);
@@ -709,7 +714,7 @@ impl DrmResourceOwner {
             let total_elapsed = render_started.elapsed();
             if total_elapsed >= Duration::from_millis(8) {
                 eprintln!(
-                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms finish={:.2}ms unbind={:.2}ms fence_probe={:.2}ms fence_present={} fence_reached={} fence_exportable={} queue={:.2}ms elements={} output={}x{}",
+                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms finish={:.2}ms unbind={:.2}ms fence_probe={:.2}ms fence_present={} fence_reached={} fence_exportable={} native_fence_exported={} queue={:.2}ms elements={} output={}x{}",
                     total_elapsed.as_secs_f64() * 1000.0,
                     scene_build_elapsed.as_secs_f64() * 1000.0,
                     draw_elapsed.as_secs_f64() * 1000.0,
@@ -719,6 +724,7 @@ impl DrmResourceOwner {
                     sync_has_fence,
                     sync_fence_reached,
                     sync_fence_exportable,
+                    native_fence_exported,
                     queue_elapsed.as_secs_f64() * 1000.0,
                     elements.len(),
                     size.w,
@@ -854,7 +860,14 @@ impl DrmResourceOwner {
             let sync = frame.finish()?;
             renderer.unbind()?;
 
-            let submit_sync = supports_explicit_fencing.then_some(sync);
+            let native_fence_exported =
+                supports_explicit_fencing && sync.export().is_some();
+            if supports_explicit_fencing && !native_fence_exported {
+                eprintln!(
+                    "DRM native fence export failed; using implicit dma-buf sync for diagnostic frame={frame_id}"
+                );
+            }
+            let submit_sync = native_fence_exported.then_some(sync);
             surface.queue_buffer(submit_sync, None, frame_id)?;
             output.pending_frame = Some(PendingFrame {
                 id: frame_id,
