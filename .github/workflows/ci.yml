@@ -50,6 +50,8 @@ jobs:
         run: cargo check --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-tokio
       - name: Compile Lapin with smol runtime integration
         run: cargo check --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-smol
+      - name: Test spatial AMQP worker registry and backpressure
+        run: cargo test --manifest-path spikes/lapin-interop/Cargo.toml --bin orrery-spatial-amqp-server --no-default-features --features runtime-tokio
 
   rust:
     name: Rust compositor crate
