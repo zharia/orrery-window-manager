@@ -993,3 +993,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Validated that the declared isotropic voxel size agrees with the affine grid-to-world basis and that the basis is orthogonal; rotation/translation are accepted, shear and anisotropic scale are rejected.
 - Added negative and positive tests, including a rotated isotropic grid, and documented the contract/loader boundary in SPATIAL_INDEX_AND_VOLUMETRIC_FIELDS.md.
 - Commits: `3156bdc`, `4e30110`, `a020163`, `d0dcf22`. CI verification pending at log entry. This does not implement a VDB loader or production volume renderer.
+
+
+### M007 — SQLite-first persistence correction and CI coverage (2026-12-08)
+
+- Updated ADR-0002, README and SQLite spike documentation to make SQLite via `better-sqlite3` the preferred persistence core. SQLite supplies its own WAL and transaction machinery; ORRERY will not implement a WAL. SurrealKV remains comparative evidence only.
+- Added a dedicated CI job for the SQLite spike, including shared repository conformance across independent connections, backup API and acknowledged-commit SIGKILL recovery.
+- Enabled CI pushes on `development` as well as `main`; no feature branch or PR was created.
+- Remaining gates: native binding/Nix packaging, representative workload comparison, migration/backup policy, target filesystem and production adapter review. CI result pending.
