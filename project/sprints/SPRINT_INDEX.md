@@ -4,15 +4,15 @@ The [Implementation Plan](../DELIVERY_PLAN.md) is the canonical source for sprin
 
 ## Active delivery
 
-**Only M001 is active.** Sprint execution is sequential; complete and evidence one sprint before advancing. M002–M012 are parked until the Working Core MVP has passed on target hardware.
+**Only M001 is active.** Execution is sequential; one sprint is worked at a time. M002–M012 are parked until the Working Core MVP has passed on target hardware.
 
 | Order | Sprint | Objective | Status |
 |---:|---|---|---|
-| 1 | S001-01 | Reproducible build and safe VT/DRM lifecycle | In progress |
-| 2 | S001-02 | Native XDG/SHM client buffer presentation | In progress — implementation path exists; target hardware acceptance outstanding |
-| 3 | S001-03 | Functional seat, keyboard, pointer and focus | In progress — event routing and click-to-focus implemented; CI/hardware verification pending |
-| 4 | S001-04 | Basic window management for ordinary clients | Blocked on S001-03 |
-| 5 | S001-05 | Working Core MVP integration and target-hardware acceptance | Blocked on S001-04 |
+| 1 | S001-01 | Reproducible build and safe VT/DRM lifecycle | Infrastructure present; target-machine lifecycle acceptance open |
+| 2 | S001-02 | Native XDG/SHM client buffer presentation | Rendering/submission path present; physical client presentation acceptance open |
+| 3 | S001-03 | Functional seat, keyboard, pointer and focus | Input forwarding and click-to-focus code present; CI/hardware verification open |
+| 4 | S001-04 | Basic window management | Next implementation sprint: move, resize, close and two-client operation |
+| 5 | S001-05 | Working Core MVP integration and target-hardware acceptance | Blocked on S001-01 through S001-04 acceptance |
 
 ## Parked milestone plans
 
