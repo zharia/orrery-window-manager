@@ -17,3 +17,9 @@ npm test
 ```
 
 This is an evaluation harness, not a production adapter. Its direct dependencies are pinned, but it intentionally has no committed lockfile yet. It does not establish NixOS packaging, cross-process access, full crash recovery, backup/restore, or production memory characteristics.
+
+## First verification result
+
+The first executable gate passed on Ubuntu 24.04 with the repository-pinned Node 22.16.0 runtime and the exact direct dependency versions above. The CI test confirmed file-backed SurrealKV open/close, transactional reserve/retire decisions, idempotent retry, conflicting concurrent open fencing, the retire-versus-advance race, deterministic enumeration, and acknowledged state surviving a close/reopen cycle.
+
+This establishes that the embedded Node engine and the prototype transaction model work in the Linux CI environment. It does **not** yet establish NixOS compatibility, process-kill durability, backup/restore, or production memory use.
