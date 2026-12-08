@@ -35,6 +35,33 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+  sqlite-node-spike:
+    name: SQLite embedded Node persistence evaluation
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: spikes/sqlite-node
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Build the shared persistence conformance helper
+        working-directory: .
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @orrery/contracts build
+          pnpm --filter @orrery/persistence build
+      - name: Install pinned SQLite binding
+        run: npm install --no-save --no-package-lock
+      - name: Test SQLite repository, backup and crash recovery
+        run: npm test
+
   surrealdb-node-spike:
     name: SurrealDB embedded Node / SurrealKV evaluation
     runs-on: ubuntu-24.04
