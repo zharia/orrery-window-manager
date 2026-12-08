@@ -70,8 +70,7 @@ use smithay::{
         drm::{DrmDeviceNotifier, DrmEvent, DrmNode},
         input::{
             AbsolutePositionEvent, Device as InputDevice, DeviceCapability,
-            Event as BackendInputEvent, InputEvent,
-            KeyboardKeyEvent as BackendKeyboardKeyEvent,
+            Event as BackendInputEvent, InputEvent, KeyboardKeyEvent as BackendKeyboardKeyEvent,
             PointerButtonEvent as BackendPointerButtonEvent, PointerMotionEvent,
         },
         libinput::{LibinputInputBackend, LibinputSessionInterface},
