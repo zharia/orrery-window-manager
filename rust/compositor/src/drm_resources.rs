@@ -519,7 +519,10 @@ impl DrmResourceOwner {
                 .checked_add(1)
                 .ok_or("client frame identifier exhausted")?;
             // Import and construct surface elements before creating the frame,
-            // because the frame borrows the GLES renderer mutably.
+            // because the frame borrows the GLES renderer mutably. Record slow
+            // stages only; per-frame logging would itself perturb this hot path.
+            let render_started = Instant::now();
+            let scene_build_started = Instant::now();
             let mut elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> = Vec::new();
             for toplevel in surfaces {
                 elements.extend(render_elements_from_surface_tree(
@@ -531,6 +534,7 @@ impl DrmResourceOwner {
                     Kind::Unspecified,
                 ));
             }
+            let scene_build_elapsed = scene_build_started.elapsed();
 
             let (dmabuf, _age) = buffered.next_buffer()?;
             renderer.bind(dmabuf.clone())?;
@@ -553,6 +557,7 @@ impl DrmResourceOwner {
                 cursor_position,
                 self.cursor_sprite.as_ref(),
             )?;
+            let gpu_submit_started = Instant::now();
 
             let sync = frame.finish()?;
             renderer.unbind()?;
@@ -561,6 +566,19 @@ impl DrmResourceOwner {
                 id: frame_id,
                 queued_at: Instant::now(),
             });
+            let total_elapsed = render_started.elapsed();
+            let gpu_submit_elapsed = gpu_submit_started.elapsed();
+            if total_elapsed >= Duration::from_millis(8) {
+                eprintln!(
+                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms submit={:.2}ms elements={} output={}x{}",
+                    total_elapsed.as_secs_f64() * 1000.0,
+                    scene_build_elapsed.as_secs_f64() * 1000.0,
+                    gpu_submit_elapsed.as_secs_f64() * 1000.0,
+                    elements.len(),
+                    size.w,
+                    size.h,
+                );
+            }
             return Ok(Some(frame_id));
         }
         Ok(None)
