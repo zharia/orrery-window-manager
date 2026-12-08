@@ -41,6 +41,12 @@
             LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibraries;
             PKG_CONFIG_PATH = pkgs.lib.makeSearchPathOutput "dev" "lib/pkgconfig" runtimeLibraries;
 
+            # Mesa's GBM and DRI modules are separate runtime plugins. On
+            # non-NixOS hosts, /run/opengl-driver does not exist, so point
+            # Mesa directly at the modules supplied by this flake.
+            GBM_BACKENDS_PATH = pkgs.lib.makeSearchPathOutput "lib" "lib/gbm" [ pkgs.mesa ];
+            LIBGL_DRIVERS_PATH = pkgs.lib.makeSearchPathOutput "lib" "lib/dri" [ pkgs.mesa ];
+
             shellHook = ''
               echo "ORRERY development shell"
               echo "Node: $(node --version) (Nixpkgs nodejs_22; CI patch pin: $(cat .node-version))"
