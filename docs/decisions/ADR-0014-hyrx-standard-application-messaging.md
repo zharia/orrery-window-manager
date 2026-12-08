@@ -66,3 +66,10 @@ Hyrx is ORRERY's standard messaging framework and application-facing service bou
 - [Architecture and Separation of Duties](../architecture/ARCHITECTURE.md)
 - [Desktop Component Model](../architecture/DESKTOP_COMPONENT_MODEL.md)
 - [Terminal Hosting Architecture](../architecture/TERMINAL_HOSTING_ARCHITECTURE.md)
+
+
+## Implementation clarification — HyrxCore and HyrxMQ
+
+ORRERY's selected messaging stack is **HyrxCore/HyrxMQ**. Hyrx++ is not part of this project and must not be introduced as an ORRERY dependency or architectural assumption. HyrxCore provides the core messaging foundation; HyrxMQ provides the AMQP 0-9-1 broker interoperability path. Hyrx transports both service messages and, where workload characteristics justify it, application payload data. There is no universal requirement that payload bytes travel out-of-band. The transport for each payload class is selected using measured limits, throughput, latency, backpressure, integrity, authorization and recovery behaviour.
+
+The existing preference for local Unix-domain socket or shared-memory paths is not a prohibition on HyrxMQ payloads. Wayland surface/buffer traffic and compositor frame-critical operations retain their native protocol and local ownership constraints; this does not prevent other application data, including suitable asset payloads, from being carried by Hyrx.

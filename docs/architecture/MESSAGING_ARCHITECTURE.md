@@ -5,7 +5,7 @@
 
 ## 1. Purpose and governing model
 
-Hyrx is ORRERY's standard messaging framework and application-facing service boundary. It provides typed commands, queries, events, service discovery and coordination for ORRERY-integrated applications and services.
+HyrxCore and HyrxMQ are ORRERY's messaging stack and application-facing service boundary. HyrxCore provides the core messaging/runtime foundation; HyrxMQ provides the brokered AMQP 0-9-1 interoperability adapter. ORRERY uses HyrxCore/HyrxMQ, not Hyrx++. The stack provides typed commands, queries, events, service discovery and coordination for ORRERY-integrated applications and services.
 
 The messaging topology is hierarchical and security-partitioned:
 
@@ -17,14 +17,14 @@ A Context broker is not a tenant namespace inside the global broker. It is a sep
 
 The gateway is an explicit policy enforcement and forwarding component, not a transparent unrestricted bridge. No broker has implicit authority to access another broker's queues, services or messages.
 
-This is a target architecture, not a claim that current Hyrx implements independent broker instances, AMQP exchanges, federation or forwarding. The logical topology and contracts below are normative; physical mechanisms must be validated against Hyrx.
+This is a target logical architecture, not a claim that HyrxMQ currently implements every desired broker topology feature. Validate independent broker instances, gateways and forwarding against actual HyrxCore/HyrxMQ capabilities; do not infer clustering, federation or forwarding support from basic AMQP interoperability.
 
 ## 2. Protocol boundaries
 
 | Boundary | Mechanism | Responsibility |
 |---|---|---|
 | Native desktop protocol | Wayland | Surfaces, buffers, input, focus, outputs and window-system interaction |
-| ORRERY application/service protocol | Hyrx | Domain commands, queries, events, discovery and coordination |
+| ORRERY application/service protocol | HyrxCore contracts over HyrxMQ where brokered interoperability is required | Domain commands, queries, events, discovery and coordination; payload transfer is permitted where suitable |
 | Cross-broker boundary | Context Gateway | Explicit, authenticated, policy-controlled message forwarding |
 | Native compositor command bridge | Bounded asynchronous adapter/queue | Deliver authorised native operations to Smithay and report compositor facts |
 
@@ -342,3 +342,18 @@ If Hyrx cannot provide the required broker isolation or transport semantics, rev
 - [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md)
 - [ADR-0014: Hyrx Standard Application Messaging](../decisions/ADR-0014-hyrx-standard-application-messaging.md)
 - [ADR-0015: Hierarchical Context Messaging](../decisions/ADR-0015-hierarchical-context-messaging.md)
+
+
+## 14. Payload transport policy
+
+Hyrx is not restricted to control-plane messages or opaque references. **Payload data MAY travel through HyrxMQ** when the message size, throughput, latency and delivery semantics suit the workload. A payload is not required to be moved through a separate data plane merely because it is large or binary.
+
+Transport choice is a workload decision:
+
+- Small commands, queries, events and metadata naturally use ordinary Hyrx messages.
+- Bulk or streaming payloads may use HyrxMQ when bounded message/frame sizes, throughput, memory use, backpressure, acknowledgement and retry semantics are acceptable.
+- A direct local asset path, shared-memory region, file descriptor or other out-of-band transfer may be preferable for particular local high-volume workloads, but is an optimisation/alternative—not a project-wide prohibition on Hyrx payloads.
+- If a payload is chunked, define chunk identity/order, integrity verification, bounded reassembly, cancellation, expiry and partial-transfer cleanup. Do not assume AMQP delivery alone provides an atomic multi-message payload transfer.
+- Preserve authorization, provenance, content integrity and resource limits regardless of transport.
+
+For OpenVDB assets, retain the current resolver/staging path as the local-file loading implementation while evaluating HyrxMQ payload delivery as a valid alternative for remote/distributed asset delivery or other workflows. Compare real asset sizes and workloads before selecting the default. The resolver's SHA-256 remains the integrity authority for staged files; if Hyrx transports the bytes, verify the received payload before native decoding.
