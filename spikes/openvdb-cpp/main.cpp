@@ -276,7 +276,7 @@ int main(int argc, char** argv) {
         };
 
         std::cout << std::setprecision(17)
-                  << "{\"record\":\"openvdb_grid_metadata\""
+                  << "{\"record\":\"openvdb_grid_metadata\",\"schemaVersion\":1"
                   << ",\"gridName\":\"" << grid.getName() << "\""
                   << ",\"fieldType\":\"float\""
                   << ",\"semantic\":\"" << semantic << "\""

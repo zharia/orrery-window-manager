@@ -37,7 +37,7 @@ def main():
             raise SystemExit(f"unexpected or duplicate grid name: {name!r}")
         seen.add(name)
         semantic, grid_class = EXPECTED[name]
-        if record.get("record") != "openvdb_grid_metadata":
+        if record.get("record") != "openvdb_grid_metadata" or record.get("schemaVersion") != 1:
             raise SystemExit(f"{name}: invalid record discriminator")
         if record.get("fieldType") != "float" or record.get("semantic") != semantic:
             raise SystemExit(f"{name}: field type or semantic mismatch")
