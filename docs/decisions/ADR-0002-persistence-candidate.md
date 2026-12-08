@@ -10,3 +10,47 @@ Evaluate embedded SurrealDB with SurrealKV. Node runtime is sole database owner.
 Before final adoption verify current TS SDK and Linux/Nix packaging; transaction/recovery semantics; graph traversal; vector index/query semantics; full-text needs; memory/performance; backup/export/migration; licence/maintenance; process-kill recovery.
 
 Do not add separate graph/vector databases without benchmark evidence. Domain packages must not depend on vendor query types. Derived embeddings/spatial indexes are rebuildable unless explicitly designated durable.
+
+## Evaluation update — 2026-12-08
+
+### SurrealDB embedded Node engine
+
+The current stable SurrealDB release is 4.0.2. The current JavaScript SDK is 2.2.2; the official `@surrealdb/node` engine package is 3.2.0 and its peer range admits the 4.x `@surrealdb/node-native` engine. The Node engine runs in-process and supports `mem://` and persistent `surrealkv://` storage. SurrealDB 4.0 removed RocksDB as an on-disk engine; SurrealKV is now the on-disk engine for embedded and single-node deployments.
+
+SurrealKV 1.0 has a stable on-disk format. Its default `sync=every` mode syncs each transaction before it is confirmed; the documented guarantee is that a commit is not visible to other transactions until it is durable. The JavaScript SDK exposes explicit transactions and documents write-conflict/retry handling. The datastore may be opened by **one process only**; another process opening the same path fails with a lock error. Sharing it between processes requires a database server. This constraint is compatible with the ORRERY decision that the Node runtime is the sole persistence owner, provided the runtime remains a single database-owning process.
+
+Sources:
+- [SurrealDB 4.x embedded engines](https://surrealdb.com/docs/reference/javascript/concepts/embedded-engines)
+- [SurrealDB deployment models and one-process-per-datastore constraint](https://surrealdb.com/docs/operate/self-hosted/deployment-models)
+- [SurrealDB JavaScript transaction API](https://surrealdb.com/docs/reference/javascript/concepts/transactions)
+- [SurrealDB file-backed storage and SurrealKV](https://surrealdb.com/docs/running/file-backed)
+- [SurrealDB 4.0.2 release](https://surrealdb.com/releases/4.0)
+
+### SQLite comparison
+
+- Node's built-in `node:sqlite` is not a production default for the currently pinned Node 22.16.0 runtime: Node 22.13 removed the command-line experimental flag, but the API remains experimental in the Node 22 line. Node 25.7 only moved it to release-candidate stability.
+- `better-sqlite3` 13.2.0 supports Node >=22, provides synchronous transactions and prepared statements, and publishes prebuilt binaries for major platforms/architectures. Its own guidance recommends WAL mode for performance; its distribution may default WAL synchronous mode to NORMAL, so a durability-sensitive deployment must explicitly set `synchronous = FULL` and test the resulting crash behaviour.
+- SQLite is an excellent narrow transactional store. It does not, by itself, fulfil ORRERY's wider graph/document/vector/time-series persistence objectives without adding schema and extension work.
+
+Sources:
+- [Node.js SQLite API stability](https://nodejs.org/api/sqlite.html)
+- [better-sqlite3 project and Node requirements](https://github.com/WiseLibs/better-sqlite3)
+- [better-sqlite3 transaction API](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md)
+- [better-sqlite3 WAL and durability guidance](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/performance.md)
+
+### Current position
+
+**Preferred candidate for the unified ORRERY persistence layer: embedded SurrealDB 4.x on SurrealKV, owned exclusively by the Node runtime.** This is a candidate selection, not final adoption. It aligns with the existing one-store preference and avoids introducing a second database solely for session epochs. The one-process constraint is acceptable only while Node remains the single owner; no Rust process, Context, or second Node process may open the datastore path.
+
+SQLite remains the fallback if the embedded SurrealDB engine fails the actual Node 22.16/Nix packaging, transactional contention, process-crash recovery, backup/restore or memory-footprint gates. We will not substitute a different database merely because its API is easier to call.
+
+### Mandatory implementation spike before final adoption
+
+1. Pin the exact compatible SDK, Node engine plugin and native engine versions; prove installation and execution on the supported Linux/Nix target and CI.
+2. Open a file-backed SurrealKV store with `sync=every`; verify the engine version at startup and close it cleanly on shutdown.
+3. Implement the epoch repository in the spike and run the common store conformance suite against it, including two concurrent opens with the same epoch but different request IDs and the retire-versus-advance race.
+4. Kill the Node process at controlled points around reserve/retire commit, reopen the datastore, and verify that no acknowledged epoch is lost and no retired epoch can be resurrected.
+5. Test backup/restore, corrupt/unavailable store behaviour, single-process lock enforcement, and memory use under the expected ORRERY workload.
+6. Only after those gates pass, promote the adapter into `packages/persistence` and mark this ADR final.
+
+The implementation spike must not make the native database SDK a dependency of domain contracts or Rust packages.
