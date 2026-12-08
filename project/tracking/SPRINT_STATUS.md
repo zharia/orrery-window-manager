@@ -680,3 +680,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added boundary validation for protocol version, stable IDs, unique records, finite ordered bounds, positive safe-integer generation and a 1,000,000-record request ceiling; tests cover round-trip serialization and malformed/duplicate/oversized requests.
 - Not a transport integration: no Rust JSON decoder or IPC/Hyrx endpoint has been connected. The Rust publisher still lacks sceneId metadata and its generation ordering is only valid within one publisher/session lifetime. Cross-scene multiplexing and restart semantics remain explicit blockers.
 - Verification is pending; no CI pass is claimed for this increment.
+
+
+### M007 — scene-scoped BVH publication (2026-12-08)
+
+- Rust SpatialBvhSnapshot now carries optional stable scene identity; scene-scoped construction validates identity and the publisher rejects cross-scene generation replacement.
+- The bounded worker carries scene identity through its owned request; tests cover direct publisher rejection and worker-level cross-scene rejection while preserving the previously published snapshot.
+- Legacy unscoped APIs remain for compatibility; production callers must use the scene-scoped path. Session restart/epoch semantics and the Node-to-Rust transport remain outstanding.
+- CI was triggered for the preceding Rust change; the subsequent worker test commit is awaiting its own verification. No pass is claimed yet.
