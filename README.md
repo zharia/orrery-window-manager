@@ -19,6 +19,10 @@ A **Context is a persistent owner of a containerised execution environment**. Ap
 
 The Dev Container specification and devcontainer.json are the definitive base specification for every Context. An ORRERY Context is a superset of a Dev Container: standard fields retain their native semantics, while ORRERY adds persistent Context identity, lifecycle and data policy, isolation enforcement, and mediated desktop integration. ORRERY does not maintain a parallel native schema for standard Dev Container concepts; it intends to leverage the upstream CLI and ecosystem as extensively as practicable. Implementation support is staged and documented, and unsupported required settings fail explicitly.
 
+### Working Core MVP
+
+The first delivery target is a usable native Wayland compositor, not the complete spatial desktop. See the [Working Core MVP operator guide](project/WORKING_CORE_MVP.md) for launch instructions, current controls, acceptance steps and explicit limitations. Only after that end-to-end client journey passes on target hardware will feature expansion resume.
+
 ### Core ontology
 
 | Concept | Meaning | Owns |
