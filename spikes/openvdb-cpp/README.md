@@ -43,3 +43,14 @@ Thus PointIndexGrid did **not** beat the linear query at 10k in this workload, b
 The same run round-tripped a density grid (2,109 active voxels) and a level set (4,982 active voxels). A 96×96 CPU raymarch prototype, clipped by a synthetic opaque depth plane at z=0, completed in **22.53 ms**, with 5,016 visible pixels. This validates sparse field sampling and basic front-to-back Beer–Lambert integration only; it is not the production wgpu renderer and has no ORRERY output integration.
 
 The CI workflow now repeats the point benchmark at 100,000 points to measure the query/build crossover rather than extrapolating from 10k.
+
+## Latest scale comparison (OpenVDB evaluation run 10)
+
+| Points | Build | Linear radial query | OpenVDB radial query | Hits |
+|---:|---:|---:|---:|---:|
+| 10,000 | 1.27 ms | 7.61 µs | 10.02 µs | 109 / 109 |
+| 100,000 | 2.32 ms | 171.42 µs | 10.24 µs | 112 / 112 |
+
+The 100k query is about 16.7× faster; the ~2.32 ms build cost amortises after roughly 15 repeated queries for this exact workload. At 10k, OpenVDB is slower than linear and its build cost is not justified by a single query. Keep the index query-specific and benchmark real ORRERY point distributions.
+
+The latest 96×96 CPU raymarch measured 15.14 ms, 5,016 visible pixels and mean alpha 0.36926, with an opaque depth clip at z=0. It remains an algorithmic smoke test, not a wgpu implementation.
