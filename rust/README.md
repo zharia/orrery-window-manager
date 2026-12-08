@@ -5,3 +5,12 @@ The Rust workspace contains the native Wayland compositor. Smithay owns Wayland 
 The initial backend is direct DRM/KMS with udev, libseat, libinput, GBM and EGL/GLES. Nested Winit/X11 is not the primary target. See [ADR-0013](../docs/decisions/ADR-0013-native-drm-kms-compositor-backend.md).
 
 The current crate is still a compilation/bootstrap placeholder: selecting Cargo features does not initialise a DRM device, acquire a session, create a renderer or present frames. Those implementation gates are tracked in M001.
+
+
+## Optional OpenVDB native bridge
+
+`orrery-openvdb-bridge` dynamically loads the versioned OpenVDB C ABI at runtime. It deliberately has no link-time OpenVDB dependency: absence of the shared library disables the optional volume metadata capability without preventing the compositor from building or starting.
+
+The wrapper verifies ABI major version 1, retains the loaded library for function-pointer lifetime, serializes native calls, performs a bounded two-call output-buffer negotiation, validates NUL termination and UTF-8, and returns schema-v1 metadata JSON. Only trusted deployment-controlled library paths may be loaded. Input paths must refer to resolver-staged assets; the bridge does not resolve URIs, verify content digests, admit scene descriptors, decode voxel payloads or expose native pointers.
+
+The next integration gate is an end-to-end native fixture test and a production-safe library deployment/loading policy. Actual decoded-grid handles and sampling remain outside this metadata-only ABI.

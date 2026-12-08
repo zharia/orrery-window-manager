@@ -359,3 +359,12 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Added a versioned C ABI shared library to the isolated OpenVDB evaluation build. ABI v1 exposes caller-buffer-based metadata inspection for supported ORRERY FloatGrid profiles; no C++/OpenVDB object or allocation crosses the ABI.
 - Added a native C ABI smoke test covering version, size query, metadata JSON, insufficient-buffer non-mutation, missing grid and invalid arguments. CI now runs this via CTest before the existing benchmark and metadata verifier.
 - This is a metadata-only native ABI. Rust ownership wrapper, Node/Rust bridge, native decoded-grid handle lifecycle and actual sampling/renderer integration remain future gates. Resolver remains responsible for secure staging and digest verification.
+
+
+## OpenVDB Rust bridge progress
+
+- Added workspace crate `orrery-openvdb-bridge`, which dynamically loads the versioned C ABI using `libloading`; OpenVDB remains absent from the Rust compositor's link-time dependency graph.
+- The wrapper checks ABI major version 1, retains the library for function-pointer lifetime, serializes native calls, bounds metadata output to 64 KiB, and validates buffer sizing, NUL termination and UTF-8.
+- The wrapper accepts only trusted deployment-controlled library paths and resolver-staged file paths. Resolver digest identity and TypeScript scene admission remain authoritative; no OpenVDB pointer or decoded grid handle crosses the Rust interface.
+- Rust unit tests cover ABI major handling, status-code distinction and output bounds. The OpenVDB C ABI smoke test and full CI evidence are tracked by the native evaluation workflow.
+- End-to-end Rust-to-C ABI fixture testing, deployment/loading policy, decoded-grid ownership and sampling remain outstanding.
