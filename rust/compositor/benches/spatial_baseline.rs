@@ -11,7 +11,7 @@ use orrery_compositor::spatial::{
     SpatialIndexSnapshot, SpatialPointRecord, SpatialPointSnapshot, SpatialRay, Vec3,
 };
 
-const SMALL_ITERATIONS: usize = 500;
+const SMALL_ITERATIONS: usize = 500; // benchmark deterministic small datasets
 const LARGE_ITERATIONS: usize = 50;
 
 fn bounds(min: Vec3, max: Vec3) -> SpatialAabb {
