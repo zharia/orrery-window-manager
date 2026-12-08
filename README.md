@@ -47,7 +47,7 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - Docker Engine is the initial compatibility-oriented container runtime candidate, accessed behind an ORRERY-owned adapter; the canonical Context configuration remains Dev Container-based.
 - Rust + Smithay: native Wayland compositor foundation; ORRERY adds only the presentation policy and integration required for its spatial desktop.
 - Existing Wayland applications, desktop utilities, protocols, libraries and frameworks are preferred for conventional desktop functionality. ORRERY integrates and composes them rather than recreating launchers, panels, docks, notification systems, status utilities or settings applications by default.
-- React + TypeScript: used for ORRERY-specific graphical interfaces and composition where existing software is insufficient; it is not a mandatory framework for desktop components and does not own native surface lifecycle or placement.
+- React + TypeScript: preferred stack for ORRERY-authored graphical desktop applications and interfaces. Use standard React DOM, HTML, CSS and browser APIs, hosted as ordinary Wayland clients on the system browser runtime. Do not bundle a separate browser engine per application by default. React does not own native surface lifecycle, placement, focus, input routing or compositor authority. Existing desktop applications remain ordinary independent Wayland clients; React is not a requirement imposed on them. See [ADR-0020](docs/decisions/ADR-0020-react-dom-desktop-application-stack.md).
 - OpenTUI: preferred framework for independent terminal applications, not the graphical desktop renderer.
 - Existing terminal emulator behind an ORRERY-owned host adapter; Ghostty/libghostty is the embedded-backend candidate, while Ghostty, Kitty and compatible terminals can host applications externally. ORRERY does not implement terminal emulation.
 - OpenUSD: canonical composed scene-description and scene graph; the stage is consumed through an isolated, versioned scene-service boundary. Three.js, Hydra and native renderers are consumers/adapters, not competing scene authorities.
@@ -100,6 +100,7 @@ ORRERY is an integration and orchestration project, not an attempt to recreate a
 
 ### Architecture and governance
 
+- [ADR-0020: React DOM as the First-Party Desktop Application Stack](docs/decisions/ADR-0020-react-dom-desktop-application-stack.md)
 - [ADR-0017: OpenUSD as the Canonical Scene Graph](docs/decisions/ADR-0017-openusd-canonical-scene-graph.md) · [OpenUSD Prim Schema](docs/architecture/OPENUSD_PRIM_SCHEMA.md) · [OpenUSD Scene Service](docs/architecture/OPENUSD_SCENE_SERVICE.md)
 
 - [ORRERY Ontology](docs/ontology/ORRERY_ONTOLOGY.md) · [Machine-readable ontology registry](packages/ontology/ontology.json) · [Ontology Governance](docs/ontology/ONTOLOGY_GOVERNANCE.md) · [Ontology Changelog](docs/ontology/ONTOLOGY_CHANGELOG.md)
