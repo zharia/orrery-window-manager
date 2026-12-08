@@ -109,6 +109,79 @@ export function decideSceneSessionRetirement(
 }
 
 
+/** Hyrx service contract for the Node-owned scene-session epoch authority. */
+export const SCENE_SESSION_EPOCH_SERVICE_CONTRACT_VERSION = 1 as const;
+
+export interface SceneSessionEpochReserveCommandV1 {
+  readonly messageType: "scene.session.epoch.reserve";
+  readonly contractVersion: typeof SCENE_SESSION_EPOCH_SERVICE_CONTRACT_VERSION;
+  readonly request: SceneSessionOpenRequest;
+}
+
+export interface SceneSessionEpochReserveResultV1 {
+  readonly messageType: "scene.session.epoch.reserve.result";
+  readonly contractVersion: typeof SCENE_SESSION_EPOCH_SERVICE_CONTRACT_VERSION;
+  readonly outcome: SceneSessionReservationDecision;
+  readonly record?: SceneSessionEpochRecord;
+}
+
+export interface SceneSessionEpochRetireCommandV1 {
+  readonly messageType: "scene.session.epoch.retire";
+  readonly contractVersion: typeof SCENE_SESSION_EPOCH_SERVICE_CONTRACT_VERSION;
+  readonly sceneId: SceneId;
+  readonly sessionEpoch: number;
+}
+
+export interface SceneSessionEpochRetireResultV1 {
+  readonly messageType: "scene.session.epoch.retire.result";
+  readonly contractVersion: typeof SCENE_SESSION_EPOCH_SERVICE_CONTRACT_VERSION;
+  readonly outcome: SceneSessionRetirementDecision;
+  readonly record?: SceneSessionEpochRecord;
+}
+
+export function isSceneSessionEpochReserveCommandV1(
+  value: unknown,
+): value is SceneSessionEpochReserveCommandV1 {
+  return isRecord(value)
+    && value.messageType === "scene.session.epoch.reserve"
+    && value.contractVersion === SCENE_SESSION_EPOCH_SERVICE_CONTRACT_VERSION
+    && isSceneSessionOpenRequest(value.request);
+}
+
+export function isSceneSessionEpochRetireCommandV1(
+  value: unknown,
+): value is SceneSessionEpochRetireCommandV1 {
+  return isRecord(value)
+    && value.messageType === "scene.session.epoch.retire"
+    && value.contractVersion === SCENE_SESSION_EPOCH_SERVICE_CONTRACT_VERSION
+    && isId(value.sceneId)
+    && isEpoch(value.sessionEpoch);
+}
+
+export function isSceneSessionEpochReserveResultV1(
+  value: unknown,
+): value is SceneSessionEpochReserveResultV1 {
+  if (!isRecord(value)
+    || value.messageType !== "scene.session.epoch.reserve.result"
+    || value.contractVersion !== SCENE_SESSION_EPOCH_SERVICE_CONTRACT_VERSION
+    || !["reserve", "duplicate", "stale-epoch", "epoch-conflict", "retired-epoch"].includes(
+      String(value.outcome),
+    )) return false;
+  return value.record === undefined || isSceneSessionEpochRecord(value.record);
+}
+
+export function isSceneSessionEpochRetireResultV1(
+  value: unknown,
+): value is SceneSessionEpochRetireResultV1 {
+  if (!isRecord(value)
+    || value.messageType !== "scene.session.epoch.retire.result"
+    || value.contractVersion !== SCENE_SESSION_EPOCH_SERVICE_CONTRACT_VERSION
+    || !["retire", "already-retired", "stale-epoch", "epoch-not-reserved"].includes(
+      String(value.outcome),
+    )) return false;
+  return value.record === undefined || isSceneSessionEpochRecord(value.record);
+}
+
 /** Wire version for scene open/close control messages; build requests remain v2. */
 export const SCENE_SESSION_CONTROL_PROTOCOL_VERSION = 3 as const;
 
