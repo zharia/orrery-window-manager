@@ -140,12 +140,12 @@ test("encodes a versioned native build request without losing scene identity", a
   const { encodeSpatialSceneIndexBuildRequest, isSpatialSceneIndexBuildRequest } =
     await import("../dist/spatial-scene-feed.js");
   const input = createSpatialSceneIndexBuildInput(valid, matchingScene, matchingGeometry);
-  const encoded = encodeSpatialSceneIndexBuildRequest(input, "epoch-contract-001");
+  const encoded = encodeSpatialSceneIndexBuildRequest(input, 1);
   const decoded = JSON.parse(encoded);
   assert.equal(isSpatialSceneIndexBuildRequest(decoded), true);
   assert.equal(decoded.messageType, "spatial.index.build");
   assert.equal(decoded.protocolVersion, 2);
-  assert.equal(decoded.sessionEpoch, "epoch-contract-001");
+  assert.equal(decoded.sessionEpoch, 1);
   assert.equal(decoded.sceneId, "scene-main");
   assert.equal(decoded.sceneRevision, 12);
   assert.equal(decoded.indexGeneration, 4);
@@ -160,7 +160,7 @@ test("rejects malformed, duplicate and oversized native build requests", async (
   const input = createSpatialSceneIndexBuildInput(valid, matchingScene, matchingGeometry);
   const request = {
     messageType: "spatial.index.build", protocolVersion: 2,
-    sessionEpoch: "epoch-contract-001",
+    sessionEpoch: 1,
     sceneId: input.sceneId, sceneRevision: input.sceneRevision,
     indexGeneration: input.indexGeneration, records: input.records,
   };
@@ -183,14 +183,14 @@ test("requires a stable session epoch in native build requests", async () => {
     messageType: "spatial.index.build",
     protocolVersion: 2,
     sceneId: input.sceneId,
-    sessionEpoch: "epoch-contract-001",
+    sessionEpoch: 1,
     sceneRevision: input.sceneRevision,
     indexGeneration: input.indexGeneration,
     records: input.records,
   };
   assert.equal(isSpatialSceneIndexBuildRequest(request), true);
-  assert.equal(isSpatialSceneIndexBuildRequest({ ...request, sessionEpoch: "" }), false);
-  assert.equal(isSpatialSceneIndexBuildRequest({ ...request, sessionEpoch: " bad" }), false);
+  assert.equal(isSpatialSceneIndexBuildRequest({ ...request, sessionEpoch: 0 }), false);
+  assert.equal(isSpatialSceneIndexBuildRequest({ ...request, sessionEpoch: -1 }), false);
   const { sessionEpoch, ...withoutEpoch } = request;
   assert.equal(isSpatialSceneIndexBuildRequest(withoutEpoch), false);
 });
@@ -200,7 +200,7 @@ test("validates explicit scene session open and close control messages", async (
   const base = {
     protocolVersion: 2,
     sceneId: "scene-main",
-    sessionEpoch: "epoch-contract-001",
+    sessionEpoch: 1,
   };
   assert.equal(isSpatialSceneSessionRequest({
     ...base, messageType: "spatial.scene.open",
