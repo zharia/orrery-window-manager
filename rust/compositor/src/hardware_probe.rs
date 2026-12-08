@@ -123,34 +123,34 @@ impl InputLatencyStats {
     fn report(&self) {
         if self.count == 0 {
             println!("Input event-to-dispatch latency: count=0");
-            return;
-        }
-        let target = (self.count * 95).div_ceil(100);
-        let mut cumulative = 0_u64;
-        let mut p95 = ">500";
-        for (index, count) in self.buckets.iter().enumerate() {
-            cumulative = cumulative.saturating_add(*count);
-            if cumulative >= target {
-                p95 = match index {
-                    0 => "<=1",
-                    1 => "<=2",
-                    2 => "<=4",
-                    3 => "<=8",
-                    4 => "<=16",
-                    5 => "<=33",
-                    6 => "<=100",
-                    _ => "<=500",
-                };
-                break;
+        } else {
+            let target = (self.count * 95).div_ceil(100);
+            let mut cumulative = 0_u64;
+            let mut p95 = ">500";
+            for (index, count) in self.buckets.iter().enumerate() {
+                cumulative = cumulative.saturating_add(*count);
+                if cumulative >= target {
+                    p95 = match index {
+                        0 => "<=1",
+                        1 => "<=2",
+                        2 => "<=4",
+                        3 => "<=8",
+                        4 => "<=16",
+                        5 => "<=33",
+                        6 => "<=100",
+                        _ => "<=500",
+                    };
+                    break;
+                }
             }
+            println!(
+                "Input event-to-dispatch latency: count={} avg={:.2}ms p95={}ms max={}ms",
+                self.count,
+                self.total_ms as f64 / self.count as f64,
+                p95,
+                self.max_ms
+            );
         }
-        println!(
-            "Input event-to-dispatch latency: count={} avg={:.2}ms p95={}ms max={}ms",
-            self.count,
-            self.total_ms as f64 / self.count as f64,
-            p95,
-            self.max_ms
-        );
         if self.input_to_frame_count == 0 {
             println!("Input-to-frame-queue latency: count=0");
         } else {
