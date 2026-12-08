@@ -91,3 +91,10 @@ Passing these checks establishes interoperability and the tested contract. It do
 5. Add authentication/authorization, metrics and a reconnect policy before persistent service operation.
 6. Integrate the transport only behind an asynchronous service boundary; never wait for AMQP or BVH completion in compositor frame/input dispatch.
 7. Compare BVH alternatives against representative AABB, ray and frustum workloads before selecting a universal index.
+
+
+### Full-capacity worker backpressure verification
+
+The worker-level saturation test now uses a deterministic completion gate: generation 1 is held active while four additional requests fill the configured sync_channel queue. A sixth submission must return QueueFull. The test releases the gate before assertions and verifies that all five accepted generations complete in FIFO order. This establishes the actual configured capacity (one active plus four queued), rather than merely testing a one-slot queue.
+
+Ordinary CI [831](https://github.com/zharia/orrery-window-manager/actions/runs/48017870765) passed all three jobs, including the Rust compositor workspace, TypeScript workspace, Lapin runtime profiles and 49 spatial-server/spatial tests. Live HyrxMQ run [65](https://github.com/zharia/orrery-window-manager/actions/runs/48017870707) passed the complete Node/Rust spatial contract, same-scene FIFO, bounded worker_busy rejection, close response barrier and Node amqplib interoperability. The broker-facing eight-build burst remains a live integration test; the deterministic gate directly controls the native worker, not the AMQP broker scheduler.
