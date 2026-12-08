@@ -45,16 +45,19 @@ fn main() {
             println!("--probe-gbm-export allocates and exports a real single-plane GBM BO");
             println!("from the selected device; it does not yet test wgpu or zero-copy.");
             println!(
-                "--wayland-smoke exposes compositor, SHM, XDG shell and a capability-empty wl_seat."
+                "--wayland-smoke exposes compositor, SHM and XDG shell; it has no physical input backend."
             );
             println!(
-                "--compositor-smoke combines the Wayland server and DRM diagnostic backend on one calloop event loop."
+                "--compositor-smoke combines the Wayland server, DRM client presentation and libinput routing on one calloop event loop."
             );
             println!(
-                "It publishes wl_output after initial DRM frame submission and inventories libinput devices through libseat."
+                "It publishes wl_output after initial DRM frame submission and adds wl_seat keyboard/pointer capabilities as devices appear."
             );
             println!(
-                "The wl_seat advertises no input capabilities yet; input events are not routed to clients."
+                "Keyboard events are delivered to the focused client; pointer motion/buttons use mapped XDG surface hit-testing and click-to-focus."
+            );
+            println!(
+                "Basic move/resize/close policy and target-hardware MVP acceptance remain outstanding."
             );
             return;
         }
