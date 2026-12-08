@@ -542,6 +542,7 @@ impl DrmResourceOwner {
                 output.mode.size().0 as i32,
                 output.mode.size().1 as i32,
             ));
+            let draw_started = Instant::now();
             let mut frame = renderer.render(size, Transform::Normal)?;
             let full = Rectangle::from_size(size);
             frame.clear(Color32F::new(0.025, 0.055, 0.10, 1.0), &[full])?;
@@ -557,6 +558,7 @@ impl DrmResourceOwner {
                 cursor_position,
                 self.cursor_sprite.as_ref(),
             )?;
+            let draw_elapsed = draw_started.elapsed();
             let gpu_submit_started = Instant::now();
 
             let sync = frame.finish()?;
@@ -570,9 +572,10 @@ impl DrmResourceOwner {
             let gpu_submit_elapsed = gpu_submit_started.elapsed();
             if total_elapsed >= Duration::from_millis(8) {
                 eprintln!(
-                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms submit={:.2}ms elements={} output={}x{}",
+                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms submit={:.2}ms elements={} output={}x{}",
                     total_elapsed.as_secs_f64() * 1000.0,
                     scene_build_elapsed.as_secs_f64() * 1000.0,
+                    draw_elapsed.as_secs_f64() * 1000.0,
                     gpu_submit_elapsed.as_secs_f64() * 1000.0,
                     elements.len(),
                     size.w,
