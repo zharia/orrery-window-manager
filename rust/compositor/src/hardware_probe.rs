@@ -215,65 +215,10 @@ fn register_drm_notifier(
                                     }
                                 }
                             }
-                            // Drive the diagnostic swapchain from the matching
-                            // output's vblank. This exercises the steady-state
-                            // page-flip path without queuing against other CRTCs.
-                            let scene_needs_render = !completed.is_empty()
-                                && wayland_server
-                                    .as_ref()
-                                    .map(crate::wayland_server::WaylandServer::take_render_request)
-                                    .unwrap_or(true);
-                            if scene_needs_render {
-                                let mut callback_capture = None;
-                                let next_frame = match resources.borrow_mut().as_mut() {
-                                    Some(owner) => match wayland_server.as_ref() {
-                                        Some(server) => {
-                                            let surfaces = server.mapped_toplevels();
-                                            let result = owner.render_client_frame_for_crtc(
-                                                crtc,
-                                                &surfaces,
-                                                cursor_position.get(),
-                                            );
-                                            if result.is_ok() {
-                                                callback_capture = Some((server.clone(), surfaces));
-                                            }
-                                            result
-                                        }
-                                        None => owner.render_diagnostic_frame_for_crtc(crtc, cursor_position.get()),
-                                    },
-                                    None => Err("DRM resource owner absent while queuing next frame".into()),
-                                };
-                                match next_frame {
-                                    Ok(Some(frame_id)) => {
-                                        if let Some((server, surfaces)) = callback_capture {
-                                            match server.capture_frame_callbacks(frame_id, &surfaces) {
-                                                Ok(count) => {
-                                                    if count > 0 {
-                                                        println!("Wayland: associated {count} frame callbacks with frame={frame_id}");
-                                                    }
-                                                }
-                                                Err(error) => {
-                                                    let mut state = state.borrow_mut();
-                                                    state.drm_callback_error = Some(error);
-                                                    state.lifecycle.fail();
-                                                    state.shutdown_requested = true;
-                                                    return;
-                                                }
-                                            }
-                                        }
-                                        state.borrow_mut().submitted_frames += 1;
-                                    }
-                                    Ok(None) => {}
-                                    Err(error) => {
-                                        let mut state = state.borrow_mut();
-                                        eprintln!(
-                                            "DRM diagnostic page-flip submission failed for CRTC {crtc:?}: {error}"
-                                        );
-                                        state.drm_callback_error = Some(error.to_string());
-                                        state.lifecycle.fail();
-                                        state.shutdown_requested = true;
-                                    }
-                                }
+                            // Scene rendering is scheduled after event-loop dispatch,
+                            // not from the DRM callback. Wayland commits and input events
+                            // can therefore invalidate the scene even when no page flip
+                            // is currently outstanding.
                             }
                         }
                         Err(error) => {
@@ -948,6 +893,48 @@ fn run_internal(
             if let Err(error) = event_loop.dispatch(Some(DRM_MONITOR_POLL_INTERVAL), &mut ()) {
                 dispatch_error = Some(error.to_string());
                 break;
+            }
+
+            if let Some(server) = wayland_server.as_ref() {
+                let available_crtcs = resources
+                    .borrow()
+                    .as_ref()
+                    .map(DrmResourceOwner::available_buffered_crtcs)
+                    .unwrap_or_default();
+                if !available_crtcs.is_empty() && server.take_render_request() {
+                    for crtc in available_crtcs {
+                        let surfaces = server.mapped_toplevels();
+                        let rendered = resources
+                            .borrow_mut()
+                            .as_mut()
+                            .ok_or("DRM resource owner disappeared during scene rendering")
+                            .and_then(|owner| {
+                                owner.render_client_frame_for_crtc(crtc, &surfaces, cursor_position.get())
+                                    .map_err(|error| error.to_string())
+                            });
+                        match rendered {
+                            Ok(Some(frame_id)) => {
+                                if let Err(error) = server.capture_frame_callbacks(frame_id, &surfaces) {
+                                    let mut state = event_state.borrow_mut();
+                                    state.drm_callback_error = Some(error);
+                                    state.lifecycle.fail();
+                                    state.shutdown_requested = true;
+                                    break;
+                                }
+                                event_state.borrow_mut().submitted_frames += 1;
+                            }
+                            Ok(None) => {}
+                            Err(error) => {
+                                eprintln!("DRM client-scene rendering failed for CRTC {crtc:?}: {error}");
+                                let mut state = event_state.borrow_mut();
+                                state.drm_callback_error = Some(error);
+                                state.lifecycle.fail();
+                                state.shutdown_requested = true;
+                                break;
+                            }
+                        }
+                    }
+                }
             }
 
             let expired_frames = resources
