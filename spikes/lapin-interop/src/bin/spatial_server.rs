@@ -837,7 +837,8 @@ async fn run_server(
     // each scene while allowing independent scenes to execute concurrently.
     // Waiting for the whole batch before pulling the next preserves order
     // within a scene across batch boundaries as well.
-    let mut remaining = 37usize;
+    // Must match the complete request sequence in spatial_request_client.js.
+    let mut remaining = 39usize;
     while remaining > 0 {
         // Never wait for a full batch: request/reply clients may publish the
         // next message only after receiving the previous response. Drain only
