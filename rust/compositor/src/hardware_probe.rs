@@ -517,6 +517,8 @@ fn run_internal(
     gbm_export_probe: bool,
     kms_test_only_probe: bool,
 ) -> Result<(), Box<dyn Error>> {
+    let diagnostic_started = Instant::now();
+    println!("DIAGNOSTIC_PHASE phase=initialisation elapsed_ms=0");
     let mut event_loop = EventLoop::<()>::try_new()?;
     let wayland_server = if with_wayland {
         let server = crate::wayland_server::WaylandServer::register(&mut event_loop)?;
@@ -755,6 +757,10 @@ fn run_internal(
         resources.identity().discovered_device_id()
     );
     crate::kms_discovery::report_connector_inventory(&mut resources)?;
+    println!(
+        "DIAGNOSTIC_PHASE phase=host_inventory_complete elapsed_ms={}",
+        diagnostic_started.elapsed().as_millis()
+    );
     if let Some(output) = resources.output_surfaces().first() {
         let mode_size = output.mode().size();
         cursor_extent.set((mode_size.0 as i32, mode_size.1 as i32));
@@ -794,6 +800,10 @@ fn run_internal(
         owner.session_is_active()
     };
     println!("Smithay GBM device initialised successfully; libseat_active={session_active}");
+    println!(
+        "DIAGNOSTIC_PHASE phase=compositor_ready elapsed_ms={}",
+        diagnostic_started.elapsed().as_millis()
+    );
 
     // Event-source callbacks outlive the insertion call. Shared, narrowly scoped
     // state makes their observations available after dispatch without moving the
@@ -1036,7 +1046,11 @@ fn run_internal(
             if let Some(server) = wayland_server.as_ref() {
                 match server.launch_diagnostic_client() {
                     Ok(pid) => {
-                        println!("Diagnostic client launched automatically: kitty pid={pid}")
+                        println!("Diagnostic client launched automatically: kitty pid={pid}");
+                        println!(
+                            "DIAGNOSTIC_PHASE phase=client_launched elapsed_ms={}",
+                            diagnostic_started.elapsed().as_millis()
+                        );
                     }
                     Err(error) => eprintln!(
                         "Diagnostic client unavailable; continuing hardware collection: {error}"
@@ -1160,6 +1174,10 @@ fn run_internal(
         state.shutdown_requested = true;
     }
 
+    println!(
+        "DIAGNOSTIC_PHASE phase=shutdown elapsed_ms={}",
+        diagnostic_started.elapsed().as_millis()
+    );
     if let Some(owner) = resources.borrow().as_ref() {
         owner.report_frame_timing();
     }
