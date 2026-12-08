@@ -66,7 +66,8 @@ jobs:
           broker_log="$RUNNER_TEMP/hyrxmq-listener.log"
           (
             cd hyrxmq
-            HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT=5673 ./build/hyrxmq-listen
+            HYRXMQ_USERS='admin:password,orrery-spatial-command:spatial-command-secret:orrery-commands:write,orrery-node-command:node-command-secret:orrery-commands:configure,read,orrery-node-reply:node-reply-secret:orrery-replies:configure,write,orrery-spatial-reply:spatial-reply-secret:orrery-replies:read' \
+              HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT=5673 ./build/hyrxmq-listen
           ) >"$broker_log" 2>&1 &
           broker_pid=$!
           server_pid=""
@@ -163,3 +164,8 @@ jobs:
           NODE_PATH="$node_dir/node_modules" \
             HYRX_HOST=127.0.0.1 HYRX_PORT=5673 \
             node hyrxmq/scripts/interop/node_interop.js
+
+          echo "== HyrxMQ epoch authority vhost and ACL identity contract =="
+          NODE_PATH="$node_dir/node_modules" \
+            HYRX_HOST=127.0.0.1 HYRX_PORT=5673 \
+            node spikes/lapin-interop/hyrxmq_epoch_authz_probe.js
