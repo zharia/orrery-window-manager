@@ -90,3 +90,9 @@ This is evidence of recovery after an unclean process termination following ackn
 The spike now runs a writer in a separate Node process, waits until both a reservation and a retirement have returned successfully (the acknowledgement is emitted only after commit), then terminates that writer with `SIGKILL`. A fresh Node process reopens the same SurrealKV path and verifies both records, including the retired state and rejection of the retired epoch. This test passed on Node 22.16.0 and in both Nix devShell architecture jobs.
 
 This establishes recovery after abrupt process termination following acknowledged commits. It does not establish survival of power loss, kernel panic, torn writes, storage-controller cache loss, or filesystem corruption. The next durability gate is cold backup/restore and explicit target-filesystem testing; power-loss claims remain prohibited until separately tested.
+
+### Cold backup/restore gate — PASS (2026-12-08)
+
+The spike now performs a cold backup: it closes the source datastore, copies the complete SurrealKV directory, opens the copied directory independently, verifies both reserved and retired records, mutates the restored copy, then reopens the source and verifies it is unchanged. This passed on Node 22.16.0 and in both x86_64/aarch64 Nix devShell jobs.
+
+This verifies a closed-store filesystem copy and restore. It does not establish online backup consistency, incremental backups, backup encryption, retention, cross-device recovery, or power-loss durability.
