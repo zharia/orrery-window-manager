@@ -44,14 +44,31 @@ pub enum OpenVdbError {
 impl fmt::Display for OpenVdbError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::LibraryLoad(message) => write!(f, "could not load OpenVDB native library: {message}"),
-            Self::MissingSymbol(symbol) => write!(f, "OpenVDB native library is missing symbol {symbol}"),
-            Self::UnsupportedAbi(version) => write!(f, "unsupported OpenVDB native ABI version 0x{version:08x}"),
-            Self::InvalidPath => f.write_str("VDB asset path must be valid UTF-8 without NUL bytes"),
-            Self::InvalidGridName => f.write_str("grid name must be non-empty and contain no NUL bytes"),
-            Self::NativeStatus(code) => write!(f, "OpenVDB native operation failed with status {code}"),
-            Self::InvalidNativeOutput => f.write_str("OpenVDB native library returned malformed metadata output"),
-            Self::OutputLimitExceeded(size) => write!(f, "OpenVDB metadata record requires {size} bytes, exceeding the configured limit"),
+            Self::LibraryLoad(message) => {
+                write!(f, "could not load OpenVDB native library: {message}")
+            }
+            Self::MissingSymbol(symbol) => {
+                write!(f, "OpenVDB native library is missing symbol {symbol}")
+            }
+            Self::UnsupportedAbi(version) => {
+                write!(f, "unsupported OpenVDB native ABI version 0x{version:08x}")
+            }
+            Self::InvalidPath => {
+                f.write_str("VDB asset path must be valid UTF-8 without NUL bytes")
+            }
+            Self::InvalidGridName => {
+                f.write_str("grid name must be non-empty and contain no NUL bytes")
+            }
+            Self::NativeStatus(code) => {
+                write!(f, "OpenVDB native operation failed with status {code}")
+            }
+            Self::InvalidNativeOutput => {
+                f.write_str("OpenVDB native library returned malformed metadata output")
+            }
+            Self::OutputLimitExceeded(size) => write!(
+                f,
+                "OpenVDB metadata record requires {size} bytes, exceeding the configured limit"
+            ),
             Self::LockPoisoned => f.write_str("OpenVDB native bridge lock was poisoned"),
         }
     }
@@ -116,8 +133,13 @@ impl OpenVdbLibrary {
         staged_asset_path: &Path,
         grid_name: &str,
     ) -> Result<String, OpenVdbError> {
-        let _guard = self.call_lock.lock().map_err(|_| OpenVdbError::LockPoisoned)?;
-        let path = staged_asset_path.to_str().ok_or(OpenVdbError::InvalidPath)?;
+        let _guard = self
+            .call_lock
+            .lock()
+            .map_err(|_| OpenVdbError::LockPoisoned)?;
+        let path = staged_asset_path
+            .to_str()
+            .ok_or(OpenVdbError::InvalidPath)?;
         let path = CString::new(path).map_err(|_: NulError| OpenVdbError::InvalidPath)?;
         if grid_name.is_empty() {
             return Err(OpenVdbError::InvalidGridName);
@@ -155,9 +177,7 @@ impl OpenVdbLibrary {
         if status != STATUS_OK {
             return Err(OpenVdbError::NativeStatus(status));
         }
-        if written_required != required
-            || output.get(required.wrapping_sub(1)) != Some(&0)
-        {
+        if written_required != required || output.get(required.wrapping_sub(1)) != Some(&0) {
             return Err(OpenVdbError::InvalidNativeOutput);
         }
         let record = CStr::from_bytes_with_nul(&output)
