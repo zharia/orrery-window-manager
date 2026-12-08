@@ -126,6 +126,27 @@ fn error_code(error: &spatial::SpatialIndexError) -> &'static str {
     }
 }
 
+fn build_error_code(error: &spatial::SpatialBvhBuildError) -> &'static str {
+    match error {
+        spatial::SpatialBvhBuildError::QueueFull => "worker_busy",
+        spatial::SpatialBvhBuildError::WorkerStopped
+        | spatial::SpatialBvhBuildError::InvalidQueueCapacity => "worker_unavailable",
+        spatial::SpatialBvhBuildError::InvalidSnapshot(error) => error_code(error),
+        spatial::SpatialBvhBuildError::Publication(
+            spatial::SpatialSnapshotPublishError::NonIncreasingGeneration,
+        ) => "non_increasing_generation",
+        spatial::SpatialBvhBuildError::Publication(
+            spatial::SpatialSnapshotPublishError::SceneIdentityMismatch,
+        ) => "scene_identity_mismatch",
+        spatial::SpatialBvhBuildError::Publication(
+            spatial::SpatialSnapshotPublishError::RegressedSceneRevision,
+        ) => "regressed_scene_revision",
+        spatial::SpatialBvhBuildError::Publication(
+            spatial::SpatialSnapshotPublishError::Poisoned,
+        ) => "publisher_poisoned",
+    }
+}
+
 fn rejected_response(
     scene_id: String,
     scene_revision: u64,
@@ -209,8 +230,9 @@ async fn handle_delivery(
                                             node_count: built.node_count(),
                                             error_code: None,
                                         },
-                                        Err(_) => rejected_response(
-                                            scene_id, scene_revision, index_generation, "build_failed",
+                                        Err(error) => rejected_response(
+                                            scene_id, scene_revision, index_generation,
+                                            build_error_code(&error),
                                         ),
                                     }
                                 }
@@ -313,6 +335,27 @@ mod tests {
         assert_eq!(registry.submit(request("scene.beta", 1)).unwrap_err(), "scene_capacity_reached");
         assert_eq!(first.recv().unwrap().unwrap().scene_id(), Some("scene.alpha"));
         assert_eq!(registry.scene_count(), 1);
+    }
+
+    #[test]
+    fn publication_failures_have_stable_wire_error_codes() {
+        use spatial::{SpatialBvhBuildError, SpatialSnapshotPublishError};
+        assert_eq!(
+            build_error_code(&SpatialBvhBuildError::Publication(
+                SpatialSnapshotPublishError::NonIncreasingGeneration,
+            )),
+            "non_increasing_generation",
+        );
+        assert_eq!(
+            build_error_code(&SpatialBvhBuildError::Publication(
+                SpatialSnapshotPublishError::RegressedSceneRevision,
+            )),
+            "regressed_scene_revision",
+        );
+        assert_eq!(
+            build_error_code(&SpatialBvhBuildError::QueueFull),
+            "worker_busy",
+        );
     }
 
     #[test]
