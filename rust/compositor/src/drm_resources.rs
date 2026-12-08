@@ -324,6 +324,8 @@ struct FrameTimingStats {
     scene_build: DurationStats,
     draw: DurationStats,
     render_target: DurationStats,
+    render_begin: DurationStats,
+    target_clear: DurationStats,
     surface_draw: DurationStats,
     cursor_draw: DurationStats,
     finish: DurationStats,
@@ -336,9 +338,9 @@ struct FrameTimingStats {
 }
 impl FrameTimingStats {
     fn report(&self) {
-        println!("Frame timing aggregate: scene_build [{}] draw [{}] render_target [{}] surface_draw [{}] cursor_draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}] queue_to_flip [{}]",
+        println!("Frame timing aggregate: scene_build [{}] draw [{}] render_target [{}] render_begin [{}] target_clear [{}] surface_draw [{}] cursor_draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}] queue_to_flip [{}]",
             self.scene_build.report(), self.draw.report(), self.render_target.report(),
-            self.surface_draw.report(), self.cursor_draw.report(), self.finish.report(),
+            self.render_begin.report(), self.target_clear.report(), self.surface_draw.report(), self.cursor_draw.report(), self.finish.report(),
             self.unbind.report(), self.fence_probe.report(), self.queue.report(), self.queue_to_flip.report());
         println!(
             "Input-to-page-flip aggregate: {}",
@@ -658,9 +660,13 @@ impl DrmResourceOwner {
             ));
             let draw_started = Instant::now();
             let target_started = Instant::now();
+            let render_begin_started = Instant::now();
             let mut frame = renderer.render(size, Transform::Normal)?;
+            let render_begin_elapsed = render_begin_started.elapsed();
             let full = Rectangle::from_size(size);
+            let target_clear_started = Instant::now();
             frame.clear(Color32F::new(0.025, 0.055, 0.10, 1.0), &[full])?;
+            let target_clear_elapsed = target_clear_started.elapsed();
             let render_target_elapsed = target_started.elapsed();
             let surfaces_started = Instant::now();
             draw_render_elements::<GlesRenderer, f64, WaylandSurfaceRenderElement<GlesRenderer>>(
@@ -710,6 +716,8 @@ impl DrmResourceOwner {
             self.frame_timing.scene_build.record(scene_build_elapsed);
             self.frame_timing.draw.record(draw_elapsed);
             self.frame_timing.render_target.record(render_target_elapsed);
+            self.frame_timing.render_begin.record(render_begin_elapsed);
+            self.frame_timing.target_clear.record(target_clear_elapsed);
             self.frame_timing.surface_draw.record(surface_draw_elapsed);
             self.frame_timing.cursor_draw.record(cursor_draw_elapsed);
             self.frame_timing.finish.record(finish_elapsed);
