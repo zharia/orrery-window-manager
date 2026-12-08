@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <iomanip>
 #include <string>
 #include <vector>
@@ -134,6 +135,7 @@ int main(int argc, char** argv) {
     // level-set boundary, then persist/reload them as one OpenVDB asset.
     auto density = openvdb::FloatGrid::create(0.0f);
     density->setName("density");
+    density->setGridClass(openvdb::GRID_FOG_VOLUME);
     density->setTransform(transform->copy());
     auto densityAccessor = density->getAccessor();
     for (int z = -8; z <= 8; ++z) {
@@ -150,6 +152,7 @@ int main(int argc, char** argv) {
 
     auto smoke = openvdb::FloatGrid::create(0.0f);
     smoke->setName("smoke_density");
+    smoke->setGridClass(openvdb::GRID_FOG_VOLUME);
     smoke->setTransform(transform->copy());
     auto smokeAccessor = smoke->getAccessor();
     for (int z = -8; z <= 8; ++z) {
@@ -169,6 +172,7 @@ int main(int argc, char** argv) {
 
     auto fog = openvdb::FloatGrid::create(0.0f);
     fog->setName("fog_density");
+    fog->setGridClass(openvdb::GRID_FOG_VOLUME);
     fog->setTransform(transform->copy());
     auto fogAccessor = fog->getAccessor();
     for (int z = -8; z <= 8; ++z) {
