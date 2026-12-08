@@ -26,6 +26,7 @@ use calloop::{
 use smithay::{
     backend::renderer::utils::{
         on_commit_buffer_handler, with_renderer_surface_state,
+        RendererSurfaceStateUserData,
     },
     delegate_compositor, delegate_seat, delegate_shm, delegate_xdg_shell,
     input::{pointer::CursorImageStatus, Seat, SeatHandler, SeatState},
@@ -35,7 +36,7 @@ use smithay::{
         protocol::{wl_buffer, wl_callback, wl_seat, wl_surface::WlSurface},
         Client, Display, DisplayHandle, Resource,
     },
-    utils::{Serial, Transform},
+    utils::{Logical, Point, Serial, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -64,6 +65,51 @@ impl ClientData for WaylandClientState {
     fn disconnected(&self, client_id: ClientId, reason: DisconnectReason) {
         println!("Wayland client disconnected: {client_id:?}: {reason:?}");
     }
+}
+
+/// Conservative logical rectangle of the committed root+subsurface tree.
+fn logical_surface_tree_bounds(surface: &WlSurface) -> Option<(i32, i32, i32, i32)> {
+    let mut bounds: Option<(i32, i32, i32, i32)> = None;
+    with_surface_tree_downward(
+        surface,
+        Point::<i32, Logical>::from((0, 0)),
+        |_, states, location| {
+            let view = states
+                .data_map
+                .get::<RendererSurfaceStateUserData>()
+                .and_then(|data| data.lock().ok().and_then(|state| state.view()));
+            match view {
+                Some(view) => TraversalAction::DoChildren(*location + view.offset),
+                None => TraversalAction::SkipChildren,
+            }
+        },
+        |_, states, location| {
+            let view = states
+                .data_map
+                .get::<RendererSurfaceStateUserData>()
+                .and_then(|data| data.lock().ok().and_then(|state| state.view()));
+            let Some(view) = view else {
+                return;
+            };
+            let x = location.x.saturating_add(view.offset.x);
+            let y = location.y.saturating_add(view.offset.y);
+            let right = x.saturating_add(view.dst.w);
+            let bottom = y.saturating_add(view.dst.h);
+            bounds = Some(match bounds {
+                None => (x, y, right, bottom),
+                Some((left, top, old_right, old_bottom)) => (
+                    left.min(x),
+                    top.min(y),
+                    old_right.max(right),
+                    old_bottom.max(bottom),
+                ),
+            });
+        },
+        |_, _, _| true,
+    );
+    bounds.map(|(left, top, right, bottom)| {
+        (left, top, right.saturating_sub(left), bottom.saturating_sub(top))
+    })
 }
 
 fn logical_output_size(mode: Mode, scale: Scale, transform: Transform) -> Option<(i32, i32)> {
@@ -151,7 +197,10 @@ pub struct MappedToplevel {
     pub location: (i32, i32),
     /// Current committed logical surface size, including viewporter destination size.
     pub surface_size: Option<(i32, i32)>,
-    /// Incremented for every root surface commit; pair with surface_size.
+    /// Logical bounding rectangle of the committed root and subsurface tree.
+    /// Origin may be negative when child surfaces extend above/left of root.
+    pub surface_tree_bounds: Option<(i32, i32, i32, i32)>,
+    /// Incremented for every root surface commit; pair with geometry fields.
     pub surface_revision: u64,
 }
 
@@ -609,11 +658,13 @@ impl WaylandServer {
                 })
                 .flatten()
                 .map(|size| (size.w, size.h));
+                let surface_tree_bounds = logical_surface_tree_bounds(&surface);
                 MappedToplevel {
                     surface,
                     binding_id,
                     location,
                     surface_size,
+                    surface_tree_bounds,
                     surface_revision,
                 }
             })
