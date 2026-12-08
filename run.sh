@@ -39,16 +39,97 @@ submit_diagnostics() {
     return
   fi
 
-  local report
+  local commit json_report report
+  commit="$(git rev-parse HEAD 2>/dev/null || printf unknown)"
+  json_report="$LOG_DIR/diagnostics-$STAMP.json"
+
+  # Preserve a machine-readable summary beside the full local log. Parse only
+  # bounded aggregate/phase lines; never include raw input events or key data.
+  if command -v python3 >/dev/null 2>&1; then
+    python3 - "$LOG" "$json_report" "$commit" "$status" "$STAMP" <<'PY'
+import json
+import re
+import sys
+from pathlib import Path
+
+log_path, output_path, commit, exit_status, stamp = sys.argv[1:]
+text = Path(log_path).read_text(errors="replace")
+summary = []
+phases = []
+for line in text.splitlines():
+    if "DIAGNOSTIC_PHASE " in line:
+        phases.append(line.split("DIAGNOSTIC_PHASE ", 1)[1].strip())
+    if any(token in line for token in (
+        "aggregate:", "latency:", "Keyboard input aggregate:",
+        "Pointer input aggregate:", "Frame timing aggregate:",
+        "Graphics inventory:", "DRM inventory:", "KMS inventory:",
+        "Compositor lifecycle:", "Kitty diagnostic client:",
+    )):
+        summary.append(line.strip())
+
+def parse_metrics(raw):
+    metrics = {}
+    for key, value in re.findall(r"([A-Za-z_][A-Za-z0-9_]*)=([^ ]+)", raw):
+        if value.isdigit():
+            metrics[key] = int(value)
+        else:
+            try:
+                metrics[key] = float(value.removesuffix("ms"))
+                if value.endswith("ms"):
+                    metrics[key + "_unit"] = "ms"
+            except ValueError:
+                metrics[key] = value
+    return metrics
+
+aggregates = {}
+for line in summary:
+    label, separator, raw = line.partition(":")
+    if separator:
+        aggregates[label.strip()] = {
+            "raw": raw.strip(),
+            "metrics": parse_metrics(raw),
+        }
+
+report = {
+    "schema_version": 1,
+    "session": {
+        "stamp_utc": stamp,
+        "commit": commit,
+        "exit_status": int(exit_status),
+    },
+    "phase_markers": phases,
+    "aggregates": aggregates,
+    "summary_lines": summary,
+    "log": {
+        "filename": Path(log_path).name,
+        "bytes": Path(log_path).stat().st_size,
+    },
+}
+Path(output_path).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+PY
+    printf 'Machine-readable diagnostic report: %s\n' "$json_report"
+  else
+    printf 'Python 3 unavailable; machine-readable JSON report was not generated.\n'
+    json_report=''
+  fi
+
   report="$(mktemp)"
   {
     printf '## ORRERY %s\n\n' "$outcome"
-    printf -- '- Commit: %s\n' "$(git rev-parse HEAD 2>/dev/null || printf unknown)"
+    printf -- '- Commit: %s\n' "$commit"
     printf -- '- Exit status: %s\n' "$status"
-    printf -- '- Log file: %s\n\n' "$LOG"
-    printf '## Complete launch and runtime log\n\n```text\n'
+    printf -- '- Log file: %s\n' "$LOG"
+    if [[ -n "$json_report" ]]; then
+      printf -- '- JSON report: %s\n\n' "$json_report"
+      printf '## Machine-readable diagnostic report\n\n\`\`\`json\n'
+      cat "$json_report"
+      printf '\`\`\`\n\n'
+    else
+      printf '\n'
+    fi
+    printf '## Complete launch and runtime log\n\n\`\`\`text\n'
     tail -c 50000 "$LOG"
-    printf '\n```\n'
+    printf '\n\`\`\`\n'
   } > "$report"
 
   if run_gh issue create --repo zharia/orrery-window-manager --title "ORRERY ${outcome} (${STAMP})" --body-file "$report"; then
