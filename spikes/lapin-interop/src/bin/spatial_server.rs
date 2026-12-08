@@ -586,6 +586,22 @@ mod tests {
         );
         let second = registry.submit(request("scene.reopen", 1), 2).unwrap();
         assert_eq!(second.recv().unwrap().unwrap().index_generation(), 1);
+        registry.close("scene.reopen", 2).unwrap();
+        assert_eq!(registry.open("scene.reopen", 1).unwrap_err(), "stale_session_epoch");
+    }
+
+    #[test]
+    fn lifecycle_history_is_bounded_for_distinct_scene_identities() {
+        let registry = SceneWorkerRegistry::new(1, 1).unwrap();
+        for index in 0..128 {
+            let scene_id = format!("scene.history.{index}");
+            registry.open(&scene_id, 1).unwrap();
+            registry.close(&scene_id, 1).unwrap();
+        }
+        assert_eq!(
+            registry.open("scene.history.overflow", 1).unwrap_err(),
+            "scene_history_capacity_reached",
+        );
     }
 
     #[test]
