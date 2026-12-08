@@ -6,6 +6,8 @@
 //! bottom edge (surface-local coordinates are top-left-origin, Y-down).
 //! Device adapters are responsible for transforming rays into this world frame.
 
+use std::sync::{Arc, RwLock};
+
 const EPSILON: f64 = 1.0e-9;
 
 /// A finite three-dimensional vector in the ORRERY world frame.
@@ -878,6 +880,63 @@ impl SpatialIndexSnapshot {
             .binary_search_by(|record| record.entity_id.as_str().cmp(entity_id))
             .ok()
             .map(|index| &self.records[index])
+    }
+}
+
+/// Publication errors for complete immutable spatial generations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpatialSnapshotPublishError {
+    /// A candidate generation must strictly advance the published generation.
+    NonIncreasingGeneration,
+    /// A candidate may not regress the source scene revision.
+    RegressedSceneRevision,
+    /// The publisher lock was poisoned by a panic while holding it.
+    Poisoned,
+}
+
+/// Thread-safe publication point for immutable, fully-built spatial snapshots.
+///
+/// Construction/building occurs before publish(). Readers clone one Arc under
+/// a short read lock and then query without holding the publication lock.
+/// The store never exposes a partially built index.
+#[derive(Debug, Default)]
+pub struct SpatialSnapshotPublisher {
+    current: RwLock<Option<Arc<SpatialIndexSnapshot>>>,
+}
+
+impl SpatialSnapshotPublisher {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn load(
+        &self,
+    ) -> Result<Option<Arc<SpatialIndexSnapshot>>, SpatialSnapshotPublishError> {
+        self.current
+            .read()
+            .map(|guard| guard.as_ref().map(Arc::clone))
+            .map_err(|_| SpatialSnapshotPublishError::Poisoned)
+    }
+
+    pub fn publish(
+        &self,
+        candidate: SpatialIndexSnapshot,
+    ) -> Result<Arc<SpatialIndexSnapshot>, SpatialSnapshotPublishError> {
+        let mut guard = self
+            .current
+            .write()
+            .map_err(|_| SpatialSnapshotPublishError::Poisoned)?;
+        if let Some(current) = guard.as_ref() {
+            if candidate.index_generation() <= current.index_generation() {
+                return Err(SpatialSnapshotPublishError::NonIncreasingGeneration);
+            }
+            if candidate.scene_revision() < current.scene_revision() {
+                return Err(SpatialSnapshotPublishError::RegressedSceneRevision);
+            }
+        }
+        let candidate = Arc::new(candidate);
+        *guard = Some(Arc::clone(&candidate));
+        Ok(candidate)
     }
 }
 
