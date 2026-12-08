@@ -105,3 +105,16 @@ Ordinary CI [831](https://github.com/zharia/orrery-window-manager/actions/runs/4
 The server test suite now exercises the broker adapter's actual build-admission function with synthetic Lapin deliveries and a gated native worker. It opens a scene, admits one active build plus four queued builds, then submits a sixth delivery. The sixth is rejected as worker_busy while retaining its original correlation ID. The gate is released before assertions, and all five accepted completion receivers are checked in generation order. This proves deterministic saturation at the AMQP-to-worker admission boundary without depending on broker scheduling or build-speed races.
 
 CI [834](https://github.com/zharia/orrery-window-manager/actions/runs/48018453998) passed all three jobs; the spatial server suite now contains 50 passing tests. Live HyrxMQ run [68](https://github.com/zharia/orrery-window-manager/actions/runs/48018453861) passed the full spatial contract, same-scene FIFO, bounded worker_busy response, close barrier, and Node amqplib interoperability.
+
+
+## Durable session epoch recovery contract
+
+ADR-0021 now defines restart fencing without making derived spatial state durable. The authoritative scene/session owner allocates positive monotonic epochs; the spatial service records the highest accepted reservation. Each logical open carries a stable openRequestId, reused across retries independently of the AMQP correlation ID.
+
+The durable reservation operation is atomic and linearizable per scene. A first or higher epoch reserves; the same epoch plus the same openRequestId is an idempotent retry; the same epoch with another request ID is a conflict; lower epochs are stale. Reservation durability precedes the opened response and build admission. Close does not erase the watermark.
+
+A process restart restores no active sessions and no queryable BVH snapshots. The owner must reopen and reconcile the canonical scene feed; only a complete index for the reconciled revision becomes queryable. This prevents accidental resurrection of a pre-crash worker or stale snapshot.
+
+The transport-neutral TypeScript contract is in packages/contracts/src/scene-session.ts. It validates open requests and durable watermark records and exposes a pure reservation decision function. The function deliberately does not claim atomicity: the eventual persistence adapter must serialize the decision and durable write as one operation.
+
+No storage engine has been selected. SQLite, RocksDB, filesystem records and remote databases remain candidates; the adapter decision requires crash-consistency, locking, backup/restore and deployment analysis. The current Lapin spike remains in-memory and is not restart-safe. Protocol integration of openRequestId, durable storage, startup reconciliation and query-readiness gating remain outstanding.
