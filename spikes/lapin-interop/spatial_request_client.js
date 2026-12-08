@@ -90,6 +90,10 @@ async function main() {
     }
 
     async function sendRequest(request, correlationId) {
+      if (request.messageType === 'spatial.scene.open'
+        && (typeof request.openRequestId !== 'string' || request.openRequestId.length === 0)) {
+        throw new Error('session open requires a stable openRequestId');
+      }
       const payload = request.messageType === 'spatial.index.build'
         ? { ...request, sessionEpoch: request.sessionEpoch || SESSION_EPOCH }
         : request;
@@ -98,8 +102,9 @@ async function main() {
 
     const opened = await sendRequest({
       messageType: 'spatial.scene.open',
-      protocolVersion: 2,
+      protocolVersion: 3,
       sceneId: 'scene-contract',
+      openRequestId: 'orrery-contract-scene-open-0',
       sessionEpoch: SESSION_EPOCH,
     }, 'orrery-contract-scene-open-0');
     if (opened.status !== 'opened' || opened.sessionEpoch !== SESSION_EPOCH) {
@@ -286,8 +291,9 @@ async function main() {
     const openedParallel = await Promise.all(parallelScenes.map((sceneId, index) =>
       sendRequest({
         messageType: 'spatial.scene.open',
-        protocolVersion: 2,
+        protocolVersion: 3,
         sceneId,
+        openRequestId: 'orrery-parallel-open-' + index,
         sessionEpoch: parallelEpoch,
       }, 'orrery-parallel-open-' + index),
     ));
@@ -321,7 +327,7 @@ async function main() {
     const closedParallel = await Promise.all(parallelScenes.map((sceneId, index) =>
       sendRequest({
         messageType: 'spatial.scene.close',
-        protocolVersion: 2,
+        protocolVersion: 3,
         sceneId,
         sessionEpoch: parallelEpoch,
       }, 'orrery-parallel-close-' + index),
@@ -347,7 +353,7 @@ async function main() {
 
     const closed = await sendRequest({
       messageType: 'spatial.scene.close',
-      protocolVersion: 2,
+      protocolVersion: 3,
       sceneId: 'scene-contract',
       sessionEpoch: SESSION_EPOCH,
     }, 'orrery-contract-scene-close-14');
@@ -363,8 +369,9 @@ async function main() {
     const orderedResponses = await Promise.all([
       sendRequest({
         messageType: 'spatial.scene.open',
-        protocolVersion: 2,
+        protocolVersion: 3,
         sceneId: orderedScene,
+        openRequestId: 'orrery-ordered-open-15',
         sessionEpoch: 1,
       }, 'orrery-ordered-open-15'),
       ...Array.from({ length: 8 }, (_, index) => sendRequest({
