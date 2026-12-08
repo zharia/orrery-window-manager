@@ -26,3 +26,5 @@ The executable accepts 1 to 5,000,000 deterministic points. It writes its tempor
 ## Interpretation
 
 A faster point range query does not by itself justify OpenVDB for Window bounds. OpenVDB is a strong candidate for sparse point and volume workloads; BVH/R-tree remain the more natural candidates for object AABB broad phase. This harness is an initial API/feasibility benchmark; production selection still requires representative ORRERY distributions, p50/p95/p99, update/invalidation cost, memory and target-hardware runs.
+
+The radial reference uses an **open radius** (`distance < radius`), matching OpenVDB's radial iterator semantics. Points exactly on the radius boundary are excluded; the deterministic test includes four boundary points so this convention is explicit.
