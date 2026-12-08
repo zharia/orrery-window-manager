@@ -339,3 +339,12 @@ The first Lapin compile CI attempt exposed an important MSRV trap: although Lapi
 ### Lapin compile gate passed — live interoperability remains open
 
 CI run [758](https://github.com/zharia/orrery-window-manager/actions/runs/48000964914) passed the isolated Lapin 4.13.0 Tokio and smol compile profiles on Rust 1.89.0. The same run passed the TypeScript workspace and Rust compositor jobs. Two probe-source API issues were corrected during this pass: the connection-close reason is converted to AMQP `ShortString`, and the owned correlation-ID value is borrowed for assertion. This is not a live HyrxMQ test: no broker endpoint was supplied to CI, and the Node/Rust cross-client request/reply path remains unverified. The spike's lockfile/reproducibility and live broker test remain outstanding.
+
+
+### Live HyrxMQ interoperability established for Lapin primitives (2026-12-08)
+
+CI [live interop run 6](https://github.com/zharia/orrery-window-manager/actions/runs/48002163181) passed with HyrxMQ pinned at `1bceeaaddbcfead1af130266b3783dc3ff01691e`. The workflow built the real HyrxMQ AMQP listener and ran Lapin 4.13.0 under both Tokio and smol against that process. Both profiles completed queue declaration, prefetch=1, publisher confirms (`Ack(None)`), publish/consume, body validation, `correlation_id` and `reply_to` preservation, explicit acknowledgement and connection close. This closes the basic Rust-client/broker compatibility gate for the tested protocol primitives.
+
+A further runtime-context defect was found and corrected during this test: Lapin's Tokio `default_runtime()` is `tokio_current()` and requires an ambient Tokio runtime. The standalone probe now owns a Tokio runtime with `async_rs::Runtime::tokio()`; the smol profile uses Lapin's global smol runtime. The HyrxMQ listener's runtime library also needs to be staged in `build/` and the process launched from the HyrxMQ repository directory; the CI harness now mirrors those runtime-layout requirements.
+
+The live workflow has now been extended to execute HyrxMQ's existing Node `amqplib` interop script against the same broker instance. Its result is pending. The next contract-level test must exchange the same versioned spatial-index build request from Node to Rust and a correlated result back, using the agreed AMQP properties. Do not conflate the existing Node basic interop test with that ORRERY-specific contract test.
