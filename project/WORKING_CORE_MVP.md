@@ -18,7 +18,7 @@ Do not use `--monitor-drm` to evaluate client presentation. That mode is a diagn
 
 ## Launch clients
 
-Launch ordinary native Wayland applications from another terminal/VT or a remote shell in the same user session. Set `WAYLAND_DISPLAY` to the socket name printed by ORRERY if it is not already inherited, and preserve the same `XDG_RUNTIME_DIR`. Begin with simple XDG-Shell clients such as `weston-terminal`, `foot` or another installed Wayland application.
+Press **Super+Enter** to launch Kitty from the compositor. ORRERY sets `WAYLAND_DISPLAY` to its own socket for the child process; `XDG_RUNTIME_DIR` is inherited from the compositor session. Kitty must be installed and discoverable through `PATH`. Other ordinary native Wayland applications may still be launched from another terminal/VT or a remote shell in the same user session. Begin with Kitty or another simple XDG-Shell client.
 
 The first required client-buffer path is SHM. DMA-BUF optimisation, XWayland and shell-specific protocols are deliberately outside this MVP gate.
 
@@ -29,9 +29,9 @@ The first required client-buffer path is SHM. DMA-BUF optimisation, XWayland and
 | Focus and raise | Primary-button click on a mapped window |
 | Move | Hold the middle mouse button over a window and drag |
 | Resize | Hold Alt and press an arrow key; each press changes the corresponding dimension by 40 logical pixels |
-| Close | Hold Alt and press F4; ORRERY sends the XDG toplevel close request |
+| Launch terminal | Press Super+Enter; ORRERY spawns Kitty against its own Wayland socket |\n| Close | Hold Alt and press F4; ORRERY sends the XDG toplevel close request |
 
-The resize floor is 320×200 logical pixels. The compositor tracks left and right Alt independently; libinput event timestamps are forwarded in milliseconds. Alt+Arrow and Alt+F4 are compositor-owned shortcuts: both the press and matching release are consumed rather than leaked to the focused application. Ordinary keyboard events continue to the focused client. These are intentionally provisional controls; no panel, title bar, window decoration or full desktop shell is required for the core acceptance gate.
+The resize floor is 320×200 logical pixels. The compositor tracks left and right Alt independently; libinput event timestamps are forwarded in milliseconds. Super+Enter, Alt+Arrow and Alt+F4 are compositor-owned shortcuts: the shortcut key press and matching release are consumed rather than leaked to the focused application. Super+Enter launches Kitty directly without invoking a shell; launch failures are logged and do not terminate the compositor. Ordinary keyboard events continue to the focused client. These are intentionally provisional controls; no panel, title bar, window decoration or full desktop shell is required for the core acceptance gate.
 
 ## Acceptance sequence
 
@@ -39,7 +39,7 @@ The resize floor is 320×200 logical pixels. The compositor tracks left and righ
 2. Launch one ordinary Wayland client and confirm its actual contents—not a diagnostic test pattern—are visible.
 3. Type into the client and verify keyboard focus.
 4. Move the pointer, click the client, and verify pointer delivery and focus.
-5. Middle-drag the window, resize it with Alt+Arrow, and close it with Alt+F4.
+5. Press Super+Enter and confirm Kitty opens as an ordinary Wayland client. Middle-drag the window, resize it with Alt+Arrow, and close it with Alt+F4.
 6. Launch a second client and repeat focus, stacking, move, resize and close operations.
 7. Stop ORRERY with Ctrl+C and confirm the VT, DRM and input resources are released.
 
@@ -48,7 +48,7 @@ Record the machine, GPU/driver, DRM node, client applications, commit SHA, obser
 ## Explicit limitations
 
 - One output and a provisional 2D surface placement policy.
-- No title bars, decorations, panels, launcher, notification service or settings UI.
+- No title bars, decorations, panels, graphical launcher, notification service or settings UI. Super+Enter is a single-purpose Kitty launch binding, not a general application launcher.
 - No Workspace navigation, Context runtime, Node dependency, Hyrx dependency or OpenUSD scene projection.
 - No XWayland, layer-shell, clipboard or advanced GPU/DMA-BUF optimisation.
 - Physical output, keyboard, pointer, multi-client behaviour and clean shutdown still require target-machine acceptance.
