@@ -264,6 +264,84 @@ fn rejected_response(
     }
 }
 
+fn session_response(
+    message_type: &'static str,
+    scene_id: String,
+    session_epoch: String,
+    status: &'static str,
+    error_code: Option<&'static str>,
+) -> SpatialSceneSessionResponse {
+    SpatialSceneSessionResponse {
+        message_type,
+        protocol_version: PROTOCOL_VERSION,
+        scene_id,
+        session_epoch,
+        status,
+        error_code,
+    }
+}
+
+async fn build_response(
+    runtime: &async_rs::TokioRuntime,
+    workers: &SceneWorkerRegistry,
+    wire: SpatialIndexBuildWireRequest,
+) -> Result<SpatialIndexBuildResponse, Box<dyn Error + Send + Sync>> {
+    let scene_id = wire.scene_id.clone();
+    let session_epoch = wire.session_epoch.clone();
+    let scene_revision = wire.scene_revision;
+    let index_generation = wire.index_generation;
+
+    if wire.message_type != MESSAGE_TYPE || wire.protocol_version != PROTOCOL_VERSION {
+        return Ok(rejected_response(scene_id, session_epoch, scene_revision, index_generation, "unsupported_protocol"));
+    }
+    if wire.records.len() > spatial::SpatialSceneIndexBuildRequest::MAX_RECORDS {
+        return Ok(rejected_response(scene_id, session_epoch, scene_revision, index_generation, "request_too_large"));
+    }
+    if !valid_session_epoch(&session_epoch) {
+        return Ok(rejected_response(scene_id, session_epoch, scene_revision, index_generation, "invalid_session_epoch"));
+    }
+
+    let records = wire.records.into_iter().map(|record| spatial::SpatialSceneIndexBuildRecord {
+        entity_id: record.entity_id,
+        min: record.min,
+        max: record.max,
+    }).collect();
+
+    match spatial::SpatialSceneIndexBuildRequest::new(
+        scene_id.clone(), scene_revision, index_generation, records,
+    ) {
+        Err(error) => Ok(rejected_response(
+            scene_id, session_epoch, scene_revision, index_generation, error_code(&error),
+        )),
+        Ok(request) => {
+            let entity_count = request.len();
+            match workers.submit(request, &session_epoch) {
+                Err(code) => Ok(rejected_response(
+                    scene_id, session_epoch, scene_revision, index_generation, code,
+                )),
+                Ok(completion) => match runtime.spawn_blocking(move || completion.recv()).await? {
+                    Ok(built) => Ok(SpatialIndexBuildResponse {
+                        message_type: RESPONSE_TYPE,
+                        protocol_version: PROTOCOL_VERSION,
+                        scene_id,
+                        session_epoch,
+                        scene_revision,
+                        index_generation,
+                        status: "built",
+                        entity_count,
+                        node_count: built.node_count(),
+                        error_code: None,
+                    }),
+                    Err(error) => Ok(rejected_response(
+                        scene_id, session_epoch, scene_revision, index_generation,
+                        build_error_code(&error),
+                    )),
+                },
+            }
+        }
+    }
+}
+
 async fn handle_delivery(
     runtime: &async_rs::TokioRuntime,
     workers: &SceneWorkerRegistry,
@@ -280,74 +358,85 @@ async fn handle_delivery(
     };
 
     let response = if payload_is_too_large(delivery.data.len()) {
-        rejected_response("unknown".to_owned(), 0, 1, "request_too_large")
+        serde_json::json!({
+            "messageType": "spatial.protocol.error",
+            "protocolVersion": PROTOCOL_VERSION,
+            "status": "rejected",
+            "errorCode": "request_too_large"
+        })
     } else {
-        match serde_json::from_slice::<SpatialIndexBuildWireRequest>(&delivery.data) {
-            Err(_) => rejected_response("unknown".to_owned(), 0, 1, "invalid_payload"),
-            Ok(wire) => {
-                let scene_id = wire.scene_id.clone();
-                let scene_revision = wire.scene_revision;
-                let index_generation = wire.index_generation;
-
-                if wire.message_type != MESSAGE_TYPE || wire.protocol_version != PROTOCOL_VERSION {
-                    rejected_response(scene_id, scene_revision, index_generation, "unsupported_protocol")
-                } else if wire.records.len() > spatial::SpatialSceneIndexBuildRequest::MAX_RECORDS {
-                    rejected_response(scene_id, scene_revision, index_generation, "request_too_large")
-                } else {
-                    let records = wire.records
-                        .into_iter()
-                        .map(|record| spatial::SpatialSceneIndexBuildRecord {
-                            entity_id: record.entity_id,
-                            min: record.min,
-                            max: record.max,
-                        })
-                        .collect();
-
-                    match spatial::SpatialSceneIndexBuildRequest::new(
-                        scene_id.clone(), scene_revision, index_generation, records,
-                    ) {
-                        Err(error) => rejected_response(
-                            scene_id, scene_revision, index_generation, error_code(&error),
-                        ),
-                        Ok(request) => {
-                            let entity_count = request.len();
-                            match workers.submit(request) {
-                                Err(code) => rejected_response(
-                                    scene_id, scene_revision, index_generation, code,
-                                ),
-                                Ok(completion) => {
-                                    match runtime.spawn_blocking(move || completion.recv()).await? {
-                                        Ok(built) => SpatialIndexBuildResponse {
-                                            message_type: RESPONSE_TYPE,
-                                            protocol_version: PROTOCOL_VERSION,
-                                            scene_id,
-                                            scene_revision,
-                                            index_generation,
-                                            status: "built",
-                                            entity_count,
-                                            node_count: built.node_count(),
-                                            error_code: None,
-                                        },
-                                        Err(error) => rejected_response(
-                                            scene_id, scene_revision, index_generation,
-                                            build_error_code(&error),
-                                        ),
-                                    }
-                                }
-                            }
+        match serde_json::from_slice::<serde_json::Value>(&delivery.data) {
+            Err(_) => serde_json::json!({
+                "messageType": "spatial.protocol.error",
+                "protocolVersion": PROTOCOL_VERSION,
+                "status": "rejected",
+                "errorCode": "invalid_payload"
+            }),
+            Ok(value) => match value.get("messageType").and_then(serde_json::Value::as_str) {
+                Some(OPEN_TYPE) | Some(CLOSE_TYPE) => {
+                    match serde_json::from_value::<SpatialSceneSessionWireRequest>(value) {
+                        Err(_) => serde_json::json!({
+                            "messageType": "spatial.protocol.error",
+                            "protocolVersion": PROTOCOL_VERSION,
+                            "status": "rejected",
+                            "errorCode": "invalid_payload"
+                        }),
+                        Ok(wire) => {
+                            let is_open = wire.message_type == OPEN_TYPE;
+                            let expected_type = if is_open { OPEN_TYPE } else { CLOSE_TYPE };
+                            let result = if wire.protocol_version != PROTOCOL_VERSION {
+                                Err("unsupported_protocol")
+                            } else if !valid_session_epoch(&wire.session_epoch) {
+                                Err("invalid_session_epoch")
+                            } else if is_open {
+                                workers.open(&wire.scene_id, &wire.session_epoch)
+                            } else {
+                                workers.close(&wire.scene_id, &wire.session_epoch)
+                            };
+                            let (status, error_code) = match result {
+                                Ok(()) => (if is_open { "opened" } else { "closed" }, None),
+                                Err(code) => ("rejected", Some(code)),
+                            };
+                            serde_json::to_value(session_response(
+                                if is_open { "spatial.scene.open.result" } else { "spatial.scene.close.result" },
+                                wire.scene_id,
+                                wire.session_epoch,
+                                status,
+                                error_code,
+                            ))?
                         }
                     }
                 }
-            }
+                Some(MESSAGE_TYPE) => {
+                    match serde_json::from_value::<SpatialIndexBuildWireRequest>(value) {
+                        Err(_) => serde_json::json!({
+                            "messageType": "spatial.protocol.error",
+                            "protocolVersion": PROTOCOL_VERSION,
+                            "status": "rejected",
+                            "errorCode": "invalid_payload"
+                        }),
+                        Ok(wire) => serde_json::to_value(build_response(runtime, workers, wire).await?)?,
+                    }
+                }
+                _ => serde_json::json!({
+                    "messageType": "spatial.protocol.error",
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "status": "rejected",
+                    "errorCode": "unsupported_message_type"
+                }),
+            },
         }
     };
 
     let body = serde_json::to_vec(&response)?;
+    let message_type = response.get("messageType")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("spatial.protocol.error");
     let confirmation = channel.basic_publish(
         "".into(), reply_to, BasicPublishOptions::default(), &body,
         BasicProperties::default()
             .with_content_type("application/json".into())
-            .with_type(RESPONSE_TYPE.into())
+            .with_type(message_type.into())
             .with_correlation_id(correlation_id),
     ).await?;
     confirmation.await?;
