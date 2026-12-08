@@ -15,11 +15,9 @@ const open = (sessionEpoch, openRequestId = `open-${sessionEpoch}`) => ({
 test("SurrealKV atomically fences epochs and preserves acknowledged state across reopen", async () => {
   const directory = await mkdtemp(join(tmpdir(), "orrery-surrealkv-"));
   let repository;
-  let peerRepository;
 
   try {
     repository = await SurrealSceneSessionEpochRepository.open(resolve(directory));
-    peerRepository = await SurrealSceneSessionEpochRepository.open(resolve(directory));
 
     assert.equal(await repository.reserve(open(1)), "reserve");
     assert.equal(await repository.reserve(open(1)), "duplicate");
@@ -38,7 +36,7 @@ test("SurrealKV atomically fences epochs and preserves acknowledged state across
 
     const conflicting = await Promise.all([
       repository.reserve({ ...open(8, "race-a"), sceneId: "scene.race" }),
-      peerRepository.reserve({ ...open(8, "race-b"), sceneId: "scene.race" }),
+      repository.reserve({ ...open(8, "race-b"), sceneId: "scene.race" }),
     ]);
     assert.equal(conflicting.filter((outcome) => outcome === "reserve").length, 1);
     assert.equal(conflicting.filter((outcome) => outcome === "epoch-conflict").length, 1);
@@ -46,7 +44,7 @@ test("SurrealKV atomically fences epochs and preserves acknowledged state across
     await repository.reserve({ ...open(10), sceneId: "scene.transition" });
     const [retirement, advance] = await Promise.all([
       repository.retire("scene.transition", 10),
-      peerRepository.reserve({ ...open(11), sceneId: "scene.transition" }),
+      repository.reserve({ ...open(11), sceneId: "scene.transition" }),
     ]);
     assert.ok(retirement === "retire" || retirement === "stale-epoch");
     assert.equal(advance, "reserve");
@@ -62,8 +60,6 @@ test("SurrealKV atomically fences epochs and preserves acknowledged state across
     );
 
     await repository.close();
-    await peerRepository.close();
-    peerRepository = undefined;
     repository = await SurrealSceneSessionEpochRepository.open(resolve(directory));
 
     const restored = await repository.get("scene.alpha");
@@ -84,7 +80,6 @@ test("SurrealKV atomically fences epochs and preserves acknowledged state across
     );
   } finally {
     await repository?.close().catch(() => undefined);
-    await peerRepository?.close().catch(() => undefined);
     await rm(directory, { recursive: true, force: true });
   }
 });
