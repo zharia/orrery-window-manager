@@ -116,7 +116,7 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
     frame: &mut F,
     size: Size<i32, Physical>,
     position: (f64, f64),
-    sprite: Option<&CursorSprite>,
+    _sprite: Option<&CursorSprite>,
 ) -> Result<(), F::Error> {
     // Use the compositor-owned GLES primitive cursor for the MVP. The Xcursor
     // import path is retained for later theme support, but the current imported
