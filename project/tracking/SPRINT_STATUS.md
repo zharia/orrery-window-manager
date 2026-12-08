@@ -662,3 +662,13 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 - Follow-on adapter gate: `isSpatialSceneFeedConsistent` now joins the feed to the exact `SceneSnapshot`, confirms each live surface binding belongs to a composed Window node, verifies mapping ownership/source frame, and pairs committed geometry by scene revision, mapping ID and surface revision. Tests cover stale scene, wrong mapping owner, stale surface commit and missing Window binding.
 - CI remains unverified for this new contract increment; the GitHub Actions connector returned no workflow run/status for the new commits. Run the normal repository CI before merging or relying on the contract.
+
+
+### M007 — immutable native build hand-off (2026-12-08)
+
+- Added `createSpatialSceneIndexBuildInput` to convert only a cross-document-consistent feed into native builder input.
+- Uses the feed sequence as the index generation; carries the exact scene ID/revision; copies stable IDs and canonical metre-space AABBs; excludes invisible entities from the active presentation broad phase while leaving them in OpenUSD.
+- Deep-freezes the hand-off object, record list, records and coordinate tuples. A failed revision/mapping/surface join returns `undefined`, so callers cannot accidentally enqueue partial or stale input.
+- Added tests for deterministic conversion, visibility filtering, stale-feed rejection and frozen ownership.
+- **Verification pending:** no GitHub Actions run/status is exposed for the commits made through the GitHub connector. The TypeScript contract suite must run in repository CI before treating this increment as verified.
+- **Still outstanding:** implement the concrete Node-to-Rust hand-off and lifecycle/generation scope; wire the OpenUSD and Smithay producers; enqueue into the bounded worker; expose the published BVH through a production query service.
