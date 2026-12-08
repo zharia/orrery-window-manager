@@ -29,7 +29,7 @@ The execution directive below supersedes historical status notes later in this f
 4. **S001-04 — Basic window management:** map/unmap, stacking, focus, move/resize and close for two clients.
 5. **S001-05 — Core acceptance:** complete target-hardware session, with limitations recorded.
 
-Current code contains substantial diagnostic DRM/GBM output and Wayland XDG/SHM lifecycle/presentation work. This is not yet the Working Core MVP: physical input delivery/focus and basic interactive window management remain critical missing behaviours, and the complete journey still requires target-hardware verification. Work only on the next unmet gate; do not add tests-only, documentation-only or feature-expansion sprints.
+Current code contains diagnostic DRM/GBM output, Wayland XDG/SHM client presentation, and a newly committed physical input path. The Wayland server now creates keyboard/pointer handles when libinput devices appear, forwards keyboard and pointer events, hit-tests mapped toplevels, and raises/focuses a window on primary-button press. This increment is **not yet verified**: the CI attempts for the new input code were cancelled before the Rust build stage completed, and no target-hardware run has been performed. Move/resize/close policy and end-to-end acceptance remain outstanding. Work only on the next unmet gate; do not add tests-only, documentation-only or feature-expansion sprints.
 
 ## Active and completed sprint evidence
 

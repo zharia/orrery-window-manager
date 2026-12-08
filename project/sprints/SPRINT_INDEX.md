@@ -10,7 +10,7 @@ The [Implementation Plan](../DELIVERY_PLAN.md) is the canonical source for sprin
 |---:|---|---|---|
 | 1 | S001-01 | Reproducible build and safe VT/DRM lifecycle | In progress |
 | 2 | S001-02 | Native XDG/SHM client buffer presentation | In progress — implementation path exists; target hardware acceptance outstanding |
-| 3 | S001-03 | Functional seat, keyboard, pointer and focus | Blocked on S001-02 acceptance |
+| 3 | S001-03 | Functional seat, keyboard, pointer and focus | In progress — event routing and click-to-focus implemented; CI/hardware verification pending |
 | 4 | S001-04 | Basic window management for ordinary clients | Blocked on S001-03 |
 | 5 | S001-05 | Working Core MVP integration and target-hardware acceptance | Blocked on S001-04 |
 
