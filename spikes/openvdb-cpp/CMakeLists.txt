@@ -20,3 +20,6 @@ add_test(NAME openvdb_c_api_smoke COMMAND orrery_openvdb_c_api_smoke)
 add_executable(orrery_openvdb_sampling_benchmark sampling_benchmark.cpp)
 target_compile_features(orrery_openvdb_sampling_benchmark PRIVATE cxx_std_17)
 target_link_libraries(orrery_openvdb_sampling_benchmark PRIVATE orrery_openvdb_native OpenVDB::openvdb)
+
+find_package(Threads REQUIRED)
+target_link_libraries(orrery_openvdb_sampling_benchmark PRIVATE Threads::Threads)

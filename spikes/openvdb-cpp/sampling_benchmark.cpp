@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -12,6 +13,7 @@
 #include <iostream>
 #include <numeric>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -95,7 +97,7 @@ int main() {
 
     std::vector<float> scalarValues(kSampleCount);
     std::vector<std::uint8_t> scalarActive(kSampleCount);
-    const auto scalar = measure([&] {
+    double scalarChecksum = 0.0;\n    const auto scalar = measure([&] {
         double checksum = 0.0;
         for (std::size_t i = 0; i < kSampleCount; ++i) {
             require(orrery_openvdb_grid_sample_world_v1(
@@ -132,6 +134,65 @@ int main() {
         std::cout << batchSize << ',' << kSampleCount << ','
                   << scalar.nanosecondsPerSample << ',' << batched.nanosecondsPerSample
                   << ',' << speedup << '\n';
+    }
+
+
+    // Measure contention through the public C ABI. Each worker samples the
+    // same immutable grid with private output buffers; the native registry
+    // mutex currently serializes these calls. Thread creation is included in
+    // this diagnostic so the result is not presented as a kernel-only metric.
+    std::cout << "concurrency_threads,samples_per_thread,total_samples,elapsed_ns,samples_per_second,scaling_vs_single\\n";
+    double singleThreadRate = 0.0;
+    for (const std::size_t threadCount : {1U, 2U, 4U, 8U}) {
+        std::vector<double> trialRates;
+        double lastElapsedNs = 0.0;
+        for (int trial = 0; trial < 5; ++trial) {
+            std::atomic<bool> start{false};
+            std::vector<double> checksums(threadCount, 0.0);
+            std::vector<std::thread> workers;
+            workers.reserve(threadCount);
+            for (std::size_t worker = 0; worker < threadCount; ++worker) {
+                workers.emplace_back([&, worker] {
+                    std::vector<float> values(kSampleCount);
+                    std::vector<std::uint8_t> active(kSampleCount);
+                    while (!start.load(std::memory_order_acquire)) std::this_thread::yield();
+                    double checksum = 0.0;
+                    constexpr std::size_t batchSize = 4096;
+                    for (std::size_t offset = 0; offset < kSampleCount; offset += batchSize) {
+                        const auto count = std::min(batchSize, kSampleCount - offset);
+                        const int32_t status = orrery_openvdb_grid_sample_world_batch_v1(
+                            handle, positions.data() + offset * 3, count,
+                            values.data() + offset, active.data() + offset);
+                        if (status != 0) {
+                            checksum = std::numeric_limits<double>::quiet_NaN();
+                            break;
+                        }
+                    }
+                    for (std::size_t i = 0; i < kSampleCount; ++i) {
+                        checksum += values[i] + static_cast<double>(active[i]);
+                    }
+                    checksums[worker] = checksum;
+                });
+            }
+            const auto begin = Clock::now();
+            start.store(true, std::memory_order_release);
+            for (auto& worker : workers) worker.join();
+            lastElapsedNs = static_cast<double>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - begin).count());
+            const double expected = scalarChecksum;
+            for (const double checksum : checksums) {
+                require(std::isfinite(checksum) && std::abs(checksum - expected) <= 1e-4,
+                    "concurrent sample result mismatch");
+            }
+            const double totalSamples = static_cast<double>(threadCount * kSampleCount);
+            trialRates.push_back(totalSamples / (lastElapsedNs / 1e9));
+        }
+        std::sort(trialRates.begin(), trialRates.end());
+        const double rate = trialRates[trialRates.size() / 2];
+        if (threadCount == 1) singleThreadRate = rate;
+        std::cout << threadCount << ',' << kSampleCount << ','
+                  << (threadCount * kSampleCount) << ',' << lastElapsedNs << ','
+                  << rate << ',' << (rate / singleThreadRate) << '\\n';
     }
 
     orrery_openvdb_grid_release_v1(handle);
