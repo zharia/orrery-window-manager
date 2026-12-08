@@ -259,3 +259,10 @@ before accepting requests. Feed sequence monotonicity is scoped to a scene
 service lifetime, so transport/session restart semantics must also be explicit
 before a long-lived publisher is reused. Do not treat the current builder as
 safe for cross-scene multiplexing.
+
+
+## Scene-scoped native BVH publication
+
+The Rust BVH snapshot now supports an optional stable scene identity. The scene-scoped constructor validates a non-empty, trimmed ID of at most 256 bytes. The bounded builder accepts scene-scoped submissions and carries that identity through its worker-owned build request into the immutable snapshot. The publisher rejects a candidate whose scene identity differs from the currently published generation, even if its revision or generation would otherwise pass the numeric ordering checks. This prevents a lower-revision scene from replacing a different scene merely because the publisher is shared.
+
+Legacy unscoped constructors remain available for existing isolated tests and single-scene callers. A publisher cannot mix scoped and unscoped generations: an absent ID and a present scene ID are distinct identities. Production integration must use the scoped API exclusively. Feed sequence still resets with the scene service lifetime; the eventual transport session must either create a fresh publisher per session or add a session epoch to the protocol. This increment does not yet implement JSON decoding or transport.
