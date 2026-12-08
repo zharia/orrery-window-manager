@@ -16,18 +16,18 @@ The repository contains a native Rust/Smithay compositor path with:
 - frame callbacks associated with the exact completed DRM page-flip;
 - libinput device discovery, dynamic wl_seat capability updates, pointer motion/button forwarding, keyboard event forwarding, pointer hit-testing and click-to-focus/raise logic.
 
-The client-presentation path is implemented in code, but its full physical-output behaviour is not yet accepted on target hardware. The latest input/focus increments use Smithay's time_msec conversion for keyboard and pointer events, track left and right Alt independently, consume complete compositor-shortcut key sequences, and restore keyboard focus to the topmost remaining mapped client after unmap or destruction. Full CI now passes, including rustfmt, Clippy, workspace tests, compositor build and live Wayland SHM/XDG lifecycle smoke. Physical keyboard/pointer operation and client presentation still require target-machine verification. Do not confuse protocol-level client smoke coverage or diagnostic output with a usable desktop.
+The client-presentation path is implemented in code, but its full physical-output behaviour is not yet accepted on target hardware. The latest input/focus increments use Smithay's time_msec conversion for keyboard and pointer events, track left and right Alt and Super independently, consume complete compositor-shortcut key sequences, launch Kitty on Super+Enter using ORRERY's own Wayland socket, and restore keyboard focus to the topmost remaining mapped client after unmap or destruction. Full CI now passes, including rustfmt, Clippy, workspace tests, compositor build and live Wayland SHM/XDG lifecycle smoke. Physical keyboard/pointer operation and client presentation still require target-machine verification. Do not confuse protocol-level client smoke coverage or diagnostic output with a usable desktop.
 
 ## Remaining M001 work
 
 1. Rebuild and verify input/focus delivery against ordinary Wayland clients, including keyboard repeat/keymap behaviour, pointer focus and millisecond event timestamps.
-2. Implemented basic compositor controls: middle-button drag moves the topmost window; Alt+Arrow resizes it in 40-logical-pixel steps (minimum 320×200); Alt+F4 sends XDG close. These controls still require CI and target-hardware verification. Keyboard shortcuts now target the actual keyboard-focused mapped toplevel rather than assuming the topmost stacked window; destroyed windows release any active drag state. The latest change is committed, but its CI verification and physical-client behaviour are still pending.
-3. Exercise two ordinary clients in one session, with no Node or broker dependency.
+2. Implemented basic compositor controls: middle-button drag moves the topmost window; Alt+Arrow resizes it in 40-logical-pixel steps (minimum 320×200); Alt+F4 sends XDG close; Super+Enter spawns Kitty with the compositor's Wayland display selected. The Kitty binding and existing controls still require CI and target-hardware verification. These controls still require CI and target-hardware verification. Keyboard shortcuts now target the actual keyboard-focused mapped toplevel rather than assuming the topmost stacked window; destroyed windows release any active drag state. The latest change is committed, but its CI verification and physical-client behaviour are still pending.
+3. Exercise Kitty plus a second ordinary client in one session, with no Node or broker dependency.
 4. Verify clean VT/DRM/input shutdown and the full launch → interact → shutdown journey on target hardware.
 
 ## Explicitly parked
 
-M002–M012 remain parked until M001 acceptance. Do not add launcher, terminal hosting, Context orchestration, Hyrx IPC, OpenUSD projection, spatial navigation, multiple outputs, layer-shell, clipboard, XWayland, OpenVDB/NanoVDB or advanced GPU paths to the critical path.
+M002–M012 remain parked until M001 acceptance. Do not add a general launcher, terminal hosting, Context orchestration, Hyrx IPC, OpenUSD projection, spatial navigation, multiple outputs, layer-shell, clipboard, XWayland, OpenVDB/NanoVDB or advanced GPU paths to the critical path.
 
 Hyrx++ is excluded from ORRERY. Future messaging may use HyrxCore/HyrxMQ only, and is not needed for the compositor MVP.
 
