@@ -15,17 +15,13 @@ LOG="$LOG_DIR/launch-$STAMP.log"
 exec > >(tee -a "$LOG") 2>&1
 
 run_gh() {
-  if command -v gh >/dev/null 2>&1; then
-    gh "$@"
-    return
-  fi
-  if command -v nix-shell >/dev/null 2>&1; then
-    local quoted=''
-    printf -v quoted '%q ' "$@"
-    nix-shell -p gh --run "gh $quoted"
-    return
-  fi
-  return 127
+  command -v nix-shell >/dev/null 2>&1 || {
+    printf 'Nix is required to run GitHub CLI (gh).\\n' >&2
+    return 127
+  }
+  local quoted=''
+  printf -v quoted '%q ' "$@"
+  nix-shell -p gh --run "gh $quoted"
 }
 
 submit_failure() {
@@ -38,15 +34,9 @@ submit_failure() {
     return
   fi
 
-  if ! command -v gh >/dev/null 2>&1; then
-    printf 'GitHub CLI (gh) is not installed; log retained locally.\n'
-    printf 'Install GitHub CLI and run: gh issue create --repo zharia/orrery-window-manager --title "ORRERY launch failure" --body-file "%s"\n' "$LOG"
-    return
-  fi
-
-  if ! gh auth status >/dev/null 2>&1; then
-    printf 'GitHub CLI is not authenticated; log retained locally.\n'
-    printf 'Authenticate with GitHub CLI, then submit the log using the command above.\n'
+  if ! run_gh auth status >/dev/null 2>&1; then
+    printf 'GitHub CLI could not authenticate through nix-shell; log retained locally.\\n'
+    printf 'Your log is preserved at: %s\\n' "$LOG"
     return
   fi
 
