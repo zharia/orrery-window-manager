@@ -8,7 +8,7 @@
 
 use std::sync::{
     mpsc::{self, Receiver, SyncSender, TrySendError},
-    Arc, RwLock,
+    Arc, Condvar, Mutex, RwLock,
 };
 use std::thread::{self, JoinHandle};
 
@@ -1390,6 +1390,21 @@ pub struct SpatialBvhBuildWorker {
 
 impl SpatialBvhBuildWorker {
     pub fn new(queue_capacity: usize) -> Result<Self, SpatialBvhBuildError> {
+        Self::new_inner(queue_capacity, None)
+    }
+
+    #[cfg(test)]
+    fn new_with_gate(
+        queue_capacity: usize,
+        gate: Arc<(Mutex<(bool, bool)>, Condvar)>,
+    ) -> Result<Self, SpatialBvhBuildError> {
+        Self::new_inner(queue_capacity, Some(gate))
+    }
+
+    fn new_inner(
+        queue_capacity: usize,
+        gate: Option<Arc<(Mutex<(bool, bool)>, Condvar)>>,
+    ) -> Result<Self, SpatialBvhBuildError> {
         if queue_capacity == 0 {
             return Err(SpatialBvhBuildError::InvalidQueueCapacity);
         }
@@ -1398,7 +1413,7 @@ impl SpatialBvhBuildWorker {
         let worker_publisher = Arc::clone(&publisher);
         let join = thread::Builder::new()
             .name("orrery-spatial-bvh-builder".to_owned())
-            .spawn(move || Self::run(receiver, worker_publisher))
+            .spawn(move || Self::run(receiver, worker_publisher, gate))
             .map_err(|_| SpatialBvhBuildError::WorkerStopped)?;
         Ok(Self {
             sender: Some(sender),
@@ -1410,8 +1425,18 @@ impl SpatialBvhBuildWorker {
     fn run(
         receiver: Receiver<SpatialBvhBuildRequest>,
         publisher: Arc<SpatialSnapshotPublisher<SpatialBvhSnapshot>>,
+        gate: Option<Arc<(Mutex<(bool, bool)>, Condvar)>>,
     ) {
         while let Ok(request) = receiver.recv() {
+            if let Some(gate) = &gate {
+                let (state, changed) = &**gate;
+                let mut state = state.lock().expect("test build gate lock");
+                state.0 = true;
+                changed.notify_all();
+                while !state.1 {
+                    state = changed.wait(state).expect("test build gate wait");
+                }
+            }
             let snapshot = match request.scene_id {
                 Some(scene_id) => SpatialBvhSnapshot::new_for_scene(
                     scene_id,
