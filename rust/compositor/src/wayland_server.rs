@@ -13,6 +13,7 @@ use std::{
         atomic::{AtomicU64, Ordering},
         Arc,
     },
+    process::Command,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -78,13 +79,17 @@ impl ClientData for WaylandClientState {
 fn intercept_shortcut_key(
     consumed: &mut HashSet<Keycode>,
     alt_pressed: bool,
+    super_pressed: bool,
     keycode: Keycode,
     key_state: KeyState,
 ) -> bool {
-    let shortcut_key = matches!(keycode.raw(), 62 | 103 | 105 | 106 | 108);
+    let raw = keycode.raw();
+    let alt_shortcut_key = matches!(raw, 62 | 103 | 105 | 106 | 108);
+    let super_shortcut_key = raw == 28;
     match key_state {
         KeyState::Pressed => {
-            let intercept = shortcut_key && alt_pressed;
+            let intercept = (alt_shortcut_key && alt_pressed)
+                || (super_shortcut_key && super_pressed);
             if intercept {
                 consumed.insert(keycode);
             }
@@ -277,9 +282,12 @@ struct WaylandState {
     pointer_location: Point<f64, Logical>,
     /// Active middle-button drag; the compositor owns top-level placement.
     move_drag: Option<(WlSurface, Point<f64, Logical>)>,
-    /// Tracks physical Alt state for the minimal Alt+F4 close binding.
+    /// Tracks physical Alt state for the minimal Alt+F4/window-resize bindings.
     left_alt_pressed: bool,
     right_alt_pressed: bool,
+    /// Tracks both Super keys for the Super+Enter terminal binding.
+    left_super_pressed: bool,
+    right_super_pressed: bool,
     /// Shortcut key presses consumed by the compositor; retain until matching release.
     consumed_shortcut_keys: HashSet<Keycode>,
     shutdown_requested: bool,
@@ -570,6 +578,8 @@ impl WaylandServer {
             move_drag: None,
             left_alt_pressed: false,
             right_alt_pressed: false,
+            left_super_pressed: false,
+            right_super_pressed: false,
             consumed_shortcut_keys: HashSet::new(),
             shutdown_requested: false,
             dispatch_error: None,
@@ -813,6 +823,8 @@ impl WaylandServer {
         } else if !has_keyboard && state.keyboard.is_some() {
             state.left_alt_pressed = false;
             state.right_alt_pressed = false;
+            state.left_super_pressed = false;
+            state.right_super_pressed = false;
             state.consumed_shortcut_keys.clear();
             state.seat.remove_keyboard();
             state.keyboard = None;
@@ -847,24 +859,38 @@ impl WaylandServer {
                     .any(|window| window.mapped && window.surface == *surface)
             });
 
-        // Linux evdev keycodes: left/right Alt = 56/100, F4 = 62.
-        // Track both Alt keys independently so releasing one does not cancel
-        // the modifier while the other remains held.
-        if keycode.raw() == 56 {
-            state.left_alt_pressed = key_state == KeyState::Pressed;
-        } else if keycode.raw() == 100 {
-            state.right_alt_pressed = key_state == KeyState::Pressed;
+        // Linux evdev: Alt=56/100, Super=125/126, Enter=28, F4=62.
+        // Track left/right modifiers independently so releasing one does not
+        // cancel a modifier that remains physically held.
+        match keycode.raw() {
+            56 => state.left_alt_pressed = key_state == KeyState::Pressed,
+            100 => state.right_alt_pressed = key_state == KeyState::Pressed,
+            125 => state.left_super_pressed = key_state == KeyState::Pressed,
+            126 => state.right_super_pressed = key_state == KeyState::Pressed,
+            _ => {}
         }
 
-        // Consume both edges of a compositor shortcut. Otherwise clients can
-        // receive an unmatched release after the compositor handles its press.
+        // Consume both edges of compositor shortcuts so clients never receive
+        // an unmatched release after the compositor handles a key press.
         let alt_pressed = state.left_alt_pressed || state.right_alt_pressed;
+        let super_pressed = state.left_super_pressed || state.right_super_pressed;
         let intercept_shortcut = intercept_shortcut_key(
             &mut state.consumed_shortcut_keys,
             alt_pressed,
+            super_pressed,
             keycode,
             key_state,
         );
+
+        if keycode.raw() == 28 && key_state == KeyState::Pressed && super_pressed {
+            match Command::new("kitty")
+                .env("WAYLAND_DISPLAY", &self.socket_name)
+                .spawn()
+            {
+                Ok(child) => println!("Launched Kitty (pid={})", child.id()),
+                Err(error) => eprintln!("Could not launch Kitty: {error}"),
+            }
+        }
 
         if keycode.raw() == 62
             && key_state == KeyState::Pressed
@@ -1117,16 +1143,28 @@ mod tests {
         assert!(super::intercept_shortcut_key(
             &mut consumed,
             true,
+            false,
             f4,
             KeyState::Pressed,
         ));
         assert!(super::intercept_shortcut_key(
             &mut consumed,
             false,
+            false,
             f4,
             KeyState::Released,
         ));
         assert!(consumed.is_empty());
+    }
+
+    #[test]
+    fn super_enter_consumes_both_edges_and_ordinary_enter_is_forwarded() {
+        let mut consumed = HashSet::new();
+        let enter = Keycode::new(28);
+        assert!(super::intercept_shortcut_key(&mut consumed, false, true, enter, KeyState::Pressed));
+        assert!(super::intercept_shortcut_key(&mut consumed, false, false, enter, KeyState::Released));
+        assert!(consumed.is_empty());
+        assert!(!super::intercept_shortcut_key(&mut consumed, false, false, enter, KeyState::Pressed));
     }
 
     #[test]
@@ -1136,12 +1174,14 @@ mod tests {
         assert!(!super::intercept_shortcut_key(
             &mut consumed,
             true,
+            false,
             letter,
             KeyState::Pressed,
         ));
         assert!(!super::intercept_shortcut_key(
             &mut consumed,
             true,
+            false,
             letter,
             KeyState::Released,
         ));
