@@ -180,9 +180,15 @@ fn sample_cpu(atlas: &BrickAtlas, world: [f32; 3]) -> f32 {
     sample_index(atlas, [world[0] * 2.0, world[1] * 2.0, world[2] * 2.0])
 }
 
-fn raymarch_cpu(atlas: &BrickAtlas, x: f32, y: f32, opaque_depth: f32) -> (f32, u32) {
+fn raymarch_cpu(
+    atlas: &BrickAtlas,
+    x: f32,
+    y: f32,
+    opaque_depth: f32,
+) -> ([f32; 4], u32) {
     let mut z = 12.0f32;
     let mut transmittance = 1.0f32;
+    let mut accumulated_color = [0.0f32; 3];
     let mut integrated_samples = 0u32;
     for _ in 0..MAX_RAYMARCH_STEPS {
         if z <= opaque_depth || transmittance < 0.01 {
@@ -190,12 +196,25 @@ fn raymarch_cpu(atlas: &BrickAtlas, x: f32, y: f32, opaque_depth: f32) -> (f32, 
         }
         let density = sample_index(atlas, [x, y, z]);
         if density > 0.0 {
-            transmittance *= (-density * 1.2 * 0.25).exp();
+            let sample_alpha = 1.0 - (-density * 1.2 * 0.25).exp();
+            let contribution = transmittance * sample_alpha;
+            accumulated_color[0] += 0.72 * contribution;
+            accumulated_color[1] += 0.82 * contribution;
+            accumulated_color[2] += contribution;
+            transmittance *= 1.0 - sample_alpha;
         }
         integrated_samples += 1;
         z -= 0.25;
     }
-    (1.0 - transmittance, integrated_samples)
+    (
+        [
+            accumulated_color[0],
+            accumulated_color[1],
+            accumulated_color[2],
+            1.0 - transmittance,
+        ],
+        integrated_samples,
+    )
 }
 
 fn make_depths() -> Vec<f32> {
@@ -485,7 +504,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ],
     };
     let depths = make_depths();
-    let mut cpu_raymarch = Vec::with_capacity(RAYMARCH_COUNT);
+    let mut cpu_raymarch: Vec<[f32; 4]> = Vec::with_capacity(RAYMARCH_COUNT);
     let mut cpu_alpha_sums = [0.0f64; RAYMARCH_SCENARIOS];
     let mut cpu_visible_pixels = [0usize; RAYMARCH_SCENARIOS];
     for scenario in 0..RAYMARCH_SCENARIOS {
@@ -494,10 +513,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let x = (px as f32 / (RAYMARCH_IMAGE_SIZE - 1) as f32 - 0.5) * 20.0;
                 let y = (0.5 - py as f32 / (RAYMARCH_IMAGE_SIZE - 1) as f32) * 20.0;
                 let ray_index = scenario * RAYMARCH_PIXELS + py * RAYMARCH_IMAGE_SIZE + px;
-                let (alpha, _) = raymarch_cpu(&raymarch_atlas, x, y, depths[ray_index]);
-                cpu_raymarch.push(alpha);
-                cpu_alpha_sums[scenario] += alpha as f64;
-                if alpha > 0.02 {
+                let (rgba, _) = raymarch_cpu(&raymarch_atlas, x, y, depths[ray_index]);
+                cpu_raymarch.push(rgba);
+                cpu_alpha_sums[scenario] += rgba[3] as f64;
+                if rgba[3] > 0.02 {
                     cpu_visible_pixels[scenario] += 1;
                 }
             }
@@ -531,15 +550,23 @@ fn main() -> Result<(), Box<dyn Error>> {
         usage: wgpu::BufferUsages::STORAGE,
     });
     let raymarch_output_size = (RAYMARCH_COUNT * size_of::<[f32; 4]>()) as u64;
+    let raymarch_sample_count_size = (RAYMARCH_COUNT * size_of::<u32>()) as u64;
+    let raymarch_readback_size = raymarch_output_size + raymarch_sample_count_size;
     let raymarch_output_buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("raymarch results"),
         size: raymarch_output_size,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
+    let raymarch_sample_counts_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("raymarch integrated sample counts"),
+        size: raymarch_sample_count_size,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        mapped_at_creation: false,
+    });
     let raymarch_readback_buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("raymarch readback"),
-        size: raymarch_output_size,
+        size: raymarch_readback_size,
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -580,6 +607,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                 binding: 7,
                 resource: raymarch_config_buffer.as_entire_binding(),
             },
+            wgpu::BindGroupEntry {
+                binding: 8,
+                resource: raymarch_sample_counts_buffer.as_entire_binding(),
+            },
         ],
     });
 
@@ -603,6 +634,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         0,
         raymarch_output_size,
     );
+    raymarch_encoder.copy_buffer_to_buffer(
+        &raymarch_sample_counts_buffer,
+        0,
+        &raymarch_readback_buffer,
+        raymarch_output_size,
+        raymarch_sample_count_size,
+    );
     queue.submit(Some(raymarch_encoder.finish()));
     let raymarch_slice = raymarch_readback_buffer.slice(..);
     let (raymarch_sender, raymarch_receiver) = mpsc::channel();
@@ -614,7 +652,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let raymarch_mapped = raymarch_slice
         .get_mapped_range()
         .expect("raymarch readback range should be mapped");
-    let gpu_raymarch: &[[f32; 4]] = bytemuck::cast_slice(&raymarch_mapped);
+    let gpu_raymarch: &[[f32; 4]] =
+        bytemuck::cast_slice(&raymarch_mapped[..raymarch_output_size as usize]);
+    let gpu_sample_counts: &[u32] =
+        bytemuck::cast_slice(&raymarch_mapped[raymarch_output_size as usize..]);
     let mut raymarch_max_error = 0.0f32;
     let mut raymarch_error_sum = 0.0f64;
     let mut gpu_alpha_sums = [0.0f64; RAYMARCH_SCENARIOS];
@@ -622,11 +663,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut max_sample_count_delta = 0u32;
     for (index, result) in gpu_raymarch.iter().enumerate() {
         let scenario = index / RAYMARCH_PIXELS;
-        let error = (result[0] - cpu_raymarch[index]).abs();
-        raymarch_max_error = raymarch_max_error.max(error);
-        raymarch_error_sum += error as f64;
-        gpu_alpha_sums[scenario] += result[0] as f64;
-        if result[0] > 0.02 {
+        for channel in 0..4 {
+            let error = (result[channel] - cpu_raymarch[index][channel]).abs();
+            raymarch_max_error = raymarch_max_error.max(error);
+            raymarch_error_sum += error as f64;
+        }
+        gpu_alpha_sums[scenario] += result[3] as f64;
+        if result[3] > 0.02 {
             gpu_visible_pixels[scenario] += 1;
         }
         let (_, expected_samples) = raymarch_cpu(
@@ -641,12 +684,40 @@ fn main() -> Result<(), Box<dyn Error>> {
             depths[index],
         );
         max_sample_count_delta =
-            max_sample_count_delta.max((result[2] as u32).abs_diff(expected_samples));
+            max_sample_count_delta.max(gpu_sample_counts[index].abs_diff(expected_samples));
     }
+    let mut ppm = format!(
+        "P6\\n{} {}\\n255\\n",
+        RAYMARCH_IMAGE_SIZE * 2,
+        RAYMARCH_IMAGE_SIZE * 2
+    )
+    .into_bytes();
+    for panel_y in 0..2 {
+        for py in 0..RAYMARCH_IMAGE_SIZE {
+            for panel_x in 0..2 {
+                let scenario = panel_y * 2 + panel_x;
+                for px in 0..RAYMARCH_IMAGE_SIZE {
+                    let index = scenario * RAYMARCH_PIXELS + py * RAYMARCH_IMAGE_SIZE + px;
+                    for channel in 0..3 {
+                        let linear = gpu_raymarch[index][channel].clamp(0.0, 1.0);
+                        let srgb = if linear <= 0.003_130_8 {
+                            linear * 12.92
+                        } else {
+                            1.055 * linear.powf(1.0 / 2.4) - 0.055
+                        };
+                        ppm.push((srgb * 255.0 + 0.5) as u8);
+                    }
+                }
+            }
+        }
+    }
+    let image_path = std::env::var_os("ORRERY_RAYMARCH_IMAGE")
+        .unwrap_or_else(|| "/tmp/orrery-brick-raymarch.ppm".into());
+    std::fs::write(&image_path, &ppm)?;
     drop(raymarch_mapped);
     raymarch_readback_buffer.unmap();
 
-    if raymarch_max_error > 1e-4 || max_sample_count_delta > 1 {
+    if raymarch_max_error > 1e-4 || max_sample_count_delta > 0 {
         return Err(format!(
             "GPU/CPU raymarch parity failed: max alpha error {raymarch_max_error}, max sample-count delta {max_sample_count_delta}"
         )
@@ -669,19 +740,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let raymarch_elapsed_ns = raymarch_start.elapsed().as_nanos();
     println!(
-        "wgpu_raymarch_parity,adapter={},backend={:?},fallback={},rays={},volume_bricks={},max_abs_alpha_error={},mean_abs_alpha_error={},max_sample_count_delta={},alpha_sums={:?},visible_pixels={:?},cpu_alpha_sums={:?},dispatch_readback_ns={}",
+        "wgpu_raymarch_parity,adapter={},backend={:?},fallback={},rays={},volume_bricks={},max_abs_rgba_error={},mean_abs_rgba_error={},max_sample_count_delta={},alpha_sums={:?},visible_pixels={:?},cpu_alpha_sums={:?},dispatch_readback_ns={},image_path={},image_bytes={}",
         adapter_info.name,
         adapter_info.backend,
         fallback,
         RAYMARCH_COUNT,
         raymarch_atlas.brick_count,
         raymarch_max_error,
-        raymarch_error_sum / RAYMARCH_COUNT as f64,
+        raymarch_error_sum / (RAYMARCH_COUNT * 4) as f64,
         max_sample_count_delta,
         gpu_alpha_sums,
         gpu_visible_pixels,
         cpu_alpha_sums,
-        raymarch_elapsed_ns
+        raymarch_elapsed_ns,
+        image_path.to_string_lossy(),
+        ppm.len()
     );
     Ok(())
 }

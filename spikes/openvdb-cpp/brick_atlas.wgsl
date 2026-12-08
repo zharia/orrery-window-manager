@@ -121,19 +121,24 @@ var<storage, read_write> raymarch_results: array<vec4<f32>>;
 @group(0) @binding(7)
 var<uniform> raymarch_params: RaymarchParams;
 
+@group(0) @binding(8)
+var<storage, read_write> raymarch_sample_counts: array<u32>;
+
 @compute @workgroup_size(64)
 fn raymarch_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
     let ray_index = invocation.x;
     let ray_count = raymarch_params.counts.y;
     if ray_index >= ray_count
         || ray_index >= arrayLength(&opaque_depths)
-        || ray_index >= arrayLength(&raymarch_results) {
+        || ray_index >= arrayLength(&raymarch_results)
+        || ray_index >= arrayLength(&raymarch_sample_counts) {
         return;
     }
 
     let image_size = raymarch_params.counts.x;
     if image_size <= 1u {
-        raymarch_results[ray_index] = vec4<f32>(0.0, 1.0, 0.0, 1.0);
+        raymarch_results[ray_index] = vec4<f32>(0.0);
+        raymarch_sample_counts[ray_index] = 0u;
         return;
     }
     let pixel_count = image_size * image_size;
@@ -154,6 +159,7 @@ fn raymarch_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
 
     var z = camera_z;
     var transmittance = 1.0;
+    var accumulated_color = vec3<f32>(0.0);
     var integrated_samples = 0u;
     for (var step = 0u; step < raymarch_params.counts.z; step = step + 1u) {
         if z <= opaque_depth || transmittance < 0.01 {
@@ -163,17 +169,16 @@ fn raymarch_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
         let index = (params.world_to_index * world).xyz;
         let density = sample_density(index);
         if density > 0.0 {
-            transmittance *= exp(-density * extinction * step_size);
+            let sample_alpha = 1.0 - exp(-density * extinction * step_size);
+            let contribution = transmittance * sample_alpha;
+            accumulated_color += vec3<f32>(0.72, 0.82, 1.0) * contribution;
+            transmittance *= 1.0 - sample_alpha;
         }
         integrated_samples += 1u;
         z -= step_size;
     }
 
     let alpha = 1.0 - transmittance;
-    raymarch_results[ray_index] = vec4<f32>(
-        alpha,
-        transmittance,
-        f32(integrated_samples),
-        1.0
-    );
+    raymarch_results[ray_index] = vec4<f32>(accumulated_color, alpha);
+    raymarch_sample_counts[ray_index] = integrated_samples;
 }
