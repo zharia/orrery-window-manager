@@ -709,3 +709,9 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added `SpatialBvhBuildWorker::submit_request`, a non-blocking admission path returning an asynchronous build/publication result, plus tests for conversion, invalid bounds, duplicate IDs, invalid generation and successful scene-scoped publication.
 - Architecture audit confirms ADR-0001 selects Hyrx as the sole ORRERY-owned IPC substrate. The current Hyrx embedded API is Mojo; no supported Rust/Node Hyrx binding for this ORRERY boundary has yet been demonstrated. No parallel bespoke socket protocol will be introduced. JSON decoding and live Hyrx integration remain outstanding.
 - Rust CI run 738 is in progress after the formatting correction; verification of the new native admission increment is pending.
+
+
+### M007 — CI verification update (2026-12-08)
+
+- CI run [738](https://github.com/zharia/orrery-window-manager/actions/runs/47996255838) passed after the worker-formatting correction: Rust formatting, Clippy and the Rust compositor test suite all completed successfully; the TypeScript workspace also passed build, typecheck and tests. This run covered the scene-scoped publisher/query implementation before the typed native admission model.
+- CI run [739](https://github.com/zharia/orrery-window-manager/actions/runs/47996437448) is validating the typed native admission model. Its TypeScript job has passed build, typecheck and tests; the Rust job is still running, so the new Rust admission tests are not yet verified.
