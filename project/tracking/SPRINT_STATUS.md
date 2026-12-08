@@ -721,3 +721,10 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 - CI run 739 passed TypeScript but failed at Rust formatting; the first formatting correction missed one long return-type signature. CI run 741 confirmed the remaining diff was limited to that signature; Rust tests and Clippy were skipped by the format gate.
 - Applied the exact rustfmt layout from the runner in commit `9ecaee0`. Run 742 is the next verification attempt. The typed admission Rust tests have not yet passed CI; do not treat the increment as verified until that run completes.
+
+
+### M007 — native identifier parity (2026-12-08)
+
+- Aligned Rust scene/entity ID validation with the TypeScript stable-ID grammar (ASCII alphanumeric initial character; subsequent ASCII alphanumeric, `.`, `_`, `:`, `-`; maximum 256 bytes).
+- Applied validation to native request admission, scene-scoped BVH construction and the shared bounds snapshot. Added invalid-scene and invalid-entity regression tests.
+- CI runs 739 and 741 failed at formatting only; run 742 was cancelled by a subsequent push before reaching the Rust gate. Run 744 is queued for the current source revision. TypeScript checks passed in those runs; Rust tests and Clippy remain unverified for the new admission code.
