@@ -275,3 +275,11 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Expanded contract tests for URI/path attacks and transform invariants. Updated the spatial/volumetric architecture record.
 - Implementation commits on development: `3156bdc` (initial validator hardening), `4e30110` (URI and transform guard correction), `a020163` (test coverage), `d0dcf22` (architecture documentation).
 - CI has not yet been observed for this increment. Do not mark it verified until the TypeScript workspace checks pass. Resolver root enforcement, resource ceilings and actual VDB loading remain service responsibilities.
+
+
+## 2026-12-08 — Persistence direction and SQLite CI
+
+- Corrected ADR-0002 and README: SQLite via `better-sqlite3` is the preferred persistence core; its established WAL/transaction implementation is used rather than reimplementing one. SurrealKV remains an isolated comparison spike, not the runtime default.
+- Added a dedicated SQLite persistence evaluation job to CI. It builds the shared repository contract, installs the pinned binding, and runs independent-connection conformance, backup and SIGKILL recovery tests.
+- Updated the SQLite spike record to distinguish completed prototype gates from production integration requirements. Nix packaging, representative workload comparison, backup/migration policy and target-filesystem validation remain open.
+- CI workflow now includes `development` in its push branch filter. The new job and volumetric contract tests require a green run before this increment is considered verified.
