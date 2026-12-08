@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isSpatialSceneFeedSnapshot } from "../dist/spatial-scene-feed.js";
+import { isSpatialSceneFeedConsistent, isSpatialSceneFeedSnapshot } from "../dist/spatial-scene-feed.js";
 
 const valid = {
   contractVersion: 1,
@@ -57,4 +57,51 @@ test("rejects malformed bounds and malformed surface revision pairs", () => {
   assert.equal(isSpatialSceneFeedSnapshot({
     ...valid, entities: [{ ...valid.entities[0], bounds: { min: [0, 0, NaN], max: [1, 1, 1] } }],
   }), false);
+});
+
+
+const matchingScene = {
+  sceneId: "scene-main",
+  revision: 12,
+  frameMappings: [{
+    mappingId: "map-1",
+    ownerId: "surface-1",
+    sourceFrame: "wayland-surface-local",
+    targetFrame: "orrery-world-v1",
+    sourceUnitsPerMeter: 1000,
+    matrix: [0.001, 0, 0, 0, 0, -0.001, 0, 0, 0, 0, 0.001, 0, 0, 0, 0, 1],
+  }],
+  nodes: [{ kind: "window", surfaceBindingId: "surface-1" }],
+};
+
+const matchingGeometry = [{
+  contractVersion: 1,
+  sceneId: "scene-main",
+  sceneRevision: 12,
+  surfaceBindingId: "surface-1",
+  surfaceRevision: 8,
+  mappingId: "map-1",
+  logicalWidth: 1200,
+  logicalHeight: 800,
+  surfaceTreeBounds: { x: -4, y: 0, width: 1204, height: 800 },
+  committed: true,
+}];
+
+test("joins feed, scene mapping and committed surface geometry at one revision", () => {
+  assert.equal(isSpatialSceneFeedConsistent(valid, matchingScene, matchingGeometry), true);
+});
+
+test("rejects stale scene, wrong mapping owner and mismatched surface revision", () => {
+  assert.equal(isSpatialSceneFeedConsistent(valid, { ...matchingScene, revision: 11 }, matchingGeometry), false);
+  const wrongOwner = {
+    ...matchingScene,
+    frameMappings: [{ ...matchingScene.frameMappings[0], ownerId: "another-surface" }],
+  };
+  assert.equal(isSpatialSceneFeedConsistent(valid, wrongOwner, matchingGeometry), false);
+  const staleGeometry = [{ ...matchingGeometry[0], surfaceRevision: 7 }];
+  assert.equal(isSpatialSceneFeedConsistent(valid, matchingScene, staleGeometry), false);
+});
+
+test("rejects a surface binding not present in the composed window projection", () => {
+  assert.equal(isSpatialSceneFeedConsistent(valid, { ...matchingScene, nodes: [] }, matchingGeometry), false);
 });
