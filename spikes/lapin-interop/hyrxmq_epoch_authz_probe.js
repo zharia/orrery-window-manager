@@ -62,7 +62,10 @@ async function expectDenied(label, operation) {
 
 async function closeQuietly(...resources) {
   for (const resource of resources) {
-    if (resource) await resource.close().catch(() => {});
+    if (!resource) continue;
+    await withTimeout(resource.close(), 'close AMQP resource', 2000).catch((error) => {
+      console.warn(`HYRXMQ_EPOCH_AUTHZ_CLOSE_WARNING: ${error.message}`);
+    });
   }
 }
 
@@ -192,6 +195,7 @@ async function main() {
   assert.equal(isolated, false);
   console.log('HYRXMQ_EPOCH_VHOST_ISOLATION=PASS');
 
+  console.log('HYRXMQ_EPOCH_AUTHZ: closing AMQP resources');
   await closeQuietly(
     spatialReplyChannel,
     spatialCommandChannel,
