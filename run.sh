@@ -12,6 +12,9 @@ mkdir -p "$LOG_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LOG="$LOG_DIR/launch-$STAMP.log"
 TRACE_DIR="$LOG_DIR/trace-$STAMP"
+mkdir -p "$TRACE_DIR"
+SCREENSHOT_PATH="${ORRERY_SCREENSHOT_PATH:-$TRACE_DIR/output.bmp}"
+export ORRERY_SCREENSHOT_PATH="$SCREENSHOT_PATH"
 : > "$LOG"
 exec > >(tee -a "$LOG") 2>&1
 
@@ -65,6 +68,12 @@ submit_diagnostics() {
     printf -- '- Commit: %s\n' "$commit"
     printf -- '- Exit status: %s\n' "$status"
     printf -- '- Log file: %s\n' "$LOG"
+    if [[ -s "$SCREENSHOT_PATH" ]]; then
+      printf -- '- Compositor framebuffer screenshot: %s\n' "$SCREENSHOT_PATH"
+      printf -- '- Screenshot bytes: %s\n' "$(stat -c '%s' "$SCREENSHOT_PATH" 2>/dev/null || wc -c < "$SCREENSHOT_PATH")"
+    else
+      printf -- '- Compositor framebuffer screenshot: NOT CAPTURED (no successful client frame or readback failure)\n'
+    fi
     if [[ -n "$json_report" ]]; then
       printf -- '- JSON report: %s\n\n' "$json_report"
       printf '## Machine-readable diagnostic report\n\n\`\`\`json\n'
