@@ -30,8 +30,7 @@ use smithay::{
             },
             gles::{GlesRenderer, GlesTexture},
             utils::{draw_render_elements, import_surface_tree},
-            ExportMem, TextureMapping,
-            Bind, Color32F, Frame, ImportMem, Renderer, Unbind,
+            Bind, Color32F, ExportMem, Frame, ImportMem, Renderer, TextureMapping, Unbind,
         },
         session::{libseat::LibSeatSession, Session},
     },
@@ -78,7 +77,8 @@ fn write_screenshot_bmp(
         return Err(format!(
             "screenshot pixel buffer has {} bytes; expected {image_bytes}",
             rgba.len()
-        ).into());
+        )
+        .into());
     }
     let file_bytes = u32::try_from(14_usize + 40 + image_bytes)?;
     let mut writer = BufWriter::new(File::create(path)?);
@@ -835,10 +835,8 @@ impl DrmResourceOwner {
             // readback or synchronization penalty.
             if let Some(path) = self.screenshot_path.take() {
                 let capture = (|| -> Result<(), Box<dyn Error>> {
-                    let mapping = renderer.copy_framebuffer(
-                        Rectangle::from_size(size),
-                        Fourcc::Abgr8888,
-                    )?;
+                    let mapping =
+                        renderer.copy_framebuffer(Rectangle::from_size(size), Fourcc::Abgr8888)?;
                     let pixels = renderer.map_texture(&mapping)?.to_vec();
                     write_screenshot_bmp(
                         &path,
@@ -852,7 +850,9 @@ impl DrmResourceOwner {
                 match capture {
                     Ok(()) => println!(
                         "Compositor screenshot captured: path={} size={}x{} format=BMP32",
-                        path.display(), size.w, size.h
+                        path.display(),
+                        size.w,
+                        size.h
                     ),
                     Err(error) => eprintln!(
                         "Compositor screenshot capture failed: path={} error={error}",
@@ -1467,7 +1467,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod screenshot_tests {
     use super::write_screenshot_bmp;
@@ -1475,14 +1474,11 @@ mod screenshot_tests {
 
     #[test]
     fn screenshot_bmp_preserves_rgba_channels_and_flips_gl_rows() {
-        let path: PathBuf = std::env::temp_dir().join(format!(
-            "orrery-screenshot-test-{}.bmp",
-            std::process::id()
-        ));
+        let path: PathBuf =
+            std::env::temp_dir().join(format!("orrery-screenshot-test-{}.bmp", std::process::id()));
         // Two GL rows, bottom first: red/green then blue/white.
         let rgba = [
-            255, 0, 0, 255, 0, 255, 0, 255,
-            0, 0, 255, 255, 255, 255, 255, 255,
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
         ];
         write_screenshot_bmp(&path, 2, 2, &rgba, true).expect("write BMP screenshot");
         let bytes = fs::read(&path).expect("read BMP screenshot");
