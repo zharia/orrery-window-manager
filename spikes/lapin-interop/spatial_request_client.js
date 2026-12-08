@@ -267,9 +267,9 @@ async function main() {
     const sentinel = await sendRequest({
       messageType: 'spatial.index.build',
       protocolVersion: 2,
-      sceneId: 'scene-poison-sentinel',
-      sceneRevision: 1,
-      indexGeneration: 1,
+      sceneId: 'scene-contract',
+      sceneRevision: 50,
+      indexGeneration: 6,
       records: [],
     }, 'orrery-contract-poison-sentinel-12');
     if (sentinel.status !== 'built' || sentinel.entityCount !== 0) {
