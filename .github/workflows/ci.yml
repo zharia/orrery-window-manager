@@ -51,6 +51,24 @@ jobs:
       - name: Test embedded SurrealKV session epoch repository
         run: npm test
 
+  surrealdb-nix-spike:
+    name: SurrealKV native engine in ORRERY Nix devShell
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Test SurrealKV native addon inside the pinned Nix development shell
+        run: |
+          nix develop --accept-flake-config --command bash -lc '
+            set -euo pipefail
+            node --version
+            cd spikes/surrealdb-node
+            npm install --no-save --no-package-lock
+            npm test
+          '
+
   lapin-spike:
     name: Lapin runtime compatibility spike
     runs-on: ubuntu-24.04
