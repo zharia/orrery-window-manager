@@ -178,6 +178,38 @@ async function main() {
       throw new Error(`unknown field was not rejected as expected: ${JSON.stringify(unknownField)}`);
     }
     console.log('SPATIAL_BUILD_UNKNOWN_FIELD_REJECT=PASS');
+
+    const repeatedGeneration = await sendRequest({
+      messageType: 'spatial.index.build',
+      protocolVersion: 1,
+      sceneId: 'scene-contract',
+      sceneRevision: 48,
+      indexGeneration: 1,
+      records: [
+        { entityId: 'window.main', min: [-1, 0, -1], max: [1, 2, 1] },
+      ],
+    }, 'orrery-contract-repeated-generation-7');
+    if (repeatedGeneration.status !== 'rejected'
+      || repeatedGeneration.errorCode !== 'non_increasing_generation') {
+      throw new Error(`repeated generation was not rejected as expected: ${JSON.stringify(repeatedGeneration)}`);
+    }
+    console.log('SPATIAL_BUILD_REPEATED_GENERATION_REJECT=PASS');
+
+    const regressedRevision = await sendRequest({
+      messageType: 'spatial.index.build',
+      protocolVersion: 1,
+      sceneId: 'scene-contract',
+      sceneRevision: 41,
+      indexGeneration: 2,
+      records: [
+        { entityId: 'window.main', min: [-1, 0, -1], max: [1, 2, 1] },
+      ],
+    }, 'orrery-contract-regressed-revision-8');
+    if (regressedRevision.status !== 'rejected'
+      || regressedRevision.errorCode !== 'regressed_scene_revision') {
+      throw new Error(`regressed revision was not rejected as expected: ${JSON.stringify(regressedRevision)}`);
+    }
+    console.log('SPATIAL_BUILD_REGRESSED_REVISION_REJECT=PASS');
     console.log('ORRERY_SPATIAL_AMQP_CONTRACT=PASS');
   } finally {
     if (channel) {
