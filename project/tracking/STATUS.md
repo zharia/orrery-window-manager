@@ -422,3 +422,14 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Before narrowing the native lock, specify and test safe concurrent reads, grid lifetime during in-flight sampling/release, stale-handle rejection and non-reuse/ABA prevention. Do not simply remove the mutex: the registry currently also protects object lifetime.
 - Full CI [48070329418](https://github.com/zharia/orrery-window-manager/actions/runs/48070329418) passed all seven jobs, including Rust formatting/Clippy/tests and compositor smoke, TypeScript, Lapin and persistence evaluations.
 - Current development head at verification: 7ba3dccefb57a1a541ad731ed23f405ee79201de. No PR opened; no milestone boundary reached.
+
+## OpenVDB concurrent handle lifetime and bridge readers — 2026-12-08
+
+- Native C ABI handles now use monotonically allocated opaque IDs and a registry of shared grid ownership. The registry mutex is held only for lookup/reference acquisition; metadata extraction and sampling execute after releasing it.
+- Release removes the token from the registry. Calls that already acquired a shared reference may finish; subsequent calls using that token receive stale-handle status. Tokens are not reused, preventing allocator-address ABA.
+- Native C ABI smoke coverage includes eight concurrent readers, release racing with reader loops, stale-token rejection and token non-reuse after a subsequent load.
+- Rust bridge-wide call serialization has been removed. `OpenVdbLibrary` and `OpenVdbGrid` are `Send + Sync` under the immutable-grid/native shared-ownership contract. The live native integration test exercises eight concurrent Rust batch readers.
+- OpenVDB evaluation [48073216944](https://github.com/zharia/orrery-window-manager/actions/runs/48073216944) passed, including native build, concurrent C ABI smoke test, Rust live-library integration, concurrent Rust sampling, point-index tests, volume round-trip, metadata verification and scalar/batch/concurrent benchmark.
+- Full CI [48073216887](https://github.com/zharia/orrery-window-manager/actions/runs/48073216887) passed all seven jobs, including Rust formatting, Clippy and workspace tests.
+- Concurrent C ABI throughput on the shared Ubuntu 24.04 runner: 1 reader 11.79 M samples/s; 2 readers 23.65 M (2.01×); 4 readers 27.49 M (2.33×); 8 readers 23.30 M (1.98×). Thread creation excluded; barrier release, work and joins included. Diagnostic only, not production tuning evidence.
+- Next gate: run the same workload on target hardware and with representative scene distributions; profile the eight-reader regression before selecting any scheduler/worker policy. No PR opened; this remains an incremental integration capability.

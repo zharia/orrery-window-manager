@@ -104,7 +104,7 @@ The C ABI minor version is now 1 (`0x00010001`). It adds `orrery_openvdb_grid_sa
 
 The dedicated `orrery_openvdb_sampling_benchmark` compares the scalar and batch C ABI against the same reopened synthetic density grid and deterministic 65,536-position workload. It exercises active and background regions, warms each path twice, records seven measured passes, and reports median nanoseconds per sample for batch sizes 1 through 65,536. It checks every value and active flag for parity; timing is diagnostic and is never a CI pass/fail threshold.
 
-The benchmark preallocates coordinate and output buffers, so its timed loops exclude per-pass application-side allocation. Scalar calls incur one ABI/registry-lock/sampler construction per point; batch calls amortise that boundary and sampler construction across each chunk. The reported comparison therefore measures the actual current public C ABI paths, not an isolated sampler microbenchmark. Results are runner- and workload-specific; use target hardware and representative scene distributions before choosing a production batch size.
+The benchmark preallocates coordinate and output buffers, so its timed loops exclude per-pass application-side allocation. Scalar calls incur one ABI crossing and sampler construction per point; batch calls amortise that boundary and sampler construction across each chunk. Registry lookup now briefly acquires shared ownership and releases the mutex before sampling. The reported comparison therefore measures the actual current public C ABI paths, not an isolated sampler microbenchmark. Results are runner- and workload-specific; use target hardware and representative scene distributions before choosing a production batch size.
 
 
 ### Latest CI measurement (2026-12-08)
@@ -122,7 +122,7 @@ OpenVDB evaluation run [48068648056](https://github.com/zharia/orrery-window-man
 | 16,384 | 82.733 | 2.02× |
 | 65,536 | 82.582 | 2.03× |
 
-The principal improvement appears between batch sizes 1 and 16; gains largely flatten by 256. This supports bounded batches and argues against unbounded accumulation solely for throughput. It does **not** establish a production batch size: the workload is synthetic, timings are from a shared CI runner, and the current API serializes native access through the grid registry. Target-hardware measurements and representative scene distributions are still required. The benchmark checks value and active-flag parity; CI has no timing threshold.
+The principal improvement appears between batch sizes 1 and 16; gains largely flatten by 256. This supports bounded batches and argues against unbounded accumulation solely for throughput. It does **not** establish a production batch size: the workload is synthetic, timings are from a shared CI runner, and the registry mutex protects only handle lookup and shared-ownership acquisition; sampling proceeds outside the registry lock. Target-hardware measurements and representative scene distributions are still required. The benchmark checks value and active-flag parity; CI has no timing threshold.
 
 ### Concurrent reader diagnostic (2026-12-08)
 
@@ -136,3 +136,22 @@ OpenVDB evaluation run [48070329415](https://github.com/zharia/orrery-window-man
 | 8 | 524,288 | 18.63 M | 1.08× |
 
 This diagnostic calls the C ABI directly and therefore isolates native-side contention from the additional Rust bridge mutex. The native registry mutex is currently held across each complete sampling operation, so the weak scaling is consistent with serialisation at that boundary. The timer starts after all worker threads have been created, and includes barrier release, worker execution and joins. The shared CI runner is not a controlled performance environment; the numbers are diagnostic, not a throughput claim. The next engineering gate is to establish and test concurrent-read and release semantics before changing handle ownership or lock scope. In particular, an in-flight sample must retain the grid after concurrent handle release, and stale handles must never alias subsequently loaded grids.
+
+### Concurrent native and Rust readers (2026-12-08)
+
+The native handle registry now stores shared ownership of immutable decoded grids. Each ABI operation resolves its opaque token under the registry mutex, copies a `shared_ptr`, then releases the mutex before metadata inspection or sampling. Handle tokens are monotonically allocated IDs carried through the existing opaque `void*` ABI; they are not dereferenced or reused, preventing a released handle from aliasing a later allocation. Releasing a handle removes it from the registry, while in-flight operations retain their own shared reference and may complete safely. New lookups of a released token return the stale-handle status.
+
+The Rust bridge no longer serializes calls behind a process-wide mutex. Its library/function pointers are immutable after load, and `OpenVdbGrid` is `Send + Sync` under the native lifetime and immutability contract. The native C ABI smoke test exercises eight concurrent readers, release during reader activity, stale-handle rejection and token non-reuse. The Rust native integration test performs eight concurrent batch readers against one grid.
+
+OpenVDB evaluation [48073216944](https://github.com/zharia/orrery-window-manager/actions/runs/48073216944) and full CI [48073216887](https://github.com/zharia/orrery-window-manager/actions/runs/48073216887) both passed on commit `1c8415327d294d588d09d063d6d694a5c7e27cf1`.
+
+The same OpenVDB evaluation runner measured concurrent C ABI throughput as follows:
+
+| Readers | Samples per second | Scaling vs. one reader |
+|---:|---:|---:|
+| 1 | 11.79 M | 1.00× |
+| 2 | 23.65 M | 2.01× |
+| 4 | 27.49 M | 2.33× |
+| 8 | 23.30 M | 1.98× |
+
+The best observed throughput occurred at four readers; eight readers regressed, consistent with saturation or contention elsewhere in the shared runner. Thread creation is excluded, while barrier release, worker execution and joins are included. These synthetic CI measurements validate that the previous near-flat scaling was not an unavoidable property of the API, but do not establish target-hardware scaling or an optimal production worker count.
