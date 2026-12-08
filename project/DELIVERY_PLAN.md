@@ -1,6 +1,7 @@
 # ORRERY Implementation Plan
 
-- Plan revision: 2026-12-07
+- Plan revision: 2026-12-08
+- Execution directive: working compositor core before all feature expansion
 - Status: Approved planning baseline; implementation status remains tracked separately
 - Normative architecture: `docs/architecture/`, `docs/decisions/` and `docs/ontology/`
 - Tracking: [Project Status](tracking/STATUS.md) · [Sprint Status](tracking/SPRINT_STATUS.md) · [Risk Register](tracking/RISKS.md)
@@ -9,28 +10,27 @@ This is the canonical implementation plan. Per-milestone and per-sprint files li
 
 ## 1. Delivery strategy
 
-The project is sequenced around a first usable and secure desktop:
+The project is governed by a strict CORE-FIRST delivery gate. The only active product objective is a working native Wayland compositor. Do not advance runtime, messaging, ontology, Context, spatial, strategic-UI, persistence or advanced-rendering work while the compositor cannot host and operate ordinary Wayland clients on the target machine.
 
-```mermaid
+**Working Core MVP (M001):** start on a supported Linux VT; acquire one DRM/KMS output; accept an ordinary XDG-Shell Wayland client; display its committed SHM-backed content; deliver keyboard and pointer input with correct focus; support basic map/unmap, stacking, move/resize and close behaviour; and shut down cleanly. It must work without Node, Hyrx, OpenUSD, a strategic UI, a custom terminal, layer-shell, clipboard, spatial indexing or volumetric rendering. Start clients through a documented external/manual launch path; a bespoke launcher is not part of this gate.
+
+A sprint closes only when its user-visible behaviour works end to end. A protocol harness, compiled scaffold, unit tests, design document or unrelated green CI run is supporting evidence—not acceptance. Hardware-dependent claims require a run on the target machine. Keep one active implementation sprint at a time.
+
+\`\`\`mermaid
 flowchart TD
-  M001[M001 Native compositor] --> M002[M002 Runtime and messaging]
+  M001[M001 Working native compositor core] --> GATE{Core MVP accepted on target hardware}
+  GATE --> M002[M002 Runtime and messaging]
   M002 --> M003[M003 Ontology and semantic validation]
-  M003 --> M004[M004 Workspace and spatial navigation]
   M003 --> M008[M008 Context execution and Dev Containers]
-  M002 --> M008
+  M003 --> M004[M004 Workspace and spatial navigation]
   M008 --> M006[M006 Strategic interface and desktop integration]
   M004 --> M006
-  M001 --> M006
-  M003 --> M005[M005 Transformation engine]
-  M005 --> M007[M007 Geometric engine]
-  M006 --> M007
-  M005 --> M009[M009 Multidimensional representation]
-  M006 --> M009
-  M007 --> M009
-  M008 --> M011[M011 Persistence and recovery]
-  M011 --> M010[M010 Temporal information]
-  M005 --> M010
-  M003 --> M010
+  M005[M005 Transformation engine] -. deferred .-> M007[M007 Geometric engine]
+  M006 -. deferred .-> M007
+  M005 -. deferred .-> M009[M009 Multidimensional representation]
+  M007 -. deferred .-> M009
+  M008 -. deferred .-> M011[M011 Persistence and recovery]
+  M011 -. deferred .-> M010[M010 Temporal information]
   M001 --> M012[M012 Production hardening and release]
   M002 --> M012
   M003 --> M012
@@ -42,30 +42,47 @@ flowchart TD
   M009 --> M012
   M010 --> M012
   M011 --> M012
-```
+\`\`\`
 
-**Critical path to first usable ORRERY:** M001 → M002 → M003 → M008 → M004 → M006. M004 can proceed in parallel with M008 after M003 contracts stabilise. Advanced transformations, geometry, multidimensional transitions and temporal views must not block this path.
+**Immediate critical path:** finish M001 and prove the Working Core MVP on the target machine. M002–M012 are gated until that acceptance. Once M001 is accepted, resume M002 → M003 → M008/M004 → M006. M005, M007, M009 and M010 remain deferred enhancements and must not displace the core or first usable desktop.
 
 ## 2. Milestone register
 
 | ID | Milestone | Depends on | Sprints | Status |
 |---|---|---|---:|---|
-| M001 | Native Compositor Foundation | Repository bootstrap | 5 | In progress — S001-01/02/03 |
-| M002 | Runtime and Messaging Foundation | M001 assumptions; contract work may proceed in parallel | 4 | In progress — S002-01/02 |
-| M003 | Ontology and Semantic Record Foundation | M002 contract conventions | 3 | Partially complete — S003-01/02 |
-| M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | In progress — S004-01 OpenUSD foundation |
-| M005 | Transformation Engine | M003 | 3 | Planned |
-| M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Planned |
-| M007 | Geometric Engine | M004, M005, M006 | 5 | Planned — spatial indexing and volumetric presentation added |
-| M008 | Context Execution and Dev Container Integration | M002, M003; minimum durable registry port | 6 | Planned |
-| M009 | Multidimensional Representation and Interpolation | M005, M006, M007 | 2 | Planned |
-| M010 | Temporal and Dynamic Information | M003, M005, M008, M011 | 3 | Planned |
-| M011 | Persistence and Recovery | M002, M003, M008 | 4 | Planned |
-| M012 | Production Hardening and Release | M001–M011 | 4 | Planned |
+| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Only active milestone** — presentation exists in part; input/focus, window operations and target-hardware acceptance remain open |
+| M002 | Runtime and Messaging Foundation | M001 accepted | 4 | Blocked — no expansion until Core MVP gate passes |
+| M003 | Ontology and Semantic Record Foundation | M002 | 3 | Parked — preserve completed groundwork; no active implementation |
+| M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Parked — blocked by core-first gate |
+| M005 | Transformation Engine | M003 | 3 | Parked — blocked by core-first gate |
+| M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Parked — blocked by core-first gate |
+| M007 | Geometric Engine | M004, M005, M006 | 5 | Parked — blocked by core-first gate |
+| M008 | Context Execution and Dev Container Integration | M002, M003; minimum durable registry port | 6 | Parked — blocked by core-first gate |
+| M009 | Multidimensional Representation and Interpolation | M005, M006, M007 | 2 | Parked — blocked by core-first gate |
+| M010 | Temporal and Dynamic Information | M003, M005, M008, M011 | 3 | Parked — blocked by core-first gate |
+| M011 | Persistence and Recovery | M002, M003, M008 | 4 | Parked — blocked by core-first gate |
+| M012 | Production Hardening and Release | M001–M011 | 4 | Parked — blocked by core-first gate |
 
 Total: **47 bounded sprints**. IDs are retained from the existing repository; dependency order is explicit and is not required to follow numeric milestone order.
 
 ## 3. Milestones and sprint breakdown
+
+### Active execution sequence — M001 only
+
+The following sequence overrides any broader feature inventory in this plan. Historical implementation notes record what exists; they do not authorise parallel expansion.
+
+| Sprint | Deliverable | Required user-visible result | Gate |
+|---|---|---|---|
+| S001-01 | Minimal reproducible compositor build and VT/session lifecycle | Clean checkout builds; compositor acquires/releases target VT and DRM device safely | Repeatable launch/shutdown on target hardware |
+| S001-02 | Native output plus client buffer presentation | Ordinary XDG toplevel attaches SHM content and those pixels are composited to the DRM/KMS output | Visible client window on physical output |
+| S001-03 | Real Wayland seat and input delivery | Keyboard/pointer capabilities advertised; events reach the correctly focused client | Physical keyboard and pointer operate a client |
+| S001-04 | Minimal window-management policy | Map/unmap, stacking, click-to-focus, basic move/resize and close work | Two ordinary clients managed in one session |
+| S001-05 | Working Core MVP integration and target-hardware acceptance | Start compositor, launch ordinary clients through manual/external path, operate them, shut down cleanly | Complete end-to-end target-hardware acceptance |
+
+**Scope control:** SHM is the mandatory first client-buffer path. GPU/DMA-BUF optimisation must not block SHM presentation. One output is sufficient. Do not add layer-shell, clipboard, XWayland, multi-output policy, OpenUSD projection, spatial navigation, launcher, terminal hosting, Hyrx runtime IPC or additional rendering modalities unless a concrete defect prevents the defined journey. Sprints are sequential, not parallel.
+
+**Downstream gate:** no M002–M012 sprint is active until S001-05 is accepted. Existing runtime, ontology, OpenUSD, spatial and volumetric code remains in the repository but is frozen except for build breakages or changes strictly necessary for M001. HyrxCore/HyrxMQ is the only Hyrx component eligible for future ORRERY use; Hyrx++ is explicitly out of scope.
+
 
 ## M001 — Native Compositor Foundation
 
