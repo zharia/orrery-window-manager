@@ -1797,11 +1797,19 @@ mod tests {
         ));
 
         assert_eq!(
-            active.recv_timeout(Duration::from_secs(5)).unwrap().unwrap().index_generation(),
+            active
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap()
+                .unwrap()
+                .index_generation(),
             1,
         );
         assert_eq!(
-            queued.recv_timeout(Duration::from_secs(5)).unwrap().unwrap().index_generation(),
+            queued
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap()
+                .unwrap()
+                .index_generation(),
             2,
         );
     }
