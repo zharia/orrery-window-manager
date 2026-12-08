@@ -274,9 +274,7 @@ impl SurfacePlane {
             self.origin,
             self.origin + self.u_axis * self.width_metres,
             self.origin + self.v_axis * self.height_metres,
-            self.origin
-                + self.u_axis * self.width_metres
-                + self.v_axis * self.height_metres,
+            self.origin + self.u_axis * self.width_metres + self.v_axis * self.height_metres,
         ];
         let mut min = corners[0];
         let mut max = corners[0];
@@ -290,7 +288,6 @@ impl SurfacePlane {
         }
         SpatialAabb::new(min, max).expect("validated surface plane yields finite bounds")
     }
-
 }
 
 /// Geometric intersection shared by rectangular surfaces and native 3D targets.
@@ -959,10 +956,7 @@ impl<T: SpatialSnapshotMetadata> SpatialSnapshotPublisher<T> {
             .map_err(|_| SpatialSnapshotPublishError::Poisoned)
     }
 
-    pub fn publish(
-        &self,
-        candidate: T,
-    ) -> Result<Arc<T>, SpatialSnapshotPublishError> {
+    pub fn publish(&self, candidate: T) -> Result<Arc<T>, SpatialSnapshotPublishError> {
         let mut guard = self
             .current
             .write()
@@ -1506,11 +1500,15 @@ mod tests {
         assert_eq!(held_reader.index_generation(), 1);
         assert_eq!(publisher.load().unwrap().unwrap().index_generation(), 2);
         assert_eq!(
-            publisher.publish(make(6, 2, "duplicate-generation")).unwrap_err(),
+            publisher
+                .publish(make(6, 2, "duplicate-generation"))
+                .unwrap_err(),
             SpatialSnapshotPublishError::NonIncreasingGeneration
         );
         assert_eq!(
-            publisher.publish(make(4, 3, "regressed-scene")).unwrap_err(),
+            publisher
+                .publish(make(4, 3, "regressed-scene"))
+                .unwrap_err(),
             SpatialSnapshotPublishError::RegressedSceneRevision
         );
         assert_eq!(publisher.load().unwrap().unwrap().index_generation(), 2);
@@ -1538,10 +1536,18 @@ mod tests {
         let linear = SpatialIndexSnapshot::new(12, 4, records.clone()).unwrap();
         let bvh = SpatialBvhSnapshot::new(12, 4, records).unwrap();
         let region = bounds(Vec3::new(-3.0, -2.0, -1.0), Vec3::new(4.0, 5.0, 1.0));
-        let linear_ids = linear.query_aabb(12, region).unwrap()
-            .iter().map(|record| record.entity_id.as_str()).collect::<Vec<_>>();
-        let bvh_ids = bvh.query_aabb(12, region).unwrap()
-            .iter().map(|record| record.entity_id.as_str()).collect::<Vec<_>>();
+        let linear_ids = linear
+            .query_aabb(12, region)
+            .unwrap()
+            .iter()
+            .map(|record| record.entity_id.as_str())
+            .collect::<Vec<_>>();
+        let bvh_ids = bvh
+            .query_aabb(12, region)
+            .unwrap()
+            .iter()
+            .map(|record| record.entity_id.as_str())
+            .collect::<Vec<_>>();
         assert_eq!(bvh_ids, linear_ids);
 
         let frustum = SpatialFrustum::new([
@@ -1552,25 +1558,39 @@ mod tests {
             FrustumPlane::new(Vec3::new(0.0, 0.0, 1.0), 1.0).unwrap(),
             FrustumPlane::new(Vec3::new(0.0, 0.0, -1.0), 1.0).unwrap(),
         ]);
-        let linear_ids = linear.query_frustum(12, frustum).unwrap()
-            .iter().map(|record| record.entity_id.as_str()).collect::<Vec<_>>();
-        let bvh_ids = bvh.query_frustum(12, frustum).unwrap()
-            .iter().map(|record| record.entity_id.as_str()).collect::<Vec<_>>();
+        let linear_ids = linear
+            .query_frustum(12, frustum)
+            .unwrap()
+            .iter()
+            .map(|record| record.entity_id.as_str())
+            .collect::<Vec<_>>();
+        let bvh_ids = bvh
+            .query_frustum(12, frustum)
+            .unwrap()
+            .iter()
+            .map(|record| record.entity_id.as_str())
+            .collect::<Vec<_>>();
         assert_eq!(bvh_ids, linear_ids);
 
         let ray = SpatialRay::new(Vec3::new(0.0, 0.0, 10.0), Vec3::new(0.0, 0.0, -1.0)).unwrap();
         let linear_hits = linear.query_ray(12, ray, 20.0).unwrap();
         let bvh_hits = bvh.query_ray(12, ray, 20.0).unwrap();
         assert_eq!(
-            bvh_hits.iter().map(|(record, distance)| (record.entity_id.as_str(), *distance)).collect::<Vec<_>>(),
-            linear_hits.iter().map(|(record, distance)| (record.entity_id.as_str(), *distance)).collect::<Vec<_>>(),
+            bvh_hits
+                .iter()
+                .map(|(record, distance)| (record.entity_id.as_str(), *distance))
+                .collect::<Vec<_>>(),
+            linear_hits
+                .iter()
+                .map(|(record, distance)| (record.entity_id.as_str(), *distance))
+                .collect::<Vec<_>>(),
         );
         assert!(bvh.query_aabb(13, region).is_none());
     }
 
     #[test]
     fn bvh_handles_empty_and_single_record_snapshots() {
-        use super::{SpatialBvhSnapshot, SpatialBoundsRecord};
+        use super::{SpatialBoundsRecord, SpatialBvhSnapshot};
         let empty = SpatialBvhSnapshot::new(0, 1, vec![]).unwrap();
         assert_eq!(empty.len(), 0);
         assert_eq!(empty.node_count(), 0);
@@ -1581,9 +1601,15 @@ mod tests {
                 entity_id: "only".into(),
                 bounds: bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
             }],
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(single.node_count(), 1);
-        assert_eq!(single.query_aabb(0, bounds(Vec3::ZERO, Vec3::ZERO)).unwrap().len(), 1);
+        assert_eq!(
+            single
+                .query_aabb(0, bounds(Vec3::ZERO, Vec3::ZERO))
+                .unwrap()
+                .len(),
+            1
+        );
     }
-
 }

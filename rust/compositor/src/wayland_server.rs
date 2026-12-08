@@ -25,8 +25,7 @@ use calloop::{
 };
 use smithay::{
     backend::renderer::utils::{
-        on_commit_buffer_handler, with_renderer_surface_state,
-        RendererSurfaceStateUserData,
+        on_commit_buffer_handler, with_renderer_surface_state, RendererSurfaceStateUserData,
     },
     delegate_compositor, delegate_seat, delegate_shm, delegate_xdg_shell,
     input::{pointer::CursorImageStatus, Seat, SeatHandler, SeatState},
@@ -40,8 +39,9 @@ use smithay::{
     wayland::{
         buffer::BufferHandler,
         compositor::{
-            with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState,
-            get_parent, CompositorHandler, CompositorState, SurfaceAttributes, TraversalAction,
+            get_parent, with_states, with_surface_tree_downward, BufferAssignment,
+            CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
+            TraversalAction,
         },
         output::OutputHandler,
         shell::xdg::{
@@ -130,7 +130,12 @@ fn logical_surface_tree_bounds(surface: &WlSurface) -> Option<(i32, i32, i32, i3
         |_, _, _| true,
     );
     bounds.map(|(left, top, right, bottom)| {
-        (left, top, right.saturating_sub(left), bottom.saturating_sub(top))
+        (
+            left,
+            top,
+            right.saturating_sub(left),
+            bottom.saturating_sub(top),
+        )
     })
 }
 
@@ -665,12 +670,14 @@ impl WaylandServer {
             .scene_toplevels
             .iter()
             .filter(|toplevel| toplevel.mapped)
-            .map(|toplevel| (
-                toplevel.surface.clone(),
-                toplevel.binding_id,
-                toplevel.location,
-                toplevel.surface_revision,
-            ))
+            .map(|toplevel| {
+                (
+                    toplevel.surface.clone(),
+                    toplevel.binding_id,
+                    toplevel.location,
+                    toplevel.surface_revision,
+                )
+            })
             .collect::<Vec<_>>();
 
         mapped
@@ -680,11 +687,10 @@ impl WaylandServer {
                 // extent after Smithay has processed the committed buffer and
                 // viewporter state. Never derive it from output DPI or buffer
                 // pixels. None means no valid current geometry is available.
-                let surface_size = with_renderer_surface_state(&surface, |state| {
-                    state.surface_size()
-                })
-                .flatten()
-                .map(|size| (size.w, size.h));
+                let surface_size =
+                    with_renderer_surface_state(&surface, |state| state.surface_size())
+                        .flatten()
+                        .map(|size| (size.w, size.h));
                 let surface_tree_bounds = logical_surface_tree_bounds(&surface);
                 MappedToplevel {
                     surface,

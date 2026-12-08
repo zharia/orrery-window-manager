@@ -57,8 +57,8 @@ fn main() {
             .expect("valid linear bounds snapshot");
         let linear_build_ns = linear_build_started.elapsed().as_nanos();
         let bvh_build_started = Instant::now();
-        let bvh_index = SpatialBvhSnapshot::new(1, 1, bounds_records)
-            .expect("valid BVH bounds snapshot");
+        let bvh_index =
+            SpatialBvhSnapshot::new(1, 1, bounds_records).expect("valid BVH bounds snapshot");
         let bvh_build_ns = bvh_build_started.elapsed().as_nanos();
         println!(
             "build,entities={count},linear_ns={linear_build_ns},bvh_ns={bvh_build_ns},bvh_nodes={}",
@@ -76,7 +76,10 @@ fn main() {
         });
         println!("query=aabb_linear,entities={count},ns={nanos},aggregate_hits={hits}");
         let (nanos, bvh_hits) = measure(|| {
-            bvh_index.query_aabb(1, region).expect("matching revision").len()
+            bvh_index
+                .query_aabb(1, region)
+                .expect("matching revision")
+                .len()
         });
         assert_eq!(hits, bvh_hits);
         println!("query=aabb_bvh,entities={count},ns={nanos},aggregate_hits={bvh_hits}");
@@ -94,7 +97,10 @@ fn main() {
         });
         println!("query=ray_linear,entities={count},ns={nanos},aggregate_hits={hits}");
         let (nanos, bvh_hits) = measure(|| {
-            bvh_index.query_ray(1, ray, 200.0).expect("matching revision").len()
+            bvh_index
+                .query_ray(1, ray, 200.0)
+                .expect("matching revision")
+                .len()
         });
         assert_eq!(hits, bvh_hits);
         println!("query=ray_bvh,entities={count},ns={nanos},aggregate_hits={bvh_hits}");
@@ -115,7 +121,10 @@ fn main() {
         });
         println!("query=frustum_linear,entities={count},ns={nanos},aggregate_hits={hits}");
         let (nanos, bvh_hits) = measure(|| {
-            bvh_index.query_frustum(1, frustum).expect("matching revision").len()
+            bvh_index
+                .query_frustum(1, frustum)
+                .expect("matching revision")
+                .len()
         });
         assert_eq!(hits, bvh_hits);
         println!("query=frustum_bvh,entities={count},ns={nanos},aggregate_hits={bvh_hits}");
