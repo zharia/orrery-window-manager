@@ -902,6 +902,17 @@ fn run_internal(
             }
         }
 
+        // Start one real client automatically. This removes the need for the
+        // operator to trigger Super+Enter merely to exercise client mapping.
+        if !event_state.borrow().shutdown_requested {
+            if let Some(server) = wayland_server.as_ref() {
+                match server.launch_diagnostic_client() {
+                    Ok(pid) => println!("Diagnostic client launched automatically: kitty pid={pid}"),
+                    Err(error) => eprintln!("Diagnostic client unavailable; continuing hardware collection: {error}"),
+                }
+            }
+        }
+
         let mut dispatch_error = None;
         while !event_state.borrow().shutdown_requested
             && !shutdown_key_requested.get()
@@ -1000,6 +1011,14 @@ fn run_internal(
         state.lifecycle.fail();
         state.shutdown_requested = true;
     }
+
+    if let Some(owner) = resources.borrow().as_ref() {
+        owner.report_frame_timing();
+    }
+    println!(
+        "Diagnostic input aggregate: non_device_events_observed={}",
+        input_events_seen.get()
+    );
 
     let input_capabilities = input_registry.borrow().capabilities();
     println!(
