@@ -92,6 +92,10 @@ struct InputLatencyStats {
     total_ms: u128,
     max_ms: u32,
     buckets: [u64; 8],
+    input_to_frame_count: u64,
+    input_to_frame_total_ms: u128,
+    input_to_frame_max_ms: u32,
+    input_to_frame_buckets: [u64; 8],
 }
 impl InputLatencyStats {
     const LIMITS_MS: [u32; 8] = [1, 2, 4, 8, 16, 33, 100, 500];
@@ -105,6 +109,15 @@ impl InputLatencyStats {
             .position(|limit| delay_ms <= *limit)
             .unwrap_or(7);
         self.buckets[index] = self.buckets[index].saturating_add(1);
+    }
+
+    fn record_input_to_frame(&mut self, delay: Duration) {
+        let delay_ms = delay.as_millis().min(u128::from(u32::MAX)) as u32;
+        self.input_to_frame_count = self.input_to_frame_count.saturating_add(1);
+        self.input_to_frame_total_ms = self.input_to_frame_total_ms.saturating_add(u128::from(delay_ms));
+        self.input_to_frame_max_ms = self.input_to_frame_max_ms.max(delay_ms);
+        let index = Self::LIMITS_MS.iter().position(|limit| delay_ms <= *limit).unwrap_or(7);
+        self.input_to_frame_buckets[index] = self.input_to_frame_buckets[index].saturating_add(1);
     }
 
     fn report(&self) {
@@ -138,6 +151,30 @@ impl InputLatencyStats {
             p95,
             self.max_ms
         );
+        if self.input_to_frame_count == 0 {
+            println!("Input-to-frame-queue latency: count=0");
+        } else {
+            let target = (self.input_to_frame_count * 95).div_ceil(100);
+            let mut cumulative = 0_u64;
+            let mut frame_p95 = ">500";
+            for (index, count) in self.input_to_frame_buckets.iter().enumerate() {
+                cumulative = cumulative.saturating_add(*count);
+                if cumulative >= target {
+                    frame_p95 = match index {
+                        0 => "<=1", 1 => "<=2", 2 => "<=4", 3 => "<=8",
+                        4 => "<=16", 5 => "<=33", 6 => "<=100", _ => "<=500",
+                    };
+                    break;
+                }
+            }
+            println!(
+                "Input-to-frame-queue latency: count={} avg={:.2}ms p95={}ms max={}ms",
+                self.input_to_frame_count,
+                self.input_to_frame_total_ms as f64 / self.input_to_frame_count as f64,
+                frame_p95,
+                self.input_to_frame_max_ms
+            );
+        }
     }
 }
 
@@ -515,6 +552,7 @@ fn run_internal(
     let input_registry = Rc::new(RefCell::new(InputDeviceRegistry::default()));
     let input_events_seen = Rc::new(std::cell::Cell::new(0_u64));
     let input_dispatch_latency = Rc::new(RefCell::new(InputLatencyStats::default()));
+    let last_input_at = Rc::new(std::cell::Cell::new(None::<Instant>));
     let shutdown_key_requested = Rc::new(std::cell::Cell::new(false));
     let cursor_position = Rc::new(std::cell::Cell::new((0.5_f64, 0.5_f64)));
     let cursor_extent = Rc::new(std::cell::Cell::new((1_i32, 1_i32)));
@@ -530,6 +568,7 @@ fn run_internal(
         let registry = Rc::clone(&input_registry);
         let event_counter = Rc::clone(&input_events_seen);
         let dispatch_latency = Rc::clone(&input_dispatch_latency);
+        let last_input = Rc::clone(&last_input_at);
         let shutdown_requested = Rc::clone(&shutdown_key_requested);
         let pointer_position = Rc::clone(&cursor_position);
         let pointer_extent = Rc::clone(&cursor_extent);
@@ -583,6 +622,7 @@ fn run_internal(
                     println!("libinput device removed: id={id} tracked={removed}");
                 }
                 InputEvent::PointerMotion { event } => {
+                    last_input.set(Some(Instant::now()));
                     record_input_dispatch_age(
                         &dispatch_latency,
                         BackendInputEvent::time_msec(&event),
@@ -605,6 +645,7 @@ fn run_internal(
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
                 InputEvent::PointerMotionAbsolute { event } => {
+                    last_input.set(Some(Instant::now()));
                     record_input_dispatch_age(
                         &dispatch_latency,
                         BackendInputEvent::time_msec(&event),
@@ -627,6 +668,7 @@ fn run_internal(
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
                 InputEvent::Keyboard { event } => {
+                    last_input.set(Some(Instant::now()));
                     record_input_dispatch_age(
                         &dispatch_latency,
                         BackendInputEvent::time_msec(&event),
@@ -656,6 +698,7 @@ fn run_internal(
                     }
                 }
                 InputEvent::PointerButton { event } => {
+                    last_input.set(Some(Instant::now()));
                     record_input_dispatch_age(
                         &dispatch_latency,
                         BackendInputEvent::time_msec(&event),
@@ -1040,6 +1083,11 @@ fn run_internal(
                             });
                         match rendered {
                             Ok(Some(frame_id)) => {
+                                if let Some(input_at) = last_input_at.take() {
+                                    input_dispatch_latency
+                                        .borrow_mut()
+                                        .record_input_to_frame(input_at.elapsed());
+                                }
                                 if let Err(error) =
                                     server.capture_frame_callbacks(frame_id, &surfaces)
                                 {
