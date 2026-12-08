@@ -222,12 +222,15 @@ pub struct MappedToplevel {
     /// Generation-scoped identity used to join this native surface to the scene projection.
     pub binding_id: SurfaceBindingId,
     pub location: (i32, i32),
-    /// Current committed logical surface size, including viewporter destination size.
+    /// Pending scene-snapshot input; not yet consumed by render scheduling.
+    #[allow(dead_code)]
     pub surface_size: Option<(i32, i32)>,
-    /// Logical bounding rectangle of the committed root and subsurface tree.
+    /// Pending scene-snapshot input; not yet consumed by render scheduling.
     /// Origin may be negative when child surfaces extend above/left of root.
+    #[allow(dead_code)]
     pub surface_tree_bounds: Option<(i32, i32, i32, i32)>,
     /// Root and descendant commit revision; pair with captured geometry fields.
+    #[allow(dead_code)]
     pub surface_revision: u64,
 }
 
