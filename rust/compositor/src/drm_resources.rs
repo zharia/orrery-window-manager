@@ -13,7 +13,6 @@ use std::{
 use crate::wayland_server::MappedToplevel;
 
 use smithay::{
-    reexports::wayland_server::protocol::wl_surface::WlSurface,
     backend::{
         allocator::{
             dmabuf::AsDmabuf,
@@ -34,6 +33,7 @@ use smithay::{
         session::{libseat::LibSeatSession, Session},
     },
     reexports::{
+        wayland_server::protocol::wl_surface::WlSurface,
         drm::control::{connector, crtc, encoder, Device, Mode},
         drm::Device as DrmDeviceTrait,
         rustix::fs::OFlags,
@@ -657,7 +657,9 @@ impl DrmResourceOwner {
             // even when the client had not committed a new buffer. On large SHM
             // terminal surfaces that repeated import/traversal dominated frame time.
             self.surface_element_cache.retain(|cached| {
-                surfaces.iter().any(|toplevel| toplevel.surface == cached.surface)
+                surfaces
+                    .iter()
+                    .any(|toplevel| toplevel.surface == cached.surface)
             });
             let mut surface_tree_build_elapsed = Duration::ZERO;
             for toplevel in surfaces {
