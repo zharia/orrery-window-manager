@@ -6,10 +6,13 @@ on:
     paths:
       - "spikes/openusd-rust/**"
       - "spikes/wgpu-brick-atlas/**"
+      - "spikes/openvdb-cpp/brick_atlas.wgsl"
       - ".github/workflows/openusd-rust-spike.yml"
   pull_request:
     paths:
       - "spikes/openusd-rust/**"
+      - "spikes/wgpu-brick-atlas/**"
+      - "spikes/openvdb-cpp/brick_atlas.wgsl"
       - ".github/workflows/openusd-rust-spike.yml"
   workflow_dispatch: {}
 
