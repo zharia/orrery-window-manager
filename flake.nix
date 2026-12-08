@@ -14,9 +14,10 @@
           runtimeLibraries = with pkgs; [
             libxkbcommon
             libinput
-            libudev-zero
+            systemd
             libdrm
             libgbm
+            libglvnd
             mesa
             wayland
             wayland-protocols
