@@ -1754,8 +1754,11 @@ mod tests {
         use std::sync::{Arc, Condvar, Mutex};
         use std::time::Duration;
 
+        const QUEUE_CAPACITY: u64 = 4;
         let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
-        let worker = SpatialBvhBuildWorker::new_with_gate(1, Arc::clone(&gate)).unwrap();
+        let worker =
+            SpatialBvhBuildWorker::new_with_gate(QUEUE_CAPACITY as usize, Arc::clone(&gate))
+                .unwrap();
         let make_request = |generation| {
             SpatialSceneIndexBuildRequest::new(
                 "scene-backpressure",
@@ -1779,9 +1782,12 @@ mod tests {
             }
         }
 
-        // The worker is known to be occupied; one request fills its queue.
-        let queued_result = worker.submit_request(make_request(2));
-        let overloaded_result = worker.submit_request(make_request(3));
+        // The gate proves generation 1 is active and cannot leave the worker.
+        // Exactly four further requests must fit in the bounded sync_channel.
+        let queued = (2..=QUEUE_CAPACITY + 1)
+            .map(|generation| worker.submit_request(make_request(generation)).unwrap())
+            .collect::<Vec<_>>();
+        let overloaded_result = worker.submit_request(make_request(QUEUE_CAPACITY + 2));
 
         // Always release the worker before asserting, so a failed admission
         // assertion cannot strand the test thread in worker destruction.
@@ -1792,12 +1798,10 @@ mod tests {
             changed.notify_all();
         }
 
-        let queued = queued_result.unwrap();
         assert!(matches!(
             overloaded_result,
             Err(SpatialBvhBuildError::QueueFull),
         ));
-
         assert_eq!(
             active
                 .recv_timeout(Duration::from_secs(5))
@@ -1806,14 +1810,16 @@ mod tests {
                 .index_generation(),
             1,
         );
-        assert_eq!(
-            queued
-                .recv_timeout(Duration::from_secs(5))
-                .unwrap()
-                .unwrap()
-                .index_generation(),
-            2,
-        );
+        for (offset, completion) in queued.into_iter().enumerate() {
+            assert_eq!(
+                completion
+                    .recv_timeout(Duration::from_secs(5))
+                    .unwrap()
+                    .unwrap()
+                    .index_generation(),
+                offset as u64 + 2,
+            );
+        }
     }
 
     #[test]
