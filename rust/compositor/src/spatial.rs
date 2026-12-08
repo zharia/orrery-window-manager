@@ -1448,27 +1448,29 @@ mod tests {
 
     #[test]
     fn scene_scoped_snapshots_reject_cross_scene_publication() {
-        use super::{SpatialBoundsRecord, SpatialSnapshotPublisher, SpatialSnapshotPublishError};
+        use super::{SpatialBoundsRecord, SpatialSnapshotPublishError, SpatialSnapshotPublisher};
         let record = SpatialBoundsRecord {
             entity_id: "entity-1".into(),
             bounds: bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
         };
         let publisher = SpatialSnapshotPublisher::<super::SpatialBvhSnapshot>::new();
-        let first = super::SpatialBvhSnapshot::new_for_scene(
-            "scene-alpha", 10, 1, vec![record.clone()],
-        ).unwrap();
+        let first =
+            super::SpatialBvhSnapshot::new_for_scene("scene-alpha", 10, 1, vec![record.clone()])
+                .unwrap();
         publisher.publish(first).unwrap();
-        let other_scene = super::SpatialBvhSnapshot::new_for_scene(
-            "scene-beta", 1, 2, vec![record.clone()],
-        ).unwrap();
+        let other_scene =
+            super::SpatialBvhSnapshot::new_for_scene("scene-beta", 1, 2, vec![record.clone()])
+                .unwrap();
         assert_eq!(
             publisher.publish(other_scene).unwrap_err(),
             SpatialSnapshotPublishError::SceneIdentityMismatch,
         );
-        let same_scene = super::SpatialBvhSnapshot::new_for_scene(
-            "scene-alpha", 11, 2, vec![record],
-        ).unwrap();
-        assert_eq!(publisher.publish(same_scene).unwrap().scene_id(), Some("scene-alpha"));
+        let same_scene =
+            super::SpatialBvhSnapshot::new_for_scene("scene-alpha", 11, 2, vec![record]).unwrap();
+        assert_eq!(
+            publisher.publish(same_scene).unwrap().scene_id(),
+            Some("scene-alpha")
+        );
     }
 
     #[test]
@@ -1482,9 +1484,16 @@ mod tests {
                 entity_id: "entity-a".into(),
                 bounds: bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
             }],
-        ).unwrap();
+        )
+        .unwrap();
         let query = bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0));
-        assert_eq!(snapshot.query_aabb_for_scene("scene-a", 5, query).unwrap().len(), 1);
+        assert_eq!(
+            snapshot
+                .query_aabb_for_scene("scene-a", 5, query)
+                .unwrap()
+                .len(),
+            1
+        );
         assert!(snapshot.query_aabb_for_scene("scene-b", 5, query).is_none());
         assert!(snapshot.query_aabb_for_scene("scene-a", 6, query).is_none());
     }
@@ -2176,22 +2185,25 @@ mod tests {
             entity_id: "scene-entity".into(),
             bounds: bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
         }];
-        let first = worker.submit_for_scene(
-            Some("scene-one".into()), 8, 1, records.clone(),
-        ).unwrap();
+        let first = worker
+            .submit_for_scene(Some("scene-one".into()), 8, 1, records.clone())
+            .unwrap();
         let first = first.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
         assert_eq!(first.scene_id(), Some("scene-one"));
 
-        let cross_scene = worker.submit_for_scene(
-            Some("scene-two".into()), 1, 2, records,
-        ).unwrap();
+        let cross_scene = worker
+            .submit_for_scene(Some("scene-two".into()), 1, 2, records)
+            .unwrap();
         assert_eq!(
             cross_scene.recv_timeout(Duration::from_secs(5)).unwrap(),
             Err(SpatialBvhBuildError::Publication(
                 SpatialSnapshotPublishError::SceneIdentityMismatch,
             )),
         );
-        assert_eq!(worker.published().unwrap().unwrap().scene_id(), Some("scene-one"));
+        assert_eq!(
+            worker.published().unwrap().unwrap().scene_id(),
+            Some("scene-one")
+        );
     }
 
     #[test]
