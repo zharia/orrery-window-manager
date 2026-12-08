@@ -118,25 +118,9 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
     position: (f64, f64),
     sprite: Option<&CursorSprite>,
 ) -> Result<(), F::Error> {
-    if let Some(sprite) = sprite {
-        let pointer_x = (position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32;
-        let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
-        let origin = (pointer_x - sprite.hotspot.0, pointer_y - sprite.hotspot.1);
-        frame.render_texture_at(
-            &sprite.texture,
-            origin.into(),
-            1,
-            1.0,
-            Transform::Normal,
-            &[Rectangle::from_size(size)],
-            &[],
-            1.0,
-        )?;
-        return Ok(());
-    }
-
-    // Diagnostic fallback only. This path is deliberately unreachable whenever
-    // the requested Xcursor theme has loaded successfully.
+    // Use the compositor-owned GLES primitive cursor for the MVP. The Xcursor
+    // import path is retained for later theme support, but the current imported
+    // texture has proved invisible on the target NVIDIA/GBM path.
     const SPANS: [(i32, i32); 32] = [
         (0, 1),
         (0, 3),
