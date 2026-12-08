@@ -140,11 +140,12 @@ test("encodes a versioned native build request without losing scene identity", a
   const { encodeSpatialSceneIndexBuildRequest, isSpatialSceneIndexBuildRequest } =
     await import("../dist/spatial-scene-feed.js");
   const input = createSpatialSceneIndexBuildInput(valid, matchingScene, matchingGeometry);
-  const encoded = encodeSpatialSceneIndexBuildRequest(input);
+  const encoded = encodeSpatialSceneIndexBuildRequest(input, "epoch-contract-001");
   const decoded = JSON.parse(encoded);
   assert.equal(isSpatialSceneIndexBuildRequest(decoded), true);
   assert.equal(decoded.messageType, "spatial.index.build");
-  assert.equal(decoded.protocolVersion, 1);
+  assert.equal(decoded.protocolVersion, 2);
+  assert.equal(decoded.sessionEpoch, "epoch-contract-001");
   assert.equal(decoded.sceneId, "scene-main");
   assert.equal(decoded.sceneRevision, 12);
   assert.equal(decoded.indexGeneration, 4);
@@ -158,11 +159,12 @@ test("rejects malformed, duplicate and oversized native build requests", async (
     await import("../dist/spatial-scene-feed.js");
   const input = createSpatialSceneIndexBuildInput(valid, matchingScene, matchingGeometry);
   const request = {
-    messageType: "spatial.index.build", protocolVersion: 1,
+    messageType: "spatial.index.build", protocolVersion: 2,
+    sessionEpoch: "epoch-contract-001",
     sceneId: input.sceneId, sceneRevision: input.sceneRevision,
     indexGeneration: input.indexGeneration, records: input.records,
   };
-  assert.equal(isSpatialSceneIndexBuildRequest({ ...request, protocolVersion: 2 }), false);
+  assert.equal(isSpatialSceneIndexBuildRequest({ ...request, protocolVersion: 3 }), false);
   assert.equal(isSpatialSceneIndexBuildRequest({
     ...request, records: [request.records[0], request.records[0]],
   }), false);
@@ -172,4 +174,22 @@ test("rejects malformed, duplicate and oversized native build requests", async (
   assert.equal(isSpatialSceneIndexBuildRequest({
     ...request, records: [{ entityId: "bad", min: [2, 0, 0], max: [1, 1, 1] }],
   }), false);
+});
+
+test("requires a stable session epoch in native build requests", async () => {
+  const { isSpatialSceneIndexBuildRequest } = await import("../dist/spatial-scene-feed.js");
+  const input = createSpatialSceneIndexBuildInput(valid, matchingScene, matchingGeometry);
+  const request = {
+    messageType: "spatial.index.build",
+    protocolVersion: 2,
+    sceneId: input.sceneId,
+    sessionEpoch: "epoch-contract-001",
+    sceneRevision: input.sceneRevision,
+    indexGeneration: input.indexGeneration,
+    records: input.records,
+  };
+  assert.equal(isSpatialSceneIndexBuildRequest(request), true);
+  assert.equal(isSpatialSceneIndexBuildRequest({ ...request, sessionEpoch: "" }), false);
+  assert.equal(isSpatialSceneIndexBuildRequest({ ...request, sessionEpoch: " bad" }), false);
+  assert.equal(isSpatialSceneIndexBuildRequest(({ sessionEpoch, ...rest }) => rest)(request), false);
 });
