@@ -123,3 +123,43 @@ export function isSpatialSceneFeedConsistent(
   }
   return true;
 }
+
+
+/** Plain immutable input shape consumed by the native spatial build adapter. */
+export interface SpatialSceneIndexBuildInput {
+  readonly sceneId: SceneId;
+  readonly sceneRevision: SceneRevision;
+  /** Feed sequence is the index generation; never allocate it independently. */
+  readonly indexGeneration: number;
+  readonly records: readonly {
+    readonly entityId: string;
+    readonly min: readonly [number, number, number];
+    readonly max: readonly [number, number, number];
+  }[];
+}
+
+/**
+ * Convert a fully joined feed into native-builder records. Invisible entities
+ * remain in OpenUSD but are omitted from the active presentation broad phase.
+ * The feed sequence is reused as generation to prevent unrelated counters from
+ * drifting out of order. Returns undefined rather than partial input on failure.
+ */
+export function createSpatialSceneIndexBuildInput(
+  feed: SpatialSceneFeedSnapshot,
+  scene: SceneSnapshot,
+  surfaceGeometry: readonly SpatialSurfaceGeometrySnapshot[],
+): SpatialSceneIndexBuildInput | undefined {
+  if (!isSpatialSceneFeedConsistent(feed, scene, surfaceGeometry)) return undefined;
+  return {
+    sceneId: feed.sceneId,
+    sceneRevision: feed.sceneRevision,
+    indexGeneration: feed.feedSequence,
+    records: feed.entities
+      .filter((entity) => entity.visible)
+      .map((entity) => ({
+        entityId: entity.entityId,
+        min: [...entity.bounds.min] as [number, number, number],
+        max: [...entity.bounds.max] as [number, number, number],
+      })),
+  };
+}
