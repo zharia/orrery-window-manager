@@ -477,7 +477,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let raymarch_config = RaymarchParams {
         raymarch: [12.0, 0.25, 1.2, 0.0],
-        counts: [RAYMARCH_IMAGE_SIZE as u32, RAYMARCH_COUNT as u32, MAX_RAYMARCH_STEPS, 0],
+        counts: [
+            RAYMARCH_IMAGE_SIZE as u32,
+            RAYMARCH_COUNT as u32,
+            MAX_RAYMARCH_STEPS,
+            0,
+        ],
     };
     let depths = make_depths();
     let mut cpu_raymarch = Vec::with_capacity(RAYMARCH_COUNT);
