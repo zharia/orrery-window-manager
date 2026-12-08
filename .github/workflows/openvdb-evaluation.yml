@@ -28,7 +28,9 @@ jobs:
         run: cmake -S spikes/openvdb-cpp -B build/openvdb-evaluation -DCMAKE_BUILD_TYPE=Release
       - name: Build evaluation
         run: cmake --build build/openvdb-evaluation --parallel 2
-      - name: Verify stable native C ABI\n        run: ctest --test-dir build/openvdb-evaluation --output-on-failure\n      - name: Verify point-query parity and sparse-volume round trip at 10k
+      - name: Verify stable native C ABI
+        run: ctest --test-dir build/openvdb-evaluation --output-on-failure
+      - name: Verify point-query parity and sparse-volume round trip at 10k
         run: ./build/openvdb-evaluation/orrery_openvdb_evaluation 10000
       - name: Measure point-index crossover at 100k
         run: ./build/openvdb-evaluation/orrery_openvdb_evaluation 100000
