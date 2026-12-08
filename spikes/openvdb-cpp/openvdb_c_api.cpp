@@ -149,7 +149,7 @@ int32_t loadGrid(const char* path, const char* name, std::unique_ptr<NativeGridH
 } // namespace
 
 extern "C" uint32_t orrery_openvdb_abi_version(void) {
-    return 0x00010000U;
+    return 0x00010001U;
 }
 
 extern "C" int32_t orrery_openvdb_inspect_grid_v1(
@@ -239,6 +239,46 @@ extern "C" int32_t orrery_openvdb_grid_sample_world_v1(
         if (!std::isfinite(value)) return 9;
         *outputValue = value;
         *outputActive = grid.tree().isValueOn(nearest) ? 1 : 0;
+        return 0;
+    } catch (...) {
+        return 7;
+    }
+}
+
+
+extern "C" int32_t orrery_openvdb_grid_sample_world_batch_v1(
+    void* handle, const double* positions, size_t count,
+    float* outputValues, uint8_t* outputActive) {
+    constexpr size_t maxBatchCount = 65536;
+    if (!handle || !positions || !outputValues || !outputActive) return 1;
+    if (count == 0 || count > maxBatchCount) return 10;
+    for (size_t i = 0; i < count * 3; ++i) {
+        if (!std::isfinite(positions[i])) return 1;
+    }
+    try {
+        std::lock_guard<std::mutex> guard(handles_mutex);
+        const auto it = handles.find(handle);
+        if (it == handles.end()) return 8;
+        const auto& grid = *it->second->grid;
+        using Sampler = openvdb::tools::GridSampler<
+            openvdb::FloatGrid::ConstAccessor, openvdb::tools::BoxSampler>;
+        Sampler sampler(grid.getConstAccessor(), grid.transform());
+        const double maxCoord = static_cast<double>(std::numeric_limits<int>::max() - 2);
+        for (size_t i = 0; i < count; ++i) {
+            const openvdb::Vec3d world(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+            const openvdb::Vec3d index = grid.transform().worldToIndex(world);
+            if (!std::isfinite(index.x()) || !std::isfinite(index.y()) || !std::isfinite(index.z())
+                || std::abs(index.x()) > maxCoord || std::abs(index.y()) > maxCoord
+                || std::abs(index.z()) > maxCoord) return 1;
+            const openvdb::Coord nearest(
+                static_cast<int>(std::floor(index.x() + 0.5)),
+                static_cast<int>(std::floor(index.y() + 0.5)),
+                static_cast<int>(std::floor(index.z() + 0.5)));
+            const float value = sampler.wsSample(world);
+            if (!std::isfinite(value)) return 9;
+            outputValues[i] = value;
+            outputActive[i] = grid.tree().isValueOn(nearest) ? 1 : 0;
+        }
         return 0;
     } catch (...) {
         return 7;

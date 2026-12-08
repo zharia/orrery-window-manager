@@ -16,6 +16,7 @@ use std::{
 
 pub const OPENVDB_ABI_MAJOR: u32 = 1;
 pub const MAX_METADATA_RECORD_BYTES: usize = 64 * 1024;
+pub const MAX_BATCH_SAMPLE_COUNT: usize = 65_536;
 const STATUS_OK: i32 = 0;
 const STATUS_BUFFER_TOO_SMALL: i32 = 6;
 
@@ -46,6 +47,13 @@ type GridSampleWorldFn = unsafe extern "C" fn(
     output_value: *mut f32,
     output_active: *mut u8,
 ) -> i32;
+type GridSampleWorldBatchFn = unsafe extern "C" fn(
+    handle: *mut std::ffi::c_void,
+    positions_xyz: *const f64,
+    count: usize,
+    output_values: *mut f32,
+    output_active: *mut u8,
+) -> i32;
 type GridReleaseFn = unsafe extern "C" fn(handle: *mut std::ffi::c_void);
 
 /// Errors returned by the optional native OpenVDB bridge.
@@ -57,6 +65,7 @@ pub enum OpenVdbError {
     InvalidPath,
     InvalidGridName,
     InvalidCoordinates,
+    InvalidBatchSize(usize),
     InvalidNativeHandle,
     NativeStatus(i32),
     InvalidNativeOutput,
@@ -83,6 +92,7 @@ impl fmt::Display for OpenVdbError {
                 f.write_str("grid name must be non-empty and contain no NUL bytes")
             }
             Self::InvalidCoordinates => f.write_str("world-space sample coordinates must be finite"),
+            Self::InvalidBatchSize(size) => write!(f, "batch sample count {size} is outside the supported range"),
             Self::InvalidNativeHandle => f.write_str("native grid load returned a null handle"),
             Self::NativeStatus(code) => {
                 write!(f, "OpenVDB native operation failed with status {code}")
@@ -113,6 +123,7 @@ pub struct OpenVdbLibrary {
     load_grid_fn: LoadGridFn,
     grid_metadata_fn: GridMetadataFn,
     grid_sample_world_fn: GridSampleWorldFn,
+    grid_sample_world_batch_fn: GridSampleWorldBatchFn,
     grid_release_fn: GridReleaseFn,
     call_lock: Mutex<()>,
 }
@@ -150,6 +161,11 @@ impl OpenVdbLibrary {
                 .get::<GridSampleWorldFn>(b"orrery_openvdb_grid_sample_world_v1\0")
                 .map_err(|_| OpenVdbError::MissingSymbol("orrery_openvdb_grid_sample_world_v1"))?
         };
+        let grid_sample_world_batch_fn: GridSampleWorldBatchFn = unsafe {
+            *library
+                .get::<GridSampleWorldBatchFn>(b"orrery_openvdb_grid_sample_world_batch_v1\0")
+                .map_err(|_| OpenVdbError::MissingSymbol("orrery_openvdb_grid_sample_world_batch_v1"))?
+        };
         let grid_release_fn: GridReleaseFn = unsafe {
             *library
                 .get::<GridReleaseFn>(b"orrery_openvdb_grid_release_v1\0")
@@ -166,6 +182,7 @@ impl OpenVdbLibrary {
             load_grid_fn,
             grid_metadata_fn,
             grid_sample_world_fn,
+            grid_sample_world_batch_fn,
             grid_release_fn,
             call_lock: Mutex::new(()),
         })
@@ -318,6 +335,43 @@ impl OpenVdbGrid<'_> {
         &self.metadata
     }
 
+    /// Sample up to 65,536 world-space positions in one native call.
+    /// The native registry lock is held for the complete batch.
+    pub fn sample_world_batch(
+        &self,
+        positions_meters: &[[f64; 3]],
+    ) -> Result<Vec<GridSample>, OpenVdbError> {
+        if positions_meters.is_empty() || positions_meters.len() > MAX_BATCH_SAMPLE_COUNT {
+            return Err(OpenVdbError::InvalidBatchSize(positions_meters.len()));
+        }
+        if !positions_meters.iter().flatten().all(|value| value.is_finite()) {
+            return Err(OpenVdbError::InvalidCoordinates);
+        }
+        let flattened: Vec<f64> = positions_meters.iter().flat_map(|p| p.iter().copied()).collect();
+        let mut values = vec![0.0f32; positions_meters.len()];
+        let mut active = vec![0u8; positions_meters.len()];
+        let _guard = self.library.call_lock.lock().map_err(|_| OpenVdbError::LockPoisoned)?;
+        let status = unsafe {
+            (self.library.grid_sample_world_batch_fn)(
+                self.handle.as_ptr(),
+                flattened.as_ptr(),
+                positions_meters.len(),
+                values.as_mut_ptr(),
+                active.as_mut_ptr(),
+            )
+        };
+        if status != STATUS_OK {
+            return Err(OpenVdbError::NativeStatus(status));
+        }
+        if active.iter().any(|flag| *flag > 1) || !values.iter().all(|value| value.is_finite()) {
+            return Err(OpenVdbError::InvalidNativeOutput);
+        }
+        Ok(values.into_iter().zip(active).map(|(value, flag)| GridSample {
+            value,
+            active: flag == 1,
+        }).collect())
+    }
+
     /// Sample a scalar value in ORRERY world-space metres.
     pub fn sample_world(&self, position_meters: [f64; 3]) -> Result<GridSample, OpenVdbError> {
         if !position_meters.iter().all(|value| value.is_finite()) {
@@ -389,6 +443,7 @@ mod tests {
     #[test]
     fn metadata_output_limit_is_bounded() {
         assert_eq!(MAX_METADATA_RECORD_BYTES, 64 * 1024);
+        assert_eq!(MAX_BATCH_SAMPLE_COUNT, 65_536);
     }
 
     #[test]

@@ -11,6 +11,7 @@ fn loads_native_abi_and_samples_a_real_grid() {
 
     let bridge = OpenVdbLibrary::load(library_path).expect("load compatible native ABI");
     assert_eq!(bridge.abi_version() >> 16, 1);
+    assert_eq!(bridge.abi_version() & 0xffff, 1);
 
     let metadata = bridge
         .inspect_grid(Path::new(&fixture_path), "density")
@@ -33,4 +34,15 @@ fn loads_native_abi_and_samples_a_real_grid() {
         .expect("sample background");
     assert!(!background.active);
     assert_eq!(background.value, 0.0);
+
+    let batch = grid
+        .sample_world_batch(&[[0.0, 0.0, 0.0], [100.0, 0.0, 0.0], [0.5, 0.0, 0.0]])
+        .expect("batch sample world positions");
+    assert_eq!(batch.len(), 3);
+    assert!(batch[0].active);
+    assert!((batch[0].value - 0.75).abs() < 1e-6);
+    assert!(!batch[1].active);
+    assert_eq!(batch[1].value, 0.0);
+    assert!(!batch[2].active);
+    assert!((batch[2].value - 0.375).abs() < 1e-6);
 }

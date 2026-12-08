@@ -26,7 +26,7 @@ int main() {
         file.write({grid});
         file.close();
     }
-    CHECK(orrery_openvdb_abi_version() == 0x00010000U);
+    CHECK(orrery_openvdb_abi_version() == 0x00010001U);
     size_t required = 0;
     CHECK(orrery_openvdb_inspect_grid_v1(path.c_str(), "density", nullptr, 0, &required) == 6 && required > 1);
     std::vector<char> output(required);
@@ -54,6 +54,15 @@ int main() {
     CHECK(std::abs(sample - .75f) < 1e-6f && active == 1);
     CHECK(orrery_openvdb_grid_sample_world_v1(handle, 100, 0, 0, &sample, &active) == 0);
     CHECK(sample == 0.0f && active == 0);
+    const double positions[] = {0, 0, 0, 100, 0, 0, 0.5, 0, 0};
+    float values[3] = {-1, -1, -1};
+    uint8_t actives[3] = {9, 9, 9};
+    CHECK(orrery_openvdb_grid_sample_world_batch_v1(handle, positions, 3, values, actives) == 0);
+    CHECK(std::abs(values[0] - .75f) < 1e-6f && actives[0] == 1);
+    CHECK(values[1] == 0.0f && actives[1] == 0);
+    CHECK(std::abs(values[2] - .375f) < 1e-6f && actives[2] == 0);
+    CHECK(orrery_openvdb_grid_sample_world_batch_v1(handle, positions, 0, values, actives) == 10);
+    CHECK(orrery_openvdb_grid_sample_world_batch_v1(handle, nullptr, 3, values, actives) == 1);
     orrery_openvdb_grid_release_v1(handle);
     CHECK(orrery_openvdb_grid_metadata_v1(handle, nullptr, 0, &metadataRequired) == 8);
     if (std::getenv("ORRERY_KEEP_OPENVDB_C_API_FIXTURE") == nullptr) std::remove(path.c_str());

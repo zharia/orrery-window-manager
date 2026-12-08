@@ -377,3 +377,13 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Rust `OpenVdbGrid` borrows `OpenVdbLibrary`, preventing the shared library from unloading while a handle exists. `Drop` releases the native handle. No C++ object or OpenVDB pointer crosses into Rust.
 - Sampling accepts world metres, returns a box-filtered scalar sample and reports whether the nearest voxel is active. The current API is a CPU reference sampling path; GPU upload, renderer integration and time-varying volume playback remain outstanding.
 - C ABI and Rust integration tests cover handle creation, metadata, active density sampling, background sampling, stale-handle rejection and RAII release. CI evidence will be recorded after the next run.
+
+
+## OpenVDB native batch sampling — 2026-12-08
+
+- Advanced the OpenVDB C ABI minor version to 1 (`0x00010001`) with a bounded batch world-space sampling symbol. Existing scalar sampling remains available.
+- Added a single-lock native batch path that constructs one OpenVDB box sampler per batch, validates input coordinates before processing, and writes caller-owned value/active arrays. Batch size is bounded to 1–65,536 samples.
+- Added Rust `OpenVdbGrid::sample_world_batch`, retaining the library/handle lifetime model and validating coordinate finiteness, batch size, native status and output values.
+- Extended native C API and Rust integration fixtures to check active density, background and interpolated samples, plus invalid batch arguments.
+- This reduces FFI crossings and sampler construction overhead; it does not yet establish throughput gains. GPU upload, renderer integration, async scheduling and representative CPU/GPU benchmarks remain open.
+- CI verification pending for this increment.

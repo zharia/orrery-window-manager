@@ -34,6 +34,14 @@ ORRERY_OPENVDB_API int32_t orrery_openvdb_grid_metadata_v1(
 ORRERY_OPENVDB_API int32_t orrery_openvdb_grid_sample_world_v1(
  void* handle,double world_x,double world_y,double world_z,
  float* output_value,uint8_t* output_active);
+/** Sample a bounded batch of world-space positions.
+ * positions_xyz contains count consecutive XYZ triples; values and active each
+ * contain count output elements. count must be in [1, 65536]. Code 10 denotes
+ * an invalid batch count.
+ */
+ORRERY_OPENVDB_API int32_t orrery_openvdb_grid_sample_world_batch_v1(
+ void* handle,const double* positions_xyz,size_t count,float* output_values,
+ uint8_t* output_active);
 /** Release a handle returned by grid_load. Null is accepted as a no-op. */
 ORRERY_OPENVDB_API void orrery_openvdb_grid_release_v1(void* handle);
 #ifdef __cplusplus
