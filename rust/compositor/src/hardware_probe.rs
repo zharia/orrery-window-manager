@@ -72,8 +72,10 @@ use smithay::{
     backend::{
         drm::{DrmDeviceNotifier, DrmEvent, DrmNode},
         input::{
-            AbsolutePositionEvent, Device as InputDevice, DeviceCapability, InputEvent,
-            PointerMotionEvent,
+            AbsolutePositionEvent, Device as InputDevice, DeviceCapability,
+            Event as BackendInputEvent, InputEvent,
+            KeyboardKeyEvent as BackendKeyboardKeyEvent,
+            PointerButtonEvent as BackendPointerButtonEvent, PointerMotionEvent,
         },
         libinput::{LibinputInputBackend, LibinputSessionInterface},
         session::{libseat::LibSeatSession, Event as SessionEvent, Session},
@@ -514,6 +516,7 @@ fn run_internal(
         let shutdown_requested = Rc::clone(&shutdown_key_requested);
         let pointer_position = Rc::clone(&cursor_position);
         let pointer_extent = Rc::clone(&cursor_extent);
+        let input_wayland_server = wayland_server.clone();
         let left_ctrl_pressed = Rc::new(std::cell::Cell::new(false));
         let right_ctrl_pressed = Rc::new(std::cell::Cell::new(false));
         let left_ctrl = Rc::clone(&left_ctrl_pressed);
@@ -529,6 +532,16 @@ fn run_internal(
                         touch: InputDevice::has_capability(&device, DeviceCapability::Touch),
                     };
                     registry.borrow_mut().add(id.clone(), capabilities);
+                    if let Some(server) = input_wayland_server.as_ref() {
+                        let aggregate = registry.borrow().capabilities();
+                        if let Err(error) = server.update_input_capabilities(
+                            aggregate.keyboards > 0,
+                            aggregate.pointers > 0,
+                        ) {
+                            eprintln!("Wayland seat capability update failed: {error}");
+                            shutdown_requested.set(true);
+                        }
+                    }
                     println!(
                         "libinput device added: id={id} name={:?} keyboard={} pointer={} touch={}",
                         InputDevice::name(&device),
@@ -540,6 +553,16 @@ fn run_internal(
                 InputEvent::DeviceRemoved { device } => {
                     let id = device.id();
                     let removed = registry.borrow_mut().remove(&id);
+                    if let Some(server) = input_wayland_server.as_ref() {
+                        let aggregate = registry.borrow().capabilities();
+                        if let Err(error) = server.update_input_capabilities(
+                            aggregate.keyboards > 0,
+                            aggregate.pointers > 0,
+                        ) {
+                            eprintln!("Wayland seat capability update failed: {error}");
+                            shutdown_requested.set(true);
+                        }
+                    }
                     println!("libinput device removed: id={id} tracked={removed}");
                 }
                 InputEvent::PointerMotion { event } => {
@@ -551,16 +574,31 @@ fn run_internal(
                         (width, height),
                     );
                     pointer_position.set((next_x, next_y));
+                    if let Some(server) = input_wayland_server.as_ref() {
+                        let location = smithay::utils::Point::from((
+                            next_x * f64::from(width.max(1)),
+                            next_y * f64::from(height.max(1)),
+                        ));
+                        server.pointer_motion(location, (event.time() / 1000) as u32);
+                    }
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
                 InputEvent::PointerMotionAbsolute { event } => {
                     let (width, height) = pointer_extent.get();
                     let width = width.max(1);
                     let height = height.max(1);
-                    pointer_position.set((
+                    let position = (
                         (event.x_transformed(width) / f64::from(width)).clamp(0.0, 1.0),
                         (event.y_transformed(height) / f64::from(height)).clamp(0.0, 1.0),
-                    ));
+                    );
+                    pointer_position.set(position);
+                    if let Some(server) = input_wayland_server.as_ref() {
+                        let location = smithay::utils::Point::from((
+                            position.0 * f64::from(width),
+                            position.1 * f64::from(height),
+                        ));
+                        server.pointer_motion(location, (event.time() / 1000) as u32);
+                    }
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
                 InputEvent::Keyboard { event } => {
@@ -576,8 +614,27 @@ fn run_internal(
                             println!("Shutdown shortcut received from libinput: Ctrl+C");
                             shutdown_requested.set(true);
                         }
-                        _ => event_counter.set(event_counter.get().saturating_add(1)),
+                        _ => {
+                            if let Some(server) = input_wayland_server.as_ref() {
+                                server.keyboard_input(
+                                    event.key_code(),
+                                    event.state(),
+                                    (event.time() / 1000) as u32,
+                                );
+                            }
+                            event_counter.set(event_counter.get().saturating_add(1));
+                        }
                     }
+                }
+                InputEvent::PointerButton { event } => {
+                    if let Some(server) = input_wayland_server.as_ref() {
+                        server.pointer_button(
+                            event.button_code(),
+                            event.state(),
+                            (event.time() / 1000) as u32,
+                        );
+                    }
+                    event_counter.set(event_counter.get().saturating_add(1));
                 }
                 _ => event_counter.set(event_counter.get().saturating_add(1)),
             },
