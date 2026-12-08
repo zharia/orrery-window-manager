@@ -415,7 +415,7 @@ async function main() {
       }, 'orrery-ordered-build-' + (16 + index))),
       sendRequest({
         messageType: 'spatial.scene.close',
-        protocolVersion: 2,
+        protocolVersion: 3,
         sceneId: orderedScene,
         sessionEpoch: 1,
       }, 'orrery-ordered-close-24'),
