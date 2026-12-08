@@ -54,3 +54,14 @@ The CI workflow now repeats the point benchmark at 100,000 points to measure the
 The 100k query is about 16.7× faster; the ~2.32 ms build cost amortises after roughly 15 repeated queries for this exact workload. At 10k, OpenVDB is slower than linear and its build cost is not justified by a single query. Keep the index query-specific and benchmark real ORRERY point distributions.
 
 The latest 96×96 CPU raymarch measured 15.14 ms, 5,016 visible pixels and mean alpha 0.36926, with an opaque depth clip at z=0. It remains an algorithmic smoke test, not a wgpu implementation.
+
+## Cloud / smoke / fog field verification (OpenVDB run 12)
+
+The evaluation now authors and reloads separate sparse fields for a cloud-like density volume, a vertically weighted smoke plume, broad low-density fog, and a level-set boundary. Latest successful CI output:
+
+- Active voxels: cloud 2,109; smoke 2,485; fog 4,913; level set 4,982.
+- At 10k points: index build 2.18 ms; linear query 8.56 µs; OpenVDB 9.83 µs; 109/109 hit parity.
+- At 100k points: index build 3.88 ms; linear query 107.65 µs; OpenVDB 10.06 µs; 112/112 hit parity. This run's query speedup is about 10.7× and build amortisation about 40 repeated queries. Earlier CI runs varied, so treat this as a runner-specific diagnostic, not a stable service-level benchmark.
+- Depth-clipped 96×96 CPU raymarch: cloud 22.60 ms / 5,016 visible pixels; smoke 23.43 ms / 5,130 pixels; fog 23.96 ms / 7,056 pixels.
+
+This verifies sparse grid creation, file round-trip, sampling and a basic density-compositing algorithm for three effect profiles. It does not integrate the grids into ORRERY's USD asset resolver, scene lifecycle or wgpu renderer.
