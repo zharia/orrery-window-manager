@@ -100,7 +100,10 @@ impl InputLatencyStats {
         self.count = self.count.saturating_add(1);
         self.total_ms = self.total_ms.saturating_add(u128::from(delay_ms));
         self.max_ms = self.max_ms.max(delay_ms);
-        let index = Self::LIMITS_MS.iter().position(|limit| delay_ms <= *limit).unwrap_or(7);
+        let index = Self::LIMITS_MS
+            .iter()
+            .position(|limit| delay_ms <= *limit)
+            .unwrap_or(7);
         self.buckets[index] = self.buckets[index].saturating_add(1);
     }
 
@@ -116,8 +119,14 @@ impl InputLatencyStats {
             cumulative = cumulative.saturating_add(*count);
             if cumulative >= target {
                 p95 = match index {
-                    0 => "<=1", 1 => "<=2", 2 => "<=4", 3 => "<=8",
-                    4 => "<=16", 5 => "<=33", 6 => "<=100", _ => "<=500",
+                    0 => "<=1",
+                    1 => "<=2",
+                    2 => "<=4",
+                    3 => "<=8",
+                    4 => "<=16",
+                    5 => "<=33",
+                    6 => "<=100",
+                    _ => "<=500",
                 };
                 break;
             }
@@ -132,12 +141,11 @@ impl InputLatencyStats {
     }
 }
 
-fn record_input_dispatch_age(
-    stats: &Rc<RefCell<InputLatencyStats>>,
-    event_time_ms: u32,
-) {
+fn record_input_dispatch_age(stats: &Rc<RefCell<InputLatencyStats>>, event_time_ms: u32) {
     if let Ok(now_ms) = monotonic_millis() {
-        stats.borrow_mut().record(now_ms.wrapping_sub(event_time_ms));
+        stats
+            .borrow_mut()
+            .record(now_ms.wrapping_sub(event_time_ms));
     }
 }
 
@@ -575,7 +583,10 @@ fn run_internal(
                     println!("libinput device removed: id={id} tracked={removed}");
                 }
                 InputEvent::PointerMotion { event } => {
-                    record_input_dispatch_age(&dispatch_latency, BackendInputEvent::time_msec(&event));
+                    record_input_dispatch_age(
+                        &dispatch_latency,
+                        BackendInputEvent::time_msec(&event),
+                    );
                     let (width, height) = pointer_extent.get();
                     let (x, y) = pointer_position.get();
                     let (next_x, next_y) = update_relative_cursor_position(
