@@ -380,7 +380,7 @@ int main(int argc, char** argv) {
               << ",varying_integrated_samples=" << varyingOcclusion.integratedSamples
               << '\n';
 
-    const auto raymarchAndReport = [&frontHalfDepth](const char* effect, const openvdb::FloatGrid& grid) {
+    const auto raymarchAndReport = [&frontHalfDepth, pixelCount](const char* effect, const openvdb::FloatGrid& grid) {
         RaymarchStats stats;
         const auto elapsed = timeNanoseconds([&] {
             stats = raymarchDensity(grid, frontHalfDepth);
