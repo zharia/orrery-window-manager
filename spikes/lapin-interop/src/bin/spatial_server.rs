@@ -36,6 +36,10 @@ fn payload_is_too_large(length: usize) -> bool {
     length > MAX_REQUEST_BYTES
 }
 
+fn pending_build_limit_reached(pending_count: usize) -> bool {
+    pending_count >= MAX_PENDING_BUILDS_PER_SCENE
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SpatialIndexBuildWireRequest {
@@ -336,7 +340,7 @@ fn prepare_build_delivery(
         Err(_) => return PreparedBuildDelivery::Unhandled(delivery),
     };
 
-    if pending_count >= MAX_PENDING_BUILDS_PER_SCENE {
+    if pending_build_limit_reached(pending_count) {
         return PreparedBuildDelivery::Rejected(
             delivery,
             rejected_response(scene_id, session_epoch, scene_revision, index_generation, "worker_busy"),
@@ -801,7 +805,11 @@ mod tests {
     #[test]
     fn pending_build_admission_is_bounded_to_active_plus_worker_queue() {
         assert_eq!(MAX_PENDING_BUILDS_PER_SCENE, SCENE_QUEUE_CAPACITY + 1);
-        assert!(MAX_PENDING_BUILDS_PER_SCENE > SCENE_QUEUE_CAPACITY);
+        for pending in 0..MAX_PENDING_BUILDS_PER_SCENE {
+            assert!(!pending_build_limit_reached(pending));
+        }
+        assert!(pending_build_limit_reached(MAX_PENDING_BUILDS_PER_SCENE));
+        assert!(pending_build_limit_reached(MAX_PENDING_BUILDS_PER_SCENE + 1));
     }
 
     #[test]
