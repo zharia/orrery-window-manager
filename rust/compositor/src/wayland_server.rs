@@ -943,11 +943,8 @@ impl WaylandServer {
         let super_pressed = state.left_super_pressed || state.right_super_pressed;
         // A key-repeat press must remain intercepted, but may not launch
         // another terminal. The consumed set distinguishes the initial edge.
-        let launch_kitty = is_first_shortcut_press(
-            &state.consumed_shortcut_keys,
-            keycode,
-            key_state,
-        );
+        let launch_kitty =
+            is_first_shortcut_press(&state.consumed_shortcut_keys, keycode, key_state);
         let intercept_shortcut = intercept_shortcut_key(
             &mut state.consumed_shortcut_keys,
             alt_pressed,
@@ -1039,9 +1036,11 @@ impl WaylandServer {
                 },
             );
             if intercept_shortcut {
-                state.diagnostic_intercepted_keys = state.diagnostic_intercepted_keys.saturating_add(1);
+                state.diagnostic_intercepted_keys =
+                    state.diagnostic_intercepted_keys.saturating_add(1);
             } else {
-                state.diagnostic_forwarded_keys = state.diagnostic_forwarded_keys.saturating_add(1);
+                state.diagnostic_forwarded_keys =
+                    state.diagnostic_forwarded_keys.saturating_add(1);
             }
         } else {
             state.diagnostic_unavailable_keys = state.diagnostic_unavailable_keys.saturating_add(1);
@@ -1176,8 +1175,12 @@ impl WaylandServer {
     /// Return privacy-preserving aggregate keyboard delivery counters.
     pub fn keyboard_diagnostic_summary(&self) -> (u64, u64, u64, u64) {
         let state = self.state.borrow();
-        (state.diagnostic_key_events, state.diagnostic_forwarded_keys,
-         state.diagnostic_intercepted_keys, state.diagnostic_unavailable_keys)
+        (
+            state.diagnostic_key_events,
+            state.diagnostic_forwarded_keys,
+            state.diagnostic_intercepted_keys,
+            state.diagnostic_unavailable_keys,
+        )
     }
 
     pub fn socket_name(&self) -> &str {
