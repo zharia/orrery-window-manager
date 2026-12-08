@@ -1421,4 +1421,58 @@ mod tests {
         )
         .is_none());
     }
+    #[test]
+    fn surface_plane_bounds_cover_all_corners_after_rotation() {
+        let plane = SurfacePlane::new(
+            Vec3::new(2.0, 3.0, 4.0),
+            Vec3::new(0.0, 0.0, -1.0),
+            Vec3::new(0.0, -1.0, 0.0),
+            2.0,
+            1.0,
+            800,
+            400,
+        )
+        .unwrap();
+        let aabb = plane.bounds();
+        assert_eq!(aabb.min(), Vec3::new(0.0, 2.0, 2.0));
+        assert_eq!(aabb.max(), Vec3::new(2.0, 3.0, 4.0));
+    }
+
+    #[test]
+    fn snapshot_publisher_exposes_only_complete_monotonic_generations() {
+        use super::{
+            SpatialBoundsRecord, SpatialIndexSnapshot, SpatialSnapshotPublishError,
+            SpatialSnapshotPublisher,
+        };
+        let publisher = SpatialSnapshotPublisher::new();
+        assert!(publisher.load().unwrap().is_none());
+        let make = |revision, generation, id: &str| {
+            SpatialIndexSnapshot::new(
+                revision,
+                generation,
+                vec![SpatialBoundsRecord {
+                    entity_id: id.to_owned(),
+                    bounds: bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
+                }],
+            )
+            .unwrap()
+        };
+        let first = publisher.publish(make(5, 1, "generation-one")).unwrap();
+        assert_eq!(first.scene_revision(), 5);
+        let held_reader = publisher.load().unwrap().unwrap();
+        let second = publisher.publish(make(6, 2, "generation-two")).unwrap();
+        assert_eq!(second.scene_revision(), 6);
+        assert_eq!(held_reader.index_generation(), 1);
+        assert_eq!(publisher.load().unwrap().unwrap().index_generation(), 2);
+        assert_eq!(
+            publisher.publish(make(6, 2, "duplicate-generation")).unwrap_err(),
+            SpatialSnapshotPublishError::NonIncreasingGeneration
+        );
+        assert_eq!(
+            publisher.publish(make(4, 3, "regressed-scene")).unwrap_err(),
+            SpatialSnapshotPublishError::RegressedSceneRevision
+        );
+        assert_eq!(publisher.load().unwrap().unwrap().index_generation(), 2);
+    }
+
 }
