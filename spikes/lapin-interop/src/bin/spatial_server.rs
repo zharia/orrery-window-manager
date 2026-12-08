@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
     error::Error,
-    sync::{mpsc::Receiver, Mutex},
+    sync::{mpsc::Receiver, Arc, Mutex},
 };
 
 #[allow(dead_code)]
@@ -28,6 +28,7 @@ const PROTOCOL_VERSION: u16 = 2;
 const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SCENE_WORKERS: usize = 8;
 const SCENE_QUEUE_CAPACITY: usize = 4;
+const MAX_IN_FLIGHT_DELIVERIES: usize = 8;
 
 fn payload_is_too_large(length: usize) -> bool {
     length > MAX_REQUEST_BYTES
@@ -477,7 +478,7 @@ async fn run_server(
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     let connection = Connection::connect(&address, ConnectionProperties::default()).await?;
     let channel = connection.create_channel().await?;
-    channel.basic_qos(1, BasicQosOptions::default()).await?;
+    channel.basic_qos(MAX_IN_FLIGHT_DELIVERIES as u16, BasicQosOptions::default()).await?;
     channel.confirm_select(ConfirmSelectOptions::default()).await?;
 
     let queue = channel.queue_declare(
@@ -497,16 +498,50 @@ async fn run_server(
         FieldTable::default(),
     ).await?;
 
-    let workers = SceneWorkerRegistry::new(MAX_SCENE_WORKERS, SCENE_QUEUE_CAPACITY)
-        .map_err(std::io::Error::other)?;
+    let workers = Arc::new(
+        SceneWorkerRegistry::new(MAX_SCENE_WORKERS, SCENE_QUEUE_CAPACITY)
+            .map_err(std::io::Error::other)?,
+    );
     eprintln!("SPATIAL_SERVER_READY");
 
-    // This bounded request count is intentional: the executable remains an
-    // interoperability probe, not a daemon or production service.
+    // This bounded request count and bounded task batch are intentional:
+    // the executable remains an interoperability probe, not a daemon.
+    let mut in_flight = Vec::with_capacity(MAX_IN_FLIGHT_DELIVERIES);
     for _ in 0..15 {
         let delivery = consumer.next().await
             .ok_or("spatial request consumer ended")??;
-        handle_delivery(&runtime, &workers, &channel, delivery).await?;
+        let task_runtime = runtime.clone();
+        let task_workers = Arc::clone(&workers);
+        let task_channel = channel.clone();
+        in_flight.push(runtime.spawn(async move {
+            handle_delivery(&task_runtime, &task_workers, &task_channel, delivery).await
+        }));
+
+        if in_flight.len() == MAX_IN_FLIGHT_DELIVERIES {
+            let mut first_error = None;
+            for task in in_flight.drain(..) {
+                if let Err(error) = task.await {
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
+                }
+            }
+            if let Some(error) = first_error {
+                return Err(error);
+            }
+        }
+    }
+
+    let mut first_error = None;
+    for task in in_flight {
+        if let Err(error) = task.await {
+            if first_error.is_none() {
+                first_error = Some(error);
+            }
+        }
+    }
+    if let Some(error) = first_error {
+        return Err(error);
     }
 
     connection.close(200, "spatial request probe complete".into()).await?;
