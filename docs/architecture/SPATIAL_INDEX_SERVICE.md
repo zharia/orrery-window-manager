@@ -59,7 +59,20 @@ The live CI workflow builds HyrxMQ from a pinned commit and verifies:
 - The live client submits open/build/close for one scene without waiting between publishes and verifies the responses arrive in lifecycle order.
 - TypeScript contract tests cover protocol v2 build envelopes, positive safe-integer session epochs, and scene open/close control messages.
 
-AMQP delivery processing uses prefetch eight and bounded batches of up to eight. It waits for the first delivery, then polls only immediately-ready deliveries to fill the batch; it never waits for a full batch, because request/reply publishers may wait for each response before publishing the next request. Each batch is grouped by validated scene ID in first-seen order; messages for one scene are processed sequentially in broker-delivery order, while independent scene groups execute concurrently. The server waits for all groups in the current batch before consuming the next, preserving per-scene order across batch boundaries. Requests without a valid scene identity are handled independently. This deliberately trades some same-scene build parallelism for lifecycle correctness; the background worker still owns its bounded queue and independent scenes remain concurrent.
+AMQP delivery processing uses prefetch eight and bounded batches of up to eight. It waits for the first delivery, then polls only immediately-ready deliveries to fill the batch; it never waits for a full batch, because request/reply publishers may wait for each response before publishing the next request. Each batch is grouped by validated scene ID in first-seen order; messages for one scene are processed sequentially in broker-delivery order, while independent scene groups execute concurrently. The server waits for all groups in the current batch before consuming the next, preserving per-scene order across batch boundaries. Requests without a valid scene identity are handled independently.
+
+**Important distinction: worker backpressure is proven at the native worker boundary, not yet through AMQP.** The current AMQP scene sequencer awaits each build completion before admitting the next same-scene delivery. Consequently, the worker's bounded queue is not filled by a burst of same-scene broker deliveries; the `worker_busy` wire response is presently not demonstrated under broker-driven same-scene saturation. Do not describe the existing live test as broker-driven saturation.
+
+The next concurrency increment must separate *ordered admission* from *completion* without weakening lifecycle semantics:
+
+1. Validate and submit same-scene build requests in broker order, retaining each delivery and its completion receiver in a bounded pending set.
+2. Bound pending work per scene independently of AMQP prefetch. The bound must account for one active build plus the worker's configured queue capacity; it must not be implemented by unbounded task spawning.
+3. Return a correlated `worker_busy` response and acknowledge that delivery only after the rejection publish is broker-confirmed.
+4. Treat `close` as a strict drain barrier: stop admitting later work for that scene, await and publish every earlier build result, then close/retire the worker and publish the close response. No close response may overtake a preceding build response.
+5. Flush pending results at the end of each scene group and preserve per-scene FIFO across batch boundaries.
+6. Keep independent scene groups concurrent. A blocked or saturated scene must not serialize unrelated scenes.
+
+A deterministic test must hold the worker active, fill its queue and the broker-facing pending allowance, then assert the next same-scene request receives a correlated `worker_busy`; a separate test must prove that close waits for all prior completions and cannot be overtaken. The existing native worker gate/backpressure test is necessary but insufficient for these transport-level properties.
 
 Passing these checks establishes interoperability and the tested contract. It does not establish production reliability, authorization, durable epoch reconciliation across restarts, overload handling through a persistent broker consumer, or integration into compositor queries.
 
@@ -78,8 +91,8 @@ Passing these checks establishes interoperability and the tested contract. It do
 
 ## Next work
 
-1. Verify per-scene FIFO ordering and cross-scene concurrency in ordinary CI and live HyrxMQ; the latest runs are pending.
-2. Add a broker-driven overload test proving saturation returns a correlated `worker_busy` response without unbounded task creation. The current same-scene sequencer intentionally processes one delivery at a time.
+1. Implement ordered same-scene build admission with a bounded pending-completion set; preserve close as a strict drain barrier and retain correlated `worker_busy` overload responses.
+2. Add deterministic broker-facing saturation and close-overtaking tests, then verify them against live HyrxMQ. The native worker queue test does not prove the AMQP admission contract.
 3. Persist/restore authoritative session epochs and reconcile active scenes after broker/service restart.
 4. Test actual oversized-message transport behaviour and broker restart/reconciliation.
 5. Add authentication/authorization, metrics and a reconnect policy before persistent service operation.
