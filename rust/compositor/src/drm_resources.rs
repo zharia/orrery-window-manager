@@ -310,7 +310,10 @@ impl FrameTimingStats {
         println!("Frame timing aggregate: scene_build [{}] draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}] queue_to_flip [{}]",
             self.scene_build.report(), self.draw.report(), self.finish.report(),
             self.unbind.report(), self.fence_probe.report(), self.queue.report(), self.queue_to_flip.report());
-        println!("Cursor rendering aggregate: cursor_draw_invocations={}", self.cursor_drawn_frames);
+        println!(
+            "Cursor rendering aggregate: cursor_draw_invocations={}",
+            self.cursor_drawn_frames
+        );
     }
 }
 #[derive(Debug, Clone, Copy)]
