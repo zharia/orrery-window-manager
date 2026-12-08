@@ -3,6 +3,9 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { mkdtemp, rm } from "node:fs/promises";
+import { once } from "node:events";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -129,6 +132,86 @@ test("SurrealKV atomically fences epochs and preserves acknowledged state across
       await once(crashWorker, "exit").catch(() => undefined);
     }
     await repository?.close().catch(() => undefined);
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("SurrealKV preserves acknowledged reserve and retire commits after an unclean process kill", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "orrery-surrealkv-crash-"));
+  const reservedSceneId = "scene.crash-reserved";
+  const retiredSceneId = "scene.crash-retired";
+  const writerPath = fileURLToPath(new URL("./crash-writer.mjs", import.meta.url));
+  const child = spawn(process.execPath, [
+    writerPath,
+    resolve(directory),
+    reservedSceneId,
+    retiredSceneId,
+  ], { stdio: ["ignore", "pipe", "pipe"] });
+
+  let output = "";
+  let errorOutput = "";
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk) => { output += chunk; });
+  child.stderr.on("data", (chunk) => { errorOutput += chunk; });
+
+  try {
+    await new Promise((resolveReady, rejectReady) => {
+      const timeout = setTimeout(() => rejectReady(new Error("crash writer acknowledgement timed out")), 15000);
+      const checkOutput = () => {
+        if (output.includes("ACKNOWLEDGED")) {
+          clearTimeout(timeout);
+          resolveReady();
+        }
+      };
+      child.stdout.on("data", checkOutput);
+      child.once("error", (error) => {
+        clearTimeout(timeout);
+        rejectReady(error);
+      });
+      child.once("exit", (code, signal) => {
+        if (!output.includes("ACKNOWLEDGED")) {
+          clearTimeout(timeout);
+          rejectReady(new Error(`crash writer exited before acknowledgement (code=${code}, signal=${signal}): ${errorOutput}`));
+        }
+      });
+      checkOutput();
+    });
+
+    assert.equal(child.kill("SIGKILL"), true);
+    await once(child, "exit");
+
+    const repository = await SurrealSceneSessionEpochRepository.open(resolve(directory));
+    try {
+      const reserved = await repository.get(reservedSceneId);
+      assert.equal(reserved.highestReservedEpoch, 41);
+      assert.equal(reserved.openRequestId, "crash-reserved-open");
+      assert.equal(reserved.state, "reserved");
+      assert.equal(await repository.reserve({
+        contractVersion: 1,
+        sceneId: reservedSceneId,
+        sessionEpoch: 41,
+        openRequestId: "crash-reserved-open",
+      }), "duplicate");
+
+      const retired = await repository.get(retiredSceneId);
+      assert.equal(retired.highestReservedEpoch, 42);
+      assert.equal(retired.openRequestId, "crash-retired-open");
+      assert.equal(retired.state, "retired");
+      assert.equal(await repository.reserve({
+        contractVersion: 1,
+        sceneId: retiredSceneId,
+        sessionEpoch: 42,
+        openRequestId: "crash-retired-open",
+      }), "retired-epoch");
+    } finally {
+      await repository.close();
+    }
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill("SIGKILL");
+      await once(child, "exit");
+    }
     await rm(directory, { recursive: true, force: true });
   }
 });
