@@ -308,3 +308,12 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Returns a verified staging artifact with explicit dispose() ownership. Native decode must not begin before return and must dispose the artifact in a finally path.
 - Added tests for normal staging/cleanup, encoded traversal, absolute paths, symlink escape, byte ceiling, digest mismatch and cancellation.
 - The resolver package has been added to the pnpm workspace and lockfile. Native OpenVDB decoding, scene-revision scheduling, grid metadata extraction and immutable snapshot publication remain the next integration gates.
+
+
+## 2026-12-08 — Revision-safe volume load orchestration
+
+- Added `@orrery/volume-service` to compose staged asset resolution with byte/grid admission.
+- Enforces scene-revision freshness before decode and after native decode; stale work cannot be returned as a snapshot.
+- Adds an injected decoder contract, immutable descriptor/metadata snapshot, explicit idempotent native-resource disposal, cancellation checks and staging cleanup.
+- Tests cover successful ownership transfer, stale-before-decode, revision change during decode and metadata rejection cleanup.
+- Native OpenVDB decoding and GPU rendering remain unimplemented; this package establishes the lifecycle boundary without faking either.

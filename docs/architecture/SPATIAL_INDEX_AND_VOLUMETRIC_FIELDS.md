@@ -386,3 +386,10 @@ The new @orrery/volume-resolver package implements the pre-decode byte gate as a
 The resolver enforces the caller-supplied byte ceiling both from file metadata and incrementally during streaming, and supports AbortSignal cancellation. The returned staged asset has explicit dispose() ownership: the native decoder must use it and dispose it after decode, including failure paths. The resolver does not parse VDB or expose native grid handles.
 
 Filesystem root confinement is enforced through realpath checks and a no-follow final open, but it is not a complete capability sandbox against hostile concurrent filesystem mutation. The asset root and staging root must be owned by the ORRERY service account and not writable by untrusted processes. Production integration must also guarantee cleanup in a finally block and apply the descriptor scene-revision admission check before scheduling native decode.
+
+
+## Revision-safe volume service boundary
+
+`@orrery/volume-service` now composes the resolver and the existing two-stage admission contract. Its injected decoder receives only a staged, SHA-256-verified file. Byte admission occurs before decode; grid metadata admission occurs after decode and before snapshot return. The service checks the scene revision before work, before decode, and after decode, and observes cancellation at each boundary. A revision change during native decoding rejects publication and releases the decoded grid.
+
+The returned snapshot owns the decoded native resource and exposes idempotent disposal. Descriptor and metadata are copied and deeply frozen so callers cannot mutate the admitted transform or bounds after publication. The staged file is removed before ownership transfers to the snapshot; all error paths dispose decoded resources and staged files. The decoder remains an injected interface: no native OpenVDB decoder, grid handle implementation, or renderer is claimed by this package.

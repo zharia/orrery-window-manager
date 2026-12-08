@@ -34,6 +34,14 @@ importers:
       '@orrery/contracts':
         specifier: workspace:*
         version: link:../contracts
+  packages/volume-service:
+    dependencies:
+      '@orrery/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@orrery/volume-resolver':
+        specifier: workspace:*
+        version: link:../volume-resolver
 
 packages:
   '@types/node@22.15.30':
