@@ -64,6 +64,7 @@ Passing these checks establishes interoperability and the tested contract. It do
 - Live interop run [30](https://github.com/zharia/orrery-window-manager/actions/runs/48006304305) passed with 40 server-binary unit tests. It also proved malformed-JSON rejection, missing-`reply_to` and missing-`correlation_id` rejection without requeue, and successful processing of a subsequent sentinel request.
 - Live interop run [33](https://github.com/zharia/orrery-window-manager/actions/runs/48007704724) passed with 43 server/spatial tests, including deterministic bounded-queue overload and close/drain lifecycle. Lapin Tokio/smol, all Node-to-Rust spatial cases and HyrxMQ's Node `amqplib` interoperability gate passed.
 - Ordinary CI runs [783](https://github.com/zharia/orrery-window-manager/actions/runs/48005762235) and [785](https://github.com/zharia/orrery-window-manager/actions/runs/48006304137) passed the TypeScript workspace, Rust compositor, and Lapin runtime compatibility jobs.
+- Ordinary CI run [794](https://github.com/zharia/orrery-window-manager/actions/runs/48008240795) passed all three jobs, including formatting, Clippy with warnings denied, the full Rust workspace tests, compositor build/Wayland smoke, TypeScript build/typecheck/tests, both Lapin runtime compile profiles and the newly added spatial worker lifecycle/backpressure test suite.
 
 ## Next work
 
