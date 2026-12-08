@@ -24,17 +24,18 @@ The registry mutex protects only lookup/creation and non-blocking queue admissio
 
 ## Lifecycle limitation
 
-This initial registry deliberately has **no scene eviction or close operation**. Scene workers remain resident until process shutdown. The hard scene limit prevents unbounded thread and publisher creation, but it also means a long-lived process that encounters eight distinct scenes will reject further new scenes even if earlier scenes are no longer active.
+The registry now has an internal explicit close/drain operation. Close atomically removes the worker from admission, marks the scene identity retired, then drops the worker outside the registry mutex. Worker destruction closes its sender and joins the thread after draining every accepted request. Unknown-scene close is a no-op error; repeated close is reported as `scene_already_closed`. A retired scene ID cannot be reused during that registry lifetime.
 
-Do not add opportunistic LRU eviction by simply dropping a worker: worker destruction joins its thread, and outstanding completions, published snapshots and readers need an explicit lifecycle contract. Before this registry becomes a persistent service, define:
+This is intentionally stricter than opportunistic LRU eviction. Reusing a scene ID with a reset publisher would permit stale requests from the previous incarnation to collide with fresh generations. A future reopen protocol must include a distinct session epoch and bind every request, publisher and query to that epoch. Snapshot values already handed to readers remain valid immutable `Arc` objects; the registry currently exposes no independent reader lease or production query API.
 
-1. An explicit scene-close protocol and owner/authorization rule.
-2. In-flight admission accounting and a drain/cancel policy.
-3. Snapshot-reader lifetime semantics during scene retirement.
-4. A session epoch so a reopened scene cannot accept stale work from a prior incarnation.
-5. A deterministic capacity policy and observable metrics.
+Before persistent service operation, still define:
 
-A safe first production lifecycle is explicit close plus drain, not time-based eviction. The registry is a proof-of-isolation and boundedness step, not the final lifecycle manager.
+1. A wire-level scene-close message and owner/authorization rule.
+2. Session-epoch allocation and persistence/reconciliation across broker or service restarts.
+3. Explicit reader lease semantics if query consumers outlive registry ownership.
+4. A deterministic capacity policy and observable lifecycle metrics.
+
+The close/drain method is an internal lifecycle primitive, not yet a production control-plane protocol.
 
 ## AMQP failure semantics
 
@@ -51,7 +52,7 @@ The live CI workflow builds HyrxMQ from a pinned commit and verifies:
 - Node `amqplib` publisher confirms, consumption and unroutable-message handling.
 - Node-to-Rust spatial request/reply through the live broker.
 - A valid two-entity build and deterministic duplicate-entity rejection.
-- Unit tests for independent per-scene publishers, bounded scene admission and invalid registry limits.
+- Unit tests for independent per-scene publishers, bounded scene admission, invalid registry limits, close/drain of admitted work and permanent retirement of a closed scene identity.
 
 Passing these checks establishes interoperability and the tested contract. It does not establish production reliability, authorization, broker restart reconciliation, persistent scene lifecycle, or integration into compositor queries.
 
@@ -64,9 +65,9 @@ Passing these checks establishes interoperability and the tested contract. It do
 
 ## Next work
 
-1. Add explicit scene close/drain and session epochs before running the registry persistently.
-2. Add deterministic worker-queue saturation tests and test malformed JSON, missing AMQP properties, oversized messages and broker restart/reconciliation.
-3. Add malformed raw JSON, missing AMQP properties and oversized-message cases to the live broker contract suite.
+1. Add a wire-level scene-close message and session epochs before running the registry persistently.
+2. Add deterministic worker-queue saturation tests; the current probe consumes and awaits one delivery at a time, so broker-driven queue saturation is not yet exercised.
+3. Test actual oversized-message transport behaviour and broker restart/reconciliation.
 4. Introduce authentication/authorization, metrics and a reconnect policy before persistent service operation.
 5. Integrate the transport only behind an asynchronous service boundary; never wait for AMQP or BVH completion in compositor frame/input dispatch.
 6. Compare BVH alternatives against representative AABB, ray and frustum workloads before selecting a universal index.
