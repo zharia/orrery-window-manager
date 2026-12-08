@@ -220,3 +220,12 @@ Run 721's 100k BVH figures (runner-specific):
 At 100k, the BVH's AABB query was 1.37× faster in this run, but the extra ~69.5 ms build cost requires roughly 1,020 repeated AABB queries to amortise against that saving; other runs showed worse AABB traversal. Ray queries remain the clear winner, with the build cost amortising after roughly 74 queries for the measured ray workload. Frustum traversal remains slower. Retain linear fallback and treat BVH as a ray-focused candidate until repeatable workload and update-frequency measurements justify broader use.
 
 OpenVDB run 12 passed with cloud, smoke, fog and level-set grids. It reported 2.18 ms build / 8.56 µs linear / 9.83 µs VDB at 10k, and 3.88 ms build / 107.65 µs linear / 10.06 µs VDB at 100k (109/109 and 112/112 hit parity). Three 96×96 CPU raymarch profiles passed with opaque depth clipping. These remain isolated evaluation assets and a CPU prototype, not production wgpu rendering.
+
+
+## Revision-coherent scene feed
+
+`packages/contracts/src/spatial-scene-feed.ts` defines the complete-snapshot boundary between the composed scene/presentation adapters and the derived spatial index. Each feed carries one scene identity and revision, a monotonic feed sequence, and a complete entity set. Entity records contain canonical metre-space bounds and visibility; Wayland-backed entities additionally carry the opaque surface binding, committed surface revision and calibration mapping ID.
+
+The feed is a replacement snapshot, not a delta: absence means removal. Consumers must reject incomplete feeds, duplicate entity IDs, duplicate live surface bindings, invalid bounds and invalid surface revisions before scheduling a rebuild. The adapter must additionally join each surface tuple against the matching `SceneSnapshot.frameMappings` owner/mapping ID and `SpatialSurfaceGeometrySnapshot` scene/surface revisions. The structural validator cannot prove those cross-document joins in isolation; that is an explicit adapter responsibility.
+
+The feed is not yet connected to the OpenUSD extractor, Smithay commit stream or background BVH worker. It establishes the typed and tested hand-off contract without pretending that the production data path exists.
