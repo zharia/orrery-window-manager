@@ -87,7 +87,7 @@ fn main() {
                 .len()
         });
         println!("query=aabb_linear,entities={count},ns={nanos},aggregate_hits={hits}");
-        let (nanos, bvh_hits) = measure(|| {
+        let (nanos, bvh_hits) = measure(iterations, || {
             bvh_index
                 .query_aabb(1, region)
                 .expect("matching revision")
@@ -101,14 +101,14 @@ fn main() {
             Vec3::new(0.0, 0.0, -1.0),
         )
         .expect("valid benchmark ray");
-        let (nanos, hits) = measure(|| {
+        let (nanos, hits) = measure(iterations, || {
             bounds_index
                 .query_ray(1, ray, 200.0)
                 .expect("matching revision")
                 .len()
         });
         println!("query=ray_linear,entities={count},ns={nanos},aggregate_hits={hits}");
-        let (nanos, bvh_hits) = measure(|| {
+        let (nanos, bvh_hits) = measure(iterations, || {
             bvh_index
                 .query_ray(1, ray, 200.0)
                 .expect("matching revision")
@@ -125,14 +125,14 @@ fn main() {
             FrustumPlane::new(Vec3::new(0.0, 0.0, 1.0), 25.0).unwrap(),
             FrustumPlane::new(Vec3::new(0.0, 0.0, -1.0), 25.0).unwrap(),
         ]);
-        let (nanos, hits) = measure(|| {
+        let (nanos, hits) = measure(iterations, || {
             bounds_index
                 .query_frustum(1, frustum)
                 .expect("matching revision")
                 .len()
         });
         println!("query=frustum_linear,entities={count},ns={nanos},aggregate_hits={hits}");
-        let (nanos, bvh_hits) = measure(|| {
+        let (nanos, bvh_hits) = measure(iterations, || {
             bvh_index
                 .query_frustum(1, frustum)
                 .expect("matching revision")
@@ -141,12 +141,14 @@ fn main() {
         assert_eq!(hits, bvh_hits);
         println!("query=frustum_bvh,entities={count},ns={nanos},aggregate_hits={bvh_hits}");
 
-        let (nanos, hits) = measure(|| {
-            point_index
-                .nearest(1, Vec3::ZERO, 100.0, 16)
-                .expect("matching revision")
-                .len()
-        });
-        println!("query=nearest_points,entities={count},ns={nanos},aggregate_hits={hits}");
+        if let Some(point_index) = point_index.as_ref() {
+            let (nanos, hits) = measure(iterations, || {
+                point_index
+                    .nearest(1, Vec3::ZERO, 100.0, 16)
+                    .expect("matching revision")
+                    .len()
+            });
+            println!("query=nearest_points,entities={count},ns={nanos},aggregate_hits={hits}");
+        }
     }
 }
