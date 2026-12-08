@@ -237,6 +237,56 @@ impl ManagedOutputSurface {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+struct DurationStats {
+    count: u64,
+    total_ns: u128,
+    max_ns: u128,
+    buckets: [u64; 10],
+}
+impl DurationStats {
+    const LIMITS_MS: [u128; 10] = [1, 2, 4, 8, 16, 33, 50, 100, 250, 500];
+    fn record(&mut self, duration: Duration) {
+        let ns = duration.as_nanos();
+        self.count = self.count.saturating_add(1);
+        self.total_ns = self.total_ns.saturating_add(ns);
+        self.max_ns = self.max_ns.max(ns);
+        let ms = ns / 1_000_000;
+        let bucket = Self::LIMITS_MS.iter().position(|limit| ms <= *limit).unwrap_or(9);
+        self.buckets[bucket] = self.buckets[bucket].saturating_add(1);
+    }
+    fn percentile_bucket_ms(&self, percentile: u64) -> &'static str {
+        if self.count == 0 { return "n/a"; }
+        let target = (self.count.saturating_mul(percentile).saturating_add(99)) / 100;
+        let mut cumulative = 0_u64;
+        for (index, count) in self.buckets.iter().enumerate() {
+            cumulative = cumulative.saturating_add(*count);
+            if cumulative >= target {
+                return match index { 0 => "<=1", 1 => "<=2", 2 => "<=4", 3 => "<=8", 4 => "<=16", 5 => "<=33", 6 => "<=50", 7 => "<=100", 8 => "<=250", _ => ">250" };
+            }
+        }
+        ">250"
+    }
+    fn report(&self) -> String {
+        if self.count == 0 { return "count=0".to_owned(); }
+        format!("count={} avg={:.2}ms p50={}ms p95={}ms max={:.2}ms", self.count,
+            self.total_ns as f64 / self.count as f64 / 1_000_000.0,
+            self.percentile_bucket_ms(50), self.percentile_bucket_ms(95),
+            self.max_ns as f64 / 1_000_000.0)
+    }
+}
+#[derive(Debug, Clone, Copy, Default)]
+struct FrameTimingStats {
+    scene_build: DurationStats, draw: DurationStats, finish: DurationStats,
+    unbind: DurationStats, fence_probe: DurationStats, queue: DurationStats,
+}
+impl FrameTimingStats {
+    fn report(&self) {
+        println!("Frame timing aggregate: scene_build [{}] draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}]",
+            self.scene_build.report(), self.draw.report(), self.finish.report(),
+            self.unbind.report(), self.fence_probe.report(), self.queue.report());
+    }
+}
 #[derive(Debug, Clone, Copy)]
 struct PendingFrame {
     id: u64,
@@ -344,6 +394,7 @@ pub struct DrmResourceOwner {
     identity: SelectedDrmDevice,
     next_frame_id: u64,
     cursor_sprite: Option<CursorSprite>,
+    frame_timing: FrameTimingStats,
 }
 
 impl DrmResourceOwner {
@@ -403,6 +454,7 @@ impl DrmResourceOwner {
                 identity,
                 next_frame_id: 1,
                 cursor_sprite: None,
+                frame_timing: FrameTimingStats::default(),
             },
             notifier,
         ))
@@ -562,6 +614,12 @@ impl DrmResourceOwner {
             let queue_started = Instant::now();
             buffered.queue_buffer(Some(sync), None, frame_id)?;
             let queue_elapsed = queue_started.elapsed();
+            self.frame_timing.scene_build.record(scene_build_elapsed);
+            self.frame_timing.draw.record(draw_elapsed);
+            self.frame_timing.finish.record(finish_elapsed);
+            self.frame_timing.unbind.record(unbind_elapsed);
+            self.frame_timing.fence_probe.record(fence_probe_elapsed);
+            self.frame_timing.queue.record(queue_elapsed);
             output.pending_frame = Some(PendingFrame {
                 id: frame_id,
                 queued_at: Instant::now(),
@@ -726,6 +784,11 @@ impl DrmResourceOwner {
 
         Ok(submitted)
     }
+    /// Emit bounded aggregate render-stage statistics collected without hot-path logging.
+    pub fn report_frame_timing(&self) {
+        self.frame_timing.report();
+    }
+
     /// Outputs that can accept a frame now. A pending page flip must retire first.
     pub fn available_buffered_crtcs(&self) -> Vec<crtc::Handle> {
         self.outputs
