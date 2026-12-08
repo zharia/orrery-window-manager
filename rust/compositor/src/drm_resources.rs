@@ -303,6 +303,7 @@ struct FrameTimingStats {
     fence_probe: DurationStats,
     queue: DurationStats,
     queue_to_flip: DurationStats,
+    input_to_page_flip: DurationStats,
     cursor_drawn_frames: u64,
 }
 impl FrameTimingStats {
@@ -310,6 +311,10 @@ impl FrameTimingStats {
         println!("Frame timing aggregate: scene_build [{}] draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}] queue_to_flip [{}]",
             self.scene_build.report(), self.draw.report(), self.finish.report(),
             self.unbind.report(), self.fence_probe.report(), self.queue.report(), self.queue_to_flip.report());
+        println!(
+            "Input-to-page-flip aggregate: {}",
+            self.input_to_page_flip.report()
+        );
         println!(
             "Cursor rendering aggregate: cursor_draw_invocations={}",
             self.cursor_drawn_frames
@@ -320,6 +325,7 @@ impl FrameTimingStats {
 struct PendingFrame {
     id: u64,
     queued_at: Instant,
+    input_at: Option<Instant>,
 }
 
 fn pending_frame_expired(queued_at: Instant, now: Instant, timeout: Duration) -> bool {
@@ -379,15 +385,19 @@ impl ManagedDrmOutput {
         self.surface.is_buffered()
     }
 
-    fn frame_submitted(&mut self) -> Result<Option<(u64, Duration)>, Box<dyn Error>> {
+    fn frame_submitted(
+        &mut self,
+    ) -> Result<Option<(u64, Duration, Option<Duration>)>, Box<dyn Error>> {
         let completed = self.surface.frame_submitted()?;
         let queued_at = self.pending_frame.map(|pending| pending.queued_at);
+        let input_at = self.pending_frame.and_then(|pending| pending.input_at);
         let (pending, completed) = reconcile_pending_frame(self.pending_frame, completed)
             .map_err(|error| format!("{error} for CRTC {:?}", self.crtc))?;
         self.pending_frame = pending;
         Ok(completed.map(|frame_id| {
             let elapsed = queued_at.map(|queued| queued.elapsed()).unwrap_or_default();
-            (frame_id, elapsed)
+            let input_elapsed = input_at.map(|input| input.elapsed());
+            (frame_id, elapsed, input_elapsed)
         }))
     }
 }
@@ -564,6 +574,7 @@ impl DrmResourceOwner {
         crtc: crtc::Handle,
         surfaces: &[MappedToplevel],
         cursor_position: (f64, f64),
+        input_at: Option<Instant>,
     ) -> Result<Option<u64>, Box<dyn Error>> {
         let renderer = self
             .renderer
@@ -658,6 +669,7 @@ impl DrmResourceOwner {
             output.pending_frame = Some(PendingFrame {
                 id: frame_id,
                 queued_at: Instant::now(),
+                input_at,
             });
             let total_elapsed = render_started.elapsed();
             if total_elapsed >= Duration::from_millis(8) {
@@ -841,9 +853,12 @@ impl DrmResourceOwner {
     pub fn handle_vblank(&mut self, crtc: crtc::Handle) -> Result<Vec<u64>, Box<dyn Error>> {
         let mut completed = Vec::new();
         for output in self.outputs.iter_mut().filter(|output| output.crtc == crtc) {
-            if let Some((frame_id, queue_to_flip)) = output.frame_submitted()? {
+            if let Some((frame_id, queue_to_flip, input_to_flip)) = output.frame_submitted()? {
                 completed.push(frame_id);
                 self.frame_timing.queue_to_flip.record(queue_to_flip);
+                if let Some(input_to_flip) = input_to_flip {
+                    self.frame_timing.input_to_page_flip.record(input_to_flip);
+                }
             }
         }
         Ok(completed)
