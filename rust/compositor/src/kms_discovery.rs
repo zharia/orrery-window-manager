@@ -196,10 +196,7 @@ fn report_primary_plane_compatibility(
             planes.overlay.len(),
             compatible
         );
-        for (plane_kind, plane_list) in [
-            ("primary", &planes.primary),
-            ("cursor", &planes.cursor),
-        ] {
+        for (plane_kind, plane_list) in [("primary", &planes.primary), ("cursor", &planes.cursor)] {
             for plane in plane_list {
                 let properties = drm.get_properties(plane.handle)?;
                 let mut has_in_fence = false;
