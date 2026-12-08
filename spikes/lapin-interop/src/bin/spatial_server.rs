@@ -15,7 +15,8 @@ use std::{
     sync::{mpsc::Receiver, Arc, Mutex},
 };
 use orrery_session_store::{
-    InMemorySceneSessionEpochStore, ReservationOutcome, SceneSessionEpochStore,
+    InMemorySceneSessionEpochStore, ReservationOutcome, RetirementOutcome,
+    SceneSessionEpochStore,
 };
 
 #[allow(dead_code)]
@@ -226,7 +227,9 @@ impl SceneWorkerRegistry {
             .map_err(|_| "session_store_unavailable")?;
         match outcome {
             ReservationOutcome::Reserved | ReservationOutcome::Duplicate => {}
-            ReservationOutcome::StaleEpoch => return Err("stale_session_epoch"),
+            ReservationOutcome::StaleEpoch | ReservationOutcome::RetiredEpoch => {
+                return Err("stale_session_epoch");
+            }
             ReservationOutcome::EpochConflict => return Err("session_epoch_conflict"),
         }
         state.last_epochs.insert(scene_id.to_owned(), session_epoch);
@@ -298,6 +301,15 @@ impl SceneWorkerRegistry {
                 Some(active) if *active == session_epoch => {}
                 Some(_) => return Err("stale_session_epoch"),
                 None => return Err("scene_not_open"),
+            }
+            match self
+                .epoch_store
+                .retire(scene_id, session_epoch)
+                .map_err(|_| "session_store_unavailable")?
+            {
+                RetirementOutcome::Retired | RetirementOutcome::AlreadyRetired => {}
+                RetirementOutcome::StaleEpoch => return Err("stale_session_epoch"),
+                RetirementOutcome::EpochNotReserved => return Err("scene_not_open"),
             }
             state.closing.insert(scene_id.to_owned());
             state.active_sessions.remove(scene_id);
