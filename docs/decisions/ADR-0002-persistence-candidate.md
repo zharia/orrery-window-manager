@@ -78,3 +78,9 @@ The embedded engine also serialises datastore ownership through a process lock: 
 ### Nix architecture matrix — PASS (2026-12-08)
 
 The SurrealKV spike passed on both x86_64 and aarch64 Nix development shells. The matrix uses `ubuntu-24.04` and `ubuntu-24.04-arm`, installs the locked flake, then installs the pinned Node SDK/native engine and runs the same transactional concurrency/reopen suite. This confirms the native engine package resolution and runtime operation for both architectures supported by `flake.nix`.
+
+### Process-kill recovery gate — PASS (2026-12-08)
+
+The SurrealKV spike now starts a separate Node writer process, commits one reserved epoch and one retired epoch with `sync=every`, waits for the acknowledgement marker, and terminates the writer with `SIGKILL` without calling the datastore close method. A fresh process reopens the same directory and verifies both acknowledged records, including that the retired epoch remains non-resurrectable. This gate passed in CI run [48032438566](https://github.com/zharia/orrery-window-manager/actions/runs/48032438566) on the Ubuntu 24.04 / Node 22.16.0 evaluation job.
+
+This is evidence of recovery after an unclean process termination following acknowledged commits. It is **not** a power-loss simulation and does not prove durability under storage-controller failure or filesystem corruption. Backup/restore, corrupt/unavailable-store fault injection and production memory use remain outstanding. The Nix architecture matrix is being rerun with the shared repository conformance harness and process-kill test.
