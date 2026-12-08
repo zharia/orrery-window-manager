@@ -1172,6 +1172,16 @@ impl WaylandServer {
     pub fn socket_name(&self) -> &str {
         &self.socket_name
     }
+    /// Launch one diagnostic client without requiring a physical shortcut press.
+    /// The child inherits the session environment and is directed to this server.
+    pub fn launch_diagnostic_client(&self) -> Result<u32, Box<dyn Error>> {
+        let child = Command::new("kitty")
+            .env("WAYLAND_DISPLAY", &self.socket_name)
+            .spawn()
+            .map_err(|error| format!("could not launch diagnostic Kitty client: {error}"))?;
+        Ok(child.id())
+    }
+
 
     pub fn shutdown_requested(&self) -> bool {
         self.state.borrow().shutdown_requested
