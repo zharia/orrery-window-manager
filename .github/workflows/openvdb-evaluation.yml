@@ -32,3 +32,7 @@ jobs:
         run: ./build/openvdb-evaluation/orrery_openvdb_evaluation 10000
       - name: Measure point-index crossover at 100k
         run: ./build/openvdb-evaluation/orrery_openvdb_evaluation 100000
+      - name: Verify normalized native metadata records
+        run: |
+          ./build/openvdb-evaluation/orrery_openvdb_evaluation 10000 > build/openvdb-evaluation/metadata-output.log
+          python3 spikes/openvdb-cpp/verify_metadata.py build/openvdb-evaluation/metadata-output.log

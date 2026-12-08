@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <iomanip>
 #include <string>
 #include <vector>
 
@@ -189,6 +190,7 @@ int main(int argc, char** argv) {
 
     openvdb::io::File reopened(filePath.string());
     reopened.open();
+    const std::size_t loadedGridCount = reopened.getGrids()->size();
     auto loadedDensity = openvdb::gridPtrCast<openvdb::FloatGrid>(reopened.readGrid("density"));
     auto loadedSmoke = openvdb::gridPtrCast<openvdb::FloatGrid>(reopened.readGrid("smoke_density"));
     auto loadedFog = openvdb::gridPtrCast<openvdb::FloatGrid>(reopened.readGrid("fog_density"));
@@ -208,19 +210,86 @@ int main(int argc, char** argv) {
     // Extract metadata from the grids actually read back from disk. This is
     // the native-side source of truth that the future Node/Rust adapter must
     // map into VolumeGridMetadata before the TypeScript admission gate.
-    const auto inspectFloatGrid = [](const openvdb::FloatGrid& grid, const char* expectedName) {
+    const auto inspectFloatGrid = [loadedGridCount](
+        const openvdb::FloatGrid& grid, const char* expectedName) {
         const openvdb::CoordBBox activeBounds = grid.evalActiveVoxelBoundingBox();
+        const auto& transform = grid.transform();
+        const openvdb::Vec3d origin = transform.indexToWorld(openvdb::Vec3d(0.0));
+        const openvdb::Vec3d axisX = transform.indexToWorld(openvdb::Vec3d(1.0, 0.0, 0.0)) - origin;
+        const openvdb::Vec3d axisY = transform.indexToWorld(openvdb::Vec3d(0.0, 1.0, 0.0)) - origin;
+        const openvdb::Vec3d axisZ = transform.indexToWorld(openvdb::Vec3d(0.0, 0.0, 1.0)) - origin;
+        const double voxelSize = axisX.length();
+        const auto dot = [](const openvdb::Vec3d& a, const openvdb::Vec3d& b) {
+            return a.dot(b);
+        };
+        const bool isotropicOrthonormal =
+            std::abs(axisY.length() - voxelSize) <= 1e-8
+            && std::abs(axisZ.length() - voxelSize) <= 1e-8
+            && std::abs(dot(axisX, axisY)) <= 1e-8
+            && std::abs(dot(axisX, axisZ)) <= 1e-8
+            && std::abs(dot(axisY, axisZ)) <= 1e-8;
+
+        std::string gridClass = "unknown";
+        switch (grid.getGridClass()) {
+            case openvdb::GRID_FOG_VOLUME: gridClass = "fog-volume"; break;
+            case openvdb::GRID_LEVEL_SET: gridClass = "level-set"; break;
+            case openvdb::GRID_STAGGERED: gridClass = "staggered"; break;
+            default: break;
+        }
+        const std::string semantic =
+            std::string(expectedName) == "smoke_level_set" ? "level-set" : "density";
+
+        openvdb::Vec3d worldMin(
+            std::numeric_limits<double>::infinity(),
+            std::numeric_limits<double>::infinity(),
+            std::numeric_limits<double>::infinity());
+        openvdb::Vec3d worldMax(
+            -std::numeric_limits<double>::infinity(),
+            -std::numeric_limits<double>::infinity(),
+            -std::numeric_limits<double>::infinity());
+        for (int corner = 0; corner < 8; ++corner) {
+            const openvdb::Vec3d index(
+                (corner & 1) ? activeBounds.max().x() : activeBounds.min().x(),
+                (corner & 2) ? activeBounds.max().y() : activeBounds.min().y(),
+                (corner & 4) ? activeBounds.max().z() : activeBounds.min().z());
+            const openvdb::Vec3d world = transform.indexToWorld(index);
+            for (int axis = 0; axis < 3; ++axis) {
+                worldMin[axis] = std::min(worldMin[axis], world[axis]);
+                worldMax[axis] = std::max(worldMax[axis], world[axis]);
+            }
+        }
+
         const bool valid = grid.getName() == expectedName
             && grid.valueType() == "float"
+            && loadedGridCount > 0
             && grid.activeVoxelCount() > 0
             && !activeBounds.empty()
-            && std::isfinite(grid.tree().getValue(activeBounds.min()));
-        std::cout << "openvdb_grid_metadata,name=" << grid.getName()
-                  << ",value_type=" << grid.valueType()
-                  << ",active_voxels=" << grid.activeVoxelCount()
-                  << ",bbox_min=" << activeBounds.min()
-                  << ",bbox_max=" << activeBounds.max()
-                  << ",valid=" << (valid ? "true" : "false") << '\n';
+            && isotropicOrthonormal
+            && std::isfinite(grid.tree().getValue(activeBounds.min()))
+            && std::isfinite(voxelSize) && voxelSize > 0.0;
+        const auto vectorJson = [](const openvdb::Vec3d& value) {
+            std::cout << "[" << value.x() << "," << value.y() << "," << value.z() << "]";
+        };
+
+        std::cout << std::setprecision(17)
+                  << "{\"record\":\"openvdb_grid_metadata\""
+                  << ",\"gridName\":\"" << grid.getName() << "\""
+                  << ",\"fieldType\":\"float\""
+                  << ",\"semantic\":\"" << semantic << "\""
+                  << ",\"gridClass\":\"" << gridClass << "\""
+                  << ",\"gridCount\":" << loadedGridCount
+                  << ",\"activeVoxelCount\":" << grid.activeVoxelCount()
+                  << ",\"voxelSizeMeters\":" << voxelSize
+                  << ",\"indexToWorld\":["
+                  << axisX.x() << "," << axisX.y() << "," << axisX.z() << ",0,"
+                  << axisY.x() << "," << axisY.y() << "," << axisY.z() << ",0,"
+                  << axisZ.x() << "," << axisZ.y() << "," << axisZ.z() << ",0,"
+                  << origin.x() << "," << origin.y() << "," << origin.z() << ",1]"
+                  << ",\"boundsWorldMeters\":{\"min\":";
+        vectorJson(worldMin);
+        std::cout << ",\"max\":";
+        vectorJson(worldMax);
+        std::cout << "},\"valid\":" << (valid ? "true" : "false") << "}\n";
         return valid;
     };
     if (!inspectFloatGrid(*loadedDensity, "density")

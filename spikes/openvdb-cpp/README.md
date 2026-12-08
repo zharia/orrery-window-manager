@@ -72,3 +72,12 @@ This verifies sparse grid creation, file round-trip, sampling and a basic densit
 The round-trip harness now inspects the grids reopened from the VDB file rather than relying only on the in-memory grids used to write it. For each selected FloatGrid it extracts the grid name, OpenVDB value type, active voxel count and active index-space bounding box, and rejects empty or non-finite results. This is the first native metadata-extraction slice for the eventual adapter.
 
 This remains an evaluation executable, not the production loader: it does not yet map ORRERY semantic labels, calculate world-space bounds, expose a stable C ABI, enforce descriptor byte/digest limits itself, or bind into Node/Rust. Those responsibilities remain explicit follow-on gates.
+
+
+## Normalized native metadata output
+
+The round-trip probe now emits one JSON object per inspected grid. Each record contains the grid name, native scalar field type, ORRERY semantic, normalized grid class, file grid count, active voxel count, isotropic voxel size, the 4×4 index-to-world matrix in ORRERY's row-vector convention, and world-space AABB derived by transforming all eight active index-bound corners.
+
+The matrix and world bounds are derived from the reopened grid transform, not from the authoring parameters. The probe rejects transforms whose basis is not isotropic and orthogonal, because the current descriptor contract carries a scalar voxel size and cannot faithfully represent shear or anisotropic voxels. Asset byte count and SHA-256 remain resolver-owned inputs and are intentionally absent from native metadata output.
+
+These JSON records are a versioned-boundary prototype, not yet a stable C ABI or production decoder. The evaluation workflow parses every record and checks required fields, finite numeric values, expected grid identity/class and non-empty world bounds.
