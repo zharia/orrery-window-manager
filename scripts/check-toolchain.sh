@@ -33,7 +33,7 @@ check_rust() {
   expected_msrv="${expected_rust%.*}"
   [[ "$workspace_rust_version" == "$expected_msrv" ]] || fail "workspace MSRV $workspace_rust_version; expected $expected_msrv from rust/rust-toolchain.toml"
 
-  grep -Eq '^[[:space:]]*rust-version[[:space:]]*=[[:space:]]*workspace[.]true' "$ROOT/rust/compositor/Cargo.toml" || fail "compositor must inherit rust-version from the workspace"
+  grep -Eq '^[[:space:]]*rust-version[.]workspace[[:space:]]*=[[:space:]]*true' "$ROOT/rust/compositor/Cargo.toml" || fail "compositor must inherit rust-version from the workspace"
 
   ci_rust_toolchain="$(sed -nE 's/^[[:space:]]*toolchain:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' "$ROOT/.github/workflows/ci.yml" | head -n 1)"
   [[ "$ci_rust_toolchain" == "$expected_rust" ]] || fail "CI Rust toolchain $ci_rust_toolchain; expected $expected_rust from rust/rust-toolchain.toml"
