@@ -757,6 +757,8 @@ impl SpatialFrustum {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpatialIndexError {
     InvalidIndexGeneration,
+    EmptySceneId,
+    SceneIdTooLong,
     EmptyEntityId,
     EntityIdTooLong,
     DuplicateEntityId,
@@ -904,6 +906,8 @@ impl SpatialIndexSnapshot {
 pub enum SpatialSnapshotPublishError {
     /// A candidate generation must strictly advance the published generation.
     NonIncreasingGeneration,
+    /// Published generations belong to exactly one scene identity.
+    SceneIdentityMismatch,
     /// A candidate may not regress the source scene revision.
     RegressedSceneRevision,
     /// The publisher lock was poisoned by a panic while holding it.
@@ -923,6 +927,7 @@ struct SpatialBvhNode {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpatialBvhSnapshot {
+    scene_id: Option<String>,
     scene_revision: u64,
     index_generation: u64,
     records: Vec<SpatialBoundsRecord>,
@@ -938,9 +943,37 @@ impl SpatialBvhSnapshot {
         index_generation: u64,
         records: Vec<SpatialBoundsRecord>,
     ) -> Result<Self, SpatialIndexError> {
+        Self::new_scoped(None, scene_revision, index_generation, records)
+    }
+
+    /// Build a snapshot bound to one stable scene identity. Scoped snapshots
+    /// cannot be published over another scene's generation.
+    pub fn new_for_scene(
+        scene_id: impl Into<String>,
+        scene_revision: u64,
+        index_generation: u64,
+        records: Vec<SpatialBoundsRecord>,
+    ) -> Result<Self, SpatialIndexError> {
+        let scene_id = scene_id.into();
+        if scene_id.trim().is_empty() || scene_id.trim() != scene_id {
+            return Err(SpatialIndexError::EmptySceneId);
+        }
+        if scene_id.len() > 256 {
+            return Err(SpatialIndexError::SceneIdTooLong);
+        }
+        Self::new_scoped(Some(scene_id), scene_revision, index_generation, records)
+    }
+
+    fn new_scoped(
+        scene_id: Option<String>,
+        scene_revision: u64,
+        index_generation: u64,
+        records: Vec<SpatialBoundsRecord>,
+    ) -> Result<Self, SpatialIndexError> {
         let linear = SpatialIndexSnapshot::new(scene_revision, index_generation, records)?;
         let records = linear.records;
         let mut snapshot = Self {
+            scene_id,
             scene_revision,
             index_generation,
             order: (0..records.len()).collect(),
@@ -1009,6 +1042,10 @@ impl SpatialBvhSnapshot {
         nodes[node_index].left = Some(left);
         nodes[node_index].right = Some(right);
         node_index
+    }
+
+    pub fn scene_id(&self) -> Option<&str> {
+        self.scene_id.as_deref()
     }
 
     pub const fn scene_revision(&self) -> u64 {
@@ -1163,6 +1200,7 @@ pub enum SpatialBvhBuildError {
 }
 
 struct SpatialBvhBuildRequest {
+    scene_id: Option<String>,
     scene_revision: u64,
     index_generation: u64,
     records: Vec<SpatialBoundsRecord>,
@@ -1204,12 +1242,20 @@ impl SpatialBvhBuildWorker {
         publisher: Arc<SpatialSnapshotPublisher<SpatialBvhSnapshot>>,
     ) {
         while let Ok(request) = receiver.recv() {
-            let result = SpatialBvhSnapshot::new(
-                request.scene_revision,
-                request.index_generation,
-                request.records,
-            )
-            .map_err(SpatialBvhBuildError::InvalidSnapshot)
+            let snapshot = match request.scene_id {
+                Some(scene_id) => SpatialBvhSnapshot::new_for_scene(
+                    scene_id,
+                    request.scene_revision,
+                    request.index_generation,
+                    request.records,
+                ),
+                None => SpatialBvhSnapshot::new(
+                    request.scene_revision,
+                    request.index_generation,
+                    request.records,
+                ),
+            };
+            let result = snapshot.map_err(SpatialBvhBuildError::InvalidSnapshot)
             .and_then(|candidate| {
                 publisher
                     .publish(candidate)
@@ -1226,12 +1272,25 @@ impl SpatialBvhBuildWorker {
         records: Vec<SpatialBoundsRecord>,
     ) -> Result<Receiver<Result<Arc<SpatialBvhSnapshot>, SpatialBvhBuildError>>, SpatialBvhBuildError>
     {
+        self.submit_for_scene(None, scene_revision, index_generation, records)
+    }
+
+    /// Submit a generation bound to one scene identity.
+    pub fn submit_for_scene(
+        &self,
+        scene_id: Option<String>,
+        scene_revision: u64,
+        index_generation: u64,
+        records: Vec<SpatialBoundsRecord>,
+    ) -> Result<Receiver<Result<Arc<SpatialBvhSnapshot>, SpatialBvhBuildError>>, SpatialBvhBuildError>
+    {
         let sender = self
             .sender
             .as_ref()
             .ok_or(SpatialBvhBuildError::WorkerStopped)?;
         let (reply, response) = mpsc::sync_channel(1);
         let request = SpatialBvhBuildRequest {
+            scene_id,
             scene_revision,
             index_generation,
             records,
@@ -1262,6 +1321,9 @@ impl Drop for SpatialBvhBuildWorker {
 
 /// Metadata required by the atomic spatial-generation publisher.
 pub trait SpatialSnapshotMetadata {
+    fn scene_id(&self) -> Option<&str> {
+        None
+    }
     fn scene_revision(&self) -> u64;
     fn index_generation(&self) -> u64;
 }
@@ -1277,6 +1339,10 @@ impl SpatialSnapshotMetadata for SpatialIndexSnapshot {
 }
 
 impl SpatialSnapshotMetadata for SpatialBvhSnapshot {
+    fn scene_id(&self) -> Option<&str> {
+        self.scene_id()
+    }
+
     fn scene_revision(&self) -> u64 {
         self.scene_revision
     }
@@ -1316,6 +1382,9 @@ impl<T: SpatialSnapshotMetadata> SpatialSnapshotPublisher<T> {
             .write()
             .map_err(|_| SpatialSnapshotPublishError::Poisoned)?;
         if let Some(current) = guard.as_ref() {
+            if candidate.scene_id() != current.scene_id() {
+                return Err(SpatialSnapshotPublishError::SceneIdentityMismatch);
+            }
             if candidate.index_generation() <= current.index_generation() {
                 return Err(SpatialSnapshotPublishError::NonIncreasingGeneration);
             }
@@ -1335,6 +1404,43 @@ mod tests {
 
     fn bounds(min: Vec3, max: Vec3) -> super::SpatialAabb {
         super::SpatialAabb::new(min, max).expect("valid bounds")
+    }
+
+    #[test]
+    fn scene_scoped_snapshots_reject_cross_scene_publication() {
+        use super::{SpatialBoundsRecord, SpatialSnapshotPublisher, SpatialSnapshotPublishError};
+        let record = SpatialBoundsRecord {
+            entity_id: "entity-1".into(),
+            bounds: bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
+        };
+        let publisher = SpatialSnapshotPublisher::<super::SpatialBvhSnapshot>::new();
+        let first = super::SpatialBvhSnapshot::new_for_scene(
+            "scene-alpha", 10, 1, vec![record.clone()],
+        ).unwrap();
+        publisher.publish(first).unwrap();
+        let other_scene = super::SpatialBvhSnapshot::new_for_scene(
+            "scene-beta", 1, 2, vec![record.clone()],
+        ).unwrap();
+        assert_eq!(
+            publisher.publish(other_scene).unwrap_err(),
+            SpatialSnapshotPublishError::SceneIdentityMismatch,
+        );
+        let same_scene = super::SpatialBvhSnapshot::new_for_scene(
+            "scene-alpha", 11, 2, vec![record],
+        ).unwrap();
+        assert_eq!(publisher.publish(same_scene).unwrap().scene_id(), Some("scene-alpha"));
+    }
+
+    #[test]
+    fn scene_scoped_snapshot_rejects_invalid_identity() {
+        assert_eq!(
+            super::SpatialBvhSnapshot::new_for_scene(" ", 1, 1, vec![]).unwrap_err(),
+            super::SpatialIndexError::EmptySceneId,
+        );
+        assert_eq!(
+            super::SpatialBvhSnapshot::new_for_scene("x".repeat(257), 1, 1, vec![]).unwrap_err(),
+            super::SpatialIndexError::SceneIdTooLong,
+        );
     }
 
     #[test]
