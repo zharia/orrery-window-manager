@@ -164,3 +164,59 @@ export function createSpatialSceneIndexBuildInput(
     records: Object.freeze(records),
   });
 }
+
+
+// Native request envelope. The protocol is deliberately transport-neutral;
+// a future Hyrx/IPC adapter must preserve this envelope and its ordering.
+export const SPATIAL_INDEX_BUILD_PROTOCOL_VERSION = 1 as const;
+export const SPATIAL_INDEX_BUILD_MESSAGE_TYPE = "spatial.index.build" as const;
+export const SPATIAL_INDEX_BUILD_MAX_RECORDS = 1_000_000;
+
+export interface SpatialSceneIndexBuildRequest {
+  readonly messageType: typeof SPATIAL_INDEX_BUILD_MESSAGE_TYPE;
+  readonly protocolVersion: typeof SPATIAL_INDEX_BUILD_PROTOCOL_VERSION;
+  readonly sceneId: SceneId;
+  readonly sceneRevision: SceneRevision;
+  readonly indexGeneration: number;
+  readonly records: SpatialSceneIndexBuildInput["records"];
+}
+
+/** Validate the exact envelope expected at the native boundary. */
+export function isSpatialSceneIndexBuildRequest(value: unknown): value is SpatialSceneIndexBuildRequest {
+  if (!isRecord(value)
+    || value.messageType !== SPATIAL_INDEX_BUILD_MESSAGE_TYPE
+    || value.protocolVersion !== SPATIAL_INDEX_BUILD_PROTOCOL_VERSION
+    || !isId(value.sceneId)
+    || !isRevision(value.sceneRevision)
+    || !Number.isSafeInteger(value.indexGeneration)
+    || (value.indexGeneration as number) <= 0
+    || !Array.isArray(value.records)
+    || value.records.length > SPATIAL_INDEX_BUILD_MAX_RECORDS) return false;
+
+  const ids = new Set<string>();
+  for (const record of value.records) {
+    if (!isRecord(record) || !isId(record.entityId) || ids.has(record.entityId)
+      || !isBounds({ min: record.min, max: record.max })) return false;
+    ids.add(record.entityId);
+  }
+  return true;
+}
+
+/**
+ * Encode a complete build input as deterministic JSON for a future native
+ * transport. This is serialization only: it does not enqueue or send work.
+ */
+export function encodeSpatialSceneIndexBuildRequest(
+  input: SpatialSceneIndexBuildInput,
+): string | undefined {
+  const request: SpatialSceneIndexBuildRequest = {
+    messageType: SPATIAL_INDEX_BUILD_MESSAGE_TYPE,
+    protocolVersion: SPATIAL_INDEX_BUILD_PROTOCOL_VERSION,
+    sceneId: input.sceneId,
+    sceneRevision: input.sceneRevision,
+    indexGeneration: input.indexGeneration,
+    records: input.records,
+  };
+  if (!isSpatialSceneIndexBuildRequest(request)) return undefined;
+  return JSON.stringify(request);
+}
