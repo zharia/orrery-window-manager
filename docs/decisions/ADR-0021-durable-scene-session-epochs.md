@@ -118,3 +118,8 @@ An in-memory implementation is permitted for unit tests and ephemeral developmen
 - Allowing an old session to become active automatically after restart.
 - Selecting a database or storage engine in this ADR.
 - Claiming production restart safety before a durable adapter and fault-injection suite exist.
+
+
+## Implementation progress
+
+The Rust workspace now contains `orrery-session-store`, a storage-neutral crate exposing `SceneSessionEpochStore`, `SceneSessionEpochRecord`, and explicit reservation outcomes. Its `InMemorySceneSessionEpochStore` adapter is intended only for tests and ephemeral development. It serializes reservations under one mutex and includes a concurrent conflicting-reservation test. This proves the adapter's process-local behaviour; it does not prove durable or cross-process semantics. No production adapter is selected or implemented, and the Lapin server is not yet wired to this trait.
