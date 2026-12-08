@@ -1023,6 +1023,95 @@ class OpenUsdStage:
         }
 
 
+    def extract_spatial_bounds(
+        self,
+        time_code: float | None = None,
+        included_purposes: Iterable[str] = ("default", "render", "proxy"),
+    ) -> dict:
+        """Extract stable-ID, composed world bounds for explicitly identified USD geometry.
+
+        This is an evaluation adapter, not a runtime hot-path API. Bounds are
+        returned in ORRERY world metres and are tied to this stage revision.
+        Windows are deliberately omitted: their geometry comes from live
+        Smithay surface dimensions plus an explicit frame mapping.
+        """
+        if time_code is not None and (
+            not isinstance(time_code, (int, float))
+            or not math.isfinite(float(time_code))
+        ):
+            raise ValueError("time_code must be finite or None")
+
+        purposes = tuple(dict.fromkeys(str(purpose) for purpose in included_purposes))
+        if not purposes or any(not purpose for purpose in purposes):
+            raise ValueError("included_purposes must be a non-empty sequence")
+        purpose_tokens = [UsdGeom.Tokens.Get(purpose) if hasattr(UsdGeom.Tokens, "Get")
+                          else purpose for purpose in purposes]
+        time = Usd.TimeCode.Default() if time_code is None else Usd.TimeCode(float(time_code))
+        cache = UsdGeom.BBoxCache(time, purpose_tokens, True, False)
+        meters_per_unit = float(UsdGeom.GetStageMetersPerUnit(self.stage))
+        if not math.isfinite(meters_per_unit) or meters_per_unit <= 0:
+            raise ValueError("stage meters-per-unit must be finite and positive")
+
+        records: list[dict] = []
+        omissions: list[dict] = []
+        seen_ids: set[str] = set()
+        for prim in self.stage.Traverse():
+            data = _metadata(prim)
+            entity_id = data.get("entityId")
+            if entity_id is None:
+                continue
+            entity_id = _require_id(entity_id, "spatial entity ID")
+            if entity_id in seen_ids:
+                raise ValueError(f"duplicate spatial entity ID: {entity_id}")
+            seen_ids.add(entity_id)
+
+            if not prim.IsA(UsdGeom.Boundable):
+                omissions.append({"entityId": entity_id, "reason": "not-boundable"})
+                continue
+            imageable = UsdGeom.Imageable(prim)
+            if imageable.ComputeVisibility(time) == UsdGeom.Tokens.invisible:
+                omissions.append({"entityId": entity_id, "reason": "invisible"})
+                continue
+
+            world_bound = cache.ComputeWorldBound(prim)
+            aligned = world_bound.ComputeAlignedRange()
+            minimum = aligned.GetMin()
+            maximum = aligned.GetMax()
+            values = [
+                float(minimum[0]) * meters_per_unit,
+                float(minimum[1]) * meters_per_unit,
+                float(minimum[2]) * meters_per_unit,
+                float(maximum[0]) * meters_per_unit,
+                float(maximum[1]) * meters_per_unit,
+                float(maximum[2]) * meters_per_unit,
+            ]
+            if not all(math.isfinite(value) for value in values):
+                omissions.append({"entityId": entity_id, "reason": "non-finite-bound"})
+                continue
+            if any(values[axis] > values[axis + 3] for axis in range(3)):
+                omissions.append({"entityId": entity_id, "reason": "empty-bound"})
+                continue
+            records.append({
+                "entityId": entity_id,
+                "presentationId": data.get("presentationId"),
+                "primPath": str(prim.GetPath()),
+                "min": values[:3],
+                "max": values[3:],
+            })
+
+        records.sort(key=lambda record: record["entityId"])
+        omissions.sort(key=lambda omission: omission["entityId"])
+        return {
+            "schemaVersion": 1,
+            "sceneId": self.scene_id,
+            "sceneRevision": self.revision,
+            "timeCode": None if time_code is None else float(time_code),
+            "worldFrame": "orrery-world-v1",
+            "linearUnit": "meters",
+            "bounds": records,
+            "omissions": omissions,
+        }
+
     def snapshot(self) -> dict:
         """Return a JSON-compatible projection matching SceneSnapshot v2."""
         self._validate_composed_scene()
