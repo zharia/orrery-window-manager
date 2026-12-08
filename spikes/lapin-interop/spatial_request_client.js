@@ -1,0 +1,139 @@
+#!/usr/bin/env node
+'use strict';
+
+// Cross-language contract probe: Node serializes the TypeScript wire shape;
+// the Rust Lapin service validates it through SpatialSceneIndexBuildRequest,
+// submits it to the real bounded BVH worker, then replies with correlationId.
+
+const amqp = require('amqplib');
+
+const HOST = process.env.HYRX_HOST || '127.0.0.1';
+const PORT = Number(process.env.HYRX_PORT || 5673);
+const USER = process.env.HYRX_USER || 'admin';
+const PASS = process.env.HYRX_PASS || 'password';
+const URL = `amqp://${encodeURIComponent(USER)}:${encodeURIComponent(PASS)}@${HOST}:${PORT}/`;
+const REQUEST_QUEUE = 'orrery.spatial.index.build';
+
+function timeout(promise, ms, label) {
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+}
+
+async function main() {
+  const connection = await timeout(amqp.connect(URL), 10000, 'AMQP connect');
+  let channel;
+  try {
+    channel = await timeout(connection.createConfirmChannel(), 10000, 'confirm channel');
+    await timeout(
+      channel.assertQueue(REQUEST_QUEUE, { durable: false, autoDelete: true }),
+      10000,
+      'request queue declaration',
+    );
+    const replyQueue = await timeout(
+      channel.assertQueue('', { exclusive: true, autoDelete: true }),
+      10000,
+      'reply queue declaration',
+    );
+
+    const pending = new Map();
+    await timeout(channel.consume(replyQueue.queue, (message) => {
+      if (!message) return;
+      const correlationId = message.properties.correlationId;
+      const waiter = pending.get(correlationId);
+      if (waiter) {
+        pending.delete(correlationId);
+        try {
+          waiter.resolve(JSON.parse(message.content.toString('utf8')));
+        } catch (error) {
+          waiter.reject(error);
+        }
+      }
+      channel.ack(message);
+    }, { noAck: false }), 10000, 'reply consumer');
+
+    async function sendRequest(request, correlationId) {
+      const response = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          pending.delete(correlationId);
+          reject(new Error(`response ${correlationId} timed out`));
+        }, 10000);
+        pending.set(correlationId, {
+          resolve: (value) => { clearTimeout(timer); resolve(value); },
+          reject: (error) => { clearTimeout(timer); reject(error); },
+        });
+      });
+
+      const body = Buffer.from(JSON.stringify(request), 'utf8');
+      channel.publish('', REQUEST_QUEUE, body, {
+        contentType: 'application/json',
+        type: 'spatial.index.build',
+        correlationId,
+        replyTo: replyQueue.queue,
+      });
+      await timeout(channel.waitForConfirms(), 10000, 'request publisher confirm');
+      return timeout(response, 10000, `correlated response ${correlationId}`);
+    }
+
+    const valid = await sendRequest({
+      messageType: 'spatial.index.build',
+      protocolVersion: 1,
+      sceneId: 'scene-contract',
+      sceneRevision: 42,
+      indexGeneration: 1,
+      records: [
+        { entityId: 'window.main', min: [-1, 0, -1], max: [1, 2, 1] },
+        { entityId: 'volume.cloud', min: [3, 4, 5], max: [6, 7, 8] },
+      ],
+    }, 'orrery-contract-valid-1');
+
+    if (valid.messageType !== 'spatial.index.build.result'
+      || valid.protocolVersion !== 1
+      || valid.sceneId !== 'scene-contract'
+      || valid.sceneRevision !== 42
+      || valid.indexGeneration !== 1
+      || valid.status !== 'built'
+      || valid.entityCount !== 2
+      || valid.nodeCount !== 1) {
+      throw new Error(`valid build response mismatch: ${JSON.stringify(valid)}`);
+    }
+    console.log('SPATIAL_BUILD_VALID=PASS (2 entities, BVH node count 1)');
+
+    const invalid = await sendRequest({
+      messageType: 'spatial.index.build',
+      protocolVersion: 1,
+      sceneId: 'scene-contract',
+      sceneRevision: 43,
+      indexGeneration: 2,
+      records: [
+        { entityId: 'window.duplicate', min: [0, 0, 0], max: [1, 1, 1] },
+        { entityId: 'window.duplicate', min: [2, 2, 2], max: [3, 3, 3] },
+      ],
+    }, 'orrery-contract-invalid-2');
+
+    if (invalid.messageType !== 'spatial.index.build.result'
+      || invalid.protocolVersion !== 1
+      || invalid.sceneId !== 'scene-contract'
+      || invalid.sceneRevision !== 43
+      || invalid.indexGeneration !== 2
+      || invalid.status !== 'rejected'
+      || invalid.errorCode !== 'duplicate_entity_id') {
+      throw new Error(`invalid request was not rejected as expected: ${JSON.stringify(invalid)}`);
+    }
+    console.log('SPATIAL_BUILD_DUPLICATE_REJECT=PASS');
+    console.log('ORRERY_SPATIAL_AMQP_CONTRACT=PASS');
+  } finally {
+    if (channel) {
+      try { await timeout(channel.close(), 5000, 'channel close'); } catch (_) {}
+    }
+    try { await timeout(connection.close(), 5000, 'connection close'); } catch (_) {}
+  }
+}
+
+main().catch((error) => {
+  console.error('ORRERY_SPATIAL_AMQP_CONTRACT=FAIL');
+  console.error(error && error.stack ? error.stack : error);
+  process.exitCode = 1;
+});
