@@ -323,3 +323,11 @@ The repository's toolchain guard now enforces parity across all four declaration
 ### Lapin runtime isolation constraint
 
 Lapin 4.13.0 is asynchronous and its default feature selects Tokio; the crate also offers mutually exclusive `smol` and `async-global-executor` runtime integrations. The current compositor dependency graph has no Tokio, smol or async-global-executor runtime. Do not allow Lapin to introduce an implicit runtime into Smithay/calloop's event loop. The interoperability spike must compare the smallest viable runtime arrangement (initially Tokio on a dedicated broker-I/O thread versus Lapin's `smol` integration on a dedicated thread), measure idle and loaded overhead, and prove orderly shutdown/cancellation. The selected runtime must remain outside frame scheduling and input dispatch. No runtime feature choice is approved until that spike is compiled and exercised against HyrxMQ.
+
+### Isolated Lapin compatibility spike — implementation started
+
+The repository now contains `spikes/lapin-interop`, deliberately outside the compositor Cargo workspace. It pins Lapin 4.13.0 and async-rs 0.8.14, and exposes two mutually exclusive compile profiles: `runtime-tokio` and `runtime-smol`. Both profiles use Lapin's `default_runtime()` abstraction; the spike does not introduce either runtime into `orrery-compositor`.
+
+The probe source implements a live AMQP round trip when `AMQP_ADDR` is supplied: connect, create channel, set prefetch to one, enable publisher confirms, declare an exclusive auto-delete queue, consume, publish with `correlation_id` and `reply_to`, validate the received body and correlation ID, acknowledge, and close. Without `AMQP_ADDR`, the binary exits after reporting that it is in compile-only mode.
+
+CI now has a separate Lapin compatibility job which compiles both runtime profiles on Rust 1.89.0. This is intentionally a compile gate, not a broker integration test. The probe still requires execution against the actual HyrxMQ broker, and Node-to-Rust interoperability, reconnect/cancellation, bounded admission and runtime performance remain unverified. No Lapin dependency has been added to the compositor and the compositor lockfile remains untouched.
