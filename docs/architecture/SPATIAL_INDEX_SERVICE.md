@@ -4,7 +4,7 @@
 
 The Rust BVH builder and the AMQP request/reply path are experimental integration work. They are not yet the compositor's production query service, and the broker boundary is not wired into the Smithay frame or input hot paths.
 
-The current proof uses the HyrxMQ AMQP 0-9-1 listener, Lapin 4.13.0 on Rust 1.89, and Node's `amqplib`. The versioned request contract is `spatial.index.build` (protocol v1); replies use `spatial.index.build.result` and preserve the AMQP correlation ID. Live CI verifies a valid two-entity BVH build, duplicate-ID rejection, inverted-bounds rejection, generation-zero rejection, unsupported-protocol rejection and unknown-field rejection.
+The current proof uses the HyrxMQ AMQP 0-9-1 listener, Lapin 4.13.0 on Rust 1.89, and Node's `amqplib`. The versioned request contract is `spatial.index.build` (protocol v1); replies use `spatial.index.build.result` and preserve the AMQP correlation ID. Live CI verifies a valid two-entity BVH build, duplicate-ID rejection, inverted-bounds rejection, generation-zero rejection, unsupported-protocol rejection, unknown-field rejection, repeated-generation rejection and regressed-scene-revision rejection.
 
 ## Scene isolation
 
@@ -57,14 +57,15 @@ Passing these checks establishes interoperability and the tested contract. It do
 
 ## Verification already completed
 
-- Live interop run [25](https://github.com/zharia/orrery-window-manager/actions/runs/48005291181) passed against the pinned HyrxMQ listener. It ran 38 server-binary unit tests and exercised all six Node-to-Rust spatial request cases listed above, followed by HyrxMQ's Node `amqplib` interop gate.
-- Ordinary CI run [780](https://github.com/zharia/orrery-window-manager/actions/runs/48005291233) passed the TypeScript workspace, Rust compositor, and Lapin runtime compatibility jobs.
+- Live interop run [25](https://github.com/zharia/orrery-window-manager/actions/runs/48005291181) passed against the pinned HyrxMQ listener, exercising the initial six Node-to-Rust spatial request cases.
+- Live interop run [28](https://github.com/zharia/orrery-window-manager/actions/runs/48005762271) passed with 39 server-binary unit tests and all eight Node-to-Rust cases, including repeated-generation and regressed-revision rejection, followed by HyrxMQ's Node `amqplib` interop gate.
+- Ordinary CI runs [780](https://github.com/zharia/orrery-window-manager/actions/runs/48005291233) and [783](https://github.com/zharia/orrery-window-manager/actions/runs/48005762235) passed the TypeScript workspace, Rust compositor, and Lapin runtime compatibility jobs.
 
 ## Next work
 
 1. Add explicit scene close/drain and session epochs before running the registry persistently.
 2. Add deterministic worker-queue saturation tests and test malformed JSON, missing AMQP properties, oversized messages and broker restart/reconciliation.
-3. Map native publication failures to stable wire error codes; test non-increasing generations and regressed scene revisions over the live broker.
+3. Add malformed raw JSON, missing AMQP properties and oversized-message cases to the live broker contract suite.
 4. Introduce authentication/authorization, metrics and a reconnect policy before persistent service operation.
 5. Integrate the transport only behind an asynchronous service boundary; never wait for AMQP or BVH completion in compositor frame/input dispatch.
 6. Compare BVH alternatives against representative AABB, ray and frustum workloads before selecting a universal index.
