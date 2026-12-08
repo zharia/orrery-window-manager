@@ -1,20 +1,21 @@
 #include "openvdb_c_api.h"
 #include <openvdb/openvdb.h>
 #include <openvdb/io/File.h>
-#include <cassert>
+#include <cstdlib>
 #include <cstdio>
 #include <string>
 #include <vector>
+static void check(bool condition){if(!condition)std::abort();}
 int main(){
  openvdb::initialize();auto grid=openvdb::FloatGrid::create(0.0f);grid->setName("density");grid->setGridClass(openvdb::GRID_FOG_VOLUME);
  grid->setTransform(openvdb::math::Transform::createLinearTransform(1.0));grid->tree().setValueOn(openvdb::Coord(0,0,0),.75f);
  const std::string path="/tmp/orrery-openvdb-c-api-smoke.vdb";{openvdb::io::File file(path);file.write({grid});file.close();}
- assert(orrery_openvdb_abi_version()==0x00010000U);size_t required=0;
- assert(orrery_openvdb_inspect_grid_v1(path.c_str(),"density",nullptr,0,&required)==6&&required>1);
- std::vector<char> output(required);assert(orrery_openvdb_inspect_grid_v1(path.c_str(),"density",output.data(),output.size(),&required)==0);
- const std::string json(output.data());assert(json.find("\"schemaVersion\":1")!=std::string::npos);
- assert(json.find("\"gridName\":\"density\"")!=std::string::npos);assert(json.find("\"activeVoxelCount\":1")!=std::string::npos);
- char tiny[2]={'x','x'};assert(orrery_openvdb_inspect_grid_v1(path.c_str(),"density",tiny,sizeof(tiny),&required)==6&&tiny[0]=='x'&&tiny[1]=='x');
- assert(orrery_openvdb_inspect_grid_v1(path.c_str(),"missing",output.data(),output.size(),&required)==3);
- assert(orrery_openvdb_inspect_grid_v1(nullptr,"density",output.data(),output.size(),&required)==1);std::remove(path.c_str());
+ check(orrery_openvdb_abi_version()==0x00010000U);size_t required=0;
+ check(orrery_openvdb_inspect_grid_v1(path.c_str(),"density",nullptr,0,&required)==6&&required>1);
+ std::vector<char> output(required);check(orrery_openvdb_inspect_grid_v1(path.c_str(),"density",output.data(),output.size(),&required)==0);
+ const std::string json(output.data());check(json.find("\"schemaVersion\":1")!=std::string::npos);
+ check(json.find("\"gridName\":\"density\"")!=std::string::npos);check(json.find("\"activeVoxelCount\":1")!=std::string::npos);
+ char tiny[2]={'x','x'};check(orrery_openvdb_inspect_grid_v1(path.c_str(),"density",tiny,sizeof(tiny),&required)==6&&tiny[0]=='x'&&tiny[1]=='x');
+ check(orrery_openvdb_inspect_grid_v1(path.c_str(),"missing",output.data(),output.size(),&required)==3);
+ check(orrery_openvdb_inspect_grid_v1(nullptr,"density",output.data(),output.size(),&required)==1);std::remove(path.c_str());
 }
