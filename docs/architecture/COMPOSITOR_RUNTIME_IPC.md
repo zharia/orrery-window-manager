@@ -4,7 +4,7 @@
 
 ## Decision
 
-Hyrx is the sole ORRERY-owned IPC and messaging substrate, including communication between the Rust/Smithay compositor and the Node.js runtime. Define typed, versioned Hyrx service contracts for this boundary. Do not add a parallel ORRERY-specific socket framing, envelope, RPC or handshake protocol.
+HyrxCore/HyrxMQ are the sole ORRERY-owned messaging substrate, including communication between the Rust/Smithay compositor and the Node.js runtime. Define typed, versioned Hyrx service contracts for this boundary. HyrxMQ may carry payload data when appropriate; choose bulk-data transfer per workload rather than imposing a references-only rule. Do not add a parallel ORRERY-specific socket framing, envelope, RPC or handshake protocol.
 
 The standard Wayland protocol remains the client-facing protocol for Wayland applications. It is not replaced by Hyrx.
 

@@ -19,6 +19,10 @@ A **Context is a persistent owner of a containerised execution environment**. Ap
 
 The Dev Container specification and devcontainer.json are the definitive base specification for every Context. An ORRERY Context is a superset of a Dev Container: standard fields retain their native semantics, while ORRERY adds persistent Context identity, lifecycle and data policy, isolation enforcement, and mediated desktop integration. ORRERY does not maintain a parallel native schema for standard Dev Container concepts; it intends to leverage the upstream CLI and ecosystem as extensively as practicable. Implementation support is staged and documented, and unsupported required settings fail explicitly.
 
+### Working Core MVP
+
+The first delivery target is a usable native Wayland compositor, not the complete spatial desktop. See the [Working Core MVP operator guide](project/WORKING_CORE_MVP.md) for launch instructions, current controls, acceptance steps and explicit limitations. Only after that end-to-end client journey passes on target hardware will feature expansion resume.
+
 ### Core ontology
 
 | Concept | Meaning | Owns |
@@ -43,12 +47,12 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - Docker Engine is the initial compatibility-oriented container runtime candidate, accessed behind an ORRERY-owned adapter; the canonical Context configuration remains Dev Container-based.
 - Rust + Smithay: native Wayland compositor foundation; ORRERY adds only the presentation policy and integration required for its spatial desktop.
 - Existing Wayland applications, desktop utilities, protocols, libraries and frameworks are preferred for conventional desktop functionality. ORRERY integrates and composes them rather than recreating launchers, panels, docks, notification systems, status utilities or settings applications by default.
-- React + TypeScript: used for ORRERY-specific graphical interfaces and composition where existing software is insufficient; it is not a mandatory framework for desktop components and does not own native surface lifecycle or placement.
+- React + TypeScript: preferred stack for ORRERY-authored graphical desktop applications and interfaces. Use standard React DOM, HTML, CSS and browser APIs, hosted as ordinary Wayland clients on the system browser runtime. Do not bundle a separate browser engine per application by default. React does not own native surface lifecycle, placement, focus, input routing or compositor authority. Existing desktop applications remain ordinary independent Wayland clients; React is not a requirement imposed on them. See [ADR-0023](docs/decisions/ADR-0023-react-dom-desktop-application-stack.md).
 - OpenTUI: preferred framework for independent terminal applications, not the graphical desktop renderer.
 - Existing terminal emulator behind an ORRERY-owned host adapter; Ghostty/libghostty is the embedded-backend candidate, while Ghostty, Kitty and compatible terminals can host applications externally. ORRERY does not implement terminal emulation.
 - OpenUSD: canonical composed scene-description and scene graph; the stage is consumed through an isolated, versioned scene-service boundary. Three.js, Hydra and native renderers are consumers/adapters, not competing scene authorities.
 - SQLite via the maintained Node binding (`better-sqlite3`): preferred persistence core, owned by Node and still gated for production integration. SQLite supplies its own WAL/transaction machinery; ORRERY does not implement a WAL. SurrealKV remains an isolated comparison spike, not the runtime default.
-- Hyrx: the sole ORRERY-owned IPC, messaging and service-contract substrate, including compositor/runtime communication and Context gateways. The target topology uses a global broker plus one broker per Context, connected through host-controlled gateways; HyrxMQ remains subject to the M002 feasibility spike. Standard Wayland protocols remain the client-facing interface for Wayland applications.
+- HyrxCore/HyrxMQ: the sole ORRERY-owned messaging and service-contract substrate, including compositor/runtime communication and Context gateways. Node/amqplib and Rust/Lapin broker-level interoperability against HyrxMQ is verified; Context broker isolation/topology and ORRERY-specific application request/reply remain integration gates. Hyrx may carry application payload data where workload measurements and transport limits justify it; out-of-band transfer is an option, not a mandate. Standard Wayland protocols remain the client-facing interface for Wayland applications.
 - OpenUSD-backed spatial presentation and modality-independent 3D interaction are foundational. Conventional Wayland surfaces are 2D content planes in the shared 3D scene; native 3D objects use the same target-resolution and semantic-action model.
 - Nix, Cargo and pnpm for development and dependency management.
 
@@ -96,6 +100,7 @@ ORRERY is an integration and orchestration project, not an attempt to recreate a
 
 ### Architecture and governance
 
+- [ADR-0023: React DOM as the First-Party Desktop Application Stack](docs/decisions/ADR-0023-react-dom-desktop-application-stack.md)
 - [ADR-0017: OpenUSD as the Canonical Scene Graph](docs/decisions/ADR-0017-openusd-canonical-scene-graph.md) · [OpenUSD Prim Schema](docs/architecture/OPENUSD_PRIM_SCHEMA.md) · [OpenUSD Scene Service](docs/architecture/OPENUSD_SCENE_SERVICE.md)
 
 - [ORRERY Ontology](docs/ontology/ORRERY_ONTOLOGY.md) · [Machine-readable ontology registry](packages/ontology/ontology.json) · [Ontology Governance](docs/ontology/ONTOLOGY_GOVERNANCE.md) · [Ontology Changelog](docs/ontology/ONTOLOGY_CHANGELOG.md)
@@ -168,11 +173,15 @@ The test pattern is a dark-blue field with a cyan frame counter and orientation 
 
 ### Current status
 
-This repository is an early-stage implementation, not yet a usable desktop. The Rust/Smithay foundation now includes a live Wayland client smoke path, XDG/SHM lifecycle handling, client-buffer rendering, a diagnostic DRM/KMS output path and a software mouse cursor in the persistent diagnostic renderer. The cursor consumes physical libinput motion and is composited into GBM frames; pointer focus, button routing, hit-testing and Wayland client delivery remain outstanding. Target-hardware cursor tracking and the full interactive compositor remain unverified. The Node runtime and compositor IPC foundations are implemented as bounded protocol primitives, but the complete supervised Rust/Node endpoint is not yet wired. M003's ontology and semantic-record foundations are implemented, with registry-aware graph validation outstanding. M004 has an evaluation-only OpenUSD stage adapter, layer/persistence tests and a shared Python/TypeScript scene snapshot contract; production scene-service binding and live Wayland projection remain outstanding. Follow the delivery plan for the corrected dependency order. Container runtime integration, terminal-host integration, renderer host, production OpenUSD binding/process, and final persistence backend remain technical decision gates. These gates do not reopen the requirement that devcontainer.json is the Context's definitive base specification or that Contexts are containerised.
+**ORRERY is not yet a usable desktop. The active strategy is Working Core MVP first; M001 is the only active milestone.** The repository has a persistent diagnostic DRM/KMS/GBM output path, a live Wayland client protocol path, XDG/SHM lifecycle handling and client-buffer presentation groundwork. These components do not yet amount to a complete interactive desktop: functional keyboard/pointer delivery and focus, basic window-management operations and full target-hardware acceptance remain outstanding.
+
+The immediate objective is deliberately narrow: start on the target VT, display an ordinary XDG/SHM client on one physical output, operate it with keyboard and pointer, manage two ordinary clients with basic focus/stacking/move/resize/close behaviour, and shut down cleanly. The current development increment now creates real Smithay keyboard/pointer handles when libinput discovers devices, forwards physical key and pointer events, hit-tests mapped XDG surfaces and applies click-to-focus/raise. This input path is committed but has not yet passed a complete CI run or target-hardware acceptance; move/resize/close policy remains outstanding. No Node runtime, Hyrx, OpenUSD, strategic UI, launcher, terminal hosting, multi-output policy or advanced rendering feature may block this core. M002–M012 are parked until M001 passes its target-hardware acceptance gate. Existing work in those areas is retained as groundwork, not active scope.
+
+Future messaging integration may use HyrxCore/HyrxMQ only; Hyrx++ is not part of ORRERY. See the [Working Core delivery plan](project/DELIVERY_PLAN.md), [M001 acceptance criteria](project/milestones/m001-native-compositor-foundation.md) and [sprint status](project/tracking/SPRINT_STATUS.md).
 
 ### Delivery plan
 
-- [Implementation Plan and 45-sprint breakdown](project/DELIVERY_PLAN.md)
+- [Implementation Plan and 47-sprint breakdown](project/DELIVERY_PLAN.md)
 - [Architecture and delivery audit](project/ARCHITECTURE_AND_DELIVERY_AUDIT.md)
 - [Roadmap](project/ROADMAP.md) · [Sprint index](project/sprints/SPRINT_INDEX.md) · [Project status](project/tracking/STATUS.md)
 

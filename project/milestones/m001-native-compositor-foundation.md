@@ -1,17 +1,46 @@
-# M001 — Native Compositor Foundation
+# M001 — Native Compositor Foundation / Working Core MVP
 
-- Status: In progress — S001-01 and S001-02
+- Status: **Only active milestone**
 - Dependencies: Repository bootstrap
-- Objective: Deliver a real, minimal DRM/KMS-backed Smithay compositor that hosts ordinary Wayland clients independently of Node and Hyrx.
 - Sprint count: 5
+- Objective: Deliver a usable DRM/KMS-backed Smithay Wayland compositor that hosts and operates ordinary native Wayland clients without Node, Hyrx or higher-level ORRERY services.
 
-Detailed sprint goals, work items and exit criteria: [Canonical M001 plan](../DELIVERY_PLAN.md#m001--native-compositor-foundation).
+## Definition of the Working Core MVP
 
-## Scope
-Rust/Smithay; DRM/KMS, libseat, udev, GBM/EGL/GLES; Wayland globals/XDG Shell; input/focus; output lifecycle; selected layer-shell/clipboard support; buffer presentation and fallback.
+M001 is complete only when, on the target Linux machine:
 
-## Acceptance
-Interactive compositor on supported TTY; native test client maps/draws/receives input/closes; output/input lifecycle works; compositor survives runtime/broker absence; no blocking domain work in compositor hot paths; protocol gaps documented.
+1. ORRERY starts on a supported virtual terminal and acquires one DRM/KMS output.
+2. An ordinary XDG-Shell Wayland client connects, maps a toplevel and displays committed SHM-backed pixels on the physical display.
+3. ORRERY advertises a functional wl_seat; physical keyboard and pointer events reach the correct client, with coherent keyboard and pointer focus.
+4. Basic map/unmap, stacking, focus, move, resize and close behaviour work for ordinary clients.
+5. Two clients can be used in one session without deadlock, crash or loss of compositor control.
+6. ORRERY shuts down cleanly and releases VT, DRM, GBM and input resources.
+
+A protocol smoke harness or diagnostic test pattern does not satisfy client presentation. CI is necessary, but target-hardware acceptance is mandatory.
+
+## Sequential sprint gates
+
+| Sprint | Objective | Exit criterion |
+|---|---|---|
+| S001-01 | Reproducible build and safe VT/DRM lifecycle | Repeatable target-machine start/stop without stranded display resources |
+| S001-02 | Native client buffer presentation | A real XDG/SHM client window is visible on the physical output |
+| S001-03 | Seat, keyboard, pointer and focus | Input forwarding, dynamic seat capabilities, hit-testing and click-to-focus are implemented; physical client operation verified on target hardware |
+| S001-04 | Minimal window management | Map/unmap, stacking, middle-button drag move, Alt+Arrow resize and Alt+F4 close; two ordinary clients can be operated together |
+| S001-05 | Integrated Core MVP acceptance | Full launch → operate clients → shutdown journey passes on target hardware |
+
+## Strict scope boundary
+
+**Included:** Rust/Smithay, one DRM/KMS output, libseat, Wayland core, XDG-Shell, SHM client buffers, seat/input/focus, basic toplevel move/resize/close policy and safe shutdown.
+
+**Deferred:** multiple outputs, layer-shell, clipboard, XWayland, custom launcher, terminal emulator/hosting, Node runtime, Hyrx messaging, Context containers, OpenUSD scene projection, spatial navigation, gesture engine, volumetric effects, clouds/smoke/fog, advanced GPU/DMA-BUF optimisation and production packaging.
+
+SHM is the mandatory first presentation path. GPU optimisation must not hold the core hostage. The compositor must remain usable with Node runtime and broker absent. Future messaging may use HyrxCore/HyrxMQ only; Hyrx++ is excluded.
 
 ## References
-[ADR-0013](../../docs/decisions/ADR-0013-native-drm-kms-compositor-backend.md) · [Smithay API audit](../../docs/architecture/SMITHAY_0_4_API_FEATURE_AUDIT.md) · [Wayland protocol reference](../../docs/architecture/WAYLAND_PROTOCOL_REFERENCE.md)
+
+- [Canonical implementation plan](../DELIVERY_PLAN.md)
+- [Roadmap](../ROADMAP.md)
+- [Sprint status](../tracking/SPRINT_STATUS.md)
+- [ADR-0013 — Native DRM/KMS compositor backend](../../docs/decisions/ADR-0013-native-drm-kms-compositor-backend.md)
+- [Smithay 0.4 API audit](../../docs/architecture/SMITHAY_0_4_API_FEATURE_AUDIT.md)
+- [Wayland protocol reference](../../docs/architecture/WAYLAND_PROTOCOL_REFERENCE.md)

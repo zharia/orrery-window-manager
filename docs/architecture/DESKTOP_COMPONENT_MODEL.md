@@ -73,6 +73,42 @@ Hyrx requests that require compositor action pass through an authorised adapter 
 - Treating Hyrx messages as canonical state or durable storage.
 - Making every desktop component a separate process or canonical domain entity.
 
+## First-party graphical application stack
+
+**Preferred direction:** TypeScript + React DOM, using standard HTML, CSS, SVG and browser APIs. ORRERY-authored graphical applications run as ordinary Wayland clients hosted by the system browser runtime (for example, an installed Chromium- or Firefox-based browser environment). This is an application technology choice, not a compositor dependency.
+
+The default deployment should reuse the system browser installation rather than bundle a separate browser engine with every ORRERY application. The exact launcher, profile/process reuse, application isolation, permissions, kiosk/window mode, GPU acceleration and lifecycle integration are implementation details to validate after the Working Core MVP. Do not assume that a browser runtime can be embedded or shared across processes without measuring its actual process and resource model.
+
+### Rendering and authority boundaries
+
+- React owns application UI state and DOM rendering only.
+- The browser engine owns DOM, CSS layout, web APIs and browser-side rendering.
+- Wayland owns the client/server protocol boundary and native surface transport.
+- Smithay/ORRERY owns native surface lifecycle, geometry, placement, stacking, focus, input routing, output membership and presentation.
+- Node/TypeScript owns canonical ORRERY domain state and privileged operations; application access is through versioned, authorised service contracts when those services are implemented.
+- Hyrx is an optional ORRERY service-integration transport for ORRERY-aware applications, not a requirement for ordinary web content or third-party Wayland clients.
+
+A React application must not infer compositor facts from its own DOM state or claim authority over native windows. Native presentation requests cross an explicit authorised interface. Rendering, input and DRM/KMS hot paths never synchronously depend on browser JavaScript, Node, Hyrx, persistence or container operations.
+
+### Browser runtime and dependency policy
+
+The preferred default is the system browser runtime as an ordinary Wayland client. This avoids imposing WebKitGTK through a Dioxus Desktop/Wry stack and avoids shipping a full Chromium runtime separately with every application. It does **not** eliminate the browser-engine dependency: a supported browser must be installed and available in the user session.
+
+Do not adopt Electron as the default merely to obtain a desktop window. Electron commonly distributes its own Chromium runtime and therefore carries a materially larger per-application packaging/resource cost. It remains an exception where a concrete requirement justifies its deployment model.
+
+The browser choice is not fixed to WebKit. Chromium- and Firefox-based runtimes may be used subject to compatibility, GPU, Wayland, accessibility, security and resource validation. ORRERY must not couple compositor correctness to browser-specific APIs.
+
+### Framework alternatives
+
+- **Dioxus Desktop:** not selected as the default because its desktop renderer uses a system WebView and introduces a WebView runtime dependency while reducing direct reuse of the standard React/DOM component ecosystem.
+- **React Native:** not selected as the Linux desktop foundation. React Native is not equivalent to React DOM; it uses native component primitives and does not directly host arbitrary DOM/CSS components. Linux desktop implementations are not yet a sufficiently mature, standard platform for this project's critical path.
+- **React Native Linux / Skia-based implementations:** may be revisited as a future native-rendering experiment if removing the browser engine becomes a demonstrated requirement. They must not become a dependency of the Working Core MVP.
+- **Native Rust rendering:** remains available for specialised high-performance or spatial presentation components. It does not require replacing React DOM as the application UI stack.
+
+### Delivery gate
+
+No React application host, browser integration, launcher, strategic interface or browser-specific compositor protocol is part of M001. After the Working Core MVP is accepted on target hardware, define a bounded application-host proof: launch one minimal React DOM application as an ordinary Wayland client, validate input/focus/close and process lifecycle, measure startup and resident memory, verify GPU acceleration and accessibility, and test browser-runtime availability and failure behaviour. Promote the host only on demonstrated end-to-end results.
+
 ## Implementation status
 
 This document records accepted architecture, not completed protocol or runtime implementation. Hyrx transport, identity, authorisation, service contracts and compositor adapters require implementation and conformance tests.

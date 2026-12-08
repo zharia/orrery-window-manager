@@ -520,8 +520,8 @@ impl DrmResourceOwner {
     }
 
     /// Render mapped Wayland surface trees into the selected output's GBM buffer.
-    /// This is a first content path: every mapped toplevel is placed at the origin;
-    /// workspace geometry, stacking policy and damage tracking are still pending.
+    /// Toplevel positions and vector order come from the Wayland scene snapshot;
+    /// damage tracking, output transforms and multi-output policy remain pending.
     pub fn render_client_frame_for_crtc(
         &mut self,
         crtc: crtc::Handle,

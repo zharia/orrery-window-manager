@@ -109,3 +109,46 @@ The implementation must preserve demand-driven rendering and bounded resource us
 - [OpenUSD volume schemas](https://openusd.org/release/api/usd_vol_page_front.html)
 - [ADR-0017: OpenUSD as the Canonical Scene Graph](ADR-0017-openusd-canonical-scene-graph.md)
 - [ADR-0018: Rust OpenUSD and wgpu Rendering Architecture](ADR-0018-rust-openusd-wgpu-rendering.md)
+
+## Initial NanoVDB evaluation evidence
+
+An isolated OpenVDB 10.0.1 / NanoVDB 10.0.1 host evaluation converts one sparse FloatGrid and validates 65,536 deterministic world-space trilinear samples and active flags. CI [48075986502](https://github.com/zharia/orrery-window-manager/actions/runs/48075986502) measured 2.775 ms conversion, 2,829,016 bytes for the OpenVDB tree and 2,829,600 bytes for the NanoVDB buffer. Median host sampling was 76.924 ns/sample for OpenVDB and 61.377 ns/sample for NanoVDB (1.253× speedup), with exact active-count and checksum parity. This supports further evaluation of NanoVDB as a read-heavy derived representation, not a production decision.
+
+NanoVDB's topology is static; the derived grid should be rebuilt when source topology changes. The pointerless PNanoVDB surface has C99/GLSL/HLSL-oriented access, but ORRERY's chosen wgpu path uses WGSL. A WGSL traversal port and parity tests against the CPU reference are therefore explicit work, not an assumed capability. The CPU benchmark does not include GPU upload or shader execution. Production adoption remains gated by licensing review and target-GPU measurements.
+## Pointerless traversal and WGSL boundary
+
+The OpenVDB 10.0.1 evaluation now exercises PNanoVDB's C-mode pointerless traversal with 32-bit offsets and buffer bounds checks. It performs map inversion, sparse root/tree lookup, active-mask queries and eight-corner trilinear interpolation over the contiguous NanoVDB buffer. The 65,536-sample result matches the OpenVDB and NanoVDB C++ references within 1e-4 value tolerance and exact active-flag parity. CI [48076840784](https://github.com/zharia/orrery-window-manager/actions/runs/48076840784) measured 43.175 ns/sample for pointerless C, compared with 41.131 ns/sample for NanoVDB C++ and 48.117 ns/sample for OpenVDB.
+
+This is the reference implementation for a future WGSL port, not the GPU implementation itself. The official NanoVDB documentation describes static topology, contiguous pointerless storage, and C99/GLSL/HLSL access; WGSL is not listed as a supported language. A minimal WGSL subset must therefore be implemented and validated against the C reference. The evaluated 10.0.1 NanoVDB headers declare MPL-2.0, so production integration and any derived shader port require licensing review.
+## Initial density brick-atlas comparison
+
+A CPU-only density-brick prototype partitions the active voxel bounding box into 4³, 8³ or 16³ bricks. It stores a dense brick-index grid and contiguous float values, allocating only bricks that contain active density voxels. On the 65,536-position synthetic sphere workload, 4³ bricks used 307,284 bytes, built in 2.224 ms and sampled at 40.385 ns/sample; 8³ used 378,204 bytes and 40.577 ns/sample; 16³ used 491,776 bytes and 41.111 ns/sample. OpenVDB evaluation [48077607396](https://github.com/zharia/orrery-window-manager/actions/runs/48077607396) verified every interpolated value against OpenVDB.
+
+This is a promising upload-friendly representation for compact density fields, but its dense brick map spans the active bounding box and may waste memory for distant disconnected regions. It also assumes zero-background density voxels and does not yet preserve all OpenVDB tile semantics. It is not a texture or GPU implementation. The next gate is a WGSL storage-buffer sampling prototype with CPU/GPU parity, followed by sparse-cluster stress tests and device-memory measurements.
+## WGSL brick-atlas kernel
+
+A compute-stage WGSL kernel now reads the CPU brick-atlas representation from storage buffers: dense brick map, contiguous float values and world-space positions. A uniform block supplies active-bounds origin/extent, brick dimensions and size, sample count and world-to-index transform. The kernel performs bounds-checked brick lookup and trilinear interpolation. Naga CLI 27.0.0 parsing and semantic validation passed in CI [48078326044](https://github.com/zharia/orrery-window-manager/actions/runs/48078326044).
+
+This is not a wgpu runtime proof. Device creation, buffer upload, dispatch, readback, CPU/GPU parity, camera-depth compositing and target-GPU performance remain open.
+## WGSL compute execution evidence
+
+The density brick-atlas shader is now executed, rather than merely parsed, by a standalone wgpu 31 GLES harness. It binds the sparse brick-index map and contiguous scalar values as storage buffers, transforms world-space positions into index space, traverses the 4³ brick map, and performs trilinear interpolation. The harness compares all 65,536 GPU outputs with a CPU implementation.
+
+Rust OpenUSD evaluation [48081599023](https://github.com/zharia/orrery-window-manager/actions/runs/48081599023) passed on Mesa llvmpipe (software CPU adapter): 1,166 bricks, 8,788-byte map, 298,496-byte values, maximum and mean absolute error 0.0, checksum 6146.245449244976. Dispatch/readback/synchronization took 239.193 ms. This is software execution and is not a performance estimate for physical GPUs.
+
+This establishes a portable compute correctness baseline for the shader and storage-buffer layout. It does not establish physical GPU performance, GPU upload/streaming costs, a volume rendering pass, compositor integration, or OpenVDB/NanoVDB replacement. The next gate is a WGSL raymarch/compositing pass with opaque-depth clipping and deterministic image readback, then physical-GPU measurements.
+## Depth-aware raymarch proof of execution
+
+The brick-atlas shader now exposes a depth-aware `raymarch_main` compute entry point. It performs orthographic volume integration using Beer–Lambert transmittance, a per-pixel opaque-depth cutoff and a hard 96-step bound. Four depth scenarios exercise near clipping, partial-volume clipping, full-volume traversal and a varying depth surface. GPU alpha and integrated sample counts are compared with the CPU reference; aggregate alpha is also compared with the existing OpenVDB C++ fixture.
+
+Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on llvmpipe: 36,864 rays, 63 occupied 4³ bricks, maximum GPU/CPU alpha error 1.4305115e-6, mean error 1.2183510e-7 and zero sample-count delta. The GPU alpha aggregates were `[0.0, 3403.0997376441956, 4036.6619198322296, 2868.8842787742615]`; CPU aggregates were `[0.0, 3403.101293683052, 4036.6632439494133, 2868.8854135870934]`. Dispatch/readback/synchronization took 195.136 ms on the software adapter.
+
+This is a bounded correctness fixture, not a finished volume renderer. It uses orthographic rays, scalar density and alpha/transmittance output. It does not yet bind a real scene depth texture, produce lit RGBA output, support perspective cameras, stream volume bricks, or integrate with the ORRERY compositor. Physical GPU performance remains unmeasured.
+
+## Depth-aware WGSL raymarch evaluation
+
+The standalone wgpu 31 GLES harness now dispatches a raymarch entry point over the 4³ density brick atlas. Each ray samples density with trilinear interpolation, accumulates Beer–Lambert transmittance and terminates at its supplied opaque-depth limit. The test compares the GPU's per-ray alpha and integrated sample count with a CPU implementation across four depth scenarios.
+
+Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on Mesa llvmpipe: 36,864 rays (96×96 × four scenarios), 63 occupied bricks, maximum alpha error 1.4305e-6, mean error 1.2184e-7, and zero sample-count delta. Full CI [48086087732](https://github.com/zharia/orrery-window-manager/actions/runs/48086087732) passed. The 195.136 ms dispatch/readback/synchronization measurement is software-renderer diagnostic only.
+
+This proves a compute-stage depth-aware volume transmittance pass, not a displayable rendered image. Premultiplied color/light accumulation, live compositor depth input, frame lifecycle integration, streaming/residency and physical-GPU performance remain open. The next gate is deterministic RGBA output and a compositor-side integration prototype.

@@ -1,6 +1,7 @@
 # ORRERY Implementation Plan
 
-- Plan revision: 2026-12-07
+- Plan revision: 2026-12-08
+- Execution directive: working compositor core before all feature expansion
 - Status: Approved planning baseline; implementation status remains tracked separately
 - Normative architecture: `docs/architecture/`, `docs/decisions/` and `docs/ontology/`
 - Tracking: [Project Status](tracking/STATUS.md) · [Sprint Status](tracking/SPRINT_STATUS.md) · [Risk Register](tracking/RISKS.md)
@@ -9,28 +10,27 @@ This is the canonical implementation plan. Per-milestone and per-sprint files li
 
 ## 1. Delivery strategy
 
-The project is sequenced around a first usable and secure desktop:
+The project is governed by a strict CORE-FIRST delivery gate. The only active product objective is a working native Wayland compositor. Do not advance runtime, messaging, ontology, Context, spatial, strategic-UI, persistence or advanced-rendering work while the compositor cannot host and operate ordinary Wayland clients on the target machine.
 
-```mermaid
+**Working Core MVP (M001):** start on a supported Linux VT; acquire one DRM/KMS output; accept an ordinary XDG-Shell Wayland client; display its committed SHM-backed content; deliver keyboard and pointer input with correct focus; support basic map/unmap, stacking, move/resize and close behaviour; and shut down cleanly. It must work without Node, Hyrx, OpenUSD, a strategic UI, a custom terminal, layer-shell, clipboard, spatial indexing or volumetric rendering. Start clients through a documented external/manual launch path; a bespoke launcher is not part of this gate.
+
+A sprint closes only when its user-visible behaviour works end to end. A protocol harness, compiled scaffold, unit tests, design document or unrelated green CI run is supporting evidence—not acceptance. Hardware-dependent claims require a run on the target machine. Keep one active implementation sprint at a time.
+
+\`\`\`mermaid
 flowchart TD
-  M001[M001 Native compositor] --> M002[M002 Runtime and messaging]
+  M001[M001 Working native compositor core] --> GATE{Core MVP accepted on target hardware}
+  GATE --> M002[M002 Runtime and messaging]
   M002 --> M003[M003 Ontology and semantic validation]
-  M003 --> M004[M004 Workspace and spatial navigation]
   M003 --> M008[M008 Context execution and Dev Containers]
-  M002 --> M008
+  M003 --> M004[M004 Workspace and spatial navigation]
   M008 --> M006[M006 Strategic interface and desktop integration]
   M004 --> M006
-  M001 --> M006
-  M003 --> M005[M005 Transformation engine]
-  M005 --> M007[M007 Geometric engine]
-  M006 --> M007
-  M005 --> M009[M009 Multidimensional representation]
-  M006 --> M009
-  M007 --> M009
-  M008 --> M011[M011 Persistence and recovery]
-  M011 --> M010[M010 Temporal information]
-  M005 --> M010
-  M003 --> M010
+  M005[M005 Transformation engine] -. deferred .-> M007[M007 Geometric engine]
+  M006 -. deferred .-> M007
+  M005 -. deferred .-> M009[M009 Multidimensional representation]
+  M007 -. deferred .-> M009
+  M008 -. deferred .-> M011[M011 Persistence and recovery]
+  M011 -. deferred .-> M010[M010 Temporal information]
   M001 --> M012[M012 Production hardening and release]
   M002 --> M012
   M003 --> M012
@@ -42,45 +42,64 @@ flowchart TD
   M009 --> M012
   M010 --> M012
   M011 --> M012
-```
+\`\`\`
 
-**Critical path to first usable ORRERY:** M001 → M002 → M003 → M008 → M004 → M006. M004 can proceed in parallel with M008 after M003 contracts stabilise. Advanced transformations, geometry, multidimensional transitions and temporal views must not block this path.
+**Immediate critical path:** finish M001 and prove the Working Core MVP on the target machine. M002–M012 are gated until that acceptance. Once M001 is accepted, resume M002 → M003 → M008/M004 → M006. M005, M007, M009 and M010 remain deferred enhancements and must not displace the core or first usable desktop.
+
+**Accepted graphical application direction (post-M001):** ORRERY-authored graphical applications use TypeScript + React DOM with standard HTML/CSS/browser APIs, hosted as ordinary Wayland clients through the system browser runtime. No WebView framework, React Native renderer, browser host, launcher or strategic UI is introduced during M001. After S001-05 target-hardware acceptance, M006 may begin with a bounded React DOM client-host proof; the acceptance evidence and authority boundaries are specified in [ADR-0023](../docs/decisions/ADR-0023-react-dom-desktop-application-stack.md) and [Desktop Component Model](../docs/architecture/DESKTOP_COMPONENT_MODEL.md).
 
 ## 2. Milestone register
 
 | ID | Milestone | Depends on | Sprints | Status |
 |---|---|---|---:|---|
-| M001 | Native Compositor Foundation | Repository bootstrap | 5 | In progress — S001-01/02/03 |
-| M002 | Runtime and Messaging Foundation | M001 assumptions; contract work may proceed in parallel | 4 | In progress — S002-01/02 |
-| M003 | Ontology and Semantic Record Foundation | M002 contract conventions | 3 | Partially complete — S003-01/02 |
-| M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | In progress — S004-01 OpenUSD foundation |
-| M005 | Transformation Engine | M003 | 3 | Planned |
-| M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Planned |
-| M007 | Geometric Engine | M004, M005, M006 | 5 | Planned — spatial indexing and volumetric presentation added |
-| M008 | Context Execution and Dev Container Integration | M002, M003; minimum durable registry port | 6 | Planned |
-| M009 | Multidimensional Representation and Interpolation | M005, M006, M007 | 2 | Planned |
-| M010 | Temporal and Dynamic Information | M003, M005, M008, M011 | 3 | Planned |
-| M011 | Persistence and Recovery | M002, M003, M008 | 4 | Planned |
-| M012 | Production Hardening and Release | M001–M011 | 4 | Planned |
+| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Only active milestone** — XDG/SHM presentation, input/focus and provisional window controls exist; CI/hardware verification and two-client acceptance remain open |
+| M002 | Runtime and Messaging Foundation | M001 accepted | 4 | Blocked — no expansion until Core MVP gate passes |
+| M003 | Ontology and Semantic Record Foundation | M002 | 3 | Parked — preserve completed groundwork; no active implementation |
+| M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Parked — blocked by core-first gate |
+| M005 | Transformation Engine | M003 | 3 | Parked — blocked by core-first gate |
+| M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Parked — blocked by core-first gate |
+| M007 | Geometric Engine | M004, M005, M006 | 5 | Parked — blocked by core-first gate |
+| M008 | Context Execution and Dev Container Integration | M002, M003; minimum durable registry port | 6 | Parked — blocked by core-first gate |
+| M009 | Multidimensional Representation and Interpolation | M005, M006, M007 | 2 | Parked — blocked by core-first gate |
+| M010 | Temporal and Dynamic Information | M003, M005, M008, M011 | 3 | Parked — blocked by core-first gate |
+| M011 | Persistence and Recovery | M002, M003, M008 | 4 | Parked — blocked by core-first gate |
+| M012 | Production Hardening and Release | M001–M011 | 4 | Parked — blocked by core-first gate |
 
 Total: **47 bounded sprints**. IDs are retained from the existing repository; dependency order is explicit and is not required to follow numeric milestone order.
 
 ## 3. Milestones and sprint breakdown
 
+### Active execution sequence — M001 only
+
+The following sequence overrides any broader feature inventory in this plan. Historical implementation notes record what exists; they do not authorise parallel expansion.
+
+| Sprint | Deliverable | Required user-visible result | Gate |
+|---|---|---|---|
+| S001-01 | Minimal reproducible compositor build and VT/session lifecycle | Clean checkout builds; compositor acquires/releases target VT and DRM device safely | Repeatable launch/shutdown on target hardware |
+| S001-02 | Native output plus client buffer presentation | Ordinary XDG toplevel attaches SHM content and those pixels are composited to the DRM/KMS output | Visible client window on physical output |
+| S001-03 | Real Wayland seat and input delivery | Dynamic seat capabilities, keyboard/pointer forwarding, hit-testing and click-to-focus are implemented; preserve millisecond timestamps and verify with real clients | Physical keyboard and pointer operate the focused client on target hardware |
+| S001-04 | Minimal window-management policy | Map/unmap, stacking, click-to-focus, middle-button drag move, Alt+Arrow resize and Alt+F4 close; verify two-client operation | Two ordinary clients can be focused, moved, resized and closed in one session |
+| S001-05 | Working Core MVP integration and target-hardware acceptance | Start compositor, launch ordinary clients through manual/external path, operate them, shut down cleanly | Complete end-to-end target-hardware acceptance |
+
+**Scope control:** SHM is the mandatory first client-buffer path. GPU/DMA-BUF optimisation must not block SHM presentation. One output is sufficient. Do not add layer-shell, clipboard, XWayland, multi-output policy, OpenUSD projection, spatial navigation, launcher, terminal hosting, Hyrx runtime IPC or additional rendering modalities unless a concrete defect prevents the defined journey. Sprints are sequential, not parallel.
+
+**Downstream gate:** no M002–M012 sprint is active until S001-05 is accepted. Existing runtime, ontology, OpenUSD, spatial and volumetric code remains in the repository but is frozen except for build breakages or changes strictly necessary for M001. HyrxCore/HyrxMQ is the only Hyrx component eligible for future ORRERY use; Hyrx++ is explicitly out of scope.
+
+
 ## M001 — Native Compositor Foundation
 
 **Objective:** Deliver a real, minimal DRM/KMS-backed Smithay Wayland compositor that hosts ordinary native Wayland clients independently of Node and Hyrx.
 
-**Scope:** Rust/Smithay; DRM/KMS, libseat, udev, GBM/EGL/GLES; Wayland globals and XDG Shell; input/focus; output lifecycle; selected layer-shell/clipboard support; buffer presentation and fallback.
+**Scope:** Rust/Smithay; one DRM/KMS output, libseat, udev, GBM/EGL/GLES; Wayland core, SHM and XDG Shell; input/focus; client buffer presentation; basic move/resize/close; safe output lifecycle.
 
 **Non-goals:** Strategic renderer, Context runtime, bespoke shell utilities, in-house terminal emulator, broad protocol implementation without a client requirement.
 
-### S001-01 — Repository and Toolchain Baseline *(In progress)*
+### S001-01 — Repository and Toolchain Baseline *(In progress; target-machine acceptance outstanding)*
 - **Goal:** Reproducible clean-checkout build and engineering gates.
 - **Work:** Pin Rust/Node/pnpm; validate Nix shell and lockfiles; align package scripts/CI; document clean Linux bootstrap and agent onboarding.
 - **Exit:** Clean locked build; Rust format/clippy/test and TS build/typecheck/test in CI; commands match docs; lockfiles committed; reproducible clean-run evidence attached.
 
-### S001-02 — DRM/KMS Backend Bootstrap *(In progress — persistent diagnostic monitor; compositor backend not yet integrated)*
+### S001-02 — DRM/KMS and Client Presentation *(Implementation path present; target-machine acceptance outstanding)*
 - **Goal:** Convert hardware preflight into interactive Smithay backend bootstrap.
 - **Work:** libseat session, DRM device selection, udev, GBM/EGL/GLES, calloop, backend lifecycle, diagnostics and clean shutdown.
 - **Implemented diagnostic slice:** `--probe-drm` registers libseat, udev and DRM event sources with calloop and dispatches a bounded 100 ms smoke cycle without modesetting or presentation. `--monitor-drm` uses a persistent calloop dispatch loop, integrates SIGINT/SIGTERM through calloop's signalfd source, and handles session pause/resume by retiring the old DRM notifier/resource owner and acquiring a fresh, master-verified resource generation through the still-live libseat session. Replacement is sequenced as five fallible stages (retire notifier, release owner, acquire replacement, register notifier, publish generation); failure-injection tests verify short-circuit ordering. Owner/monitor generation equality and checked increment prevent stale or wrapped generations. Each persistent generation owns EGL/GLES, KMS output surfaces and GBM buffered surfaces; format/modifier intersection and atomic test-only validation occur during buffered-surface construction. The monitor queues a deterministic diagnostic frame per output, thereby performing the initial diagnostic modeset, then retires exact frame IDs and queues one successor only on that output's vblank. A monotonic three-second pending-frame deadline is checked on a 250 ms dispatch poll; mismatched completion, timeout, notifier error, render/queue failure, selected-device removal or failed session reacquisition requests terminal shutdown. The renderer, buffers, surfaces and DRM/GBM descriptors are generation-owned and reconstructed before a resumed generation is published. This path remains diagnostic: it does not register libinput, create a Wayland display/socket or protocol globals, accept clients, render client content or implement compositor scene/focus policy. No target-hardware execution has yet verified the diagnostic modeset/page-flip or VT-resume behaviour.
@@ -209,9 +228,10 @@ Total: **47 bounded sprints**. IDs are retained from the existing repository; de
 
 **Non-goals:** React as compositor component model; in-house terminal emulator; replacement of conventional desktop utilities where integration suffices.
 
-### S006-01 — Integration/Reuse and UI/Renderer Host Gate
-- **Work:** Inventory existing Wayland utilities; decide adopt/integrate/compose/build; compare React host strategies; validate GPU/focus/input/accessibility/multi-output; define renderer-neutral contracts; compare 2D/Three.js/React Three Fiber and WebGPU/WebGL.
-- **Exit:** Reuse assessment and host ADR evidence; Smithay owns native surfaces/components; React is optional client UI; 2D fallback works; no backend-specific types in contracts.
+### S006-01 — Integration/Reuse and React DOM Client Host Gate
+- **Work:** Inventory existing Wayland utilities and decide adopt/integrate/compose/build. Implement a bounded proof of one TypeScript + React DOM application hosted by the system browser runtime as an ordinary Wayland client. Validate browser launch/application mode, process and profile reuse/isolation, cold startup, resident memory, CPU/GPU use, focus/input, accessibility, native window lifecycle, permissions and failure isolation. Select a supported browser-host mechanism from evidence; do not reopen the framework decision. Define renderer-neutral contracts and evaluate 2D/Three.js/React Three Fiber and WebGPU/WebGL separately.
+- **Constraints:** No WebKit/Dioxus WebView dependency, no React Native renderer, no per-application bundled browser engine by default, no custom browser engine and no bespoke compositor UI protocol. The browser is a user-session runtime dependency; it is not a compositor dependency.
+- **Exit:** At least one React DOM application operates end to end as an ordinary Wayland client; startup/resource/acceleration/accessibility/lifecycle evidence is recorded; browser or application failure cannot impair compositor or unrelated clients; Smithay owns native surfaces and components; renderer-neutral contracts contain no backend-specific types; 2D fallback works.
 
 ### S006-02 — Strategic Overview and Presentation Engine
 - **Work:** Runtime snapshot/event client; OpenUSD stage service and layer composition; immutable revisioned scene snapshots; stable presentation IDs/canonical correspondence; 2D-first overview; renderer adapter evaluation; selection/picking; LOD/visibility; stale-result rejection; demand-driven rendering and bounded payload/asset paging.
@@ -500,3 +520,13 @@ The canonical scene-description decision is ADR-0017. The preferred rendering di
 **Exit evidence:** Rust OpenUSD parity tests pass for the supported feature subset; the wgpu GLES prototype renders deterministic scenes; a real image reaches Smithay's output renderer with correct synchronization and teardown; software CI passes; target hardware validation is recorded separately. A headless CI pass is not evidence of physical DMA-BUF interoperability, visible output or driver reliability.
 
 **Explicit non-goal:** Integrating Bevy ECS, Bevy window/input systems or Bevy scheduling into the compositor. The renderer and scene adapter must remain subordinate to ORRERY's existing ownership boundaries.
+
+**Implementation evidence (S007-05, in progress):** OpenVDB round-trip and normalized metadata verification; bounded native C ABI with shared-lifetime handles and scalar/batch sampling; Rust dynamic-loader bridge with concurrent readers; CPU reference raymarch using per-pixel opaque depth and front-to-back integration. OpenVDB evaluation [48074234239](https://github.com/zharia/orrery-window-manager/actions/runs/48074234239) and full CI [48074234257](https://github.com/zharia/orrery-window-manager/actions/runs/48074234257) passed on `56fb51bae73890b05c035aaa7d01cf3813b59081`. Remaining exit criteria include actual OpenUSD volume plugin/asset interoperability, a wgpu volume shader with camera-motion/depth integration, NanoVDB versus texture/brick evaluation, streaming/eviction, and target-GPU memory/frame-time evidence. The CPU reference reports compositing metrics only; it does not yet produce a displayable frame or satisfy the renderer exit criterion.
+**NanoVDB evaluation evidence:** OpenVDB evaluation [48075986502](https://github.com/zharia/orrery-window-manager/actions/runs/48075986502) passed a 10.0.1 OpenVDB-to-NanoVDB conversion and 65,536-point CPU sampling parity/benchmark. The NanoVDB buffer was 2,829,600 bytes versus 2,829,016 bytes for the OpenVDB tree; conversion took 2.775 ms; median sample cost was 61.377 ns versus 76.924 ns (1.253× CPU speedup). This is a read-only CPU comparison only. NanoVDB is a static-topology derived representation, and the pointerless PNanoVDB interface is not WGSL; a WGSL port, GPU upload/rendering, license review and physical GPU measurements remain required.
+**Pointerless traversal evidence:** OpenVDB evaluation [48076840784](https://github.com/zharia/orrery-window-manager/actions/runs/48076840784) passed a 32-bit bounds-checked PNanoVDB C traversal over the NanoVDB buffer. It validates embedded map inversion, sparse-tree lookup, active masks and trilinear reconstruction against 65,536 OpenVDB/NanoVDB samples. Median CPU times were 48.117 ns/sample OpenVDB, 41.131 NanoVDB C++, and 43.175 PNanoVDB C. This is a CPU reference only. A WGSL port and GPU parity remain open, as does licensing review for the MPL-2.0 NanoVDB 10.0.1 headers.
+**Linear brick-atlas evidence:** OpenVDB evaluation [48077607396](https://github.com/zharia/orrery-window-manager/actions/runs/48077607396) passed a CPU density-brick prototype using a dense `u32` brick map and contiguous `f32` voxel arrays. For 65,536 samples, 4³ bricks used 307,284 bytes, built in 2.224 ms and sampled at 40.385 ns/sample; 8³ and 16³ were larger and slightly slower. This is a compact-field CPU result only; widely separated active regions can inflate the dense map. A WGSL storage-buffer prototype, GPU parity and sparse-map stress tests remain open.
+**WGSL kernel validation:** Added a compute-stage WGSL kernel for the linear brick map/value buffers, with bounds checks and trilinear interpolation. Naga CLI 27.0.0 validation passed in [OpenVDB evaluation run 48078326044](https://github.com/zharia/orrery-window-manager/actions/runs/48078326044); full CI [48078326093](https://github.com/zharia/orrery-window-manager/actions/runs/48078326093) passed. This validates shader syntax/semantics only; wgpu execution, GPU upload/readback, CPU/GPU parity and physical-device performance remain required.
+**WGSL compute evidence:** Rust OpenUSD evaluation [48081599023](https://github.com/zharia/orrery-window-manager/actions/runs/48081599023) executed the linear density brick-atlas shader through wgpu 31 GLES on Mesa llvmpipe. It processed 65,536 world-space samples across 1,166 4³ bricks and matched the CPU reference exactly (max/mean absolute error 0.0). The uploaded map was 8,788 bytes and voxel values 298,496 bytes. The 239.193 ms dispatch/readback cycle is software-renderer diagnostic only. The next gate is a GPU raymarch/compositing pass and deterministic image readback; physical GPU performance and compositor integration remain open.
+**Depth-aware raymarch evidence:** Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed the WGSL density raymarch on llvmpipe. It ran 36,864 rays over four 96×96 depth scenarios, with Beer–Lambert attenuation and a 96-step cap. Maximum GPU/CPU alpha error was 1.4305115e-6, mean error 1.2183510e-7, and sample-count delta zero. GPU alpha aggregates were within the recorded OpenVDB C++ reference tolerance. The 195.136 ms dispatch/readback cycle is software-only. Next is deterministic RGBA output and real opaque scene-depth composition; perspective cameras, compositor integration and physical GPU performance remain unverified.
+
+**WGSL depth-aware raymarch evidence:** Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) executed the shared brick-atlas WGSL through wgpu 31 GLES on Mesa llvmpipe. The raymarch processed 36,864 rays (96×96 × four depth scenarios) over a 63-brick density atlas, with maximum GPU/CPU alpha error 1.4305e-6, mean error 1.2184e-7 and zero integrated-sample-count delta. Dispatch/readback/synchronization was 195.136 ms on the software adapter. Full CI [48086087732](https://github.com/zharia/orrery-window-manager/actions/runs/48086087732) passed. This proves compute-stage sparse volume traversal, transmittance accumulation and opaque-depth clipping, but not lighting/color accumulation, a displayable frame, compositor integration or physical-GPU performance. Next: produce premultiplied RGBA output and integrate it with compositor depth/frame scheduling.

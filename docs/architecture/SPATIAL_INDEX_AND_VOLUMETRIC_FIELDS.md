@@ -103,6 +103,14 @@ Evaluate the supported OpenUSD volume schema and the relevant OpenVDB asset/plug
 
 Do not assume that a schema declaration alone supplies a working plugin, reader, renderer or GPU path. If native interoperability is unavailable or unsuitable, define a versioned service-local adapter that maps a USD volume description to OpenVDB assets. Keep implementation types out of public TypeScript/Hyrx contracts.
 
+## Renderer-facing volume pass contract
+
+`packages/contracts/src/volume-render-pass.ts` defines a backend-neutral, versioned frame descriptor for a volume pass. It binds the pass to a scene revision and output, declares the viewport and world-to-clip transform, identifies camera position in world metres, and fixes the opaque-depth interpretation to linear camera-space metres with volume-before-opaque ordering. Integration is bounded by a positive step size, non-negative extinction, a maximum of 4,096 steps and a transmittance termination threshold. Linear-light RGB is carried as material input; HDR values above 1 are allowed.
+
+The descriptor contains no GPU handles, textures or native OpenVDB objects. The renderer adapter owns actual depth attachment binding and resource lifetime. A renderer must reject a descriptor whose scene revision or output no longer matches its prepared frame; validation alone does not schedule or execute a pass. The current wgpu brick-atlas spike remains an isolated evaluation harness and is not yet connected to the compositor's frame lifecycle.
+
+The native compositor module also exposes `volume_march_budget`, a per-ray work planner. The renderer supplies the ray segment length after clipping it against the nearest opaque depth; the planner rejects non-finite, negative or beyond-far segments, returns zero samples for an empty segment, and otherwise computes a sample count bounded by the descriptor's maximum. The returned sample spacing divides the full clipped segment evenly. When the nominal spacing would exceed the sample ceiling, spacing increases to cover the segment rather than terminating early and leaving an unintegrated tail. This is an algorithmic admission helper only: the renderer still owns ray reconstruction, depth decoding, midpoint sampling, transmittance accumulation and early termination.
+
 ## Rendering and runtime constraints
 
 - Rust/wgpu remains the selected strategic rendering direction; Smithay remains native presentation authority.
@@ -275,7 +283,7 @@ Scene-scoped BVH snapshots also expose scene-aware AABB, frustum and ray query e
 
 Rust now defines a typed `SpatialSceneIndexBuildRequest` admission model matching the versioned Node envelope's semantic fields: scene identity, scene revision, index generation and AABB records. Construction validates scene/entity IDs, positive generation, the one-million-record ceiling, finite ordered AABB bounds and duplicate entity IDs before a request can reach the bounded BVH worker. `SpatialBvhBuildWorker::submit_request` consumes the validated request and uses non-blocking bounded admission; the returned receiver reports the eventual build/publication result. Tests cover wire-record conversion, malformed bounds, duplicate identity, invalid generation and worker publication.
 
-This remains a typed native admission API, **not a JSON decoder or live Hyrx endpoint**. ADR-0001 and `COMPOSITOR_RUNTIME_IPC.md` designate Hyrx as ORRERY's sole owned messaging substrate; do not add another ORRERY-specific UDS/RPC protocol. The current Hyrx repository exposes its stable embedded API in Mojo, while ORRERY's compositor is Rust and runtime is Node/TypeScript. A supported Hyrx Rust/Node interoperability surface for this deployment has not yet been demonstrated. The next integration gate is to establish that language boundary in Hyrx (or use an already-supported Hyrx transport/interop API), then decode the versioned envelope into this request model. Until then, keep this admission API transport-neutral and do not claim end-to-end connectivity.
+This remains a typed native admission API, **not a JSON decoder or live ORRERY spatial-index Hyrx endpoint**. ADR-0001 and `COMPOSITOR_RUNTIME_IPC.md` designate HyrxCore/HyrxMQ as ORRERY's owned messaging substrate; do not add another ORRERY-specific UDS/RPC protocol. HyrxCore's embedded API is Mojo-oriented, while HyrxMQ exposes the AMQP 0-9-1 interoperability adapter. Node/amqplib and Rust/Lapin have passed broker-level interoperability tests, but the ORRERY spatial-index application envelope has not yet completed its end-to-end Node-to-Rust request/admission/result path. Keep this admission API transport-neutral until that application-level integration is implemented.
 
 
 ### Native identifier parity
@@ -294,7 +302,7 @@ A fresh source audit changes the previous assessment: a practical HyrxMQ cross-l
 
 ### Proposed spatial build service contract — design, not implementation
 
-Use the HyrxMQ AMQP adapter as the cross-language boundary if and only if a small Rust client spike proves interoperability. This remains Hyrx/HyrxMQ, not a second ORRERY-specific socket/RPC protocol.
+Use HyrxMQ's AMQP 0-9-1 adapter as the cross-language boundary. The basic Node/amqplib and Rust/Lapin broker interoperability gate has passed; the remaining work is the ORRERY-specific request/reply contract. This is HyrxCore/HyrxMQ, not Hyrx++ and not a second ORRERY-specific socket/RPC protocol.
 
 - Node publishes the existing spatial.index.build v1 JSON envelope to a versioned spatial service exchange/routing key. The JSON body remains the domain contract; AMQP message properties carry transport metadata (type, contentType, messageId, correlationId, replyTo). Do not duplicate AMQP correlation metadata in the JSON body.
 - A Rust service consumes on a dedicated connection and dedicated Tokio runtime/thread, never on the Smithay/calloop dispatch thread. It decodes and validates the complete envelope, then submits the owned typed request through the existing bounded BVH worker.
@@ -393,3 +401,12 @@ Filesystem root confinement is enforced through realpath checks and a no-follow 
 `@orrery/volume-service` now composes the resolver and the existing two-stage admission contract. Its injected decoder receives only a staged, SHA-256-verified file. Byte admission occurs before decode; grid metadata admission occurs after decode and before snapshot return. The service checks the scene revision before work, before decode, and after decode, and observes cancellation at each boundary. A revision change during native decoding rejects publication and releases the decoded grid.
 
 The returned snapshot owns the decoded native resource and exposes idempotent disposal. Descriptor and metadata are copied and deeply frozen so callers cannot mutate the admitted transform or bounds after publication. The staged file is removed before ownership transfers to the snapshot; all error paths dispose decoded resources and staged files. The decoder remains an injected interface: no native OpenVDB decoder, grid handle implementation, or renderer is claimed by this package.
+
+
+### Volume payload transport is a choice, not a prohibition
+
+The volume resolver's current local-file staging path is retained as one implementation. It is not an architectural rule that volume bytes must remain out-of-band or that Hyrx may carry references only. HyrxMQ MAY carry OpenVDB asset bytes or bounded chunks when remote delivery, deployment topology or measured performance makes that appropriate. The choice must account for broker message/frame limits, streaming/chunking overhead, memory pressure, backpressure, integrity verification, retries, cancellation and broker recovery. For large local assets, direct resolver-to-native staging may remain more efficient. Evaluate both paths against representative assets before selecting a default. In either case, verify the complete asset identity before native decode and keep decoding/loading off the compositor frame/input path.
+
+### Native frame admission
+
+The Rust compositor now exposes `rust/compositor/src/volume_pass.rs` as the native counterpart to the TypeScript descriptor. It validates finite transforms and camera coordinates, viewport bounds, depth range, integration limits and non-negative linear radiance (including HDR). `validate_volume_pass_for_frame` additionally requires the prepared descriptor's scene ID/revision and output ID to match the live frame before renderer preparation. A stale scene or replaced output is rejected rather than silently retargeted. This is a typed native admission seam with unit tests, not JSON deserialization, GPU execution or compositor frame-loop integration; those remain subsequent work.

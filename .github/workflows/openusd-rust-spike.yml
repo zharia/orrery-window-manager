@@ -2,13 +2,17 @@ name: Rust OpenUSD evaluation
 
 on:
   push:
-    branches: [main]
+    branches: [main, development]
     paths:
       - "spikes/openusd-rust/**"
+      - "spikes/wgpu-brick-atlas/**"
+      - "spikes/openvdb-cpp/brick_atlas.wgsl"
       - ".github/workflows/openusd-rust-spike.yml"
   pull_request:
     paths:
       - "spikes/openusd-rust/**"
+      - "spikes/wgpu-brick-atlas/**"
+      - "spikes/openvdb-cpp/brick_atlas.wgsl"
       - ".github/workflows/openusd-rust-spike.yml"
   workflow_dispatch: {}
 
@@ -44,14 +48,38 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: surfaceless
         run: cargo test --test wgpu_gles -- --nocapture
+      - name: Format wgpu brick-atlas evaluation
+        run: cargo fmt --manifest-path ../wgpu-brick-atlas/Cargo.toml -- --check
+      - name: Lint wgpu brick-atlas evaluation
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/spikes/openusd-rust/target
+        run: cargo clippy --manifest-path ../wgpu-brick-atlas/Cargo.toml --all-targets -- -D warnings
+      - name: Execute WGSL density brick-atlas compute and readback
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: surfaceless
+          CARGO_TARGET_DIR: ${{ github.workspace }}/spikes/openusd-rust/target
+          ORRERY_RAYMARCH_IMAGE: ${{ github.workspace }}/wgpu-raymarch.ppm
+        run: cargo run --manifest-path ../wgpu-brick-atlas/Cargo.toml --release -- --fallback
+      - name: Retain deterministic raymarch image
+        uses: actions/upload-artifact@v4
+        with:
+          name: wgpu-raymarch-image-${{ github.sha }}
+          path: wgpu-raymarch.ppm
+          if-no-files-found: error
+          retention-days: 14
       - run: cargo test
       - name: Generate reproducible Cargo lockfile
         run: cargo generate-lockfile
+      - name: Generate wgpu brick-atlas Cargo lockfile
+        run: cargo generate-lockfile --manifest-path ../wgpu-brick-atlas/Cargo.toml
       - name: Upload resolved Cargo lockfile
         uses: actions/upload-artifact@v4
         with:
           name: openusd-rust-cargo-lock
-          path: spikes/openusd-rust/Cargo.lock
+          path: |
+            spikes/openusd-rust/Cargo.lock
+            spikes/wgpu-brick-atlas/Cargo.lock
           if-no-files-found: error
           retention-days: 1
 
