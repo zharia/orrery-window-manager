@@ -19,6 +19,13 @@ export interface SpatialSurfaceGeometrySnapshot {
   readonly mappingId: string;
   readonly logicalWidth: number;
   readonly logicalHeight: number;
+  /** Aggregated root+subsurface rectangle in root logical coordinates. */
+  readonly surfaceTreeBounds: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
   readonly committed: true;
 }
 
@@ -50,5 +57,12 @@ export function isSpatialSurfaceGeometrySnapshot(
     && (value.logicalWidth as number) > 0
     && Number.isSafeInteger(value.logicalHeight)
     && (value.logicalHeight as number) > 0
+    && isRecord(value.surfaceTreeBounds)
+    && Number.isSafeInteger(value.surfaceTreeBounds.x)
+    && Number.isSafeInteger(value.surfaceTreeBounds.y)
+    && Number.isSafeInteger(value.surfaceTreeBounds.width)
+    && (value.surfaceTreeBounds.width as number) > 0
+    && Number.isSafeInteger(value.surfaceTreeBounds.height)
+    && (value.surfaceTreeBounds.height as number) > 0
     && value.committed === true;
 }
