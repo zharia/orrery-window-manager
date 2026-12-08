@@ -33,6 +33,7 @@ use smithay::{
         session::{libseat::LibSeatSession, Session},
     },
     reexports::{
+        drm::DriverCapability,
         drm::control::{connector, crtc, encoder, Device, Mode},
         rustix::fs::OFlags,
     },
@@ -190,25 +191,28 @@ impl SelectedDrmDevice {
 #[derive(Debug)]
 enum ManagedOutputSurface {
     Unbuffered(DrmSurface),
-    Buffered(GbmBufferedSurface<GbmAllocator<DrmDeviceFd>, u64>),
+    Buffered {
+        surface: GbmBufferedSurface<GbmAllocator<DrmDeviceFd>, u64>,
+        supports_explicit_fencing: bool,
+    },
 }
 
 impl ManagedOutputSurface {
     fn drm_surface(&self) -> &DrmSurface {
         match self {
             Self::Unbuffered(surface) => surface,
-            Self::Buffered(surface) => surface.surface(),
+            Self::Buffered { surface, .. } => surface.surface(),
         }
     }
 
     fn is_buffered(&self) -> bool {
-        matches!(self, Self::Buffered(_))
+        matches!(self, Self::Buffered { .. })
     }
 
     fn frame_submitted(&mut self) -> Result<Option<u64>, Box<dyn Error>> {
         match self {
             Self::Unbuffered(_) => Ok(None),
-            Self::Buffered(surface) => Ok(surface.frame_submitted()?),
+            Self::Buffered { surface, .. } => Ok(surface.frame_submitted()?),
         }
     }
 }
@@ -565,7 +569,7 @@ impl DrmResourceOwner {
             if output.crtc != crtc {
                 continue;
             }
-            let ManagedOutputSurface::Buffered(buffered) = &mut output.surface else {
+            let ManagedOutputSurface::Buffered { surface: buffered, supports_explicit_fencing } = &mut output.surface else {
                 return Ok(None);
             };
             if output.pending_frame.is_some() {
@@ -638,7 +642,13 @@ impl DrmResourceOwner {
             let sync_fence_exportable = sync.is_exportable();
             let fence_probe_elapsed = fence_probe_started.elapsed();
             let queue_started = Instant::now();
-            buffered.queue_buffer(Some(sync), None, frame_id)?;
+            // Smithay 0.4.4 waits synchronously on the GLES fence when DRM
+            // SyncObj or the primary plane's IN_FENCE_FD is unavailable. This
+            // NVIDIA path stalls the event loop for hundreds of milliseconds.
+            // On that fallback path, submit without an explicit fence and let
+            // the DRM driver's implicit dma-buf synchronisation govern scanout.
+            let submit_sync = supports_explicit_fencing.then_some(sync);
+            buffered.queue_buffer(submit_sync, None, frame_id)?;
             let queue_elapsed = queue_started.elapsed();
             self.frame_timing.scene_build.record(scene_build_elapsed);
             self.frame_timing.draw.record(draw_elapsed);
@@ -690,7 +700,7 @@ impl DrmResourceOwner {
             if crtc_filter.is_some_and(|crtc| output.crtc != crtc) {
                 continue;
             }
-            let ManagedOutputSurface::Buffered(surface) = &mut output.surface else {
+            let ManagedOutputSurface::Buffered { surface, .. } = &mut output.surface else {
                 continue;
             };
 
@@ -823,7 +833,7 @@ impl DrmResourceOwner {
             .iter()
             .filter(|output| {
                 output.pending_frame.is_none()
-                    && matches!(&output.surface, ManagedOutputSurface::Buffered(_))
+                    && matches!(&output.surface, ManagedOutputSurface::Buffered { .. })
             })
             .map(|output| output.crtc)
             .collect()
@@ -928,17 +938,42 @@ impl DrmResourceOwner {
                 self.gbm.clone(),
                 GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
             );
-            ManagedOutputSurface::Buffered(GbmBufferedSurface::new(
-                surface,
-                allocator,
-                &[
-                    Fourcc::Abgr2101010,
-                    Fourcc::Argb2101010,
-                    Fourcc::Abgr8888,
-                    Fourcc::Argb8888,
-                ],
-                renderer_formats,
-            )?)
+            let primary_plane = surface.plane();
+            let primary_properties = self.drm.get_properties(primary_plane)?;
+            let has_in_fence_fd = primary_properties.iter().any(|(property, _)| {
+                self.drm
+                    .get_property(*property)
+                    .map(|info| info.name().to_string_lossy() == "IN_FENCE_FD")
+                    .unwrap_or(false)
+            });
+            let supports_syncobj = self
+                .drm
+                .get_driver_capability(DriverCapability::SyncObj)
+                .map(|value| value != 0)
+                .unwrap_or(false);
+            let supports_explicit_fencing =
+                !surface.is_legacy() && supports_syncobj && has_in_fence_fd;
+            println!(
+                "DRM explicit fencing: atomic={} syncobj={} primary_in_fence_fd={} enabled={}",
+                !surface.is_legacy(),
+                supports_syncobj,
+                has_in_fence_fd,
+                supports_explicit_fencing
+            );
+            ManagedOutputSurface::Buffered {
+                surface: GbmBufferedSurface::new(
+                    surface,
+                    allocator,
+                    &[
+                        Fourcc::Abgr2101010,
+                        Fourcc::Argb2101010,
+                        Fourcc::Abgr8888,
+                        Fourcc::Argb8888,
+                    ],
+                    renderer_formats,
+                )?,
+                supports_explicit_fencing,
+            }
         } else {
             ManagedOutputSurface::Unbuffered(surface)
         };
