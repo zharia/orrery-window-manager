@@ -28,14 +28,19 @@ use smithay::{
         on_commit_buffer_handler, with_renderer_surface_state, RendererSurfaceStateUserData,
     },
     delegate_compositor, delegate_seat, delegate_shm, delegate_xdg_shell,
-    input::{pointer::CursorImageStatus, Seat, SeatHandler, SeatState},
+    input::{
+        keyboard::{FilterResult, KeyboardHandle, XkbConfig},
+        pointer::{ButtonEvent, CursorImageStatus, MotionEvent, PointerHandle},
+        Seat, SeatHandler, SeatState,
+    },
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::wayland_server::{
         backend::{ClientData, ClientId, DisconnectReason},
         protocol::{wl_buffer, wl_callback, wl_seat, wl_surface::WlSurface},
         Client, Display, DisplayHandle, Resource,
     },
-    utils::{Logical, Point, Serial, Transform},
+    utils::{Logical, Point, Serial, Transform, SERIAL_COUNTER},
+    backend::input::{ButtonState, KeyState, Keycode},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -244,6 +249,10 @@ struct WaylandState {
     frame_callbacks: HashMap<u64, Vec<wl_callback::WlCallback>>,
     next_toplevel_index: usize,
     seat_state: SeatState<Self>,
+    seat: Seat<Self>,
+    keyboard: Option<KeyboardHandle<Self>>,
+    pointer: Option<PointerHandle<Self>>,
+    pointer_location: Point<f64, Logical>,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
 }
@@ -276,6 +285,7 @@ impl CompositorHandler for WaylandState {
         // renderer import remains the responsibility of the compositor backend.
         on_commit_buffer_handler::<Self>(surface);
 
+        let mut newly_mapped = None;
         if let Some(root) = root_surface(surface) {
             if let Some(toplevel) = self
                 .scene_toplevels
@@ -295,10 +305,19 @@ impl CompositorHandler for WaylandState {
                                 if mapped { "mapped" } else { "unmapped" },
                                 surface.id()
                             );
+                            if mapped {
+                                newly_mapped = Some(root.clone());
+                            }
                         }
                     }
                 }
             }
+        }
+
+        // Give the first mapped client keyboard focus. Further focus changes
+        // are driven by physical pointer-button events in the backend.
+        if let (Some(surface), Some(keyboard)) = (newly_mapped, self.keyboard.clone()) {
+            keyboard.set_focus(self, Some(surface), SERIAL_COUNTER.next_serial());
         }
     }
 }
@@ -459,7 +478,8 @@ impl WaylandServer {
         let compositor = CompositorState::new::<WaylandState>(&display_handle);
         let xdg_shell = XdgShellState::new::<WaylandState>(&display_handle);
         let shm = ShmState::new::<WaylandState>(&display_handle, vec![]);
-        let seat_state = SeatState::new();
+        let mut seat_state = SeatState::new();
+        let seat = seat_state.new_wl_seat(&display_handle, "seat0");
         static NEXT_SERVER_GENERATION: AtomicU64 = AtomicU64::new(1);
         let generation_counter = NEXT_SERVER_GENERATION.fetch_add(1, Ordering::Relaxed);
         let clock_generation = SystemTime::now()
@@ -478,16 +498,16 @@ impl WaylandServer {
             frame_callbacks: HashMap::new(),
             next_toplevel_index: 0,
             seat_state,
+            seat,
+            keyboard: None,
+            pointer: None,
+            pointer_location: Point::from((0.0, 0.0)),
             shutdown_requested: false,
             dispatch_error: None,
         }));
 
-        // Publish a seat global, but leave its capabilities empty until real
-        // libinput devices are discovered and input routing is implemented.
-        let _seat = state
-            .borrow_mut()
-            .seat_state
-            .new_wl_seat(&display_handle, "seat0");
+        // The wl_seat global is present immediately; capabilities are added
+        // only when libinput reports a real keyboard or pointer device.
 
         let socket = ListeningSocketSource::new_auto()?;
         let socket_name = socket.socket_name().to_string_lossy().into_owned();
@@ -534,9 +554,9 @@ impl WaylandServer {
             "KMS-backed wl_output globals are published only after initial DRM frame submission."
         );
         println!(
-            "wl_seat global published with no capabilities until input devices are enumerated."
+            "wl_seat global published; keyboard and pointer capabilities follow libinput device discovery."
         );
-        println!("Input event routing, scene placement, renderer import and client presentation remain disabled.");
+        println!("Client presentation is supplied by the DRM compositor backend; this server owns protocol and input state.");
 
         Ok(Self {
             state,
@@ -705,6 +725,132 @@ impl WaylandServer {
                 }
             })
             .collect()
+    }
+
+    /// Reflect the currently connected physical input capabilities in wl_seat.
+    pub fn update_input_capabilities(
+        &self,
+        has_keyboard: bool,
+        has_pointer: bool,
+    ) -> Result<(), String> {
+        let mut state = self.state.borrow_mut();
+        if has_keyboard && state.keyboard.is_none() {
+            let keyboard = state
+                .seat
+                .add_keyboard(XkbConfig::default(), 600, 25)
+                .map_err(|error| format!("could not initialise XKB keyboard: {error}"))?;
+            state.keyboard = Some(keyboard);
+            println!("Wayland seat: keyboard capability enabled");
+        } else if !has_keyboard && state.keyboard.is_some() {
+            state.seat.remove_keyboard();
+            state.keyboard = None;
+            println!("Wayland seat: keyboard capability removed");
+        }
+
+        if has_pointer && state.pointer.is_none() {
+            state.pointer = Some(state.seat.add_pointer());
+            println!("Wayland seat: pointer capability enabled");
+        } else if !has_pointer && state.pointer.is_some() {
+            state.seat.remove_pointer();
+            state.pointer = None;
+            println!("Wayland seat: pointer capability removed");
+        }
+        Ok(())
+    }
+
+    /// Deliver a keyboard event to the currently focused Wayland client.
+    pub fn keyboard_input(&self, keycode: Keycode, key_state: KeyState, time: u32) {
+        let mut state = self.state.borrow_mut();
+        if let Some(keyboard) = state.keyboard.clone() {
+            keyboard.input(
+                &mut *state,
+                keycode,
+                key_state,
+                SERIAL_COUNTER.next_serial(),
+                time,
+                |_, _, _| FilterResult::<()>::Forward,
+            );
+        }
+    }
+
+    fn surface_under_pointer(
+        state: &WaylandState,
+        location: Point<f64, Logical>,
+    ) -> Option<(WlSurface, Point<f64, Logical>)> {
+        state.scene_toplevels.iter().rev().find_map(|toplevel| {
+            if !toplevel.mapped {
+                return None;
+            }
+            let size = with_renderer_surface_state(&toplevel.surface, |surface_state| {
+                surface_state.surface_size()
+            })
+            .flatten()?;
+            let left = f64::from(toplevel.location.0);
+            let top = f64::from(toplevel.location.1);
+            let right = left + f64::from(size.w);
+            let bottom = top + f64::from(size.h);
+            if location.x >= left && location.x < right && location.y >= top && location.y < bottom {
+                Some((
+                    toplevel.surface.clone(),
+                    Point::from((left, top)),
+                ))
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Route pointer motion through Smithay's pointer state and current scene hit test.
+    pub fn pointer_motion(&self, location: Point<f64, Logical>, time: u32) {
+        let mut state = self.state.borrow_mut();
+        state.pointer_location = location;
+        let focus = Self::surface_under_pointer(&state, location);
+        if let Some(pointer) = state.pointer.clone() {
+            pointer.motion(
+                &mut *state,
+                focus,
+                &MotionEvent {
+                    location,
+                    serial: SERIAL_COUNTER.next_serial(),
+                    time,
+                },
+            );
+            pointer.frame(&mut *state);
+        }
+    }
+
+    /// Focus and raise a toplevel on a primary-button press, then forward the button.
+    pub fn pointer_button(&self, button: u32, button_state: ButtonState, time: u32) {
+        let mut state = self.state.borrow_mut();
+        if button == 0x110 && button_state == ButtonState::Pressed {
+            let location = state.pointer_location;
+            if let Some((surface, _)) = Self::surface_under_pointer(&state, location) {
+                if let Some(index) = state
+                    .scene_toplevels
+                    .iter()
+                    .position(|toplevel| toplevel.surface == surface)
+                {
+                    let toplevel = state.scene_toplevels.remove(index);
+                    state.scene_toplevels.push(toplevel);
+                }
+                if let Some(keyboard) = state.keyboard.clone() {
+                    keyboard.set_focus(&mut *state, Some(surface), SERIAL_COUNTER.next_serial());
+                }
+            }
+        }
+
+        if let Some(pointer) = state.pointer.clone() {
+            pointer.button(
+                &mut *state,
+                &ButtonEvent {
+                    serial: SERIAL_COUNTER.next_serial(),
+                    time,
+                    button,
+                    state: button_state,
+                },
+            );
+            pointer.frame(&mut *state);
+        }
     }
 
     pub fn socket_name(&self) -> &str {
