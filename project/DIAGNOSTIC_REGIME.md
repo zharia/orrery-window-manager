@@ -1,0 +1,82 @@
+# ORRERY Unified Hardware Diagnostic Regime
+
+## Purpose
+
+Replace serial operator-driven troubleshooting with one bounded, unattended diagnostic session. The operator must not be asked to run separate probes, copy logs, or reproduce individual hypotheses. The compositor and launcher collect the evidence in one launch and upload one report on exit.
+
+This regime is diagnostic, not an acceptance claim. It must distinguish what software can measure from what only a human can observe.
+
+## Operator contract
+
+1. Update ORRERY from `main`.
+2. Run `bash run.sh` once from the active VT.
+3. Observe the display if desired; no sequence of key combinations, manual test cases, or log handling is required.
+4. Stop the session once with Ctrl+C (or allow the bounded diagnostic session to stop itself).
+5. The launcher uploads one consolidated GitHub issue.
+
+No follow-up run is requested unless the first report identifies a specific missing measurement or a code change requires a before/after comparison.
+
+## Collection phases
+
+The single session is divided by monotonic timestamps and phase markers.
+
+| Phase | Collection | Diagnostic question |
+|---|---|---|
+| 0 — Host inventory | DRM node and PCI identity, kernel driver, connector/mode, CRTC and plane properties, EGL vendor/renderer/version, GLES version, GBM formats/modifiers, explicit-sync capabilities | Is the selected graphics stack and KMS path what the compositor expects? |
+| 1 — Startup / blank scene | DRM acquisition, renderer initialisation, first modeset, first buffer allocation, first queue and first page-flip completion | Is the initial modeset or first buffer path unusually slow? |
+| 2 — Idle baseline | Event-loop dispatch duration, vblank interval, submitted/completed frame counts, queue/finish/unbind timings, CPU usage where available | Is the compositor blocking or rendering when idle? |
+| 3 — Client presentation | One automatically launched Kitty instance, configure/map timestamps, surface-tree import/build, draw, finish, unbind, queue, page-flip completion and frame-callback timing | Which stage stalls when a real SHM client is presented? |
+| 4 — Input observation | Physical libinput key/button/motion arrival, event timestamp, compositor dispatch duration, focused surface, forwarding/interception result, input-to-next-frame and input-to-page-flip latency | Does input arrive late, get delayed in the event loop, fail focus, or reach the client without a corresponding presented frame? |
+| 5 — Cursor observation | Pointer device discovery, raw motion, clamped output position, cursor draw invocation and bounds, frame submission/completion | Is the pointer event path alive and is a cursor primitive included in completed output frames? |
+| 6 — Shutdown | Exit reason, pending frames, callback errors, session/DRM release and process exit status | Does the compositor release the VT and graphics/input resources cleanly? |
+
+The phases are automatic and must not require the operator to trigger a separate test for each one. If Kitty cannot be launched, the report records the failure and continues collecting the remaining host/DRM diagnostics.
+
+## Required aggregate measurements
+
+Per-event logging is forbidden in hot paths. Keep counters and bounded histograms, then emit one summary at phase boundaries and shutdown.
+
+- Frame count: requested, rendered, queued, completed, timed out and failed.
+- Frame stages: scene build, draw, finish, unbind, queue and queue-to-page-flip completion.
+- For each duration: count, p50, p95, p99 and maximum; retain individual samples only for slow outliers.
+- Event loop: dispatch duration p50/p95/p99/max and maximum uninterrupted callback duration.
+- Input: counts by event type/device, event-to-dispatch delay, dispatch-to-next-frame delay, and frame-queue-to-completion delay.
+- Keyboard: physical key events, focus target, forwarded events, compositor shortcuts intercepted and dispatch errors.
+- Pointer: physical motion/button counts, output extent, final position, cursor rectangle and whether cursor drawing was attempted in each rendered frame.
+- Graphics: PCI vendor/device, kernel driver, EGL/GLES identity, buffer fourcc/modifier, plane format support and relevant explicit-fence properties.
+- Lifecycle: startup milestones, session pauses/reacquisitions, shutdown path and exit status.
+
+Histograms must be bounded and allocation-free in the render/input hot paths. Use monotonic time for durations. Do not log key values or text content in the final report; event counts and state transitions suffice.
+
+## Explicit-sync investigation
+
+The queue stall must not be labelled an explicit-sync defect from fence exportability alone.
+
+For each rendered frame, record whether the renderer returned a fence, whether it was already signalled, whether it is exportable, and the duration of the GBM queue call. Also record whether the DRM primary plane exposes `IN_FENCE_FD` and whether the kernel/device supports the relevant syncobj timeline operations. Do not export-and-discard a fence merely to test it.
+
+Interpretation:
+- No renderer fence: explicit-fence handoff is not available from that frame; inspect the GBM/DRM fallback wait path.
+- Fence exists but is not exportable: the renderer cannot provide a native fence FD; inspect the fallback wait path.
+- Exportable fence plus no plane input-fence property: KMS cannot consume the fence through that plane property; inspect whether GBM waits synchronously.
+- Exportable fence and plane input-fence property: verify that the actual queue path passes the fence rather than merely assuming it does.
+- Fast queue with slow page-flip completion: investigate KMS scheduling/display completion, not CPU-side queue submission.
+- Slow queue with fast subsequent completion: investigate synchronous work inside GBM queueing, including implicit synchronization and buffer-age/BO handling.
+
+No synchronization workaround is to be merged until the report identifies which branch is occurring.
+
+## Interpretation and acceptance
+
+The report must separate:
+- **Measured fact:** a timestamp, counter, duration, capability or returned error.
+- **Inference:** a likely causal explanation supported by multiple measurements.
+- **Unverified observation:** anything the compositor cannot sense, including whether a human can see the cursor on the physical panel or whether rendered text is legible.
+
+A cursor draw counter is not proof of visible cursor presentation. A completed page flip is not proof that the pointer is perceptually visible. Physical cursor visibility remains an operator observation, but it must not trigger another bespoke diagnostic run.
+
+The first report should be sufficient to choose the next code change. If a follow-up run is necessary, it must compare a specific before/after metric and must not repeat the entire exploratory process.
+
+## Current status
+
+The current implementation already separates scene build, draw, frame finish, renderer unbind and GBM queue durations; tracks frame completion; and records physical keyboard events and Wayland focus/dispatch. The Issue #27 run showed keyboard delivery to Kitty and a 220–435 ms GBM queue stall while drawing remained around 1 ms.
+
+Commit `d0b0c3d` records renderer fence presence, signalled state and exportability without exporting and immediately discarding the fence. This is one diagnostic datum, not a completed regime. The remaining work is to implement aggregate histograms, automatic client launch/phase boundaries, KMS plane/sync capability inventory, event-loop and input-to-presentation latency, and one consolidated summary. Until those pieces are in place, the operator must not be asked to perform another test run.
