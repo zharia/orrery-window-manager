@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cstdio>
 #include <iomanip>
 #include <limits>
 #include <mutex>
@@ -54,18 +55,18 @@ std::string make_record(const openvdb::FloatGrid& grid,std::size_t gridCount,con
 }
 extern "C" uint32_t orrery_openvdb_abi_version(void){return 0x00010000U;}
 extern "C" int32_t orrery_openvdb_inspect_grid_v1(const char* path,const char* name,char* out,size_t cap,size_t* required){
- if(required)*required=0;
+ std::fprintf(stderr,"entry\n");if(required)*required=0;
  if(!path||!*path||!name||!*name||!required||(!out&&cap!=0))return 1;
  try{
-  std::call_once(init_flag,[]{openvdb::initialize();});
-  openvdb::io::File file(path);file.open();const size_t count=file.getGrids()->size();
+  std::fprintf(stderr,"before-init\n");std::call_once(init_flag,[]{openvdb::initialize();});std::fprintf(stderr,"after-init\n");
+  std::fprintf(stderr,"before-open\n");openvdb::io::File file(path);file.open();std::fprintf(stderr,"after-open\n");const size_t count=file.getGrids()->size();
   openvdb::GridBase::Ptr base;
-  try{base=file.readGrid(name);}catch(...){file.close();return 3;}
-  auto grid=openvdb::gridPtrCast<openvdb::FloatGrid>(base);
-  file.close();
+  std::fprintf(stderr,"before-read\n");try{base=file.readGrid(name);}catch(...){file.close();return 3;}std::fprintf(stderr,"after-read\n");
+  auto grid=openvdb::gridPtrCast<openvdb::FloatGrid>(base);std::fprintf(stderr,"after-cast\n");
+  file.close();std::fprintf(stderr,"after-close\n");
   if(!grid)return 4;
   std::string semantic,cls;if(!supported(name,*grid,semantic,cls))return 4;
-  bool valid=false;const std::string record=make_record(*grid,count,semantic,cls,valid);if(!valid||record.empty())return 5;
+  std::fprintf(stderr,"before-record\n");bool valid=false;const std::string record=make_record(*grid,count,semantic,cls,valid);std::fprintf(stderr,"after-record\n");if(!valid||record.empty())return 5;
   *required=record.size()+1;if(!out||cap<*required)return 6;
   std::memcpy(out,record.c_str(),*required);return 0;
  }catch(const openvdb::IoError&){return 2;}catch(...){return 7;}
