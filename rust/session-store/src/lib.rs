@@ -14,6 +14,16 @@ pub struct SceneSessionEpochRecord {
     pub scene_id: String,
     pub session_epoch: u64,
     pub open_request_id: String,
+    pub state: SceneSessionEpochState,
+}
+
+/// Durable lifecycle state for a reserved scene epoch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SceneSessionEpochState {
+    /// Reservation may be retried with the same logical open identity.
+    Reserved,
+    /// An explicit close retired this epoch; it can never be reopened.
+    Retired,
 }
 
 /// Result of attempting to reserve a scene-session epoch.
@@ -27,6 +37,21 @@ pub enum ReservationOutcome {
     StaleEpoch,
     /// The epoch is already associated with a different logical open.
     EpochConflict,
+    /// The matching logical open was already closed and cannot be resurrected.
+    RetiredEpoch,
+}
+
+/// Result of atomically retiring an exact scene epoch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RetirementOutcome {
+    /// The reserved epoch was marked retired.
+    Retired,
+    /// The same epoch was already retired.
+    AlreadyRetired,
+    /// A newer epoch is stored; this close request is stale.
+    StaleEpoch,
+    /// No reservation exists for this exact epoch.
+    EpochNotReserved,
 }
 
 /// Store failures. Implementations must fail closed on unavailable or
@@ -69,6 +94,14 @@ pub trait SceneSessionEpochStore: Send + Sync {
         session_epoch: u64,
         open_request_id: &str,
     ) -> Result<ReservationOutcome, SceneSessionStoreError>;
+
+    /// Atomically retire the exact reserved epoch. A close for an older or
+    /// unreserved epoch must never mutate the current watermark.
+    fn retire(
+        &self,
+        scene_id: &str,
+        session_epoch: u64,
+    ) -> Result<RetirementOutcome, SceneSessionStoreError>;
 
     fn get(
         &self,
@@ -119,6 +152,7 @@ impl SceneSessionEpochStore for InMemorySceneSessionEpochStore {
                     scene_id: scene_id.to_owned(),
                     session_epoch,
                     open_request_id: open_request_id.to_owned(),
+                    state: SceneSessionEpochState::Reserved,
                 },
             );
             return Ok(ReservationOutcome::Reserved);
@@ -128,10 +162,12 @@ impl SceneSessionEpochStore for InMemorySceneSessionEpochStore {
             return Ok(ReservationOutcome::StaleEpoch);
         }
         if session_epoch == existing.session_epoch {
-            return Ok(if open_request_id == existing.open_request_id {
-                ReservationOutcome::Duplicate
-            } else {
-                ReservationOutcome::EpochConflict
+            if open_request_id != existing.open_request_id {
+                return Ok(ReservationOutcome::EpochConflict);
+            }
+            return Ok(match existing.state {
+                SceneSessionEpochState::Reserved => ReservationOutcome::Duplicate,
+                SceneSessionEpochState::Retired => ReservationOutcome::RetiredEpoch,
             });
         }
 
@@ -141,9 +177,42 @@ impl SceneSessionEpochStore for InMemorySceneSessionEpochStore {
                 scene_id: scene_id.to_owned(),
                 session_epoch,
                 open_request_id: open_request_id.to_owned(),
+                state: SceneSessionEpochState::Reserved,
             },
         );
         Ok(ReservationOutcome::Reserved)
+    }
+
+    fn retire(
+        &self,
+        scene_id: &str,
+        session_epoch: u64,
+    ) -> Result<RetirementOutcome, SceneSessionStoreError> {
+        validate_scene_id(scene_id)?;
+        if session_epoch == 0 {
+            return Err(SceneSessionStoreError::InvalidEpoch);
+        }
+
+        let mut records = self
+            .records
+            .lock()
+            .map_err(|_| SceneSessionStoreError::Unavailable)?;
+        let Some(record) = records.get_mut(scene_id) else {
+            return Ok(RetirementOutcome::EpochNotReserved);
+        };
+        if session_epoch < record.session_epoch {
+            return Ok(RetirementOutcome::StaleEpoch);
+        }
+        if session_epoch > record.session_epoch {
+            return Ok(RetirementOutcome::EpochNotReserved);
+        }
+        match record.state {
+            SceneSessionEpochState::Reserved => {
+                record.state = SceneSessionEpochState::Retired;
+                Ok(RetirementOutcome::Retired)
+            }
+            SceneSessionEpochState::Retired => Ok(RetirementOutcome::AlreadyRetired),
+        }
     }
 
     fn get(
