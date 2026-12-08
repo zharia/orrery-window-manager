@@ -348,3 +348,10 @@ CI [live interop run 6](https://github.com/zharia/orrery-window-manager/actions/
 A further runtime-context defect was found and corrected during this test: Lapin's Tokio `default_runtime()` is `tokio_current()` and requires an ambient Tokio runtime. The standalone probe now owns a Tokio runtime with `async_rs::Runtime::tokio()`; the smol profile uses Lapin's global smol runtime. The HyrxMQ listener's runtime library also needs to be staged in `build/` and the process launched from the HyrxMQ repository directory; the CI harness now mirrors those runtime-layout requirements.
 
 The live workflow has now been extended to execute HyrxMQ's existing Node `amqplib` interop script against the same broker instance. Its result is pending. The next contract-level test must exchange the same versioned spatial-index build request from Node to Rust and a correlated result back, using the agreed AMQP properties. Do not conflate the existing Node basic interop test with that ORRERY-specific contract test.
+
+
+### Node and Rust AMQP clients both pass against HyrxMQ (2026-12-08)
+
+CI [live interop run 8](https://github.com/zharia/orrery-window-manager/actions/runs/48002504770) passed with the same pinned HyrxMQ listener. In addition to the two successful Lapin 4.13.0 runtime profiles, the workflow ran HyrxMQ's existing Node `amqplib` interop script. Node completed handshake, exchange/queue declaration, bind, consume, ten publishes, publisher confirms, body validation and acknowledgements; it also received `basic.return` for a mandatory unroutable message (reply code 312). The broker process was shared across the Rust and Node checks.
+
+This closes baseline AMQP client interoperability for the two runtimes ORRERY is considering. It is not yet the ORRERY application-level protocol test: the Node spatial-index build envelope has not yet been sent to Rust, admitted through `SpatialSceneIndexBuildRequest::new`, processed by the BVH worker and answered with a correlated result. That cross-language request/reply path is the next implementation gate.
