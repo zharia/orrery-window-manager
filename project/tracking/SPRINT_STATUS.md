@@ -740,4 +740,12 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - **Next:** build a minimal Rust AMQP client spike against the actual HyrxMQ broker and prove handshake, topology, publish/consume/ack, correlationId/replyTo, publisher confirms, QoS, cancellation and reconnect. Only after that gate should the Rust dependency, JSON decoder or production transport adapter be introduced. M007 remains open; no end-to-end ORRERY transport or live spatial publication is claimed.
 
 
-- Toolchain constraint refined: ORRERY's CI pins Rust 1.86.0. Lapin 3.7.1 declares MSRV 1.85.0 and is the candidate for the isolated Rust spike; Lapin 4.13.0 declares a newer 1.88 requirement and must not be added without an intentional toolchain upgrade. This is a source-level compatibility check only; the crate has not been compiled in ORRERY.
+
+
+### M007 — Rust toolchain upgrade for Lapin 4.13 (2026-12-08)
+
+- Corrected the version/MSRV assessment against the Lapin release tags and changelog: Lapin 4.12.0 declares Rust 1.88.0; Lapin 4.13.0 declares Rust 1.89.0 (not 1.88 as previously recorded).
+- Selected Lapin 4.13.0 for the forthcoming Rust AMQP spike. Its release notes include transport-relevant fixes for frame-size/buffer handling, publisher-confirm ordering and concurrent confirm waiters, reconnect limit renegotiation, and cancellation/connection-shutdown hangs. These are materially relevant to bounded delivery and reliable completion reporting.
+- Upgraded `rust/rust-toolchain.toml` and the CI toolchain to Rust 1.89.0. Declared `rust-version = "1.89"` in the Rust workspace package metadata and inherited it in the compositor crate, making the MSRV explicit and Cargo-enforced.
+- The dependency has deliberately **not** yet been added. Cargo.lock remains unchanged. This isolates the toolchain upgrade from AMQP implementation and ensures the existing compositor baseline is tested first.
+- **Verification pending:** the complete Rust and TypeScript CI must pass on the new toolchain. Only then proceed to the isolated Lapin 4.13.0/HyrxMQ interoperability spike. No transport interoperability is claimed.
