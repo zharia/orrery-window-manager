@@ -24,7 +24,7 @@ jobs:
       - name: Install OpenVDB development package
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends build-essential cmake libboost-dev libboost-iostreams-dev libopenvdb-dev libnanovdb-dev
+          sudo apt-get install --yes --no-install-recommends build-essential cmake libboost-dev libboost-iostreams-dev libopenvdb-dev libnanovdb-dev libvulkan1 mesa-vulkan-drivers
       - name: Configure isolated evaluation
         run: cmake -S spikes/openvdb-cpp -B build/openvdb-evaluation -DCMAKE_BUILD_TYPE=Release
       - name: Build evaluation
@@ -40,6 +40,8 @@ jobs:
         run: cargo install naga-cli --version 27.0.0 --locked --root build/naga-cli
       - name: Validate brick-atlas WGSL
         run: build/naga-cli/bin/naga spikes/openvdb-cpp/brick_atlas.wgsl
+      - name: Execute brick-atlas WGSL on software Vulkan
+        run: cargo run --manifest-path spikes/wgpu-brick-atlas/Cargo.toml --release -- --fallback | tee build/openvdb-evaluation/wgpu-brick-atlas.log
       - name: Verify Rust bridge against the native OpenVDB ABI
         env:
           ORRERY_OPENVDB_NATIVE_LIBRARY: ${{ github.workspace }}/build/openvdb-evaluation/liborrery_openvdb_native.so
@@ -72,5 +74,7 @@ jobs:
             build/openvdb-evaluation/sampling-benchmark.csv
             build/openvdb-evaluation/nanovdb-benchmark.csv
             build/openvdb-evaluation/brick-atlas-benchmark.csv
+            build/openvdb-evaluation/wgpu-brick-atlas.log
+            spikes/wgpu-brick-atlas/Cargo.lock
           if-no-files-found: warn
           retention-days: 14
