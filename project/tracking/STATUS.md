@@ -442,3 +442,13 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - CPU diagnostic for a 96×96 image: cloud 14.68 ms, smoke 15.37 ms, fog 16.25 ms on the shared CI runner. This is an algorithmic reference only; no image is presented and no wgpu/Smithay renderer integration is claimed.
 - OpenVDB evaluation [48074234239](https://github.com/zharia/orrery-window-manager/actions/runs/48074234239) and full CI [48074234257](https://github.com/zharia/orrery-window-manager/actions/runs/48074234257) passed on `56fb51bae73890b05c035aaa7d01cf3813b59081`.
 - Remaining S007-05 gates: OpenUSD volume schema/plugin interoperability with real VDB asset references; NanoVDB/GPU texture-brick comparison; wgpu volume shader and compositing; actual depth-buffer hand-off during camera movement; bounded upload/streaming/eviction and target-GPU measurements.
+
+## NanoVDB conversion and host sampling evaluation — 2026-12-08
+
+- Added an isolated NanoVDB 10.0.1 evaluation using the distro `libnanovdb-dev` package and OpenVDB 10.0.1 `openToNanoVDB` converter. It compares a single sparse FloatGrid in OpenVDB and NanoVDB forms.
+- The benchmark validates all 65,536 deterministic world-space interpolated values and nearest-voxel active flags before timing. Two warm-up and seven measured passes; median ns/sample; no timing threshold.
+- OpenVDB evaluation [48075986502](https://github.com/zharia/orrery-window-manager/actions/runs/48075986502) passed. OpenVDB tree memory 2,829,016 bytes; NanoVDB buffer 2,829,600 bytes; conversion 2.775 ms. Sampling: OpenVDB 76.924 ns/sample (13.00 M/s), NanoVDB 61.377 ns/sample (16.29 M/s), 1.253× host-sampling speedup. Both report 16,258 active samples and identical checksum.
+- For this 65,536-sample workload, the sampling delta is about 1.02 ms/pass; conversion cost is amortised after approximately three such passes. Synthetic CPU-only result; no GPU upload, WGSL traversal, renderer or target hardware claim.
+- NanoVDB 10.0.1 is treated as a read-mostly/static-topology derived representation. It may be cached per source asset revision; topology changes require rebuilding/reconversion. The pointerless PNanoVDB surface is C99/GLSL/HLSL-oriented; a WGSL traversal implementation remains unbuilt.
+- Full CI [48075986516](https://github.com/zharia/orrery-window-manager/actions/runs/48075986516) passed all seven jobs. OpenVDB workflow retains evaluation logs and CSVs as a 14-day artifact.
+- Next gate: prototype a WGSL-compatible NanoVDB traversal from the 10.0.1 pointerless format, then compare GPU buffer size/upload and raymarch results against the CPU reference. Do not promote NanoVDB into production dependencies until shader parity, license and hardware gates are satisfied.

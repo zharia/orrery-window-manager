@@ -109,3 +109,9 @@ The implementation must preserve demand-driven rendering and bounded resource us
 - [OpenUSD volume schemas](https://openusd.org/release/api/usd_vol_page_front.html)
 - [ADR-0017: OpenUSD as the Canonical Scene Graph](ADR-0017-openusd-canonical-scene-graph.md)
 - [ADR-0018: Rust OpenUSD and wgpu Rendering Architecture](ADR-0018-rust-openusd-wgpu-rendering.md)
+
+## Initial NanoVDB evaluation evidence
+
+An isolated OpenVDB 10.0.1 / NanoVDB 10.0.1 host evaluation converts one sparse FloatGrid and validates 65,536 deterministic world-space trilinear samples and active flags. CI [48075986502](https://github.com/zharia/orrery-window-manager/actions/runs/48075986502) measured 2.775 ms conversion, 2,829,016 bytes for the OpenVDB tree and 2,829,600 bytes for the NanoVDB buffer. Median host sampling was 76.924 ns/sample for OpenVDB and 61.377 ns/sample for NanoVDB (1.253× speedup), with exact active-count and checksum parity. This supports further evaluation of NanoVDB as a read-heavy derived representation, not a production decision.
+
+NanoVDB's topology is static; the derived grid should be rebuilt when source topology changes. The pointerless PNanoVDB surface has C99/GLSL/HLSL-oriented access, but ORRERY's chosen wgpu path uses WGSL. A WGSL traversal port and parity tests against the CPU reference are therefore explicit work, not an assumed capability. The CPU benchmark does not include GPU upload or shader execution. Production adoption remains gated by licensing review and target-GPU measurements.

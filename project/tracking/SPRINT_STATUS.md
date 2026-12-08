@@ -1016,3 +1016,9 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Native C ABI tests exercise eight concurrent readers, release races, stale-token rejection and token non-reuse. Rust integration tests exercise eight concurrent batch readers. Full CI and OpenVDB evaluation passed on `1c8415327d294d588d09d063d6d694a5c7e27cf1`.
 - The CPU volume reference now consumes per-pixel opaque depth and validates full occlusion, partial integration, full-volume integration and varying depth. OpenVDB evaluation [48074234239](https://github.com/zharia/orrery-window-manager/actions/runs/48074234239) and full CI [48074234257](https://github.com/zharia/orrery-window-manager/actions/runs/48074234257) passed on `56fb51bae73890b05c035aaa7d01cf3813b59081`.
 - This is not a completed sprint: actual OpenUSD/OpenVDB plugin composition, wgpu volume presentation, camera-motion integration, streaming/eviction, hardware validation and production packaging remain open.
+
+### S007-05 — NanoVDB host representation comparison (2026-12-08)
+
+- Added OpenVDB 10.0.1 → NanoVDB 10.0.1 conversion evaluation. 65,536 deterministic world-space samples compare trilinear values and active flags before timing; 2 warm-up + 7 measured passes, median reported.
+- OpenVDB evaluation [48075986502](https://github.com/zharia/orrery-window-manager/actions/runs/48075986502) passed: 2,829,016-byte OpenVDB tree, 2,829,600-byte NanoVDB buffer, 2.775 ms conversion; 76.924 ns/sample OpenVDB vs 61.377 ns/sample NanoVDB (1.253× CPU speedup), exact active-count/checksum parity.
+- This is CPU-only evidence. NanoVDB static topology, the need for a WGSL traversal port, GPU upload/memory and target hardware remain open. Full CI [48075986516](https://github.com/zharia/orrery-window-manager/actions/runs/48075986516) passed all seven jobs.

@@ -181,3 +181,22 @@ The CPU reference raymarch now consumes a 96×96 per-pixel opaque-depth buffer r
 OpenVDB evaluation [48074234239](https://github.com/zharia/orrery-window-manager/actions/runs/48074234239) passed the depth invariants: a depth plane in front of the volume produced zero volume alpha; a plane through the volume produced accumulated alpha 3,403.10; the full volume produced 4,036.66; and a horizontally varying depth buffer produced 2,868.89. The varying-depth case integrated 443,182 sample positions. The same 96×96 CPU diagnostic measured approximately 14.68 ms for cloud, 15.37 ms for smoke and 16.25 ms for fog on the shared runner. These timings are diagnostic only.
 
 This establishes a CPU reference for per-pixel opaque-depth clipping and front-to-back density accumulation. It does not yet satisfy S007-05's GPU rendering, camera-motion presentation or hardware-performance exit criteria.
+
+## NanoVDB conversion and host sampling evaluation (2026-12-08)
+
+The evaluation now converts the same sparse OpenVDB FloatGrid into NanoVDB using the OpenVDB 10.0.1 `openToNanoVDB` API. It validates 65,536 deterministic world-space samples, trilinear interpolation values and nearest-voxel active flags before timing either representation. Both paths use two warm-up passes and seven measured passes; the median is reported. Memory reports compare OpenVDB `memUsage()` with NanoVDB's contiguous `GridHandle::size()`.
+
+OpenVDB evaluation [48075986502](https://github.com/zharia/orrery-window-manager/actions/runs/48075986502) passed on Ubuntu 24.04 / OpenVDB and NanoVDB 10.0.1:
+
+| Metric | OpenVDB | NanoVDB |
+|---|---:|---:|
+| Representation bytes | 2,829,016 | 2,829,600 |
+| Median sampling time | 76.924 ns/sample | 61.377 ns/sample |
+| Throughput | 13.00 M samples/s | 16.29 M samples/s |
+| Active samples per pass | 16,258 | 16,258 |
+
+NanoVDB conversion took 2.775 ms. Its buffer was 584 bytes (0.021%) larger than the OpenVDB tree's reported memory. Host sampling was 1.253× faster for this workload, with identical accumulated checksum and active-sample count. At this workload size the measured sampling-time saving is about 1.02 ms per 65,536-sample pass, so the one-time conversion cost would be amortised after roughly three such passes. This is a synthetic CPU benchmark; it excludes GPU upload, shader traversal, memory residency, and real scene sampling distributions.
+
+NanoVDB is a static-topology representation: it is suited to read-heavy volume playback/rendering, not topology mutation as a substitute for OpenVDB authoring/simulation. The 10.0.1 `PNanoVDB` surface is pointerless and provides C99/GLSL/HLSL-oriented access; it is not a WGSL implementation. The wgpu path therefore still needs a deliberate WGSL traversal port or another compatible representation. No GPU sampling or rendering claim is made.
+
+The GitHub Actions workflow now retains the 10k/100k evaluation logs, metadata records, scalar/batch benchmark and NanoVDB comparison CSV as a 14-day artifact for each run. The artifact for [48075986502](https://github.com/zharia/orrery-window-manager/actions/runs/48075986502) is `openvdb-evaluation-f32fcdc8d8313630251eba5130fe6159305eb851`.
