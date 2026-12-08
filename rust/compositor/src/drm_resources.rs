@@ -303,12 +303,14 @@ struct FrameTimingStats {
     fence_probe: DurationStats,
     queue: DurationStats,
     queue_to_flip: DurationStats,
+    cursor_drawn_frames: u64,
 }
 impl FrameTimingStats {
     fn report(&self) {
         println!("Frame timing aggregate: scene_build [{}] draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}] queue_to_flip [{}]",
             self.scene_build.report(), self.draw.report(), self.finish.report(),
             self.unbind.report(), self.fence_probe.report(), self.queue.report(), self.queue_to_flip.report());
+        println!("Cursor rendering aggregate: cursor_draw_invocations={}", self.cursor_drawn_frames);
     }
 }
 #[derive(Debug, Clone, Copy)]
@@ -623,6 +625,8 @@ impl DrmResourceOwner {
                 cursor_position,
                 self.cursor_sprite.as_ref(),
             )?;
+            self.frame_timing.cursor_drawn_frames =
+                self.frame_timing.cursor_drawn_frames.saturating_add(1);
             let draw_elapsed = draw_started.elapsed();
             let finish_started = Instant::now();
             let sync = frame.finish()?;
