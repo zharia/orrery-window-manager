@@ -42,8 +42,8 @@ use smithay::{
 /// A cursor image imported into the generation-owned GLES renderer.
 #[derive(Debug)]
 struct CursorSprite {
-    texture: GlesTexture,
-    hotspot: (i32, i32),
+    _texture: GlesTexture,
+    _hotspot: (i32, i32),
 }
 
 /// Rasterise the bundled ORRERY SVG cursor into the generation-owned GLES renderer.
@@ -71,8 +71,8 @@ fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite
     )?;
     println!("ORRERY SVG cursor loaded: {}x{} hotspot=5,4", width, height);
     Ok(Some(CursorSprite {
-        texture,
-        hotspot: (5, 4),
+        _texture: texture,
+        _hotspot: (5, 4),
     }))
 }
 
