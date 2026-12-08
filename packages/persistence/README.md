@@ -13,3 +13,9 @@ The repository must atomically reserve a monotonically increasing epoch and atom
 The current package supplies service logic and the repository port; a concrete Hyrx transport binding and production repository adapter remain subsequent integration work.
 
 The package also exports `runSceneSessionEpochRepositoryContract` from `test-support`. Backend adapter tests should pass two independently opened repository instances pointing at the same database to exercise cross-connection reservation and retire/advance races. The suite validates semantic and transactional outcomes; adapter-specific tests must still prove process restart, crash recovery, backup/restore and configured durability.
+
+### Hyrx binding seam
+
+`SceneSessionEpochHyrxBinding` registers the Node service's reserve and retire handlers through the narrow `HyrxRequestReplyEndpoint` port. It is a lifecycle-managed ORRERY adapter seam, not a concrete Hyrx transport implementation. Its tests cover route registration, validation, rollback after partial startup, unregister failure, and cleanup retry.
+
+A concrete binding must still be supplied by the supported Hyrx runtime and demonstrate authenticated peer identity, request/reply correlation, deadline/cancellation behaviour, reconnect semantics, and route removal. Until that exists, the runtime must not register this service as production-ready. The current binding is intentionally transport-agnostic so that the Hyrx implementation can be integrated without contaminating domain or persistence code with transport SDK details.
