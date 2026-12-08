@@ -350,6 +350,8 @@ fn reconcile_pending_frame(
     }
 }
 
+type CompletedFrame = (u64, Duration, Option<Duration>);
+
 #[derive(Debug)]
 pub struct ManagedDrmOutput {
     connector: connector::Handle,
@@ -387,7 +389,7 @@ impl ManagedDrmOutput {
 
     fn frame_submitted(
         &mut self,
-    ) -> Result<Option<(u64, Duration, Option<Duration>)>, Box<dyn Error>> {
+    ) -> Result<Option<CompletedFrame>, Box<dyn Error>> {
         let completed = self.surface.frame_submitted()?;
         let queued_at = self.pending_frame.map(|pending| pending.queued_at);
         let input_at = self.pending_frame.and_then(|pending| pending.input_at);
