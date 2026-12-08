@@ -70,11 +70,10 @@ fn main() {
             std::process::exit(2);
         }
         None => {
-            eprintln!(
-                "ORRERY compositor backend is not yet wired for interactive Wayland operation."
-            );
-            eprintln!("Run with --help for the opt-in DRM/GBM hardware preflight or Wayland protocol smoke server.");
-            return;
+            eprintln!("No compositor mode selected.");
+            eprintln!("Run with --compositor-smoke from a Linux VT to start the interactive DRM/Wayland compositor.");
+            eprintln!("Run with --help to see diagnostic and protocol-smoke modes.");
+            std::process::exit(2);
         }
     };
 
