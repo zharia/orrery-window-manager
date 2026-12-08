@@ -10,5 +10,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./test-support": "./dist/test-support.js"
   }
 }
