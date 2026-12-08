@@ -260,6 +260,142 @@ fn validate_open_request_id(open_request_id: &str) -> Result<(), SceneSessionSto
     }
 }
 
+/// Reusable conformance checks for storage adapters.
+///
+/// Enable the `test-support` feature in an adapter crate's dev-dependencies,
+/// then call `run_store_contract` from its integration tests. The suite tests
+/// the trait's observable atomicity and lifecycle semantics; it cannot prove
+/// fsync behaviour, crash consistency, or cross-process locking.
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support {
+    use super::*;
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Barrier,
+    };
+
+    static NEXT_CONTRACT_ID: AtomicUsize = AtomicUsize::new(0);
+
+    /// Run the common reservation, retirement, enumeration and concurrency
+    /// contract against a fresh adapter instance.
+    pub fn run_store_contract(
+        factory: impl Fn() -> Arc<dyn SceneSessionEpochStore>,
+    ) {
+        let prefix = format!(
+            "contract.{}",
+            NEXT_CONTRACT_ID.fetch_add(1, Ordering::Relaxed)
+        );
+        let scene = format!("{prefix}.basic");
+        let store = factory();
+
+        assert_eq!(
+            store.reserve(&scene, 4, "open-four").unwrap(),
+            ReservationOutcome::Reserved
+        );
+        assert_eq!(
+            store.reserve(&scene, 4, "open-four").unwrap(),
+            ReservationOutcome::Duplicate
+        );
+        assert_eq!(
+            store.reserve(&scene, 4, "different-open").unwrap(),
+            ReservationOutcome::EpochConflict
+        );
+        assert_eq!(
+            store.reserve(&scene, 3, "open-three").unwrap(),
+            ReservationOutcome::StaleEpoch
+        );
+        assert_eq!(
+            store.retire(&scene, 3).unwrap(),
+            RetirementOutcome::StaleEpoch
+        );
+        assert_eq!(
+            store.retire(&scene, 4).unwrap(),
+            RetirementOutcome::Retired
+        );
+        assert_eq!(
+            store.retire(&scene, 4).unwrap(),
+            RetirementOutcome::AlreadyRetired
+        );
+        assert_eq!(
+            store.reserve(&scene, 4, "open-four").unwrap(),
+            ReservationOutcome::RetiredEpoch
+        );
+        assert_eq!(
+            store.retire(&scene, 5).unwrap(),
+            RetirementOutcome::EpochNotReserved
+        );
+        assert_eq!(
+            store.reserve(&scene, 5, "open-five").unwrap(),
+            ReservationOutcome::Reserved
+        );
+
+        let record = store.get(&scene).unwrap().unwrap();
+        assert_eq!(record.session_epoch, 5);
+        assert_eq!(record.open_request_id, "open-five");
+        assert_eq!(record.state, SceneSessionEpochState::Reserved);
+        assert!(store.list_records().unwrap().iter().any(|item| item.scene_id == scene));
+
+        let race_scene = format!("{prefix}.conflict-race");
+        let race_store = factory();
+        let barrier = Arc::new(Barrier::new(3));
+        let first_store = Arc::clone(&race_store);
+        let first_barrier = Arc::clone(&barrier);
+        let first = std::thread::spawn(move || {
+            first_barrier.wait();
+            first_store.reserve(&race_scene, 1, "open-a").unwrap()
+        });
+        let second_store = Arc::clone(&race_store);
+        let second_barrier = Arc::clone(&barrier);
+        let second = std::thread::spawn(move || {
+            second_barrier.wait();
+            second_store.reserve(&race_scene, 1, "open-b").unwrap()
+        });
+        barrier.wait();
+        let outcomes = [first.join().unwrap(), second.join().unwrap()];
+        assert_eq!(
+            outcomes.iter().filter(|item| **item == ReservationOutcome::Reserved).count(),
+            1
+        );
+        assert_eq!(
+            outcomes
+                .iter()
+                .filter(|item| **item == ReservationOutcome::EpochConflict)
+                .count(),
+            1
+        );
+
+        let transition_scene = format!("{prefix}.retire-advance-race");
+        let transition_store = factory();
+        transition_store
+            .reserve(&transition_scene, 1, "open-one")
+            .unwrap();
+        let barrier = Arc::new(Barrier::new(3));
+        let retire_store = Arc::clone(&transition_store);
+        let retire_barrier = Arc::clone(&barrier);
+        let retire = std::thread::spawn(move || {
+            retire_barrier.wait();
+            retire_store.retire(&transition_scene, 1).unwrap()
+        });
+        let advance_store = Arc::clone(&transition_store);
+        let advance_barrier = Arc::clone(&barrier);
+        let advance = std::thread::spawn(move || {
+            advance_barrier.wait();
+            advance_store
+                .reserve(&transition_scene, 2, "open-two")
+                .unwrap()
+        });
+        barrier.wait();
+        assert!(matches!(
+            retire.join().unwrap(),
+            RetirementOutcome::Retired | RetirementOutcome::StaleEpoch
+        ));
+        assert_eq!(advance.join().unwrap(), ReservationOutcome::Reserved);
+        let final_record = transition_store.get(&transition_scene).unwrap().unwrap();
+        assert_eq!(final_record.session_epoch, 2);
+        assert_eq!(final_record.state, SceneSessionEpochState::Reserved);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
