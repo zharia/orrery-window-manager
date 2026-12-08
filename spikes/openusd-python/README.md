@@ -68,3 +68,5 @@ The evaluation adapter emits the shared SceneSnapshot v2 contract, including Wor
 This does not create bounds for Window Xforms. Window geometry must be sourced from the live compositor's committed logical surface size and the exact owner-matched `SceneFrameMapping`. The live Rust adapter now exposes the root surface's logical extent and commit revision. Subsurface-tree aggregation is still outstanding; therefore root extents must not be represented as complete visual-tree bounds until the geometry policy is settled and tested.
 
 The extractor tests cover composed parent transforms, rotation, inherited bounds, visibility, duplicate IDs and invalid time codes. The operation is deliberately outside the frame/input path.
+
+The live Wayland snapshot now aggregates the logical bounds of the committed root and subsurface tree using each processed `SurfaceView.dst` and logical offset. It retains the root size separately and permits negative child offsets. Child commit invalidation is not yet propagated to the root surface revision, so this aggregate is not yet eligible for production spatial-index publication.
