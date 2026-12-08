@@ -25,9 +25,9 @@ The registry mutex protects session validation, lookup/creation and non-blocking
 
 ## Lifecycle limitation
 
-The registry exposes versioned `spatial.scene.open` and `spatial.scene.close` control messages. The scene owner supplies a unique, non-reusable `sessionEpoch`; the same epoch is mandatory on every build request. Open is idempotent for the active epoch, refuses a competing active epoch, and refuses an epoch already retired during this process lifetime. Close must match the active epoch, removes it from admission, marks the scene as closing, then drops the worker outside the registry mutex. Worker destruction closes its sender and joins the thread after draining accepted builds. New opens are refused while that drain is in progress. A subsequent incarnation may reuse the scene ID only with a different epoch.
+The registry exposes versioned `spatial.scene.open` and `spatial.scene.close` control messages. The scene owner supplies a positive, monotonically increasing numeric `sessionEpoch` per scene; the same epoch is mandatory on every build request. The owner must persist the counter across restarts and never reset it. Open is idempotent for the active epoch, refuses a competing active epoch, and refuses an epoch already retired during this process lifetime. Close must match the active epoch, removes it from admission, marks the scene as closing, then drops the worker outside the registry mutex. Worker destruction closes its sender and joins the thread after draining accepted builds. New opens are refused while that drain is in progress. A subsequent incarnation may reuse the scene ID only with a different epoch.
 
-The epoch is an opaque identity token, not a per-process counter. The authoritative scene owner must generate it uniquely and persist it with its lifecycle state; otherwise a broker/service restart could forget retired epochs and accept an old token again. The current spike keeps active and retired epochs in memory only and does not yet implement restart persistence or authoritative ownership. Snapshot values already handed to readers remain valid immutable `Arc` objects; the registry currently exposes no independent reader lease or production query API.
+The epoch is an opaque identity token, not a per-process counter. The authoritative scene owner must generate it uniquely and persist it with its lifecycle state; otherwise a broker/service restart could forget retired epochs and accept an old token again. The current spike keeps active sessions and the latest epoch per scene in memory only. It bounds active sessions to eight and remembers at most 1,024 distinct scene identities (128 times the active-scene limit); after that it refuses new scene identities rather than growing lifecycle history without bound. It does not yet implement restart persistence or authoritative ownership. Snapshot values already handed to readers remain valid immutable `Arc` objects; the registry currently exposes no independent reader lease or production query API.
 
 Before persistent service operation, still define:
 
@@ -55,7 +55,7 @@ The live CI workflow builds HyrxMQ from a pinned commit and verifies:
 - A valid two-entity build and deterministic duplicate-entity rejection.
 - Unit tests for independent per-scene publishers, bounded scene admission, invalid registry limits, close/drain of admitted work and permanent retirement of a closed scene identity.
 - A deterministic worker backpressure test holds one build active, fills the bounded queue, and verifies the next submission receives `QueueFull`.
-- TypeScript contract tests cover protocol v2 build envelopes, required session epochs, and scene open/close control messages.
+- TypeScript contract tests cover protocol v2 build envelopes, positive safe-integer session epochs, and scene open/close control messages.
 
 Passing these checks establishes interoperability and the tested contract. It does not establish production reliability, authorization, durable epoch reconciliation across restarts, concurrent broker admission, or integration into compositor queries.
 
