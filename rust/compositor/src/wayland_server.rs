@@ -41,7 +41,7 @@ use smithay::{
         buffer::BufferHandler,
         compositor::{
             with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState,
-            CompositorHandler, CompositorState, SurfaceAttributes, TraversalAction,
+            get_parent, CompositorHandler, CompositorState, SurfaceAttributes, TraversalAction,
         },
         output::OutputHandler,
         shell::xdg::{
@@ -85,6 +85,18 @@ fn include_logical_rect(
             old_bottom.max(bottom),
         ),
     });
+}
+
+/// Resolve a live surface to its root with a defensive depth bound.
+fn root_surface(surface: &WlSurface) -> Option<WlSurface> {
+    let mut root = surface.clone();
+    for _ in 0..256 {
+        match get_parent(&root) {
+            Some(parent) => root = parent,
+            None => return Some(root),
+        }
+    }
+    None
 }
 
 /// Conservative logical rectangle of the committed root+subsurface tree.
@@ -256,22 +268,27 @@ impl CompositorHandler for WaylandState {
         // renderer import remains the responsibility of the compositor backend.
         on_commit_buffer_handler::<Self>(surface);
 
-        if let Some(toplevel) = self
-            .scene_toplevels
-            .iter_mut()
-            .find(|toplevel| toplevel.surface == *surface)
-        {
-            // Root commits can change viewporter destination geometry even
-            // without attaching a new buffer, so revision every root commit.
-            toplevel.surface_revision = toplevel.surface_revision.saturating_add(1);
-            if let Some(mapped) = buffer_update {
-                if toplevel.mapped != mapped {
-                    toplevel.mapped = mapped;
-                    println!(
-                        "Scene toplevel {}: {:?}",
-                        if mapped { "mapped" } else { "unmapped" },
-                        surface.id()
-                    );
+        if let Some(root) = root_surface(surface) {
+            if let Some(toplevel) = self
+                .scene_toplevels
+                .iter_mut()
+                .find(|toplevel| toplevel.surface == root)
+            {
+                // A descendant commit can alter the aggregate surface-tree
+                // extent. Advance the owning root revision for every commit.
+                toplevel.surface_revision = toplevel.surface_revision.saturating_add(1);
+                // Mapping lifecycle is owned only by the XDG root surface.
+                if root == *surface {
+                    if let Some(mapped) = buffer_update {
+                        if toplevel.mapped != mapped {
+                            toplevel.mapped = mapped;
+                            println!(
+                                "Scene toplevel {}: {:?}",
+                                if mapped { "mapped" } else { "unmapped" },
+                                surface.id()
+                            );
+                        }
+                    }
                 }
             }
         }
