@@ -18,7 +18,7 @@ A sprint closes only with evidence for its user-visible exit criterion. Tests an
 ## Immediate work order
 
 1. Finish S001-03 verification and fix only defects blocking real client input/focus.
-2. Complete S001-04: middle-button drag move and Alt+F4 close are now implemented; add a minimal resize interaction and verify the operations with two clients. Do not build a full shell.
+2. Complete S001-04: middle-button drag move, Alt+Arrow resize and Alt+F4 close are implemented; verify these operations with two clients. Do not build a full shell.
 3. Verify two ordinary clients: mapping, stacking, click-to-focus, keyboard/pointer delivery, move, resize, close and continued compositor operation.
 4. Complete S001-05 target-hardware acceptance and document the exact tested environment and remaining limitations.
 
