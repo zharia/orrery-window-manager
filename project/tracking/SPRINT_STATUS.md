@@ -639,3 +639,12 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - 100k median-BVH benchmark: build 123.56 ms vs linear snapshot 8.90 ms; AABB 357.38 µs vs 148.82 µs linear; ray 0.793 µs vs 1.319 ms linear; frustum 2.821 ms vs 643.65 µs linear. Query hit parity passed. Keep linear for AABB/frustum, consider BVH only for ray queries; next test an R-tree or SAH/packed hierarchy.
 - OpenVDB evaluation run 10 passed at 10k and 100k. At 100k: build 2.32 ms, linear radial query 171.42 µs, OpenVDB 10.24 µs, exact 112/112 hits. At 10k, OpenVDB query is slower than linear. The point-index crossover is workload-specific and does not replace the AABB structure.
 - Volume prototype run: sparse density/level-set file round-trip and 96×96 depth-clipped CPU raymarch passed. This is not the production wgpu volume renderer; asset resolver, budgets, async loading/streaming, renderer integration and physical GPU tests remain open.
+
+
+## S007-04 / S007-05 final evaluation slice
+
+- CI run 721 passed after the bounded background BVH builder was added: Rust fmt, Clippy, 61 Rust tests, benchmark, compositor build and live Wayland/XDG/SHM lifecycle; TypeScript build/typecheck/tests also passed.
+- The builder accepts a bounded queue with non-blocking submission, performs BVH construction off-thread and atomically publishes complete generations. It is not yet connected to live scene deltas or a compositor query service.
+- Final BVH benchmark at 100k: build 76.21 ms vs linear 6.71 ms; AABB 182.30 µs vs linear 250.24 µs; ray 0.548 µs vs linear 939.59 µs; frustum 1.829 ms vs linear 500.37 µs. Results are runner-specific. AABB savings need ~1,020 repeated queries to amortise build cost; ray savings need ~74. Keep BVH ray-focused and benchmark a packed R-tree/SAH candidate for AABB/frustum.
+- OpenVDB workflow run 12 passed: point-index parity at 10k/100k; sparse cloud, smoke, fog and level-set grids persisted/reloaded; three depth-clipped CPU raymarch profiles produced nonzero output. Latest 100k OpenVDB query 10.06 µs vs linear 107.65 µs; build 3.88 ms; 112/112 hits.
+- **M007 remains in progress.** Production scene-delta feed, live geometry-to-index join, query service integration, OpenVDB asset resolver/budgets/streaming, wgpu volume rendering and physical GPU verification are not complete.
