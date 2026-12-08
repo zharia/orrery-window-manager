@@ -45,3 +45,7 @@ This proves only the AMQP primitives exercised against the broker. It does not y
 6. The production runtime choice is justified by measured idle/loaded resource use, tail latency, shutdown and recovery behaviour.
 
 No Lapin dependency is added to `rust/compositor` by this spike.
+
+### Protocol codec MSRV pin
+
+Lapin 4.13.0 was released against `amq-protocol` 10.7.0, but its compatible dependency range also permits later 10.x releases. The first CI resolution selected 10.9.0 and its protocol subcrates, which require Rust 1.91. The spike therefore pins `amq-protocol = 10.7.0` directly to constrain Cargo's shared dependency resolution to the release Lapin 4.13.0 was tested with. This preserves the repository's Rust 1.89 baseline without pretending Lapin's own declared MSRV guarantees the MSRV of an unconstrained transitive graph.
