@@ -70,3 +70,7 @@ This does not create bounds for Window Xforms. Window geometry must be sourced f
 The extractor tests cover composed parent transforms, rotation, inherited bounds, visibility, duplicate IDs and invalid time codes. The operation is deliberately outside the frame/input path.
 
 The live Wayland snapshot now aggregates the logical bounds of the committed root and subsurface tree using each processed `SurfaceView.dst` and logical offset. It retains the root size separately and permits negative child offsets. Child commit invalidation is not yet propagated to the root surface revision, so this aggregate is not yet eligible for production spatial-index publication.
+
+## USD volume asset schema check
+
+The OpenUSD evaluation suite now authors and reopens a standard `UsdVol.Volume` with a `UsdVol.OpenVDBAsset` child, an explicit `field:density` relationship, grid name/type, an asset path, stable ORRERY volume identity and conservative `extent`. This validates scene composition and metadata only; it does not claim that OpenUSD itself loads or renders the VDB. The separate C++ OpenVDB spike validates the actual grid file read/write path.
