@@ -774,3 +774,6 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added a separate CI job to compile both runtime profiles on Rust 1.89.0. This is compile-time API/feature validation only; it does not prove live HyrxMQ interoperability.
 - The compositor dependency graph and `rust/Cargo.lock` remain unchanged. No async runtime or Lapin code enters the Smithay/calloop process yet.
 - Next: resolve compile issues from the new spike CI job, then execute both profiles against HyrxMQ. After that, add a Node `amqplib` peer test using the same message properties and payload. Runtime choice must follow measurements, not preference.
+
+- First spike CI attempt [755](https://github.com/zharia/orrery-window-manager/actions/runs/48000087422) failed before compilation because Cargo selected `amq-protocol` 10.9.0 under Lapin 4.13.0's compatible version range; 10.9.0 and its subcrates require Rust 1.91. This is transitive dependency drift, not a Lapin 4.13.0 MSRV declaration change.
+- Added an exact `amq-protocol = 10.7.0` resolver constraint, matching the protocol family Lapin 4.13.0 was released against. The spike remains isolated; do not raise the compositor MSRV to 1.91 merely to accommodate an unpinned transitive upgrade. Re-run both runtime profiles and inspect the complete resolved graph.
