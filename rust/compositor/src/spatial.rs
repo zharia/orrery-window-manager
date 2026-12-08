@@ -1295,12 +1295,13 @@ impl SpatialBvhBuildWorker {
                     request.records,
                 ),
             };
-            let result = snapshot.map_err(SpatialBvhBuildError::InvalidSnapshot)
-            .and_then(|candidate| {
-                publisher
-                    .publish(candidate)
-                    .map_err(SpatialBvhBuildError::Publication)
-            });
+            let result = snapshot
+                .map_err(SpatialBvhBuildError::InvalidSnapshot)
+                .and_then(|candidate| {
+                    publisher
+                        .publish(candidate)
+                        .map_err(SpatialBvhBuildError::Publication)
+                });
             let _ = request.reply.send(result);
         }
     }
