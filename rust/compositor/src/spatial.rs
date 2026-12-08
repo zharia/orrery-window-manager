@@ -656,8 +656,8 @@ impl SpatialSceneIndexBuildRequest {
             }
             let min = Vec3::new(record.min[0], record.min[1], record.min[2]);
             let max = Vec3::new(record.max[0], record.max[1], record.max[2]);
-            let bounds = SpatialAabb::new(min, max)
-                .ok_or(SpatialIndexError::InvalidBuildRequestBounds)?;
+            let bounds =
+                SpatialAabb::new(min, max).ok_or(SpatialIndexError::InvalidBuildRequestBounds)?;
             native_records.push(SpatialBoundsRecord {
                 entity_id: record.entity_id,
                 bounds,
@@ -699,7 +699,12 @@ impl SpatialSceneIndexBuildRequest {
     }
 
     fn into_worker_parts(self) -> (String, u64, u64, Vec<SpatialBoundsRecord>) {
-        (self.scene_id, self.scene_revision, self.index_generation, self.records)
+        (
+            self.scene_id,
+            self.scene_revision,
+            self.index_generation,
+            self.records,
+        )
     }
 }
 
@@ -1411,7 +1416,8 @@ impl SpatialBvhBuildWorker {
     pub fn submit_request(
         &self,
         request: SpatialSceneIndexBuildRequest,
-    ) -> Result<Receiver<Result<Arc<SpatialBvhSnapshot>, SpatialBvhBuildError>>, SpatialBvhBuildError> {
+    ) -> Result<Receiver<Result<Arc<SpatialBvhSnapshot>, SpatialBvhBuildError>>, SpatialBvhBuildError>
+    {
         let (scene_id, scene_revision, index_generation, records) = request.into_worker_parts();
         self.submit_for_scene(Some(scene_id), scene_revision, index_generation, records)
     }
@@ -1609,7 +1615,6 @@ mod tests {
         assert!(snapshot.query_aabb_for_scene("scene-a", 6, query).is_none());
     }
 
-    #[test]
     #[test]
     fn native_build_request_validates_and_converts_wire_bounds() {
         use super::{SpatialIndexError, SpatialSceneIndexBuildRecord, SpatialSceneIndexBuildRequest};
