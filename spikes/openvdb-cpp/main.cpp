@@ -108,7 +108,7 @@ int main(int argc, char** argv) {
 
     std::size_t vdbHits = 0;
     const auto queryNs = timeNanoseconds([&] {
-        auto accessor = indexGrid->tree().getConstAccessor();
+        auto accessor = indexGrid->getConstAccessor();
         openvdb::tools::PointIndexIterator<> iterator;
         iterator.searchAndUpdate(center, radius, accessor, points, *transform, true);
         for (; iterator; ++iterator) ++vdbHits;
