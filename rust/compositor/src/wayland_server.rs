@@ -820,6 +820,10 @@ impl WaylandServer {
                 .add_keyboard(XkbConfig::default(), 600, 25)
                 .map_err(|error| format!("could not initialise XKB keyboard: {error}"))?;
             state.keyboard = Some(keyboard);
+            // A keyboard may be discovered after a client has already mapped.
+            // In that ordering, no later surface commit is guaranteed to repair
+            // focus, so establish focus as soon as the seat gains a keyboard.
+            state.repair_keyboard_focus();
             println!("Wayland seat: keyboard capability enabled");
         } else if !has_keyboard && state.keyboard.is_some() {
             state.left_alt_pressed = false;
@@ -851,6 +855,9 @@ impl WaylandServer {
         // unrecognised modifier/key combination and a failed child spawn.
         println!("Keyboard event: xkb={} state={key_state:?}", keycode.raw());
         let mut state = self.state.borrow_mut();
+        // Recover focus before forwarding input. This covers the race where a
+        // client maps before the physical keyboard capability is announced.
+        state.repair_keyboard_focus();
         // Window shortcuts operate on the actual keyboard-focused toplevel,
         // not merely the last item in the stacking order.
         let focused_surface = state
