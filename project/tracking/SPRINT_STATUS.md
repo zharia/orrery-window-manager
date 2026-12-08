@@ -834,3 +834,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The live contract now confirms that an already-published generation is rejected as `non_increasing_generation`, and a higher generation with a lower scene revision is rejected as `regressed_scene_revision`. Native publisher failures are translated into stable wire error codes.
 - Ordinary CI run [783](https://github.com/zharia/orrery-window-manager/actions/runs/48005762235) passed TypeScript build/typecheck/tests, Rust formatting, Clippy with warnings denied, all Rust workspace tests, spatial benchmark, compositor build/live Wayland smoke, and both Lapin runtime compile profiles.
 - Remaining: malformed raw JSON, missing AMQP properties, oversized messages, deterministic queue saturation, broker restart/reconciliation, explicit scene close/drain, session epochs, authentication/authorization, metrics, persistent service operation and production compositor query integration.
+
+### M007 — poison-message and malformed-payload handling verified (2026-12-08)
+
+- Live HyrxMQ interop run [30](https://github.com/zharia/orrery-window-manager/actions/runs/48006304305) passed. The server binary passed 40 unit tests; the live Node/Rust contract and Node `amqplib` interoperability checks also passed.
+- Malformed JSON receives a correlated `invalid_payload` response. Deliveries missing `reply_to` or `correlation_id` are rejected with `requeue=false`; the test then sends a valid sentinel request and verifies it is processed, demonstrating that the poison messages were not redelivered ahead of it.
+- Added a unit test for the inclusive 64 MiB request-size boundary. This avoids allocating an oversized message through the broker; a true oversized transport test remains outstanding.
+- Ordinary CI run [785](https://github.com/zharia/orrery-window-manager/actions/runs/48006304137) passed TypeScript build/typecheck/tests, Rust formatting, Clippy with warnings denied, all Rust workspace tests, spatial benchmark, compositor build/live Wayland smoke, and both Lapin runtime compile profiles.
+- Remaining: deterministic worker-queue saturation, oversized-message transport behaviour, broker restart/reconciliation, explicit scene close/drain, session epochs, authentication/authorization, metrics, persistent service operation and production compositor query integration.
