@@ -819,7 +819,7 @@ impl DrmResourceOwner {
             output.pending_frame = Some(PendingFrame {
                 id: frame_id,
                 queued_at: Instant::now(),
-            input_at: None,
+                input_at: None,
             });
             println!(
                 "DRM: queued diagnostic frame={frame_id} crtc={:?} size={}x{}",
