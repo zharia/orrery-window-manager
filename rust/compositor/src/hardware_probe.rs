@@ -576,7 +576,7 @@ fn run_internal(
                             next_x * f64::from(width.max(1)),
                             next_y * f64::from(height.max(1)),
                         ));
-                        server.pointer_motion(location, (event.time() / 1000) as u32);
+                        server.pointer_motion(location, event.time() as u32);
                     }
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
@@ -594,7 +594,7 @@ fn run_internal(
                             position.0 * f64::from(width),
                             position.1 * f64::from(height),
                         ));
-                        server.pointer_motion(location, (event.time() / 1000) as u32);
+                        server.pointer_motion(location, event.time() as u32);
                     }
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
@@ -616,7 +616,7 @@ fn run_internal(
                                 server.keyboard_input(
                                     event.key_code(),
                                     event.state(),
-                                    (event.time() / 1000) as u32,
+                                    event.time() as u32,
                                 );
                             }
                             event_counter.set(event_counter.get().saturating_add(1));
@@ -628,7 +628,7 @@ fn run_internal(
                         server.pointer_button(
                             event.button_code(),
                             event.state(),
-                            (event.time() / 1000) as u32,
+                            event.time() as u32,
                         );
                     }
                     event_counter.set(event_counter.get().saturating_add(1));
