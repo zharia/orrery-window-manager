@@ -715,3 +715,9 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 - CI run [738](https://github.com/zharia/orrery-window-manager/actions/runs/47996255838) passed after the worker-formatting correction: Rust formatting, Clippy and the Rust compositor test suite all completed successfully; the TypeScript workspace also passed build, typecheck and tests. This run covered the scene-scoped publisher/query implementation before the typed native admission model.
 - CI run [739](https://github.com/zharia/orrery-window-manager/actions/runs/47996437448) is validating the typed native admission model. Its TypeScript job has passed build, typecheck and tests; the Rust job is still running, so the new Rust admission tests are not yet verified.
+
+
+### M007 — native admission CI correction (2026-12-08)
+
+- CI run 739 passed TypeScript but failed at Rust formatting; the first formatting correction missed one long return-type signature. CI run 741 confirmed the remaining diff was limited to that signature; Rust tests and Clippy were skipped by the format gate.
+- Applied the exact rustfmt layout from the runner in commit `9ecaee0`. Run 742 is the next verification attempt. The typed admission Rust tests have not yet passed CI; do not treat the increment as verified until that run completes.
