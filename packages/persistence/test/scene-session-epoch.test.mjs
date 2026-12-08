@@ -14,11 +14,8 @@ const openRequest = (sessionEpoch, openRequestId = `open-${sessionEpoch}`) => ({
 });
 
 test("in-memory repository passes the reusable repository adapter contract", async () => {
-  const primary = new InMemorySceneSessionEpochRepository();
-  const secondary = new InMemorySceneSessionEpochRepository();
-  // Both adapters must share one authority. The in-memory implementation
-  // cannot satisfy a multi-instance test; use the same instance here.
-  await runSceneSessionEpochRepositoryContract(primary);
+  const repository = new InMemorySceneSessionEpochRepository();
+  await runSceneSessionEpochRepositoryContract(repository);
 });
 
 test("repository reserves, retries, conflicts, and rejects stale epochs", async () => {
