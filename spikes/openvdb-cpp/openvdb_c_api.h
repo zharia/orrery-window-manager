@@ -22,7 +22,8 @@ ORRERY_OPENVDB_API uint32_t orrery_openvdb_abi_version(void);
 ORRERY_OPENVDB_API int32_t orrery_openvdb_inspect_grid_v1(
  const char* asset_path,const char* grid_name,char* output,
  size_t output_capacity,size_t* output_required);
-/** Load a supported FloatGrid into an opaque library-owned handle.
+/** Load a supported FloatGrid into an opaque library-owned handle. Tokens are
+ * monotonically allocated and never reused during the process lifetime.
  * Codes 1-7 match inspect_grid; code 8 denotes an invalid/stale handle. */
 ORRERY_OPENVDB_API int32_t orrery_openvdb_grid_load_v1(
  const char* asset_path,const char* grid_name,void** output_handle);
@@ -42,7 +43,9 @@ ORRERY_OPENVDB_API int32_t orrery_openvdb_grid_sample_world_v1(
 ORRERY_OPENVDB_API int32_t orrery_openvdb_grid_sample_world_batch_v1(
  void* handle,const double* positions_xyz,size_t count,float* output_values,
  uint8_t* output_active);
-/** Release a handle returned by grid_load. Null is accepted as a no-op. */
+/** Release a handle returned by grid_load. Null is accepted as a no-op. An
+ * operation that acquired shared ownership before release may finish; later
+ * lookups of the released token fail. */
 ORRERY_OPENVDB_API void orrery_openvdb_grid_release_v1(void* handle);
 #ifdef __cplusplus
 }

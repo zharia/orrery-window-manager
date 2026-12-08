@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cstdint>
 #include <iomanip>
 #include <limits>
 #include <memory>
@@ -21,8 +22,19 @@ struct NativeGridHandle {
     std::string semantic;
     std::string gridClass;
 };
+// Opaque monotonically allocated IDs travel through the legacy void* ABI.
+// They are never dereferenced or reused, preventing stale-handle ABA.
 std::mutex handles_mutex;
-std::unordered_map<void*, std::unique_ptr<NativeGridHandle>> handles;
+std::uintptr_t next_handle_id = 1;
+std::unordered_map<std::uintptr_t, std::shared_ptr<NativeGridHandle>> handles;
+
+std::shared_ptr<NativeGridHandle> acquireHandle(void* opaque) {
+    if (!opaque) return {};
+    const auto id = reinterpret_cast<std::uintptr_t>(opaque);
+    std::lock_guard<std::mutex> guard(handles_mutex);
+    const auto it = handles.find(id);
+    return it == handles.end() ? std::shared_ptr<NativeGridHandle>{} : it->second;
+}
 
 bool supported(const std::string& name, const openvdb::FloatGrid& grid,
                std::string& semantic, std::string& cls) {
@@ -180,12 +192,14 @@ extern "C" int32_t orrery_openvdb_grid_load_v1(
         std::unique_ptr<NativeGridHandle> native;
         const int32_t status = loadGrid(path, name, native);
         if (status != 0) return status;
-        void* key = native.get();
+        std::uintptr_t id = 0;
         {
             std::lock_guard<std::mutex> guard(handles_mutex);
-            handles.emplace(key, std::move(native));
+            if (next_handle_id == 0) return 7;
+            id = next_handle_id++;
+            handles.emplace(id, std::shared_ptr<NativeGridHandle>(std::move(native)));
         }
-        *outputHandle = key;
+        *outputHandle = reinterpret_cast<void*>(id);
         return 0;
     } catch (const openvdb::IoError&) {
         return 2;
@@ -199,13 +213,11 @@ extern "C" int32_t orrery_openvdb_grid_metadata_v1(
     if (required) *required = 0;
     if (!handle || !required || (!output && capacity != 0)) return 1;
     try {
-        std::lock_guard<std::mutex> guard(handles_mutex);
-        const auto it = handles.find(handle);
-        if (it == handles.end()) return 8;
-        const auto& native = *it->second;
+        const auto native = acquireHandle(handle);
+        if (!native) return 8;
         bool valid = false;
-        const auto record = make_record(*native.grid, native.gridCount,
-                                        native.semantic, native.gridClass, valid);
+        const auto record = make_record(*native->grid, native->gridCount,
+                                        native->semantic, native->gridClass, valid);
         if (!valid || record.empty()) return 5;
         return copyRecord(record, output, capacity, required);
     } catch (...) {
@@ -218,10 +230,9 @@ extern "C" int32_t orrery_openvdb_grid_sample_world_v1(
     if (!handle || !outputValue || !outputActive
         || !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) return 1;
     try {
-        std::lock_guard<std::mutex> guard(handles_mutex);
-        const auto it = handles.find(handle);
-        if (it == handles.end()) return 8;
-        const auto& grid = *it->second->grid;
+        const auto native = acquireHandle(handle);
+        if (!native) return 8;
+        const auto& grid = *native->grid;
         const openvdb::Vec3d world(x, y, z);
         const openvdb::Vec3d index = grid.transform().worldToIndex(world);
         const double maxCoord = static_cast<double>(std::numeric_limits<int>::max() - 2);
@@ -256,10 +267,9 @@ extern "C" int32_t orrery_openvdb_grid_sample_world_batch_v1(
         if (!std::isfinite(positions[i])) return 1;
     }
     try {
-        std::lock_guard<std::mutex> guard(handles_mutex);
-        const auto it = handles.find(handle);
-        if (it == handles.end()) return 8;
-        const auto& grid = *it->second->grid;
+        const auto native = acquireHandle(handle);
+        if (!native) return 8;
+        const auto& grid = *native->grid;
         using Sampler = openvdb::tools::GridSampler<
             openvdb::FloatGrid::ConstAccessor, openvdb::tools::BoxSampler>;
         Sampler sampler(grid.getConstAccessor(), grid.transform());
@@ -288,8 +298,9 @@ extern "C" int32_t orrery_openvdb_grid_sample_world_batch_v1(
 extern "C" void orrery_openvdb_grid_release_v1(void* handle) {
     if (!handle) return;
     try {
+        const auto id = reinterpret_cast<std::uintptr_t>(handle);
         std::lock_guard<std::mutex> guard(handles_mutex);
-        handles.erase(handle);
+        handles.erase(id);
     } catch (...) {
         // Never let a C++ exception cross the C ABI during destruction.
     }

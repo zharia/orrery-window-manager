@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+#include <atomic>
+#include <thread>
 static void check(bool ok, int line) {
     if (!ok) {
         std::fprintf(stderr, "check failed at line %d\n", line);
@@ -65,5 +67,48 @@ int main() {
     CHECK(orrery_openvdb_grid_sample_world_batch_v1(handle, nullptr, 3, values, actives) == 1);
     orrery_openvdb_grid_release_v1(handle);
     CHECK(orrery_openvdb_grid_metadata_v1(handle, nullptr, 0, &metadataRequired) == 8);
+
+    // Released tokens must not alias a later native allocation.
+    void* replacementHandle = nullptr;
+    CHECK(orrery_openvdb_grid_load_v1(path.c_str(), "density", &replacementHandle) == 0);
+    CHECK(replacementHandle != nullptr && replacementHandle != handle);
+    CHECK(orrery_openvdb_grid_sample_world_v1(handle, 0, 0, 0, &sample, &active) == 8);
+    CHECK(orrery_openvdb_grid_sample_world_v1(replacementHandle, 0, 0, 0, &sample, &active) == 0);
+    orrery_openvdb_grid_release_v1(replacementHandle);
+
+    // Concurrent readers may finish in-flight calls while release removes the
+    // registry entry. Every worker must subsequently observe a stale handle.
+    void* concurrentHandle = nullptr;
+    CHECK(orrery_openvdb_grid_load_v1(path.c_str(), "density", &concurrentHandle) == 0);
+    constexpr int workerCount = 8;
+    std::atomic<int> ready{0};
+    std::atomic<int> staleCalls{0};
+    std::vector<std::thread> workers;
+    workers.reserve(workerCount);
+    for (int worker = 0; worker < workerCount; ++worker) {
+        workers.emplace_back([&] {
+            float value = 0;
+            uint8_t isActive = 0;
+            CHECK(orrery_openvdb_grid_sample_world_v1(
+                concurrentHandle, 0, 0, 0, &value, &isActive) == 0);
+            CHECK(std::abs(value - .75f) < 1e-6f && isActive == 1);
+            ready.fetch_add(1, std::memory_order_release);
+            for (;;) {
+                const int32_t result = orrery_openvdb_grid_sample_world_v1(
+                    concurrentHandle, 0, 0, 0, &value, &isActive);
+                if (result == 8) {
+                    staleCalls.fetch_add(1, std::memory_order_relaxed);
+                    break;
+                }
+                CHECK(result == 0);
+                CHECK(std::abs(value - .75f) < 1e-6f && isActive == 1);
+            }
+        });
+    }
+    while (ready.load(std::memory_order_acquire) != workerCount) std::this_thread::yield();
+    orrery_openvdb_grid_release_v1(concurrentHandle);
+    for (auto& worker : workers) worker.join();
+    CHECK(staleCalls.load() == workerCount);
+    CHECK(orrery_openvdb_grid_sample_world_v1(concurrentHandle, 0, 0, 0, &sample, &active) == 8);
     if (std::getenv("ORRERY_KEEP_OPENVDB_C_API_FIXTURE") == nullptr) std::remove(path.c_str());
 }
