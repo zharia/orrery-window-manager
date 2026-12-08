@@ -387,9 +387,7 @@ impl ManagedDrmOutput {
         self.surface.is_buffered()
     }
 
-    fn frame_submitted(
-        &mut self,
-    ) -> Result<Option<CompletedFrame>, Box<dyn Error>> {
+    fn frame_submitted(&mut self) -> Result<Option<CompletedFrame>, Box<dyn Error>> {
         let completed = self.surface.frame_submitted()?;
         let queued_at = self.pending_frame.map(|pending| pending.queued_at);
         let input_at = self.pending_frame.and_then(|pending| pending.input_at);
