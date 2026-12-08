@@ -150,16 +150,17 @@ export function createSpatialSceneIndexBuildInput(
   surfaceGeometry: readonly SpatialSurfaceGeometrySnapshot[],
 ): SpatialSceneIndexBuildInput | undefined {
   if (!isSpatialSceneFeedConsistent(feed, scene, surfaceGeometry)) return undefined;
-  return {
+  const records = feed.entities
+    .filter((entity) => entity.visible)
+    .map((entity) => Object.freeze({
+      entityId: entity.entityId,
+      min: Object.freeze([...entity.bounds.min]) as readonly [number, number, number],
+      max: Object.freeze([...entity.bounds.max]) as readonly [number, number, number],
+    }));
+  return Object.freeze({
     sceneId: feed.sceneId,
     sceneRevision: feed.sceneRevision,
     indexGeneration: feed.feedSequence,
-    records: feed.entities
-      .filter((entity) => entity.visible)
-      .map((entity) => ({
-        entityId: entity.entityId,
-        min: [...entity.bounds.min] as [number, number, number],
-        max: [...entity.bounds.max] as [number, number, number],
-      })),
-  };
+    records: Object.freeze(records),
+  });
 }
