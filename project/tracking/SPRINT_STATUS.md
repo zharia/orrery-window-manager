@@ -963,3 +963,10 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The parent terminates it with `SIGKILL`, opens the same SurrealKV path in a fresh process, and verifies both acknowledged records, including the retired state and no-resurrection behaviour.
 - The standalone Node test, shared repository conformance suite, and the same test inside both Nix architecture jobs passed in CI run [48032927549](https://github.com/zharia/orrery-window-manager/actions/runs/48032927549). The workflow's Rust job was cancelled by a later main push; the persistence-specific jobs are green.
 - This demonstrates recovery after abrupt process termination after acknowledged commits. It is not a power-loss or storage-controller-cache-loss test.
+
+### M007 — Full CI green with SurrealKV crash recovery and Nix matrix (2026-12-08)
+
+- Full CI run [48033076706](https://github.com/zharia/orrery-window-manager/actions/runs/48033076706) completed successfully on commit `00663620cf6e563fc33c4f3abd22d7599bb14141`.
+- All six jobs passed: Rust compositor (including Wayland smoke), TypeScript workspace (including the shared persistence conformance helper), Lapin compatibility, standalone SurrealKV, SurrealKV in the x86_64 Nix devShell, and SurrealKV in the aarch64 Nix devShell.
+- The SurrealKV test now includes concurrent reservation/retirement races, the shared repository conformance suite, clean close/reopen, and unclean SIGKILL recovery of acknowledged reserve and retire commits.
+- The embedded database remains an evaluation candidate, not yet the production adapter. Backup/restore, NixOS system integration, power-loss behaviour, target-filesystem guarantees and resource footprint remain open gates.
