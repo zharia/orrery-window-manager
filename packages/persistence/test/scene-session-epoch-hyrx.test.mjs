@@ -28,10 +28,21 @@ class FakeHyrxEndpoint {
   }
 }
 
-const createBinding = (endpoint) => new SceneSessionEpochHyrxBinding(
+const createBinding = (endpoint, authorize = async (context) => {
+  if (context.authenticatedPrincipalId !== "orrery-spatial") {
+    throw new Error("unauthorized Hyrx principal");
+  }
+}) => new SceneSessionEpochHyrxBinding(
   endpoint,
   new SceneSessionEpochService(new InMemorySceneSessionEpochRepository()),
+  authorize,
 );
+
+const trustedContext = {
+  authenticatedPrincipalId: "orrery-spatial",
+  correlationId: "transport-attempt-001",
+  contextId: null,
+};
 
 test("registers both epoch routes and dispatches validated reserve/retire commands", async () => {
   const endpoint = new FakeHyrxEndpoint();
@@ -53,7 +64,7 @@ test("registers both epoch routes and dispatches validated reserve/retire comman
       sessionEpoch: 1,
       openRequestId: "open-one",
     },
-  });
+  }, trustedContext);
   assert.equal(reserve.outcome, "reserve");
 
   const retire = await endpoint.handlers.get("scene.session.epoch.retire")({
@@ -61,12 +72,25 @@ test("registers both epoch routes and dispatches validated reserve/retire comman
     contractVersion: 1,
     sceneId: "scene.alpha",
     sessionEpoch: 1,
-  });
+  }, trustedContext);
   assert.equal(retire.outcome, "retire");
 
   await assert.rejects(
-    endpoint.handlers.get("scene.session.epoch.reserve")({ messageType: "invalid" }),
+    endpoint.handlers.get("scene.session.epoch.reserve")({ messageType: "invalid" }, trustedContext),
     TypeError,
+  );
+  await assert.rejects(
+    endpoint.handlers.get("scene.session.epoch.reserve")({
+      messageType: "scene.session.epoch.reserve",
+      contractVersion: 1,
+      request: {
+        contractVersion: 1,
+        sceneId: "scene.beta",
+        sessionEpoch: 1,
+        openRequestId: "open-beta",
+      },
+    }, { ...trustedContext, authenticatedPrincipalId: "untrusted-client" }),
+    /unauthorized Hyrx principal/,
   );
   await binding.stop();
   assert.equal(endpoint.handlers.size, 0);
