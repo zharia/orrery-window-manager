@@ -196,12 +196,30 @@ fn report_primary_plane_compatibility(
             planes.overlay.len(),
             compatible
         );
-        for plane in planes.primary {
-            println!(
-                "    primary_plane={:?} formats={}",
-                plane.handle,
-                plane.formats.iter().count()
-            );
+        for (plane_kind, plane_list) in [
+            ("primary", &planes.primary),
+            ("cursor", &planes.cursor),
+        ] {
+            for plane in plane_list {
+                let properties = drm.get_properties(plane.handle)?;
+                let mut has_in_fence = false;
+                let mut property_names = Vec::new();
+                for (property, value) in properties.iter() {
+                    let info = drm.get_property(*property)?;
+                    let name = info.name().to_string_lossy().into_owned();
+                    if name == "IN_FENCE_FD" {
+                        has_in_fence = true;
+                    }
+                    property_names.push(format!("{name}={value}"));
+                }
+                println!(
+                    "    {plane_kind}_plane={:?} formats={} in_fence_fd={} properties=[{}]",
+                    plane.handle,
+                    plane.formats.iter().count(),
+                    has_in_fence,
+                    property_names.join(", ")
+                );
+            }
         }
     }
     Ok(())
