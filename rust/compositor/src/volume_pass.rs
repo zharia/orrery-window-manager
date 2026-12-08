@@ -50,17 +50,28 @@ pub fn validate_volume_pass(
     if descriptor.output_id.is_empty() {
         return Err(VolumePassValidationError::EmptyOutputId);
     }
-    if descriptor.viewport.iter().any(|dimension| *dimension == 0 || *dimension > 16_384) {
+    if descriptor
+        .viewport
+        .iter()
+        .any(|dimension| *dimension == 0 || *dimension > 16_384)
+    {
         return Err(VolumePassValidationError::InvalidViewport);
     }
-    if !descriptor.world_to_clip.iter().all(|value| value.is_finite()) {
+    if !descriptor
+        .world_to_clip
+        .iter()
+        .all(|value| value.is_finite())
+    {
         return Err(VolumePassValidationError::NonFiniteTransform);
     }
-    if !descriptor.camera_world_meters.iter().all(|value| value.is_finite()) {
+    if !descriptor
+        .camera_world_meters
+        .iter()
+        .all(|value| value.is_finite())
+    {
         return Err(VolumePassValidationError::NonFiniteCamera);
     }
-    if !descriptor.opaque_depth_far_meters.is_finite()
-        || descriptor.opaque_depth_far_meters <= 0.0
+    if !descriptor.opaque_depth_far_meters.is_finite() || descriptor.opaque_depth_far_meters <= 0.0
     {
         return Err(VolumePassValidationError::InvalidOpaqueDepth);
     }
@@ -79,7 +90,11 @@ pub fn validate_volume_pass(
     {
         return Err(VolumePassValidationError::InvalidTermination);
     }
-    if !descriptor.color_linear.iter().all(|value| value.is_finite() && *value >= 0.0) {
+    if !descriptor
+        .color_linear
+        .iter()
+        .all(|value| value.is_finite() && *value >= 0.0)
+    {
         return Err(VolumePassValidationError::InvalidRadiance);
     }
     Ok(())
@@ -114,10 +129,7 @@ mod tests {
             output_id: "output:0",
             viewport: [1920, 1080],
             world_to_clip: [
-                1.0, 0.0, 0.0, 0.0,
-                0.0, 1.0, 0.0, 0.0,
-                0.0, 0.0, 1.0, 0.0,
-                0.0, 0.0, 0.0, 1.0,
+                1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
             ],
             camera_world_meters: [0.0, 1.0, 2.0],
             opaque_depth_far_meters: 100.0,
