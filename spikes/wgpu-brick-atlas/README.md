@@ -50,4 +50,6 @@ Both elapsed times include CPU command submission, software execution, readback 
 
 The raymarch pass computes per-ray transmittance and alpha with opaque-depth clipping. It does not yet accumulate a lighting/color model, write a displayable color image, sample the compositor's live opaque depth buffer, or integrate with the ORRERY frame lifecycle.
 
+The generated 192×192 PPM arranges the four depth scenarios in a 2×2 panel: fully occluded, near opaque-depth clipping, full volume, and varying depth. The run fails if the fully occluded panel contains visible volume pixels or if any of the other panels has no visible contribution. It reports an FNV-1a 64-bit checksum of the complete PPM bytes to make artifact comparisons easy; the checksum is diagnostic rather than a cross-driver golden image because floating-point output can vary by adapter.
+
 The harness does not prove physical GPU support/performance, streaming, GPU residency management, temporal volume updates, or production suitability of the linear brick map. Next: add premultiplied color accumulation and deterministic image output, then integrate a depth source and volume pass into the compositor. Benchmark on a physical target GPU before selecting production upload formats or tuning step sizes.
