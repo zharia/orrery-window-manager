@@ -34,7 +34,7 @@ use smithay::{
     },
     reexports::{
         drm::control::{connector, crtc, encoder, Device, Mode},
-        drm::DriverCapability,
+        drm::Device as DrmDeviceTrait, DriverCapability,
         rustix::fs::OFlags,
     },
     utils::{Buffer as BufferCoord, DeviceFd, Physical, Rectangle, Size, Transform},
