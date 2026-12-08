@@ -1427,7 +1427,7 @@ impl SpatialBvhBuildWorker {
     fn run(
         receiver: Receiver<SpatialBvhBuildRequest>,
         publisher: Arc<SpatialSnapshotPublisher<SpatialBvhSnapshot>>,
-        gate: Option<Arc<(Mutex<(bool, bool)>, Condvar)>>,
+        gate: Option<SpatialBuildGate>,
     ) {
         while let Ok(request) = receiver.recv() {
             if let Some(gate) = &gate {
