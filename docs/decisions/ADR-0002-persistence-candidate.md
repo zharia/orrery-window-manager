@@ -66,3 +66,9 @@ The first executable gate has passed on Ubuntu 24.04 with the pinned Node 22.16.
 - clean close/reopen with acknowledged reservation state preserved.
 
 This confirms the embedded Node engine can be installed and exercised in the Linux CI environment and that the chosen database-function/query-retry pattern satisfies the tested concurrency state machine. It is **not** evidence of power-loss/process-kill durability, NixOS packaging, backup/restore, multi-process access, or production memory footprint. The spike remains outside the production workspace and does not alter the provider-independent repository port.
+
+### Nix development-shell gate — PASS (2026-12-08)
+
+The same file-backed SurrealKV concurrency/reopen test also passed inside the repository's actual Nix development shell on Ubuntu 24.04. The locked Nixpkgs revision provides Node 22.22.2, while the ordinary CI job uses the project's explicit Node 22.16.0 patch pin; both passed the same spike. This confirms that the prebuilt native engine loads inside the Nix development environment on x86_64 Linux. The spike package's engine range is therefore `>=22.16.0 <23`, rather than an exact patch pin.
+
+This is a Nix devShell compatibility result, not yet a native NixOS deployment or aarch64 result. The current Nix job validates the flake shell on an Ubuntu runner; target NixOS runtime and aarch64 remain separate deployment gates.
