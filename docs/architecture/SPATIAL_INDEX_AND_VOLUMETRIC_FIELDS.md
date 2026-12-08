@@ -201,3 +201,22 @@ Hit counts matched. The current median-split BVH is therefore **not** a general 
 
 The implementation decision is query-specific: retain linear AABB/frustum as the baseline for now; consider the BVH for ray picking/visibility rays only after amortisation and target hardware measurement. Next candidate for box/frustum workloads is an R-tree or SAH/packed hierarchy, with build/update cost and selectivity measured. Do not route all spatial queries through the current BVH simply because it is asymptotically appealing.
 The latest OpenVDB run (10) measured 1.27 ms build / 7.61 µs linear / 10.02 µs VDB at 10k, and 2.32 ms build / 171.42 µs linear / 10.24 µs VDB at 100k (exact hit parity). The 100k point query is ~16.7× faster, with build amortisation around 15 repeated queries; at 10k the VDB query is slower. Latest CPU raymarch was 15.14 ms for 96×96. See the spike README for complete output and limitations.
+
+## Background generation and final query measurements
+
+A bounded `SpatialBvhBuildWorker` now accepts immutable record batches via non-blocking `try_send`, builds the BVH on a named worker thread, and publishes only complete generations. Queue saturation returns `QueueFull` instead of blocking a compositor caller. Tests cover publication, retained immutable generations, stale-generation rejection and zero-capacity rejection. It is not yet fed by a live OpenUSD/Wayland scene-delta service.
+
+The final verified CI run 721 passed: Rust fmt, Clippy (`-D warnings`), 61 Rust tests, the extended 100k benchmark, compositor build and live Wayland smoke; TypeScript build/typecheck/tests passed.
+
+Run 721's 100k BVH figures (runner-specific):
+
+| Query | Linear | BVH |
+|---|---:|---:|
+| Build | 6.71 ms | 76.21 ms |
+| AABB | 250.24 µs | 182.30 µs |
+| Ray | 939.59 µs | 0.548 µs |
+| Frustum | 500.37 µs | 1.829 ms |
+
+At 100k, the BVH's AABB query was 1.37× faster in this run, but the extra ~69.5 ms build cost requires roughly 1,020 repeated AABB queries to amortise against that saving; other runs showed worse AABB traversal. Ray queries remain the clear winner, with the build cost amortising after roughly 74 queries for the measured ray workload. Frustum traversal remains slower. Retain linear fallback and treat BVH as a ray-focused candidate until repeatable workload and update-frequency measurements justify broader use.
+
+OpenVDB run 12 passed with cloud, smoke, fog and level-set grids. It reported 2.18 ms build / 8.56 µs linear / 9.83 µs VDB at 10k, and 3.88 ms build / 107.65 µs linear / 10.06 µs VDB at 100k (109/109 and 112/112 hit parity). Three 96×96 CPU raymarch profiles passed with opaque depth clipping. These remain isolated evaluation assets and a CPU prototype, not production wgpu rendering.
