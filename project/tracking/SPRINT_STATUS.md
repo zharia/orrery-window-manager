@@ -945,7 +945,7 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added a dedicated CI job which installs Nix and runs the SurrealKV persistence spike inside the repository's locked flake development shell.
 - The Nix gate passed on x86_64 Ubuntu using Nixpkgs Node 22.22.2; the regular spike gate passed on Node 22.16.0. The native addon successfully loaded and exercised reserve/retire concurrency and reopen persistence in both environments.
 - Corrected the Nix shell status line to report its actual Node patch version and relaxed the isolated spike's Node engine constraint to the tested Node 22 LTS range (`>=22.16.0 <23`).
-- This validates the development shell, not a NixOS system deployment or aarch64 runtime. Those remain explicit gates.
+- The Nix development-shell gate has since passed on both x86_64 and aarch64. Native NixOS system deployment remains a separate gate.
 - A follow-up multi-client test opened two independent SurrealKV engine clients against the same directory and failed during the second engine initialization with `UnexpectedConnectionError`. The spike now uses one shared Surreal client per datastore and retains concurrent-query race tests through that client. Multi-client and cross-process access are not established; the Node runtime must enforce a single shared repository instance until this limitation is resolved.
 
 ### M007 — SurrealKV Nix architecture matrix (2026-12-08)
@@ -953,6 +953,13 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Extended the Nix devShell CI job to a matrix over `x86_64-linux` and `aarch64-linux`, using Ubuntu 24.04 x64 and ARM64 runners.
 - Both Nix jobs passed the SurrealKV embedded engine concurrency/reopen test. This verifies native package resolution and runtime operation for both architectures declared by the project flake.
 - The standalone SurrealKV job also passed on Node 22.16.0. Full workflow [48031394868](https://github.com/zharia/orrery-window-manager/actions/runs/48031394868) was still completing the Rust compositor job at the time of this log update; all SurrealKV and TypeScript/Lapin jobs were green.
-- NixOS system deployment, process-kill recovery, backup/restore, resource use and target-filesystem durability remain to be tested.
+- NixOS system deployment, backup/restore, resource use and power-loss/target-filesystem durability remain to be tested. Process-kill recovery has since passed.
 - Added a real unclean-process recovery probe: a child Node process commits a reserved epoch and a retired epoch using `sync=every`, emits its acknowledgement, then receives `SIGKILL` without closing the datastore. A fresh process reopens the same path and verifies both acknowledged records and the no-resurrection fence. Both SurrealKV tests passed in the Ubuntu 24.04 / Node 22.16.0 job of CI run [48032438566](https://github.com/zharia/orrery-window-manager/actions/runs/48032438566). This proves recovery after process termination following acknowledgement, not power-loss durability.
-- The SurrealKV evaluation job now runs the shared `@orrery/persistence` repository conformance harness. The Nix x86_64/aarch64 jobs initially failed because Corepack prepared pnpm without exposing the `pnpm` shim; the workflow now invokes `corepack pnpm` directly and is awaiting rerun.
+- The SurrealKV evaluation job now runs the shared `@orrery/persistence` repository conformance harness. The Nix x86_64/aarch64 jobs initially failed because Corepack tried to create shims in the immutable Nix store; the workflow now invokes `corepack pnpm` directly without mutating the store. The corrected Nix x86_64 and aarch64 jobs passed in CI run [48032927549](https://github.com/zharia/orrery-window-manager/actions/runs/48032927549); the standalone Node job, shared conformance suite, SIGKILL recovery test, and TypeScript/Lapin jobs also passed. The Rust job was cancelled by a subsequent main push, so this was not a complete all-jobs green run.
+
+### M007 — SurrealKV process-kill recovery (2026-12-08)
+
+- Added a dedicated child-process writer that commits one reservation and one retirement, emits an acknowledgement after both commits return, then remains alive with the datastore open.
+- The parent terminates it with `SIGKILL`, opens the same SurrealKV path in a fresh process, and verifies both acknowledged records, including the retired state and no-resurrection behaviour.
+- The standalone Node test, shared repository conformance suite, and the same test inside both Nix architecture jobs passed in CI run [48032927549](https://github.com/zharia/orrery-window-manager/actions/runs/48032927549). The workflow's Rust job was cancelled by a later main push; the persistence-specific jobs are green.
+- This demonstrates recovery after abrupt process termination after acknowledged commits. It is not a power-loss or storage-controller-cache-loss test.
