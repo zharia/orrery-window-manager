@@ -677,10 +677,8 @@ impl DrmResourceOwner {
             let unbind_started = Instant::now();
             renderer.unbind()?;
             let unbind_elapsed = unbind_started.elapsed();
-            // Smithay's GBM submit path may synchronously wait for GPU completion
-            // when DRM explicit fencing is unavailable. Probe fence exportability
-            // separately so the next hardware report can distinguish that path
-            // from a slow KMS commit/page-flip ioctl.
+            // Keep native fence export as the only fence operation in the frame path;
+            // completion status is observed asynchronously at page flip.
             let fence_probe_started = Instant::now();
             // Do not call SyncPoint::is_reached() or is_exportable() on the
             // compositor hot path: these status probes can synchronously wait
@@ -688,8 +686,7 @@ impl DrmResourceOwner {
             // consume it asynchronously through IN_FENCE_FD.
             // If export fails, omit the SyncPoint so Smithay cannot fall back
             // to its synchronous wait inside queue_buffer.
-            let native_fence_exported =
-                *supports_explicit_fencing && sync.export().is_some();
+            let native_fence_exported = *supports_explicit_fencing && sync.export().is_some();
             let fence_probe_elapsed = fence_probe_started.elapsed();
             if *supports_explicit_fencing && !native_fence_exported {
                 eprintln!(
@@ -857,8 +854,7 @@ impl DrmResourceOwner {
             let sync = frame.finish()?;
             renderer.unbind()?;
 
-            let native_fence_exported =
-                *supports_explicit_fencing && sync.export().is_some();
+            let native_fence_exported = *supports_explicit_fencing && sync.export().is_some();
             if *supports_explicit_fencing && !native_fence_exported {
                 eprintln!(
                     "DRM native fence export failed; using implicit dma-buf sync for diagnostic frame={frame_id}"
