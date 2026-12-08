@@ -197,13 +197,15 @@ impl CompositorHandler for WaylandState {
         // renderer import remains the responsibility of the compositor backend.
         on_commit_buffer_handler::<Self>(surface);
 
-        if let Some(mapped) = buffer_update {
-            if let Some(toplevel) = self
-                .scene_toplevels
-                .iter_mut()
-                .find(|toplevel| toplevel.surface == *surface)
-            {
-                toplevel.surface_revision = toplevel.surface_revision.saturating_add(1);
+        if let Some(toplevel) = self
+            .scene_toplevels
+            .iter_mut()
+            .find(|toplevel| toplevel.surface == *surface)
+        {
+            // Root commits can change viewporter destination geometry even
+            // without attaching a new buffer, so revision every root commit.
+            toplevel.surface_revision = toplevel.surface_revision.saturating_add(1);
+            if let Some(mapped) = buffer_update {
                 if toplevel.mapped != mapped {
                     toplevel.mapped = mapped;
                     println!(
