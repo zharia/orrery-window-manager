@@ -2,6 +2,7 @@
 name = "orrery-compositor"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 [dependencies]
 calloop = { version = "0.14.5", features = ["signals"] }
