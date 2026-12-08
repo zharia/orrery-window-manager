@@ -66,6 +66,7 @@ pub enum OpenVdbError {
     InvalidGridName,
     InvalidCoordinates,
     InvalidBatchSize(usize),
+    BatchSamplingUnavailable,
     InvalidNativeHandle,
     NativeStatus(i32),
     InvalidNativeOutput,
@@ -93,6 +94,7 @@ impl fmt::Display for OpenVdbError {
             }
             Self::InvalidCoordinates => f.write_str("world-space sample coordinates must be finite"),
             Self::InvalidBatchSize(size) => write!(f, "batch sample count {size} is outside the supported range"),
+            Self::BatchSamplingUnavailable => f.write_str("loaded OpenVDB ABI does not provide batch sampling"),
             Self::InvalidNativeHandle => f.write_str("native grid load returned a null handle"),
             Self::NativeStatus(code) => {
                 write!(f, "OpenVDB native operation failed with status {code}")
@@ -123,7 +125,7 @@ pub struct OpenVdbLibrary {
     load_grid_fn: LoadGridFn,
     grid_metadata_fn: GridMetadataFn,
     grid_sample_world_fn: GridSampleWorldFn,
-    grid_sample_world_batch_fn: GridSampleWorldBatchFn,
+    grid_sample_world_batch_fn: Option<GridSampleWorldBatchFn>,
     grid_release_fn: GridReleaseFn,
     call_lock: Mutex<()>,
 }
@@ -161,10 +163,11 @@ impl OpenVdbLibrary {
                 .get::<GridSampleWorldFn>(b"orrery_openvdb_grid_sample_world_v1\0")
                 .map_err(|_| OpenVdbError::MissingSymbol("orrery_openvdb_grid_sample_world_v1"))?
         };
-        let grid_sample_world_batch_fn: GridSampleWorldBatchFn = unsafe {
-            *library
+        let grid_sample_world_batch_fn: Option<GridSampleWorldBatchFn> = unsafe {
+            library
                 .get::<GridSampleWorldBatchFn>(b"orrery_openvdb_grid_sample_world_batch_v1\0")
-                .map_err(|_| OpenVdbError::MissingSymbol("orrery_openvdb_grid_sample_world_batch_v1"))?
+                .ok()
+                .map(|symbol| *symbol)
         };
         let grid_release_fn: GridReleaseFn = unsafe {
             *library
