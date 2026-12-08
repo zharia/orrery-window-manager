@@ -96,7 +96,10 @@ impl fmt::Display for OpenVdbError {
                 f.write_str("world-space sample coordinates must be finite")
             }
             Self::InvalidBatchSize(size) => {
-                write!(f, "batch sample count {size} is outside the supported range")
+                write!(
+                    f,
+                    "batch sample count {size} is outside the supported range"
+                )
             }
             Self::BatchSamplingUnavailable => {
                 f.write_str("loaded OpenVDB ABI does not provide batch sampling")
@@ -252,7 +255,10 @@ impl OpenVdbLibrary {
         staged_asset_path: &Path,
         grid_name: &str,
     ) -> Result<OpenVdbGrid<'lib>, OpenVdbError> {
-        let _guard = self.call_lock.lock().map_err(|_| OpenVdbError::LockPoisoned)?;
+        let _guard = self
+            .call_lock
+            .lock()
+            .map_err(|_| OpenVdbError::LockPoisoned)?;
         let path = c_path(staged_asset_path)?;
         let grid_name = c_grid_name(grid_name)?;
         let mut raw_handle = std::ptr::null_mut();
