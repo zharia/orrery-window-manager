@@ -23,3 +23,4 @@ serde_json = "=1.0.154"
 [[bin]]
 name = "orrery-spatial-amqp-server"
 path = "src/bin/spatial_server.rs"
+required-features = ["runtime-tokio"]
