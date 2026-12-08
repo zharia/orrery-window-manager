@@ -323,6 +323,9 @@ impl DurationStats {
 struct FrameTimingStats {
     scene_build: DurationStats,
     draw: DurationStats,
+    render_target: DurationStats,
+    surface_draw: DurationStats,
+    cursor_draw: DurationStats,
     finish: DurationStats,
     unbind: DurationStats,
     fence_probe: DurationStats,
@@ -333,8 +336,9 @@ struct FrameTimingStats {
 }
 impl FrameTimingStats {
     fn report(&self) {
-        println!("Frame timing aggregate: scene_build [{}] draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}] queue_to_flip [{}]",
-            self.scene_build.report(), self.draw.report(), self.finish.report(),
+        println!("Frame timing aggregate: scene_build [{}] draw [{}] render_target [{}] surface_draw [{}] cursor_draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}] queue_to_flip [{}]",
+            self.scene_build.report(), self.draw.report(), self.render_target.report(),
+            self.surface_draw.report(), self.cursor_draw.report(), self.finish.report(),
             self.unbind.report(), self.fence_probe.report(), self.queue.report(), self.queue_to_flip.report());
         println!(
             "Input-to-page-flip aggregate: {}",
@@ -653,21 +657,27 @@ impl DrmResourceOwner {
                 output.mode.size().1 as i32,
             ));
             let draw_started = Instant::now();
+            let target_started = Instant::now();
             let mut frame = renderer.render(size, Transform::Normal)?;
             let full = Rectangle::from_size(size);
             frame.clear(Color32F::new(0.025, 0.055, 0.10, 1.0), &[full])?;
+            let render_target_elapsed = target_started.elapsed();
+            let surfaces_started = Instant::now();
             draw_render_elements::<GlesRenderer, f64, WaylandSurfaceRenderElement<GlesRenderer>>(
                 &mut frame,
                 1.0,
                 &elements,
                 &[full],
             )?;
+            let surface_draw_elapsed = surfaces_started.elapsed();
+            let cursor_started = Instant::now();
             draw_mouse_cursor(
                 &mut frame,
                 size,
                 cursor_position,
                 self.cursor_sprite.as_ref(),
             )?;
+            let cursor_draw_elapsed = cursor_started.elapsed();
             self.frame_timing.cursor_drawn_frames =
                 self.frame_timing.cursor_drawn_frames.saturating_add(1);
             let draw_elapsed = draw_started.elapsed();
@@ -699,6 +709,9 @@ impl DrmResourceOwner {
             let queue_elapsed = queue_started.elapsed();
             self.frame_timing.scene_build.record(scene_build_elapsed);
             self.frame_timing.draw.record(draw_elapsed);
+            self.frame_timing.render_target.record(render_target_elapsed);
+            self.frame_timing.surface_draw.record(surface_draw_elapsed);
+            self.frame_timing.cursor_draw.record(cursor_draw_elapsed);
             self.frame_timing.finish.record(finish_elapsed);
             self.frame_timing.unbind.record(unbind_elapsed);
             self.frame_timing.fence_probe.record(fence_probe_elapsed);
