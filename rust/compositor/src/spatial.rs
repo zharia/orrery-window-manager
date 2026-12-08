@@ -907,6 +907,7 @@ pub enum SpatialSnapshotPublishError {
 }
 
 /// Median-split BVH over stable-ID bounds, built as an immutable generation.
+
 #[derive(Debug, Clone, PartialEq)]
 struct SpatialBvhNode {
     bounds: SpatialAabb,
