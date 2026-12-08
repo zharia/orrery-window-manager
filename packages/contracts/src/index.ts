@@ -202,3 +202,5 @@ export * from "./spatial-scene-feed.js";
 export * from "./scene-session.js";
 
 export * from "./volume-admission.js";
+
+export * from "./volume-render-pass.js";
