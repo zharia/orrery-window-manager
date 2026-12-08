@@ -1,11 +1,8 @@
-//! Opt-in native DRM/GBM diagnostics.
+//! Native DRM/GBM compositor backend and opt-in hardware diagnostics.
 //!
-//! The bounded `--probe-drm` path verifies libseat access and DRM/GBM source
-//! registration without modesetting or presenting buffers. The persistent
-//! `--monitor-drm` path owns a generation-scoped EGL/GLES renderer and GBM
-//! swapchains, performs an initial diagnostic modeset, then submits a refresh-paced
-//! diagnostic frame sequence through page flips. Both paths remain diagnostics:
-//! neither is an interactive compositor nor presents Wayland client buffers.
+//! `--compositor-smoke` runs the persistent Smithay/Wayland compositor, imports
+//! XDG surface trees and presents client buffers through the DRM/GBM output.
+//! `--probe-drm` and `--monitor-drm` remain diagnostic-only modes.
 
 use std::{
     cell::RefCell,
