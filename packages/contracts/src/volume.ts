@@ -112,10 +112,10 @@ function isAffineVoxelTransform(value: unknown, voxelSizeMeters: number): value 
   // Under the ORRERY Gf row-vector convention, the first three rows are
   // transformed grid basis vectors. The descriptor declares one isotropic
   // voxel size, so reject shear and anisotropic scale rather than mislabel it.
-  const basis = [
-    [value[0], value[1], value[2]],
-    [value[4], value[5], value[6]],
-    [value[8], value[9], value[10]],
+  const basis: [number[], number[], number[]] = [
+    [value[0] as number, value[1] as number, value[2] as number],
+    [value[4] as number, value[5] as number, value[6] as number],
+    [value[8] as number, value[9] as number, value[10] as number],
   ];
   const tolerance = Math.max(1e-8, voxelSizeMeters * 1e-5);
   const lengths = basis.map((row) => Math.hypot(row[0], row[1], row[2]));
