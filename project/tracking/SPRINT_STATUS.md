@@ -11,8 +11,8 @@ A sprint closes only with evidence for its user-visible exit criterion. Tests an
 |---:|---|---|---|
 | 1 | S001-01 | Reproducible build and safe VT/DRM lifecycle | Substantial infrastructure exists; repeatable target-hardware lifecycle acceptance remains open |
 | 2 | S001-02 | Present ordinary XDG/SHM client buffers on DRM/KMS | Renderer path imports surface-tree elements and submits GBM frames; physical client presentation still needs target-hardware acceptance |
-| 3 | S001-03 | Functional seat, keyboard, pointer and focus | libinput forwarding, dynamic seat capabilities, hit-testing and click-to-focus/raise are present in code; libinput timestamps now retain millisecond units; CI and physical client verification remain open |
-| 4 | S001-04 | Basic window management | Middle-button drag move, Alt+Arrow resize and Alt+F4 close are implemented in code; two-client operation and target-hardware behaviour remain unverified |
+| 3 | S001-03 | Functional seat, keyboard, pointer and focus | libinput forwarding, dynamic seat capabilities, hit-testing and click-to-focus/raise are present in code; libinput timestamps retain millisecond units; Alt+F4 and Alt+Arrow now target the keyboard-focused mapped toplevel rather than the topmost stack entry; latest code verification and physical client testing remain open |
+| 4 | S001-04 | Basic window management | Middle-button drag move, Alt+Arrow resize and Alt+F4 close are implemented in code; keyboard shortcuts target keyboard focus; two-client operation and target-hardware behaviour remain unverified |
 | 5 | S001-05 | Integrated Working Core MVP | Blocked until S001-01 through S001-04 are demonstrated; then execute full launch/interact/shutdown on target hardware |
 
 ## Immediate work order
