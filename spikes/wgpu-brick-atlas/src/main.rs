@@ -544,11 +544,42 @@ fn main() -> Result<(), Box<dyn Error>> {
         contents: bytemuck::bytes_of(&raymarch_config),
         usage: wgpu::BufferUsages::UNIFORM,
     });
-    let depths_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("opaque depth values"),
-        contents: bytemuck::cast_slice(&depths),
-        usage: wgpu::BufferUsages::STORAGE,
+    let depth_texture_width = RAYMARCH_IMAGE_SIZE as u32;
+    let depth_texture_height = (RAYMARCH_IMAGE_SIZE * RAYMARCH_SCENARIOS) as u32;
+    let depth_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("linear opaque scene-depth texture"),
+        size: wgpu::Extent3d {
+            width: depth_texture_width,
+            height: depth_texture_height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::R32Float,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
     });
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &depth_texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        bytemuck::cast_slice(&depths),
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(depth_texture_width * size_of::<f32>() as u32),
+            rows_per_image: Some(depth_texture_height),
+        },
+        wgpu::Extent3d {
+            width: depth_texture_width,
+            height: depth_texture_height,
+            depth_or_array_layers: 1,
+        },
+    );
+    let depth_texture_view = depth_texture.create_view(&wgpu::TextureViewDescriptor::default());
     let raymarch_output_size = (RAYMARCH_COUNT * size_of::<[f32; 4]>()) as u64;
     let raymarch_sample_count_size = (RAYMARCH_COUNT * size_of::<u32>()) as u64;
     let raymarch_readback_size = raymarch_output_size + raymarch_sample_count_size;
@@ -597,7 +628,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             },
             wgpu::BindGroupEntry {
                 binding: 5,
-                resource: depths_buffer.as_entire_binding(),
+                resource: wgpu::BindingResource::TextureView(&depth_texture_view),
             },
             wgpu::BindGroupEntry {
                 binding: 6,

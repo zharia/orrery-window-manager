@@ -113,7 +113,7 @@ struct RaymarchParams {
 };
 
 @group(0) @binding(5)
-var<storage, read> opaque_depths: array<f32>;
+var opaque_depth_texture: texture_2d<f32>;
 
 @group(0) @binding(6)
 var<storage, read_write> raymarch_results: array<vec4<f32>>;
@@ -129,7 +129,6 @@ fn raymarch_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
     let ray_index = invocation.x;
     let ray_count = raymarch_params.counts.y;
     if ray_index >= ray_count
-        || ray_index >= arrayLength(&opaque_depths)
         || ray_index >= arrayLength(&raymarch_results)
         || ray_index >= arrayLength(&raymarch_sample_counts) {
         return;
@@ -141,13 +140,27 @@ fn raymarch_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
         raymarch_sample_counts[ray_index] = 0u;
         return;
     }
+
     let pixel_count = image_size * image_size;
+    let scenario = ray_index / pixel_count;
     let pixel_index = ray_index % pixel_count;
     let px = pixel_index % image_size;
     let py = pixel_index / image_size;
+    let depth_y = scenario * image_size + py;
+    let depth_dimensions = textureDimensions(opaque_depth_texture);
+    if px >= depth_dimensions.x || depth_y >= depth_dimensions.y {
+        raymarch_results[ray_index] = vec4<f32>(0.0);
+        raymarch_sample_counts[ray_index] = 0u;
+        return;
+    }
+
     let x = (f32(px) / f32(image_size - 1u) - 0.5) * 20.0;
     let y = (0.5 - f32(py) / f32(image_size - 1u)) * 20.0;
-    let opaque_depth = opaque_depths[ray_index];
+    let opaque_depth = textureLoad(
+        opaque_depth_texture,
+        vec2<i32>(i32(px), i32(depth_y)),
+        0
+    ).r;
 
     let camera_z = raymarch_params.raymarch.x;
     let step_size = raymarch_params.raymarch.y;
