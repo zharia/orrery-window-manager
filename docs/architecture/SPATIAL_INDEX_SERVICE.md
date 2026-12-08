@@ -65,9 +65,9 @@ Passing these checks establishes interoperability and the tested contract. It do
 
 ## Next work
 
-1. Add a wire-level scene-close message and session epochs before running the registry persistently.
-2. Add deterministic worker-queue saturation tests; the current probe consumes and awaits one delivery at a time, so broker-driven queue saturation is not yet exercised.
+1. Expose scene close/drain as a versioned wire control message; then add session epochs so a reopened scene cannot accept stale work from an earlier incarnation.
+2. Replace the probe's serial consume/await loop with bounded concurrent delivery handling. Preserve broker prefetch and per-scene queue limits, and prove overload returns a correlated `worker_busy` response without unbounded task creation.
 3. Test actual oversized-message transport behaviour and broker restart/reconciliation.
-4. Introduce authentication/authorization, metrics and a reconnect policy before persistent service operation.
+4. Add authentication/authorization, metrics and a reconnect policy before persistent service operation.
 5. Integrate the transport only behind an asynchronous service boundary; never wait for AMQP or BVH completion in compositor frame/input dispatch.
 6. Compare BVH alternatives against representative AABB, ray and frustum workloads before selecting a universal index.
