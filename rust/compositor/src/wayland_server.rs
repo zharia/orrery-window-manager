@@ -748,7 +748,8 @@ impl WaylandServer {
         }
 
         if has_pointer && state.pointer.is_none() {
-            state.pointer = Some(state.seat.add_pointer());
+            let pointer = state.seat.add_pointer();
+            state.pointer = Some(pointer);
             println!("Wayland seat: pointer capability enabled");
         } else if !has_pointer && state.pointer.is_some() {
             state.seat.remove_pointer();
