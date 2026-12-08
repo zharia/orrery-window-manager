@@ -74,6 +74,26 @@ impl ClientData for WaylandClientState {
     }
 }
 
+/// Track compositor-owned shortcut keys so clients receive neither edge.
+fn intercept_shortcut_key(
+    consumed: &mut HashSet<Keycode>,
+    alt_pressed: bool,
+    keycode: Keycode,
+    key_state: KeyState,
+) -> bool {
+    let shortcut_key = matches!(keycode, 62 | 103 | 105 | 106 | 108);
+    match key_state {
+        KeyState::Pressed => {
+            let intercept = shortcut_key && alt_pressed;
+            if intercept {
+                consumed.insert(keycode);
+            }
+            intercept
+        }
+        KeyState::Released => consumed.remove(&keycode),
+    }
+}
+
 fn include_logical_rect(
     bounds: &mut Option<(i32, i32, i32, i32)>,
     x: i32,
@@ -809,18 +829,13 @@ impl WaylandServer {
 
         // Consume both edges of a compositor shortcut. Otherwise clients can
         // receive an unmatched release after the compositor handles its press.
-        let shortcut_key = matches!(keycode, 62 | 103 | 105 | 106 | 108);
-        let intercept_shortcut = match key_state {
-            KeyState::Pressed => {
-                let intercept = shortcut_key
-                    && (state.left_alt_pressed || state.right_alt_pressed);
-                if intercept {
-                    state.consumed_shortcut_keys.insert(keycode);
-                }
-                intercept
-            }
-            KeyState::Released => state.consumed_shortcut_keys.remove(&keycode),
-        };
+        let alt_pressed = state.left_alt_pressed || state.right_alt_pressed;
+        let intercept_shortcut = intercept_shortcut_key(
+            &mut state.consumed_shortcut_keys,
+            alt_pressed,
+            keycode,
+            key_state,
+        );
 
         if keycode == 62
             && key_state == KeyState::Pressed
@@ -1064,6 +1079,44 @@ mod tests {
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
         logical_output_size, Mode, Scale, Transform,
     };
+
+    #[test]
+    fn compositor_shortcut_consumes_matching_press_and_release() {
+        let mut consumed = HashSet::new();
+        let f4: Keycode = 62;
+        assert!(super::intercept_shortcut_key(
+            &mut consumed,
+            true,
+            f4,
+            KeyState::Pressed,
+        ));
+        assert!(super::intercept_shortcut_key(
+            &mut consumed,
+            false,
+            f4,
+            KeyState::Released,
+        ));
+        assert!(consumed.is_empty());
+    }
+
+    #[test]
+    fn ordinary_key_events_are_not_consumed_as_shortcuts() {
+        let mut consumed = HashSet::new();
+        let letter: Keycode = 30;
+        assert!(!super::intercept_shortcut_key(
+            &mut consumed,
+            true,
+            letter,
+            KeyState::Pressed,
+        ));
+        assert!(!super::intercept_shortcut_key(
+            &mut consumed,
+            true,
+            letter,
+            KeyState::Released,
+        ));
+        assert!(consumed.is_empty());
+    }
 
     #[test]
     fn surface_tree_bounds_include_negative_and_overflowing_child_offsets() {
