@@ -189,7 +189,7 @@ jobs:
         run: bash scripts/check-toolchain.sh rust
       - name: Validate diagnostic scripts and report generator
         run: |
-          bash -n run.sh diag.sh show.sh scripts/diagnostics/drm-acquisition.sh scripts/diagnostics/run-traced.sh scripts/diagnostics/build-and-trace.sh
+          bash -n run.sh diag.sh show.sh scripts/diagnostics/drm-acquisition.sh scripts/diagnostics/run-traced.sh scripts/diagnostics/run-profiled.sh scripts/diagnostics/build-and-trace.sh
           python3 -m py_compile scripts/diagnostics/build-report.py
       - uses: Swatinem/rust-cache@v2
         with:
