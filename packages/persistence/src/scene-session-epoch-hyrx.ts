@@ -4,8 +4,26 @@ import type {
 } from "@orrery/contracts";
 import { SceneSessionEpochService } from "./scene-session-epoch.js";
 
-export type HyrxRequestHandler = (request: unknown) => Promise<unknown>;
+export interface HyrxRequestContext {
+  /** Must be derived from authenticated transport peer credentials, never payload fields. */
+  readonly authenticatedPrincipalId: string;
+  /** Correlation belongs to this transport attempt, not the logical open identity. */
+  readonly correlationId: string;
+  /** Null for host-level peers; otherwise the authenticated Context identity. */
+  readonly contextId: string | null;
+}
+
+export type HyrxRequestHandler = (
+  request: unknown,
+  context: HyrxRequestContext,
+) => Promise<unknown>;
 export type HyrxHandlerRegistration = () => Promise<void>;
+
+export type SceneSessionEpochOperation = "reserve" | "retire";
+export type SceneSessionEpochAuthorizer = (
+  context: HyrxRequestContext,
+  operation: SceneSessionEpochOperation,
+) => Promise<void>;
 
 /**
  * Narrow request/reply port expected from the supported Hyrx runtime binding.
@@ -33,12 +51,18 @@ export class SceneSessionEpochHyrxBinding {
   readonly name = "scene-session-epoch-hyrx";
   readonly #endpoint: HyrxRequestReplyEndpoint;
   readonly #service: SceneSessionEpochService;
+  readonly #authorize: SceneSessionEpochAuthorizer;
   readonly #registrations: HyrxHandlerRegistration[] = [];
   #started = false;
 
-  constructor(endpoint: HyrxRequestReplyEndpoint, service: SceneSessionEpochService) {
+  constructor(
+    endpoint: HyrxRequestReplyEndpoint,
+    service: SceneSessionEpochService,
+    authorize: SceneSessionEpochAuthorizer,
+  ) {
     this.#endpoint = endpoint;
     this.#service = service;
+    this.#authorize = authorize;
   }
 
   async start(): Promise<void> {
@@ -50,11 +74,17 @@ export class SceneSessionEpochHyrxBinding {
     try {
       this.#registrations.push(await this.#endpoint.registerRequestHandler(
         "scene.session.epoch.reserve",
-        (request) => this.#service.handleReserve(request as SceneSessionEpochReserveCommandV1),
+        async (request, context) => {
+          await this.#authorize(context, "reserve");
+          return this.#service.handleReserve(request as SceneSessionEpochReserveCommandV1);
+        },
       ));
       this.#registrations.push(await this.#endpoint.registerRequestHandler(
         "scene.session.epoch.retire",
-        (request) => this.#service.handleRetire(request as SceneSessionEpochRetireCommandV1),
+        async (request, context) => {
+          await this.#authorize(context, "retire");
+          return this.#service.handleRetire(request as SceneSessionEpochRetireCommandV1);
+        },
       ));
       this.#started = true;
     } catch (startupError) {
