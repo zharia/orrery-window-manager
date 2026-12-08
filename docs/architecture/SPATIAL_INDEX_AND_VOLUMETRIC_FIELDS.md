@@ -232,3 +232,10 @@ The feed is not yet connected to the OpenUSD extractor, Smithay commit stream or
 
 
 The adapter publication gate is now explicit as `isSpatialSceneFeedConsistent`. It rejects a feed whose scene ID/revision differs from the composed `SceneSnapshot`; a surface whose binding is not represented by a Window node; a missing or wrongly owned surface-local calibration; and committed geometry whose scene revision, mapping ID or surface revision does not match the feed. This is still a pure contract-level join, not a live adapter: it establishes the invariant and test surface before wiring Node/OpenUSD/Smithay producers.
+
+
+## Native spatial-build hand-off
+
+The scene-feed contract now exposes `createSpatialSceneIndexBuildInput`. It is deliberately a pure conversion step: it first requires the cross-document consistency gate to pass, then emits a plain record set containing scene ID/revision, index generation and stable entity IDs with canonical metre-space AABBs. The feed sequence is reused as the index generation so the adapter does not invent a second ordering counter. Visible entities enter the active presentation broad phase; invisible entities remain authoritative in OpenUSD and are omitted from this visibility-scoped index.
+
+The returned object, record array, records and coordinate tuples are frozen before crossing the native boundary. A failed join returns no input at all—never a partially populated index request. The Rust worker already accepts a bounded request containing scene revision, generation and owned records, and publishes only a fully built BVH snapshot. The remaining integration work is the actual Node/Rust transport/ownership boundary and the lifecycle policy that keeps feed-sequence and publisher-generation scopes aligned across service restarts.
