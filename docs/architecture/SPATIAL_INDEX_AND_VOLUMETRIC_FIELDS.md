@@ -239,3 +239,23 @@ The adapter publication gate is now explicit as `isSpatialSceneFeedConsistent`. 
 The scene-feed contract now exposes `createSpatialSceneIndexBuildInput`. It is deliberately a pure conversion step: it first requires the cross-document consistency gate to pass, then emits a plain record set containing scene ID/revision, index generation and stable entity IDs with canonical metre-space AABBs. The feed sequence is reused as the index generation so the adapter does not invent a second ordering counter. Visible entities enter the active presentation broad phase; invisible entities remain authoritative in OpenUSD and are omitted from this visibility-scoped index.
 
 The returned object, record array, records and coordinate tuples are frozen before crossing the native boundary. A failed join returns no input at all—never a partially populated index request. The Rust worker already accepts a bounded request containing scene revision, generation and owned records, and publishes only a fully built BVH snapshot. The remaining integration work is the actual Node/Rust transport/ownership boundary and the lifecycle policy that keeps feed-sequence and publisher-generation scopes aligned across service restarts.
+
+
+## Versioned native spatial-build envelope
+
+The Node contract now serializes a complete spatial.index.build JSON envelope
+(protocol version 1) containing sceneId, sceneRevision, indexGeneration
+and the complete visible-entity AABB record set. The envelope validator enforces
+the same stable-ID and finite ordered-bound rules as the source feed, rejects
+duplicate IDs, requires positive safe-integer generations, and caps one request
+at 1,000,000 records. Property order is deterministic for reproducible payloads.
+
+This is a wire-contract increment, not a live bridge. No Rust JSON decoder,
+Unix-socket endpoint, Hyrx transport, acknowledgement path or end-to-end
+publication/query service is connected yet. Rust's current publisher tracks
+scene revision and index generation but not scene identity; a native integration
+must add scene identity to snapshot metadata and reject cross-scene publication
+before accepting requests. Feed sequence monotonicity is scoped to a scene
+service lifetime, so transport/session restart semantics must also be explicit
+before a long-lived publisher is reused. Do not treat the current builder as
+safe for cross-scene multiplexing.
