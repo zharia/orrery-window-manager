@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
-import { mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -89,6 +89,64 @@ test("SurrealKV atomically fences epochs and preserves acknowledged state across
   } finally {
     await repository?.close().catch(() => undefined);
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test("SurrealKV supports a cold directory backup and independent restore", {
+  timeout: 30_000,
+}, async () => {
+  const sourceDirectory = await mkdtemp(join(tmpdir(), "orrery-surrealkv-source-"));
+  const backupDirectory = await mkdtemp(join(tmpdir(), "orrery-surrealkv-backup-"));
+  let sourceRepository;
+  let backupRepository;
+
+  try {
+    sourceRepository = await SurrealSceneSessionEpochRepository.open(resolve(sourceDirectory));
+    assert.equal(await sourceRepository.reserve({
+      contractVersion: 1,
+      sceneId: "scene.backup",
+      sessionEpoch: 5,
+      openRequestId: "backup-open-five",
+    }), "reserve");
+    assert.equal(await sourceRepository.retire("scene.backup", 5), "retire");
+    assert.equal(await sourceRepository.reserve({
+      contractVersion: 1,
+      sceneId: "scene.backup",
+      sessionEpoch: 6,
+      openRequestId: "backup-open-six",
+    }), "reserve");
+    await sourceRepository.close();
+    sourceRepository = undefined;
+
+    // SurrealKV is copied only after a clean close; no live files are copied.
+    await cp(sourceDirectory, backupDirectory, { recursive: true });
+    backupRepository = await SurrealSceneSessionEpochRepository.open(resolve(backupDirectory));
+
+    const restored = await backupRepository.get("scene.backup");
+    assert.equal(restored.highestReservedEpoch, 6);
+    assert.equal(restored.openRequestId, "backup-open-six");
+    assert.equal(restored.state, "reserved");
+
+    assert.equal(await backupRepository.reserve({
+      contractVersion: 1,
+      sceneId: "scene.backup",
+      sessionEpoch: 7,
+      openRequestId: "backup-open-seven",
+    }), "reserve");
+    await backupRepository.close();
+    backupRepository = undefined;
+
+    sourceRepository = await SurrealSceneSessionEpochRepository.open(resolve(sourceDirectory));
+    const original = await sourceRepository.get("scene.backup");
+    assert.equal(original.highestReservedEpoch, 6);
+    assert.equal(original.openRequestId, "backup-open-six");
+    assert.equal(original.state, "reserved");
+  } finally {
+    await backupRepository?.close().catch(() => undefined);
+    await sourceRepository?.close().catch(() => undefined);
+    await rm(sourceDirectory, { recursive: true, force: true });
+    await rm(backupDirectory, { recursive: true, force: true });
   }
 });
 
