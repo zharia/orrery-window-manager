@@ -110,7 +110,7 @@ int main(int argc, char** argv) {
     const auto queryNs = timeNanoseconds([&] {
         auto accessor = indexGrid->getConstAccessor();
         openvdb::tools::PointIndexIterator<> iterator;
-        iterator.searchAndUpdate(center, radius, accessor, points, *transform, true);
+        iterator.worldSpaceSearchAndUpdate(center, radius, accessor, points, *transform, true);
         for (; iterator; ++iterator) ++vdbHits;
     });
 
