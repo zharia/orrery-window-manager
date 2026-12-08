@@ -43,3 +43,19 @@ This is evidence of recovery after abrupt process termination once `sync=every` 
 The spike now closes the source database cleanly, copies the complete SurrealKV directory, opens the copied directory as an independent datastore, verifies the reserved/retired state, mutates the restored copy, and reopens the source to prove the two copies are independent. This passed on the standalone Node job and both Nix architecture jobs.
 
 The test is intentionally a **cold filesystem copy**. It does not claim online backup consistency, incremental backup, encryption-at-rest, retention policy, or disaster recovery across a different filesystem/device.
+
+## Diagnostic footprint result
+
+CI now records a 200-scene / 600-transaction run on Node 22.16.0 x64 and Node 22.22.2 under both x86_64 and aarch64 Nix devShells.
+
+| Environment | p50 | p95 | p99 | RSS delta from process start |
+|---|---:|---:|---:|---:|
+| Ubuntu x64, Node 22.16.0 | 2.37 ms | 3.15 ms | 4.33 ms | 49.6 MB |
+| Nix x86_64, Node 22.22.2 | 1.86 ms | 3.89 ms | 55.84 ms | 51.7 MB |
+| Nix aarch64, Node 22.22.2 | 2.69 ms | 3.09 ms | 4.73 ms | 49.9 MB |
+
+The high x86_64 Nix p99 is an outlier in a shared CI environment; these values are diagnostic, not service-level objectives. RSS is the whole Node process, not an isolated engine measurement, and the dataset contains only session-epoch records.
+
+The file breakdown explains the large pre-close directory size: the active WAL was 33,587,200 bytes; after a clean close, the WAL had been flushed into a 51,111-byte SSTable plus the manifest. The directory therefore fell from about 33.6 MB before close to about 51 KB after close. The subsequent reopen and record assertions passed, so this is a clean WAL-to-SSTable transition rather than lost data.
+
+These numbers are sufficient to continue the candidate evaluation, but not to approve the database for the full ORRERY workload. A representative domain/scene dataset, sustained write load, and target-filesystem measurements are still required.
