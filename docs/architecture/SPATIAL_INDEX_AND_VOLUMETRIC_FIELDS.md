@@ -305,11 +305,12 @@ Use the HyrxMQ AMQP adapter as the cross-language boundary if and only if a smal
 
 ### Next feasibility gate
 
-1. Add a minimal Rust AMQP client spike using a candidate such as lapin, isolated from the compositor hot path.
-2. Run it against the actual HyrxMQ v0.0.4-compatible broker with the same exchange/queue/publish/consume/ack lifecycle used by the Node amqplib client.
-3. Verify AMQP properties needed by request/reply (correlationId, replyTo, messageId, type, contentType), publisher confirms, QoS/prefetch, reconnect and consumer cancellation. Do not infer these from basic publish/consume success.
-4. Measure payload throughput and latency at realistic scene sizes; test queue saturation and broker restart.
-5. Only then add the Rust client dependency and a transport adapter. Keep the compositor event loop isolated from broker I/O and keep the existing typed admission API as the sole native validation path.
+1. **Complete:** an isolated Lapin 4.13.0 spike now exists outside the compositor workspace. Both Tokio and smol profiles compile under Rust 1.89.0 in [CI run 758](https://github.com/zharia/orrery-window-manager/actions/runs/48000964914).
+2. Run both profiles against the actual HyrxMQ broker with the same queue/publish/consume/ack lifecycle intended for the Node `amqplib` peer.
+3. Verify AMQP properties needed for request/reply (correlationId, replyTo, messageId, type, contentType), publisher confirms, QoS/prefetch, reconnect and consumer cancellation. Do not infer these from basic publish/consume success.
+4. Add a Node `amqplib` peer test and exchange the same versioned spatial-index request and correlated response across Node and Rust.
+5. Measure payload throughput and latency at realistic scene sizes; test queue saturation and broker restart.
+6. Only then add a production Rust client adapter. Keep the compositor event loop isolated from broker I/O and keep the existing typed admission API as the sole native validation path.
 
 Until that gate passes, AMQP is a viable candidate boundary, not an integrated transport. The JSON decoder, producer epoch, service topology, Rust client, application-level outcomes and end-to-end publication/query path remain outstanding.
 
@@ -333,3 +334,8 @@ The probe source implements a live AMQP round trip when `AMQP_ADDR` is supplied:
 CI now has a separate Lapin compatibility job which compiles both runtime profiles on Rust 1.89.0. This is intentionally a compile gate, not a broker integration test. The probe still requires execution against the actual HyrxMQ broker, and Node-to-Rust interoperability, reconnect/cancellation, bounded admission and runtime performance remain unverified. No Lapin dependency has been added to the compositor and the compositor lockfile remains untouched.
 
 The first Lapin compile CI attempt exposed an important MSRV trap: although Lapin 4.13.0 itself targets Rust 1.89 and was released against `amq-protocol` 10.7.0, its compatible dependency range resolved `amq-protocol` 10.9.0 and related 10.9 subcrates, which require Rust 1.91. The isolated spike now pins `amq-protocol = 10.7.0` directly to constrain that resolver choice. This keeps the compositor's Rust 1.89 baseline intact while the spike verifies the actual selected graph. A committed spike lockfile is still required before this dependency graph can be considered reproducible; the compositor's Cargo.lock remains unaffected.
+
+
+### Lapin compile gate passed — live interoperability remains open
+
+CI run [758](https://github.com/zharia/orrery-window-manager/actions/runs/48000964914) passed the isolated Lapin 4.13.0 Tokio and smol compile profiles on Rust 1.89.0. The same run passed the TypeScript workspace and Rust compositor jobs. Two probe-source API issues were corrected during this pass: the connection-close reason is converted to AMQP `ShortString`, and the owned correlation-ID value is borrowed for assertion. This is not a live HyrxMQ test: no broker endpoint was supplied to CI, and the Node/Rust cross-client request/reply path remains unverified. The spike's lockfile/reproducibility and live broker test remain outstanding.
