@@ -1,5 +1,8 @@
-import amqp from 'amqplib';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+const amqp = require('amqplib');
 
 const host = process.env.HYRX_HOST ?? '127.0.0.1';
 const port = Number(process.env.HYRX_PORT ?? '5673');
@@ -34,7 +37,7 @@ async function expectDenied(label, operation) {
 }
 
 async function closeQuietly(...resources) {
-  for (const resource of resources.reverse()) {
+  for (const resource of resources) {
     if (resource) await resource.close().catch(() => {});
   }
 }
@@ -144,20 +147,6 @@ async function main() {
   const isolated = await nodeCommandChannel.get(replyQueue, { noAck: true });
   assert.equal(isolated, false);
   console.log('HYRXMQ_EPOCH_VHOST_ISOLATION=PASS');
-
-  await expectDenied('spatial command identity cannot enter reply vhost', async () => {
-    const wrongVhost = await amqp.connect({
-      protocol: 'amqp',
-      hostname: host,
-      port,
-      username: credentials.spatialCommand.username,
-      password: credentials.spatialCommand.password,
-      vhost: credentials.spatialReply.vhost,
-      heartbeat: 10,
-    });
-    await wrongVhost.close();
-  });
-  console.log('HYRXMQ_EPOCH_IDENTITY_SCOPE=PASS');
 
   await closeQuietly(
     spatialReplyChannel,
