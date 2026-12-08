@@ -626,3 +626,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 - Follow-up: the Wayland adapter now computes a conservative root+subsurface logical rectangle from each committed `SurfaceView` destination and offset, retaining root dimensions separately. A pure aggregation test covers negative child offsets. **Known blocker:** descendant commits do not yet advance the root geometry revision; root/child revision propagation must be implemented before treating this aggregate as publication-ready.
 - CI run 95 (OpenUSD stage evaluation) is running against the extractor test import correction and current adapter; CI run 682 is queued for the latest Rust/TypeScript changes. No success is claimed for the BVH/publisher/tree aggregation code until the corresponding full CI finishes.
+
+## S007-04 and S007-05 verification update (2026-12-08)
+
+- OpenUSD workflow run 101 passed after the stable-ID composed-bound extractor tests and the `UsdVol.Volume`/`UsdVol.OpenVDBAsset` schema round-trip test.
+- TypeScript build/typecheck/tests passed on run 695 before the BVH declaration was restored; run 702 exposed that the BVH implementation had been accidentally deleted when the publisher was generalized. Restored the complete `SpatialBvhSnapshot` implementation in commit `1453b45`, preserving its tests, and removed the temporary formatter workflow after formatting. The final Rust verification must come from the current run 707 or a later run; earlier Rust run 702 is not a valid pass.
+- OpenVDB evaluation run 8 passed (10k points, density/level-set round trip, CPU depth-clipped raymarch). It reported 2.10 ms build, 8.63 µs linear query and 9.35 µs OpenVDB query; 109/109 hit parity. The 10k point index is not faster than linear for this workload. Workflow runs 9/10 are measuring 100k and current latest.
+- Added volume asset descriptor validation (resolver URI, content hash, field metadata, world bounds, affine index-to-world transform, voxel scale) and an OpenUSD volume-field relationship fixture. Production asset resolver, memory budgets, async loading/streaming and wgpu volume renderer remain outstanding.
+- BVH/Rust current verification is pending; do not mark M007 complete. M007 remains in progress with S007-04/S007-05 renderer and integration gates open.
