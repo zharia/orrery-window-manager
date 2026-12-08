@@ -93,6 +93,62 @@ test("SurrealKV atomically fences epochs and preserves acknowledged state across
 });
 
 
+
+test("SurrealDB logical export/import restores schema, functions and epoch records", {
+  timeout: 30_000,
+}, async () => {
+  const sourceDirectory = await mkdtemp(join(tmpdir(), "orrery-surrealkv-export-source-"));
+  const targetDirectory = await mkdtemp(join(tmpdir(), "orrery-surrealkv-export-target-"));
+  let sourceRepository;
+  let targetRepository;
+
+  try {
+    sourceRepository = await SurrealSceneSessionEpochRepository.open(resolve(sourceDirectory));
+    assert.equal(await sourceRepository.reserve({
+      contractVersion: 1,
+      sceneId: "scene.logical-backup",
+      sessionEpoch: 20,
+      openRequestId: "logical-open-twenty",
+    }), "reserve");
+    assert.equal(await sourceRepository.retire("scene.logical-backup", 20), "retire");
+    assert.equal(await sourceRepository.reserve({
+      contractVersion: 1,
+      sceneId: "scene.logical-backup",
+      sessionEpoch: 21,
+      openRequestId: "logical-open-twenty-one",
+    }), "reserve");
+
+    const sqlDump = await sourceRepository.exportSql();
+    assert.equal(typeof sqlDump, "string");
+    assert.ok(sqlDump.length > 0);
+
+    // Import into a genuinely empty namespace/database; do not preinstall the
+    // schema or functions, otherwise the export could silently omit them.
+    targetRepository = await SurrealSceneSessionEpochRepository.open(
+      resolve(targetDirectory),
+      { initializeSchema: false },
+    );
+    await targetRepository.importSql(sqlDump);
+
+    const restored = await targetRepository.get("scene.logical-backup");
+    assert.equal(restored.highestReservedEpoch, 21);
+    assert.equal(restored.openRequestId, "logical-open-twenty-one");
+    assert.equal(restored.state, "reserved");
+    assert.equal(await targetRepository.reserve({
+      contractVersion: 1,
+      sceneId: "scene.logical-backup",
+      sessionEpoch: 21,
+      openRequestId: "logical-open-twenty-one",
+    }), "duplicate");
+    assert.equal(await targetRepository.retire("scene.logical-backup", 21), "retire");
+  } finally {
+    await targetRepository?.close().catch(() => undefined);
+    await sourceRepository?.close().catch(() => undefined);
+    await rm(sourceDirectory, { recursive: true, force: true });
+    await rm(targetDirectory, { recursive: true, force: true });
+  }
+});
+
 test("SurrealKV supports a cold directory backup and independent restore", {
   timeout: 30_000,
 }, async () => {
