@@ -700,7 +700,7 @@ impl DrmResourceOwner {
             if crtc_filter.is_some_and(|crtc| output.crtc != crtc) {
                 continue;
             }
-            let ManagedOutputSurface::Buffered { surface, .. } = &mut output.surface else {
+            let ManagedOutputSurface::Buffered { surface, supports_explicit_fencing } = &mut output.surface else {
                 continue;
             };
 
@@ -805,7 +805,8 @@ impl DrmResourceOwner {
             let sync = frame.finish()?;
             renderer.unbind()?;
 
-            surface.queue_buffer(Some(sync), None, frame_id)?;
+            let submit_sync = supports_explicit_fencing.then_some(sync);
+            surface.queue_buffer(submit_sync, None, frame_id)?;
             output.pending_frame = Some(PendingFrame {
                 id: frame_id,
                 queued_at: Instant::now(),
