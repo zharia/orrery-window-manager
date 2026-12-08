@@ -4,7 +4,7 @@
 
 The Rust BVH builder and the AMQP request/reply path are experimental integration work. They are not yet the compositor's production query service, and the broker boundary is not wired into the Smithay frame or input hot paths.
 
-The current proof uses the HyrxMQ AMQP 0-9-1 listener, Lapin 4.13.0 on Rust 1.89, and Node's `amqplib`. The versioned request contract is `spatial.index.build` (protocol v1); replies use `spatial.index.build.result` and preserve the AMQP correlation ID.
+The current proof uses the HyrxMQ AMQP 0-9-1 listener, Lapin 4.13.0 on Rust 1.89, and Node's `amqplib`. The versioned request contract is `spatial.index.build` (protocol v1); replies use `spatial.index.build.result` and preserve the AMQP correlation ID. Live CI verifies a valid two-entity BVH build, duplicate-ID rejection, inverted-bounds rejection, generation-zero rejection, unsupported-protocol rejection and unknown-field rejection.
 
 ## Scene isolation
 
@@ -39,7 +39,7 @@ A safe first production lifecycle is explicit close plus drain, not time-based e
 ## AMQP failure semantics
 
 - A valid request is validated into the native `SpatialSceneIndexBuildRequest` before worker admission.
-- Invalid JSON, unknown JSON fields, unsupported protocol versions, oversized payloads and invalid native bounds produce a correlated rejection response when reply properties are present.
+- Invalid JSON, unknown JSON fields, unsupported protocol versions, oversized payloads and invalid native bounds produce a correlated rejection response when reply properties are present. The live contract suite explicitly exercises unknown fields, unsupported protocol v2, inverted bounds and generation zero.
 - A delivery missing `reply_to` or `correlation_id` is rejected with `requeue=false`; it cannot be answered and must not become a poison-message redelivery loop.
 - A request is acknowledged only after its response publish receives broker confirmation. If publication fails, the delivery remains unacknowledged and channel/connection recovery is left to the broker/client.
 - Queue saturation is a normal overload outcome, not a reason to block the compositor or grow memory without bound.
@@ -55,11 +55,16 @@ The live CI workflow builds HyrxMQ from a pinned commit and verifies:
 
 Passing these checks establishes interoperability and the tested contract. It does not establish production reliability, authorization, broker restart reconciliation, persistent scene lifecycle, or integration into compositor queries.
 
+## Verification already completed
+
+- Live interop run [25](https://github.com/zharia/orrery-window-manager/actions/runs/48005291181) passed against the pinned HyrxMQ listener. It ran 38 server-binary unit tests and exercised all six Node-to-Rust spatial request cases listed above, followed by HyrxMQ's Node `amqplib` interop gate.
+- Ordinary CI run [780](https://github.com/zharia/orrery-window-manager/actions/runs/48005291233) passed the TypeScript workspace, Rust compositor, and Lapin runtime compatibility jobs.
+
 ## Next work
 
-1. Verify the multi-scene registry unit tests and the live request/reply path in CI.
-2. Add protocol tests for invalid bounds, generation zero, unknown fields, malformed JSON, missing AMQP properties and oversized messages.
-3. Test worker queue saturation deterministically and document broker prefetch/backpressure interaction.
-4. Introduce explicit scene close/drain and session epochs before running the registry persistently.
+1. Add explicit scene close/drain and session epochs before running the registry persistently.
+2. Add deterministic worker-queue saturation tests and test malformed JSON, missing AMQP properties, oversized messages and broker restart/reconciliation.
+3. Map native publication failures to stable wire error codes; test non-increasing generations and regressed scene revisions over the live broker.
+4. Introduce authentication/authorization, metrics and a reconnect policy before persistent service operation.
 5. Integrate the transport only behind an asynchronous service boundary; never wait for AMQP or BVH completion in compositor frame/input dispatch.
 6. Compare BVH alternatives against representative AABB, ray and frustum workloads before selecting a universal index.
