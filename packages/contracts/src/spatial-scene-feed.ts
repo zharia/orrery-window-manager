@@ -181,7 +181,7 @@ export interface SpatialSceneSessionRequest {
     | typeof SPATIAL_SCENE_SESSION_CLOSE_MESSAGE_TYPE;
   readonly protocolVersion: typeof SPATIAL_INDEX_BUILD_PROTOCOL_VERSION;
   readonly sceneId: SceneId;
-  readonly sessionEpoch: string;
+  readonly sessionEpoch: number;
 }
 
 /** Validate the control-plane envelope used to open or retire a scene session. */
@@ -191,7 +191,8 @@ export function isSpatialSceneSessionRequest(value: unknown): value is SpatialSc
       || value.messageType === SPATIAL_SCENE_SESSION_CLOSE_MESSAGE_TYPE)
     && value.protocolVersion === SPATIAL_INDEX_BUILD_PROTOCOL_VERSION
     && isId(value.sceneId)
-    && isId(value.sessionEpoch);
+    && Number.isSafeInteger(value.sessionEpoch)
+    && (value.sessionEpoch as number) > 0;
 }
 
 export interface SpatialSceneIndexBuildRequest {
@@ -210,7 +211,8 @@ export function isSpatialSceneIndexBuildRequest(value: unknown): value is Spatia
     || value.messageType !== SPATIAL_INDEX_BUILD_MESSAGE_TYPE
     || value.protocolVersion !== SPATIAL_INDEX_BUILD_PROTOCOL_VERSION
     || !isId(value.sceneId)
-    || !isId(value.sessionEpoch)
+    || !Number.isSafeInteger(value.sessionEpoch)
+    || (value.sessionEpoch as number) <= 0
     || !isRevision(value.sceneRevision)
     || !Number.isSafeInteger(value.indexGeneration)
     || (value.indexGeneration as number) <= 0
@@ -233,7 +235,7 @@ export function isSpatialSceneIndexBuildRequest(value: unknown): value is Spatia
  */
 export function encodeSpatialSceneIndexBuildRequest(
   input: SpatialSceneIndexBuildInput,
-  sessionEpoch: string,
+  sessionEpoch: number,
 ): string | undefined {
   const request: SpatialSceneIndexBuildRequest = {
     messageType: SPATIAL_INDEX_BUILD_MESSAGE_TYPE,
