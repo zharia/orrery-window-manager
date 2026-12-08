@@ -1,4 +1,4 @@
-//! Reproducible, dependency-free baseline for linear spatial queries.
+//! Compare the dependency-free linear reference with the median-split BVH.
 //!
 //! Run with:
 //! cargo bench --manifest-path rust/Cargo.toml -p orrery-compositor --bench spatial_baseline
@@ -7,8 +7,8 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use orrery_compositor::spatial::{
-    FrustumPlane, SpatialAabb, SpatialBoundsRecord, SpatialFrustum, SpatialIndexSnapshot,
-    SpatialPointRecord, SpatialPointSnapshot, SpatialRay, Vec3,
+    FrustumPlane, SpatialAabb, SpatialBoundsRecord, SpatialBvhSnapshot, SpatialFrustum,
+    SpatialIndexSnapshot, SpatialPointRecord, SpatialPointSnapshot, SpatialRay, Vec3,
 };
 
 const ITERATIONS: usize = 500;
@@ -52,8 +52,18 @@ fn main() {
             );
         }
 
-        let bounds_index =
-            SpatialIndexSnapshot::new(1, 1, bounds_records).expect("valid bounds snapshot");
+        let linear_build_started = Instant::now();
+        let bounds_index = SpatialIndexSnapshot::new(1, 1, bounds_records.clone())
+            .expect("valid linear bounds snapshot");
+        let linear_build_ns = linear_build_started.elapsed().as_nanos();
+        let bvh_build_started = Instant::now();
+        let bvh_index = SpatialBvhSnapshot::new(1, 1, bounds_records)
+            .expect("valid BVH bounds snapshot");
+        let bvh_build_ns = bvh_build_started.elapsed().as_nanos();
+        println!(
+            "build,entities={count},linear_ns={linear_build_ns},bvh_ns={bvh_build_ns},bvh_nodes={}",
+            bvh_index.node_count()
+        );
         let point_index =
             SpatialPointSnapshot::new(1, 1, point_records).expect("valid point snapshot");
 
@@ -64,7 +74,12 @@ fn main() {
                 .expect("matching revision")
                 .len()
         });
-        println!("query=aabb,entities={count},ns={nanos},aggregate_hits={hits}");
+        println!("query=aabb_linear,entities={count},ns={nanos},aggregate_hits={hits}");
+        let (nanos, bvh_hits) = measure(|| {
+            bvh_index.query_aabb(1, region).expect("matching revision").len()
+        });
+        assert_eq!(hits, bvh_hits);
+        println!("query=aabb_bvh,entities={count},ns={nanos},aggregate_hits={bvh_hits}");
 
         let ray = SpatialRay::new(
             Vec3::new(center_coordinate, center_coordinate, 100.0),
@@ -77,7 +92,12 @@ fn main() {
                 .expect("matching revision")
                 .len()
         });
-        println!("query=ray,entities={count},ns={nanos},aggregate_hits={hits}");
+        println!("query=ray_linear,entities={count},ns={nanos},aggregate_hits={hits}");
+        let (nanos, bvh_hits) = measure(|| {
+            bvh_index.query_ray(1, ray, 200.0).expect("matching revision").len()
+        });
+        assert_eq!(hits, bvh_hits);
+        println!("query=ray_bvh,entities={count},ns={nanos},aggregate_hits={bvh_hits}");
 
         let frustum = SpatialFrustum::new([
             FrustumPlane::new(Vec3::new(1.0, 0.0, 0.0), 25.0).unwrap(),
@@ -93,7 +113,12 @@ fn main() {
                 .expect("matching revision")
                 .len()
         });
-        println!("query=frustum,entities={count},ns={nanos},aggregate_hits={hits}");
+        println!("query=frustum_linear,entities={count},ns={nanos},aggregate_hits={hits}");
+        let (nanos, bvh_hits) = measure(|| {
+            bvh_index.query_frustum(1, frustum).expect("matching revision").len()
+        });
+        assert_eq!(hits, bvh_hits);
+        println!("query=frustum_bvh,entities={count},ns={nanos},aggregate_hits={bvh_hits}");
 
         let (nanos, hits) = measure(|| {
             point_index
