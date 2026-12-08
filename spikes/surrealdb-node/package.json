@@ -1,0 +1,16 @@
+{
+  "name": "orrery-surrealdb-node-spike",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.16.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@surrealdb/node": "3.2.0",
+    "@surrealdb/node-native": "4.0.2",
+    "surrealdb": "2.2.2"
+  }
+}
