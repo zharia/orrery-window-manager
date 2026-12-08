@@ -1030,6 +1030,12 @@ impl WaylandServer {
 
         state.pointer_location = location;
         let focus = Self::surface_under_pointer(&state, location);
+        println!(
+            "Pointer motion: location=({:.1},{:.1}) focus={:?}",
+            location.x,
+            location.y,
+            focus.as_ref().map(|(surface, _)| surface.id())
+        );
         if let Some(pointer) = state.pointer.clone() {
             pointer.motion(
                 &mut *state,
