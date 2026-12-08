@@ -605,7 +605,10 @@ fn run_internal(
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
                 InputEvent::PointerMotionAbsolute { event } => {
-                    record_input_dispatch_age(&dispatch_latency, BackendInputEvent::time_msec(&event));
+                    record_input_dispatch_age(
+                        &dispatch_latency,
+                        BackendInputEvent::time_msec(&event),
+                    );
                     let (width, height) = pointer_extent.get();
                     let width = width.max(1);
                     let height = height.max(1);
@@ -624,7 +627,10 @@ fn run_internal(
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
                 InputEvent::Keyboard { event } => {
-                    record_input_dispatch_age(&dispatch_latency, BackendInputEvent::time_msec(&event));
+                    record_input_dispatch_age(
+                        &dispatch_latency,
+                        BackendInputEvent::time_msec(&event),
+                    );
                     // Linux evdev keycodes: KEY_LEFTCTRL=29, KEY_RIGHTCTRL=97, KEY_C=46.
                     // The compositor owns the VT keyboard, so Ctrl+C arrives via libinput
                     // rather than the tty line discipline's SIGINT generation.
@@ -650,7 +656,10 @@ fn run_internal(
                     }
                 }
                 InputEvent::PointerButton { event } => {
-                    record_input_dispatch_age(&dispatch_latency, BackendInputEvent::time_msec(&event));
+                    record_input_dispatch_age(
+                        &dispatch_latency,
+                        BackendInputEvent::time_msec(&event),
+                    );
                     if let Some(server) = input_wayland_server.as_ref() {
                         server.pointer_button(
                             event.button_code(),
