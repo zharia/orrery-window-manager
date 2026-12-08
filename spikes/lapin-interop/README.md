@@ -13,7 +13,7 @@ Lapin is pinned to 4.13.0. The crate has mutually exclusive runtime feature sele
 - `runtime-tokio` (default): Lapin's Tokio integration
 - `runtime-smol`: Lapin's smol integration
 
-Both use Lapin's `default_runtime()` abstraction. The spike must be built and exercised in both configurations; no runtime is selected for production by this experiment alone.
+Both use Lapin's `default_runtime()` abstraction. Both profiles compile under Rust 1.89.0 in [CI run 758](https://github.com/zharia/orrery-window-manager/actions/runs/48000964914). This is compile-time compatibility evidence only; no runtime is selected for production by this experiment alone.
 
 ## Compile both configurations
 
@@ -37,7 +37,7 @@ This proves only the AMQP primitives exercised against the broker. It does not y
 
 ## Acceptance gates
 
-1. Both runtime configurations compile under the pinned Rust toolchain.
+1. **Complete:** both runtime configurations compile under Rust 1.89.0; see [CI run 758](https://github.com/zharia/orrery-window-manager/actions/runs/48000964914).
 2. Both complete the same live HyrxMQ round trip.
 3. Node `amqplib` and Rust Lapin exchange the same versioned request and correlated response.
 4. QoS/prefetch, confirms, ack/nack, bounded admission and broker restart behaviour are measured.
@@ -49,3 +49,8 @@ No Lapin dependency is added to `rust/compositor` by this spike.
 ### Protocol codec MSRV pin
 
 Lapin 4.13.0 was released against `amq-protocol` 10.7.0, but its compatible dependency range also permits later 10.x releases. The first CI resolution selected 10.9.0 and its protocol subcrates, which require Rust 1.91. The spike therefore pins `amq-protocol = 10.7.0` directly to constrain Cargo's shared dependency resolution to the release Lapin 4.13.0 was tested with. This preserves the repository's Rust 1.89 baseline without pretending Lapin's own declared MSRV guarantees the MSRV of an unconstrained transitive graph.
+
+
+## CI evidence and source-level corrections
+
+The first compile run exposed two source-level API issues after the dependency graph had resolved: `Connection::close` requires a `ShortString` reason, and the correlation-ID accessor returns an owned `Option<ShortString>` which must be borrowed for comparison. Both were corrected. [CI run 758](https://github.com/zharia/orrery-window-manager/actions/runs/48000964914) passed the Tokio and smol compile profiles, as well as the repository TypeScript and Rust compositor jobs. No live broker connection was made by that workflow.
