@@ -7,7 +7,7 @@
 #include <vector>
 static void check(bool ok,int line){if(!ok){std::fprintf(stderr,"check failed at line %d\n",line);std::abort();}}
 #define CHECK(x) check((x),__LINE__)
-
+int main(){
  openvdb::initialize();auto grid=openvdb::FloatGrid::create(0.0f);grid->setName("density");grid->setGridClass(openvdb::GRID_FOG_VOLUME);
  grid->setTransform(openvdb::math::Transform::createLinearTransform(1.0));grid->tree().setValueOn(openvdb::Coord(0,0,0),.75f);
  const std::string path="/tmp/orrery-openvdb-c-api-smoke.vdb";{openvdb::io::File file(path);file.write({grid});file.close();}
