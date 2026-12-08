@@ -490,6 +490,8 @@ async fn run_server(
 mod tests {
     use super::*;
 
+    const EPOCH: &str = "epoch-test-001";
+
     fn request(scene_id: &str, generation: u64) -> spatial::SpatialSceneIndexBuildRequest {
         spatial::SpatialSceneIndexBuildRequest::new(
             scene_id, generation, generation,
@@ -504,8 +506,10 @@ mod tests {
     #[test]
     fn registry_uses_independent_workers_and_publishers_per_scene() {
         let registry = SceneWorkerRegistry::new(2, 2).unwrap();
-        let alpha = registry.submit(request("scene.alpha", 1)).unwrap();
-        let beta = registry.submit(request("scene.beta", 1)).unwrap();
+        registry.open("scene.alpha", EPOCH).unwrap();
+        registry.open("scene.beta", EPOCH).unwrap();
+        let alpha = registry.submit(request("scene.alpha", 1), EPOCH).unwrap();
+        let beta = registry.submit(request("scene.beta", 1), EPOCH).unwrap();
 
         let alpha_snapshot = alpha.recv().unwrap().unwrap();
         let beta_snapshot = beta.recv().unwrap().unwrap();
@@ -518,8 +522,10 @@ mod tests {
     #[test]
     fn registry_rejects_new_scenes_after_bounded_capacity() {
         let registry = SceneWorkerRegistry::new(1, 1).unwrap();
-        let first = registry.submit(request("scene.alpha", 1)).unwrap();
-        assert_eq!(registry.submit(request("scene.beta", 1)).unwrap_err(), "scene_capacity_reached");
+        registry.open("scene.alpha", EPOCH).unwrap();
+        registry.open("scene.beta", EPOCH).unwrap();
+        let first = registry.submit(request("scene.alpha", 1), EPOCH).unwrap();
+        assert_eq!(registry.submit(request("scene.beta", 1), EPOCH).unwrap_err(), "scene_capacity_reached");
         assert_eq!(first.recv().unwrap().unwrap().scene_id(), Some("scene.alpha"));
         assert_eq!(registry.scene_count(), 1);
     }
@@ -527,21 +533,52 @@ mod tests {
     #[test]
     fn close_drains_admitted_work_and_retires_scene_identity() {
         let registry = SceneWorkerRegistry::new(2, 4).unwrap();
-        let first = registry.submit(request("scene.retire", 1)).unwrap();
-        let second = registry.submit(request("scene.retire", 2)).unwrap();
-        registry.close("scene.retire").unwrap();
+        registry.open("scene.retire", EPOCH).unwrap();
+        let first = registry.submit(request("scene.retire", 1), EPOCH).unwrap();
+        let second = registry.submit(request("scene.retire", 2), EPOCH).unwrap();
+        registry.close("scene.retire", EPOCH).unwrap();
         assert_eq!(first.recv().unwrap().unwrap().index_generation(), 1);
         assert_eq!(second.recv().unwrap().unwrap().index_generation(), 2);
         assert_eq!(registry.scene_count(), 0);
-        assert_eq!(registry.submit(request("scene.retire", 3)).unwrap_err(), "scene_closed");
-        assert_eq!(registry.close("scene.retire").unwrap_err(), "scene_already_closed");
+        assert_eq!(registry.submit(request("scene.retire", 3), EPOCH).unwrap_err(), "scene_not_open");
+        assert_eq!(registry.close("scene.retire", EPOCH).unwrap_err(), "scene_not_open");
+        assert_eq!(registry.open("scene.retire", EPOCH).unwrap_err(), "stale_session_epoch");
+    }
+
+    #[test]
+    fn a_new_epoch_can_reopen_a_closed_scene_but_old_epoch_stays_rejected() {
+        let registry = SceneWorkerRegistry::new(1, 2).unwrap();
+        registry.open("scene.reopen", "epoch-old").unwrap();
+        let first = registry.submit(request("scene.reopen", 1), "epoch-old").unwrap();
+        registry.close("scene.reopen", "epoch-old").unwrap();
+        assert_eq!(first.recv().unwrap().unwrap().index_generation(), 1);
+
+        registry.open("scene.reopen", "epoch-new").unwrap();
+        assert_eq!(
+            registry.submit(request("scene.reopen", 1), "epoch-old").unwrap_err(),
+            "stale_session_epoch",
+        );
+        let second = registry.submit(request("scene.reopen", 1), "epoch-new").unwrap();
+        assert_eq!(second.recv().unwrap().unwrap().index_generation(), 1);
+    }
+
+    #[test]
+    fn session_open_is_idempotent_but_does_not_replace_another_epoch() {
+        let registry = SceneWorkerRegistry::new(1, 1).unwrap();
+        registry.open("scene.open", EPOCH).unwrap();
+        registry.open("scene.open", EPOCH).unwrap();
+        assert_eq!(
+            registry.open("scene.open", "epoch-other").unwrap_err(),
+            "scene_already_open",
+        );
     }
 
     #[test]
     fn close_unknown_scene_does_not_consume_registry_capacity() {
         let registry = SceneWorkerRegistry::new(1, 1).unwrap();
-        assert_eq!(registry.close("scene.missing").unwrap_err(), "scene_not_found");
-        let response = registry.submit(request("scene.live", 1)).unwrap();
+        assert_eq!(registry.close("scene.missing", EPOCH).unwrap_err(), "scene_not_open");
+        registry.open("scene.live", EPOCH).unwrap();
+        let response = registry.submit(request("scene.live", 1), EPOCH).unwrap();
         assert_eq!(response.recv().unwrap().unwrap().scene_id(), Some("scene.live"));
         assert_eq!(registry.scene_count(), 1);
     }
