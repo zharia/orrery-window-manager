@@ -40,8 +40,11 @@ status=$?
   awk '
     /<[0-9.]+>$/ {
       line=$0
-      if (match(line, /<([0-9.]+)>$/, m) && (m[1] + 0) >= 0.005) {
-        printf "%.6f %s\n", m[1], line
+      duration=line
+      sub(/^.*</, "", duration)
+      sub(/>$/, "", duration)
+      if ((duration + 0) >= 0.005) {
+        printf "%.6f %s\\n", duration, line
       }
     }
   ' "$TRACE_PREFIX".* 2>/dev/null | sort -nr | head -n 100
