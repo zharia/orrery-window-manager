@@ -50,7 +50,7 @@ flowchart TD
 
 | ID | Milestone | Depends on | Sprints | Status |
 |---|---|---|---:|---|
-| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Only active milestone** — XDG/SHM presentation and input/focus paths exist; CI/hardware verification and resize/two-client acceptance remain open |
+| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Only active milestone** — XDG/SHM presentation, input/focus and provisional window controls exist; CI/hardware verification and two-client acceptance remain open |
 | M002 | Runtime and Messaging Foundation | M001 accepted | 4 | Blocked — no expansion until Core MVP gate passes |
 | M003 | Ontology and Semantic Record Foundation | M002 | 3 | Parked — preserve completed groundwork; no active implementation |
 | M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Parked — blocked by core-first gate |
@@ -75,7 +75,7 @@ The following sequence overrides any broader feature inventory in this plan. His
 |---|---|---|---|
 | S001-01 | Minimal reproducible compositor build and VT/session lifecycle | Clean checkout builds; compositor acquires/releases target VT and DRM device safely | Repeatable launch/shutdown on target hardware |
 | S001-02 | Native output plus client buffer presentation | Ordinary XDG toplevel attaches SHM content and those pixels are composited to the DRM/KMS output | Visible client window on physical output |
-| S001-03 | Real Wayland seat and input delivery | Dynamic seat capabilities, keyboard/pointer forwarding, hit-testing and click-to-focus are implemented; verify with real clients | Physical keyboard and pointer operate the focused client on target hardware |
+| S001-03 | Real Wayland seat and input delivery | Dynamic seat capabilities, keyboard/pointer forwarding, hit-testing and click-to-focus are implemented; preserve millisecond timestamps and verify with real clients | Physical keyboard and pointer operate the focused client on target hardware |
 | S001-04 | Minimal window-management policy | Map/unmap, stacking, click-to-focus, middle-button drag move, Alt+Arrow resize and Alt+F4 close; verify two-client operation | Two ordinary clients can be focused, moved, resized and closed in one session |
 | S001-05 | Working Core MVP integration and target-hardware acceptance | Start compositor, launch ordinary clients through manual/external path, operate them, shut down cleanly | Complete end-to-end target-hardware acceptance |
 
