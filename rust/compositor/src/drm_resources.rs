@@ -715,7 +715,9 @@ impl DrmResourceOwner {
             let queue_elapsed = queue_started.elapsed();
             self.frame_timing.scene_build.record(scene_build_elapsed);
             self.frame_timing.draw.record(draw_elapsed);
-            self.frame_timing.render_target.record(render_target_elapsed);
+            self.frame_timing
+                .render_target
+                .record(render_target_elapsed);
             self.frame_timing.render_begin.record(render_begin_elapsed);
             self.frame_timing.target_clear.record(target_clear_elapsed);
             self.frame_timing.surface_draw.record(surface_draw_elapsed);
