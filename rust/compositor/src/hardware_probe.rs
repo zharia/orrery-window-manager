@@ -615,7 +615,7 @@ fn run_internal(
                                 server.keyboard_input(
                                     event.key_code(),
                                     event.state(),
-                                    event.time() as u32,
+                                    BackendInputEvent::time(&event) as u32,
                                 );
                             }
                             event_counter.set(event_counter.get().saturating_add(1));
