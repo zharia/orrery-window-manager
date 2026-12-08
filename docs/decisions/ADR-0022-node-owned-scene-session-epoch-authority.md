@@ -31,7 +31,7 @@ The transport-neutral command payloads are defined in `@orrery/contracts`:
 - `scene.session.epoch.retire` — contains scene ID and the exact epoch to retire.
 - Each command has a versioned result with an explicit outcome. Broker correlation metadata remains outside the domain request identity.
 
-The Node service logic validates commands and delegates to `SceneSessionEpochRepository`. The Hyrx adapter is responsible for authenticated service registration, request/reply correlation, deadlines, duplicate delivery and reconnect behaviour. No physical queue name or AMQP-specific routing convention is made canonical by this ADR.
+The Node service logic validates commands and delegates to `SceneSessionEpochRepository`. `SceneSessionEpochHyrxBinding` now defines the lifecycle-managed registration seam and its rollback/cleanup tests. It is not a concrete transport implementation. The actual Hyrx adapter remains responsible for authenticated service registration, request/reply correlation, deadlines, duplicate delivery and reconnect behaviour. No physical queue name or AMQP-specific routing convention is made canonical by this ADR.
 
 ## Failure and ordering requirements
 
@@ -52,7 +52,7 @@ The Node service logic validates commands and delegates to `SceneSessionEpochRep
 ## Deferred work
 
 - Implement the Node repository against the backend selected by ADR-0002.
-- Bind the Node service to the supported Hyrx runtime and verify the actual request/reply semantics.
+- Implement the `HyrxRequestReplyEndpoint` port against the supported Hyrx runtime and verify the actual request/reply semantics, authenticated peer metadata, deadlines and reconnect behaviour.
 - Replace the Rust server's production use of its synchronous in-memory store with an asynchronous Hyrx authority client. Retain the in-memory store only for isolated unit tests.
 - Add Node process-restart, database crash-recovery, Hyrx reconnect, duplicate-delivery and Rust/Node integration tests.
 - Add startup reconciliation for reserved/retired epochs and scene feed revisions.
