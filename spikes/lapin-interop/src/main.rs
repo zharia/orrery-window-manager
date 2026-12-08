@@ -75,7 +75,7 @@ fn main() -> lapin::Result<()> {
         delivery.ack(BasicAckOptions::default()).await?;
         eprintln!("AMQP publish/consume/correlation/ack round trip succeeded.");
 
-        connection.close(200, "interop probe complete").await?;
+        connection.close(200, "interop probe complete".into()).await?;
         Ok(())
     })
 }
