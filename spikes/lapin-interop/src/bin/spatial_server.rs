@@ -507,7 +507,7 @@ async fn run_server(
     // This bounded request count and bounded task batch are intentional:
     // the executable remains an interoperability probe, not a daemon.
     let mut in_flight = Vec::with_capacity(MAX_IN_FLIGHT_DELIVERIES);
-    for _ in 0..15 {
+    for _ in 0..27 {
         let delivery = consumer.next().await
             .ok_or("spatial request consumer ended")??;
         let task_runtime = runtime.clone();
