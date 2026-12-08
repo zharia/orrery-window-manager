@@ -922,3 +922,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 - Added `runSceneSessionEpochRepositoryContract` to the Node persistence package's test support. Adapter tests can supply two independent repository connections to the same backend, exercising concurrent conflicting opens and retire-versus-advance races across connections. The in-memory adapter passes this suite.
 - CI [run 48028080843](https://github.com/zharia/orrery-window-manager/actions/runs/48028080843) passed all three jobs, including the new persistence repository conformance test. The subsequent package entrypoint/export change is awaiting its own CI run.
+
+### M007 — Hyrx service binding lifecycle seam (2026-12-08)
+
+- Added `SceneSessionEpochHyrxBinding`, a lifecycle-managed adapter around the Node-owned `SceneSessionEpochService`. It registers the reserve/retire request handlers through a narrow `HyrxRequestReplyEndpoint` port.
+- Added tests for both route registrations, typed command validation, duplicate start, partial-start rollback, rollback cleanup failure, stop attempting both routes, and subsequent cleanup retry.
+- The endpoint is deliberately a port, not a fabricated Hyrx implementation. Repository inspection found a browser/WASM JavaScript engine and HyrxMQ AMQP interop tooling, but no demonstrated Node UDS service client to bind here. The concrete Hyrx transport implementation remains unproven and is not wired into the runtime.
+- Updated ADR-0022 and persistence documentation to distinguish the tested lifecycle seam from the missing concrete transport. Production service registration remains gated on actual Hyrx peer identity, request/reply correlation, deadlines, reconnect semantics and durable repository implementation.
+- CI is running for this increment; see the latest [repository workflow](https://github.com/zharia/orrery-window-manager/actions).
