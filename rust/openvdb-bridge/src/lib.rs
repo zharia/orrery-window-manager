@@ -366,7 +366,9 @@ impl OpenVdbGrid<'_> {
             .call_lock
             .lock()
             .map_err(|_| OpenVdbError::LockPoisoned)?;
-        let batch_fn = self.library.grid_sample_world_batch_fn
+        let batch_fn = self
+            .library
+            .grid_sample_world_batch_fn
             .ok_or(OpenVdbError::BatchSamplingUnavailable)?;
         let status = unsafe {
             batch_fn(
