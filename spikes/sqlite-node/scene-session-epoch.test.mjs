@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test from "node:test";\nimport { spawn } from "node:child_process";
 import { runSceneSessionEpochRepositoryContract } from "../../packages/persistence/dist/test-support.js";
 import { SqliteSceneSessionEpochRepository } from "./scene-session-epoch.mjs";
 
@@ -60,5 +60,59 @@ test("SQLite backup API creates a cold restorable copy", async () => {
       assert.equal((await restored.get("backup.scene"))?.highestReservedEpoch, 3);
       assert.equal(restored.listRecords().length, 1);
     } finally { restored.close(); }
+  });
+});
+
+test("acknowledged SQLite commits survive SIGKILL without close", async () => {
+  await withTempDir(async (dir) => {
+    const databasePath = join(dir, "crash.db");
+    const writerPath = new URL("./crash-writer.mjs", import.meta.url);
+    const child = spawn(process.execPath, [writerPath.pathname, databasePath], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    let errorOutput = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => { output += chunk; });
+    child.stderr.on("data", (chunk) => { errorOutput += chunk; });
+
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("SQLite crash writer did not acknowledge")), 10000);
+      const check = () => {
+        if (output.includes("ACK_COMMITTED")) {
+          clearTimeout(timeout);
+          resolve();
+        }
+      };
+      child.stdout.on("data", check);
+      child.once("error", (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      });
+      child.once("exit", (code, signal) => {
+        if (!output.includes("ACK_COMMITTED")) {
+          clearTimeout(timeout);
+          reject(new Error(`SQLite writer exited before acknowledgement: ${code}/${signal} ${errorOutput}`));
+        }
+      });
+    });
+
+    child.kill("SIGKILL");
+    const [code, signal] = await new Promise((resolve) => child.once("close", (code, signal) => resolve([code, signal])));
+    assert.equal(code, null);
+    assert.equal(signal, "SIGKILL");
+
+    const recovered = new SqliteSceneSessionEpochRepository(databasePath);
+    try {
+      assert.deepEqual(await recovered.get("process-crash.scene"), {
+        recordVersion: 2, sceneId: "process-crash.scene", highestReservedEpoch: 41,
+        openRequestId: "process-crash-request", state: "retired",
+      });
+      assert.equal(await recovered.reserve({
+        contractVersion: 1, sceneId: "process-crash.scene", sessionEpoch: 41,
+        openRequestId: "process-crash-request",
+      }), "retired-epoch");
+    } finally { recovered.close(); }
   });
 });
