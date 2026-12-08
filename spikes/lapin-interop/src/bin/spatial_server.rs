@@ -1195,6 +1195,39 @@ mod tests {
     }
 
     #[test]
+    fn closed_epoch_remains_retired_after_registry_restart() {
+        let store = Arc::new(InMemorySceneSessionEpochStore::new());
+        {
+            let registry = SceneWorkerRegistry::new_with_store(
+                1,
+                1,
+                Arc::clone(&store) as Arc<dyn SceneSessionEpochStore>,
+            )
+            .unwrap();
+            registry
+                .open_with_request("scene.closed-restart", 7, "open-seven")
+                .unwrap();
+            registry.close("scene.closed-restart", 7).unwrap();
+        }
+
+        let restarted = SceneWorkerRegistry::new_with_store(
+            1,
+            1,
+            Arc::clone(&store) as Arc<dyn SceneSessionEpochStore>,
+        )
+        .unwrap();
+        assert_eq!(
+            restarted
+                .open_with_request("scene.closed-restart", 7, "open-seven")
+                .unwrap_err(),
+            "stale_session_epoch",
+        );
+        restarted
+            .open_with_request("scene.closed-restart", 8, "open-eight")
+            .unwrap();
+    }
+
+    #[test]
     fn close_unknown_scene_does_not_consume_registry_capacity() {
         let registry = SceneWorkerRegistry::new(1, 1).unwrap();
         assert_eq!(registry.close("scene.missing", EPOCH).unwrap_err(), "scene_not_open");
