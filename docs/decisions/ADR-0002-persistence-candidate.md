@@ -54,3 +54,15 @@ SQLite remains the fallback if the embedded SurrealDB engine fails the actual No
 6. Only after those gates pass, promote the adapter into `packages/persistence` and mark this ADR final.
 
 The implementation spike must not make the native database SDK a dependency of domain contracts or Rust packages.
+
+### Initial SurrealKV spike result — PASS (2026-12-08)
+
+The first executable gate has passed on Ubuntu 24.04 with the pinned Node 22.16.0 runtime and exact direct dependencies. The spike's file-backed SurrealKV test passed:
+- atomic reservation outcomes and idempotent retry;
+- rejection of stale epochs, conflicting identities and reopening a retired epoch;
+- concurrent same-epoch opens with different request IDs (one reservation winner);
+- retire-versus-higher-epoch-advance race;
+- deterministic record enumeration;
+- clean close/reopen with acknowledged reservation state preserved.
+
+This confirms the embedded Node engine can be installed and exercised in the Linux CI environment and that the chosen database-function/query-retry pattern satisfies the tested concurrency state machine. It is **not** evidence of power-loss/process-kill durability, NixOS packaging, backup/restore, multi-process access, or production memory footprint. The spike remains outside the production workspace and does not alter the provider-independent repository port.
