@@ -488,3 +488,15 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Not verified: physical GPU execution, GPU performance, upload/streaming cost, resource residency, integration with the compositor's output lifecycle, volume raymarching or compositing.
 - The standalone wgpu harness now has format, Clippy and execution gates in the Rust OpenUSD workflow. The workflow triggers for changes to `spikes/wgpu-brick-atlas/**` and `spikes/openvdb-cpp/brick_atlas.wgsl` on `development` and `main`.
 - Next: add a GPU raymarch/compositing pass over the same density field, with opaque-depth clipping and deterministic image readback; then measure on a physical target GPU before deciding whether the atlas is a production upload format.
+
+## Depth-aware WGSL volume raymarch — 2026-12-08
+
+- Added `raymarch_main` to the shared brick-atlas WGSL module. It integrates density front-to-back with Beer–Lambert transmittance and terminates at per-pixel opaque depth. `counts.z` sets an explicit maximum of 96 steps.
+- Four 96×96 orthographic depth scenarios: shallow clipping, mid-volume clipping, full traversal, and a horizontally varying depth surface. The harness compares GPU alpha and sample counts against CPU results and checks aggregate alpha against the OpenVDB C++ reference.
+- Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on Mesa llvmpipe: 36,864 rays; 63 occupied 4³ bricks; max GPU/CPU alpha error 1.4305115e-6; mean error 1.2183510e-7; sample-count delta 0; aggregate GPU alpha sums `[0.0, 3403.0997376441956, 4036.6619198322296, 2868.8842787742615]`.
+- CPU aggregate alpha sums were `[0.0, 3403.101293683052, 4036.6632439494133, 2868.8854135870934]`; GPU sums remain within 0.5 of the recorded OpenVDB C++ reference values. Visible pixels per scenario: `[0, 5016, 5104, 4080]`.
+- Dispatch/readback/synchronization took 195.136 ms on llvmpipe. This is a software-renderer diagnostic, not a physical GPU benchmark.
+- Verified: bounded density raymarch, sparse brick traversal, Beer–Lambert transmittance, four opaque-depth scenarios, CPU parity, and aggregate parity against the OpenVDB C++ fixture.
+- Not verified: perspective camera rays, production transfer functions/lighting, real compositor depth texture, scene compositing, temporal accumulation, streaming, compositor integration, or physical GPU performance.
+- Full CI [48086087732](https://github.com/zharia/orrery-window-manager/actions/runs/48086087732) passed all seven jobs. Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed formatting, Clippy, GLES adapter, compute parity and Cargo tests.
+- Next: convert this alpha/transmittance diagnostic into a deterministic RGBA volume render target and test opaque scene-depth composition. Then measure on physical GPU hardware before compositor integration.

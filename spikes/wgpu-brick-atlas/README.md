@@ -35,3 +35,10 @@ The elapsed time includes CPU command submission, software execution, readback a
 ## Not established
 
 This harness does not implement raymarching, opacity/depth compositing, volume animation, streaming, GPU residency management, or ORRERY compositor integration. It does not prove physical GPU support or zero-copy upload. Those remain separate gates.
+## Depth-aware raymarch
+
+The same WGSL module also exposes `raymarch_main`. The harness evaluates a 96×96 orthographic image in four depth scenarios: a shallow occluder, a mid-volume occluder, a full-volume traversal and a horizontally varying opaque-depth surface. Each ray integrates scalar density front-to-back using Beer–Lambert transmittance. The step count is explicitly capped at 96.
+
+Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on llvmpipe: 36,864 rays; 63 occupied 4³ bricks; maximum GPU/CPU alpha error 1.4305115e-6; mean error 1.2183510e-7; zero integrated-sample-count delta. GPU and CPU aggregate alpha sums match within the OpenVDB C++ fixture's 0.5 tolerance. Dispatch/readback/synchronization was 195.136 ms on the software adapter.
+
+This remains a scalar-density correctness experiment. The output is alpha/transmittance/sample-count diagnostics, not production RGBA shading. Real scene depth binding, perspective rays, transfer functions, lighting, scene compositing, streaming, compositor integration and physical-GPU performance are not yet implemented.

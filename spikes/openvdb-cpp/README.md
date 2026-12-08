@@ -264,3 +264,23 @@ LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless cargo run --manifest-path spike
 ```
 
 The OpenUSD evaluation workflow now formats and lints the standalone harness, runs the compute/readback parity check, and retains both Cargo lockfiles as a short-lived workflow artifact. Changes to the harness or the shared WGSL shader trigger this workflow on `development` and `main`.
+
+## Depth-aware WGSL volume raymarch parity (2026-12-08)
+
+The shared brick-atlas shader now has a second compute entry point, `raymarch_main`. It integrates density front-to-back using Beer–Lambert transmittance, samples the same sparse 4³ brick layout, and stops at a per-pixel opaque-depth limit. A 96-step maximum bounds execution. The harness uses a fixed orthographic camera and four depth scenarios (near clipping, mid-volume clipping, full-volume traversal, and a horizontally varying depth surface). It compares alpha and integrated sample counts against the CPU reference and the existing OpenVDB CPU evaluation's aggregate alpha sums.
+
+Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on Mesa llvmpipe (LLVM 20.1.2, software CPU adapter):
+
+- 96×96 pixels × 4 depth scenarios = 36,864 rays.
+- 63 occupied 4³ bricks for the radius-8 density fixture.
+- Maximum absolute GPU/CPU alpha error: 0.0000014305115.
+- Mean absolute GPU/CPU alpha error: 0.0000001218351.
+- Maximum integrated-sample-count delta: 0.
+- GPU alpha sums: `[0.0, 3403.0997376441956, 4036.6619198322296, 2868.8842787742615]`.
+- CPU alpha sums: `[0.0, 3403.101293683052, 4036.6632439494133, 2868.8854135870934]`.
+- Visible pixels by scenario: `[0, 5016, 5104, 4080]`.
+- Dispatch/readback/synchronization: 195.136 ms on llvmpipe.
+
+The GPU aggregate alpha sums also remain within 0.5 of the C++ OpenVDB reference aggregates. The timing includes command submission, software execution, readback and synchronization; it is not isolated shader time or a physical-GPU performance result.
+
+This is a density-only orthographic raymarch correctness experiment. It does not yet implement perspective rays, a production transfer function, coloured lighting, real compositor depth-texture binding, scene compositing, temporal accumulation or volume streaming. It is not integrated into ORRERY's compositor. Physical GPU execution and performance remain unverified.

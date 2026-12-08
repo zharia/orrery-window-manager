@@ -1046,3 +1046,9 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Rust OpenUSD evaluation [48081599023](https://github.com/zharia/orrery-window-manager/actions/runs/48081599023) passed on llvmpipe: 65,536 samples, 1,166 bricks, 8,788-byte map, 298,496-byte values, exact CPU/GPU parity (max/mean error 0.0), checksum 6146.245449244976.
 - 239.193 ms dispatch/readback on llvmpipe is software-only and includes synchronization; it is not a hardware performance metric. Physical GPU and compositor integration remain unverified.
 - Next: GPU raymarch and opaque-depth compositing test with deterministic image readback, followed by a physical-GPU measurement.
+
+### S007-05 — Depth-aware WGSL volume raymarch (2026-12-08)
+
+- Added bounded `raymarch_main` entry point to the brick-atlas shader. Front-to-back Beer–Lambert attenuation is clipped by per-pixel opaque depth and capped at 96 steps.
+- Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed 36,864 rays across four 96×96 depth scenarios on llvmpipe. Maximum alpha error 1.4305115e-6; mean error 1.2183510e-7; sample-count delta 0; GPU alpha aggregates agree with CPU and recorded OpenVDB C++ reference.
+- This remains a software GLES correctness fixture, not physical GPU performance or compositor integration. Perspective rays, production transfer function, RGBA target and real opaque-depth composition remain open.
