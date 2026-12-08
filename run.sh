@@ -16,7 +16,7 @@ exec > >(tee -a "$LOG") 2>&1
 
 run_gh() {
   command -v nix-shell >/dev/null 2>&1 || {
-    printf 'Nix is required to run GitHub CLI (gh).\\n' >&2
+    printf 'Nix is required to run GitHub CLI (gh).\n' >&2
     return 127
   }
   local quoted=''
@@ -35,8 +35,8 @@ submit_failure() {
   fi
 
   if ! run_gh auth status >/dev/null 2>&1; then
-    printf 'GitHub CLI could not authenticate through nix-shell; log retained locally.\\n'
-    printf 'Your log is preserved at: %s\\n' "$LOG"
+    printf 'GitHub CLI could not authenticate through nix-shell; log retained locally.\n'
+    printf 'Your log is preserved at: %s\n' "$LOG"
     return
   fi
 
