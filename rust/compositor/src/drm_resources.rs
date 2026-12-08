@@ -546,9 +546,15 @@ impl DrmResourceOwner {
             let draw_elapsed = draw_started.elapsed();
             let gpu_submit_started = Instant::now();
 
+            let finish_started = Instant::now();
             let sync = frame.finish()?;
+            let finish_elapsed = finish_started.elapsed();
+            let unbind_started = Instant::now();
             renderer.unbind()?;
+            let unbind_elapsed = unbind_started.elapsed();
+            let queue_started = Instant::now();
             buffered.queue_buffer(Some(sync), None, frame_id)?;
+            let queue_elapsed = queue_started.elapsed();
             output.pending_frame = Some(PendingFrame {
                 id: frame_id,
                 queued_at: Instant::now(),
@@ -557,16 +563,19 @@ impl DrmResourceOwner {
             let gpu_submit_elapsed = gpu_submit_started.elapsed();
             if total_elapsed >= Duration::from_millis(8) {
                 eprintln!(
-                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms submit={:.2}ms elements={} output={}x{}",
+                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms finish={:.2}ms unbind={:.2}ms queue={:.2}ms elements={} output={}x{}",
                     total_elapsed.as_secs_f64() * 1000.0,
                     scene_build_elapsed.as_secs_f64() * 1000.0,
                     draw_elapsed.as_secs_f64() * 1000.0,
-                    gpu_submit_elapsed.as_secs_f64() * 1000.0,
+                    finish_elapsed.as_secs_f64() * 1000.0,
+                    unbind_elapsed.as_secs_f64() * 1000.0,
+                    queue_elapsed.as_secs_f64() * 1000.0,
                     elements.len(),
                     size.w,
                     size.h,
                 );
             }
+            let _ = (gpu_submit_started, gpu_submit_elapsed);
             return Ok(Some(frame_id));
         }
         Ok(None)
