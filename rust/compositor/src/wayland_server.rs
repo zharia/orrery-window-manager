@@ -791,7 +791,7 @@ impl WaylandServer {
             && key_state == KeyState::Pressed
             && (state.left_alt_pressed || state.right_alt_pressed)
         {
-            if let Some(surface) = state.scene_toplevels.last().map(|window| window.surface.clone()) {
+            if let Some(surface) = state.scene_toplevels.iter().rev().find(|window| window.mapped).map(|window| window.surface.clone()) {
                 if let Some(toplevel) = state
                     .xdg_shell
                     .toplevel_surfaces()
@@ -807,7 +807,7 @@ impl WaylandServer {
         {
             // Alt+arrow resizes the topmost toplevel in 40 logical-pixel steps:
             // Up/Down change height; Left/Right change width.
-            if let Some(surface) = state.scene_toplevels.last().map(|window| window.surface.clone()) {
+            if let Some(surface) = state.scene_toplevels.iter().rev().find(|window| window.mapped).map(|window| window.surface.clone()) {
                 let current_size =
                     with_renderer_surface_state(&surface, |surface_state| surface_state.surface_size())
                         .flatten();
