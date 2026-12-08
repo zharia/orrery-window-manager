@@ -284,3 +284,20 @@ Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-ma
 The GPU aggregate alpha sums also remain within 0.5 of the C++ OpenVDB reference aggregates. The timing includes command submission, software execution, readback and synchronization; it is not isolated shader time or a physical-GPU performance result.
 
 This is a density-only orthographic raymarch correctness experiment. It does not yet implement perspective rays, a production transfer function, coloured lighting, real compositor depth-texture binding, scene compositing, temporal accumulation or volume streaming. It is not integrated into ORRERY's compositor. Physical GPU execution and performance remain unverified.
+
+
+## wgpu depth-aware volume raymarch parity — 2026-12-08
+
+The wgpu 31 GLES harness now executes both the density sampling kernel and a depth-aware raymarch entry point from `brick_atlas.wgsl`. The raymarch traverses the 4³ sparse brick atlas, applies Beer–Lambert transmittance accumulation, clips each ray against a supplied opaque-depth value, and returns per-ray alpha, transmittance and integrated sample count.
+
+Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on Mesa llvmpipe (LLVM 20.1.2, software CPU adapter); full CI [48086087732](https://github.com/zharia/orrery-window-manager/actions/runs/48086087732) passed:
+
+- 36,864 rays across a 96×96 field and four depth scenarios.
+- 63 occupied 4³ bricks in the raymarch fixture.
+- Maximum absolute GPU/CPU alpha error 0.000001431; mean error 0.000000122.
+- Maximum integrated-sample-count delta: 0.
+- GPU alpha aggregates: 0.0, 3403.0997376, 4036.6619198, 2868.8842788.
+- CPU alpha aggregates: 0.0, 3403.1012937, 4036.6632439, 2868.8854136.
+- Raymarch dispatch/readback/synchronization: 195.136 ms on llvmpipe.
+
+The raymarch timing includes software execution, command submission, readback and synchronization; it is not a physical-GPU performance result. This is a compute-stage transmittance/alpha proof, not a displayable color image or compositor integration. Lighting/color accumulation, live opaque-depth input, frame lifecycle integration, streaming/residency, and physical-GPU performance remain open.

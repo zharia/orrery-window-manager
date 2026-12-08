@@ -144,3 +144,11 @@ The brick-atlas shader now exposes a depth-aware `raymarch_main` compute entry p
 Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on llvmpipe: 36,864 rays, 63 occupied 4³ bricks, maximum GPU/CPU alpha error 1.4305115e-6, mean error 1.2183510e-7 and zero sample-count delta. The GPU alpha aggregates were `[0.0, 3403.0997376441956, 4036.6619198322296, 2868.8842787742615]`; CPU aggregates were `[0.0, 3403.101293683052, 4036.6632439494133, 2868.8854135870934]`. Dispatch/readback/synchronization took 195.136 ms on the software adapter.
 
 This is a bounded correctness fixture, not a finished volume renderer. It uses orthographic rays, scalar density and alpha/transmittance output. It does not yet bind a real scene depth texture, produce lit RGBA output, support perspective cameras, stream volume bricks, or integrate with the ORRERY compositor. Physical GPU performance remains unmeasured.
+
+## Depth-aware WGSL raymarch evaluation
+
+The standalone wgpu 31 GLES harness now dispatches a raymarch entry point over the 4³ density brick atlas. Each ray samples density with trilinear interpolation, accumulates Beer–Lambert transmittance and terminates at its supplied opaque-depth limit. The test compares the GPU's per-ray alpha and integrated sample count with a CPU implementation across four depth scenarios.
+
+Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on Mesa llvmpipe: 36,864 rays (96×96 × four scenarios), 63 occupied bricks, maximum alpha error 1.4305e-6, mean error 1.2184e-7, and zero sample-count delta. Full CI [48086087732](https://github.com/zharia/orrery-window-manager/actions/runs/48086087732) passed. The 195.136 ms dispatch/readback/synchronization measurement is software-renderer diagnostic only.
+
+This proves a compute-stage depth-aware volume transmittance pass, not a displayable rendered image. Premultiplied color/light accumulation, live compositor depth input, frame lifecycle integration, streaming/residency and physical-GPU performance remain open. The next gate is deterministic RGBA output and a compositor-side integration prototype.

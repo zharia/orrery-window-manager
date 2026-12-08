@@ -1052,3 +1052,12 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added bounded `raymarch_main` entry point to the brick-atlas shader. Front-to-back Beer–Lambert attenuation is clipped by per-pixel opaque depth and capped at 96 steps.
 - Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed 36,864 rays across four 96×96 depth scenarios on llvmpipe. Maximum alpha error 1.4305115e-6; mean error 1.2183510e-7; sample-count delta 0; GPU alpha aggregates agree with CPU and recorded OpenVDB C++ reference.
 - This remains a software GLES correctness fixture, not physical GPU performance or compositor integration. Perspective rays, production transfer function, RGBA target and real opaque-depth composition remain open.
+
+
+### S007-06 — WGSL depth-aware volume raymarch (2026-12-08)
+
+- Added a depth-aware raymarch entry point to the shared brick-atlas WGSL shader and executed it through wgpu 31 GLES. The shader performs sparse-brick traversal, trilinear density sampling, Beer–Lambert transmittance accumulation and opaque-depth clipping.
+- Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on Mesa llvmpipe: 36,864 rays across a 96×96 field and four depth scenarios, 63 occupied bricks, maximum GPU/CPU alpha error 1.4305e-6, mean error 1.2184e-7, and zero sample-count delta. Full CI [48086087732](https://github.com/zharia/orrery-window-manager/actions/runs/48086087732) passed.
+- 195.136 ms dispatch/readback on llvmpipe includes software execution and synchronization; it is not a hardware performance metric.
+- This is per-ray alpha/transmittance, not final color compositing or compositor integration.
+- Next: implement premultiplied color accumulation and deterministic RGBA output, then connect live opaque depth and frame scheduling. Physical-GPU performance remains a separate gate.

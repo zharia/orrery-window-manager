@@ -500,3 +500,14 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Not verified: perspective camera rays, production transfer functions/lighting, real compositor depth texture, scene compositing, temporal accumulation, streaming, compositor integration, or physical GPU performance.
 - Full CI [48086087732](https://github.com/zharia/orrery-window-manager/actions/runs/48086087732) passed all seven jobs. Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed formatting, Clippy, GLES adapter, compute parity and Cargo tests.
 - Next: convert this alpha/transmittance diagnostic into a deterministic RGBA volume render target and test opaque scene-depth composition. Then measure on physical GPU hardware before compositor integration.
+
+
+## wgpu depth-aware density raymarch — 2026-12-08
+
+- Extended the standalone wgpu 31 GLES harness to execute the raymarch entry point in `brick_atlas.wgsl`, in addition to the existing point-sampling kernel. It traverses the 4³ sparse atlas, applies Beer–Lambert transmittance accumulation and clips against supplied opaque depths.
+- Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on Mesa llvmpipe (LLVM 20.1.2, software CPU adapter); full CI [48086087732](https://github.com/zharia/orrery-window-manager/actions/runs/48086087732) passed.
+- 36,864 rays (96×96 × four scenarios), 63 occupied bricks; maximum absolute alpha error 1.4305e-6, mean error 1.2184e-7, sample-count delta 0. GPU and CPU aggregate alpha values agree within 0.002.
+- Dispatch/readback/synchronization took 195.136 ms on llvmpipe. Software-only diagnostic, not a physical GPU performance estimate.
+- Verified: actual wgpu GLES compute execution, sparse brick lookup, trilinear density sampling, Beer–Lambert transmittance, supplied opaque-depth clipping, CPU/GPU alpha parity and integrated sample-count parity.
+- Not yet implemented: premultiplied color/light accumulation, displayable image output, live compositor depth input, frame lifecycle integration, volume streaming/residency or physical GPU measurements.
+- Next: turn the per-ray transmittance result into a deterministic premultiplied RGBA image, then connect the raymarch pass to compositor depth and frame scheduling. Keep this isolated until it produces a correct image and survives a physical-GPU evaluation.

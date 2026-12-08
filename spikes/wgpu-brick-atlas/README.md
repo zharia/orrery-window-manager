@@ -4,13 +4,15 @@ This isolated executable runs the shared `spikes/openvdb-cpp/brick_atlas.wgsl` c
 
 ## What it verifies
 
-- Uploads a compact 4³ brick map and contiguous scalar density values as storage buffers.
-- Supplies a world-to-index transform and deterministic world-space sample positions.
-- Executes the WGSL sparse-brick lookup and trilinear interpolation.
-- Reads back all 65,536 samples and compares each result against a CPU reference.
-- Reports adapter/backend identity, buffer sizes, checksum, error and dispatch/readback time.
+- Uploads a compact 4³ brick map and contiguous `f32` voxel values as storage buffers.
+- Supplies deterministic world-space sample positions and a world-to-index transform.
+- Executes bounds-checked sparse-brick lookup and eight-corner trilinear interpolation.
+- Reads back 65,536 density samples and compares every value against a CPU reference.
+- Executes a depth-aware volume raymarch over a 96×96 pixel field with four opaque-depth scenarios.
+- Compares per-ray alpha against a CPU raymarch reference and checks integrated sample counts.
+- Reports adapter/backend identity, buffer sizes, checksums, error and dispatch/readback time.
 
-The fixture matches the OpenVDB CPU benchmark's 49³ index-space spherical density field and 1,166 occupied 4³ bricks.
+The point-sampling fixture uses a 49³ index-space spherical density field and 1,166 occupied 4³ bricks. The raymarch fixture uses a separate radius-8 density sphere represented by 63 occupied 4³ bricks.
 
 ## Run
 
@@ -18,27 +20,34 @@ The fixture matches the OpenVDB CPU benchmark's 49³ index-space spherical densi
 LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless cargo run --release -- --fallback
 ```
 
-The evaluation workflow also runs formatting, Clippy and this compute/readback test on pushes to `development` and `main`.
+The Rust OpenUSD evaluation workflow runs formatting, Clippy, GLES device smoke, both compute paths, tests and reproducible lockfile generation on pushes to `development` and `main`.
 
 ## Verified software result
 
-Rust OpenUSD evaluation [48081599023](https://github.com/zharia/orrery-window-manager/actions/runs/48081599023) passed on Mesa llvmpipe (LLVM 20.1.2):
+Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on Mesa llvmpipe (LLVM 20.1.2, software CPU adapter). Full CI [48086087732](https://github.com/zharia/orrery-window-manager/actions/runs/48086087732) also passed.
 
-- 65,536 samples; 1,166 bricks.
+**Density sampling**
+
+- 65,536 samples; 1,166 occupied 4³ bricks.
 - Brick map: 8,788 bytes; voxel values: 298,496 bytes.
-- Maximum and mean absolute error against CPU: 0.0.
-- Checksum: 6146.245449244976.
-- Dispatch/readback/synchronization: 239.193 ms.
+- Maximum and mean absolute CPU/GPU error: 0.0.
+- GPU checksum: 6146.245449244976.
+- Dispatch/readback/synchronization: 104.903 ms.
 
-The elapsed time includes CPU command submission, software execution, readback and synchronization. It is not isolated GPU kernel time and is not a physical-GPU performance result.
+**Depth-aware raymarch**
 
-## Not established
+- 36,864 rays: 96×96 pixels across four depth scenarios.
+- Raymarch atlas: 63 occupied 4³ bricks.
+- Maximum absolute alpha error: 0.000001431; mean absolute error: 0.000000122.
+- Maximum integrated-sample-count delta: 0.
+- GPU alpha sums: `[0.0, 3403.0997376, 4036.6619198, 2868.8842788]`.
+- CPU alpha sums: `[0.0, 3403.1012937, 4036.6632439, 2868.8854136]`.
+- Dispatch/readback/synchronization: 195.136 ms.
 
-This harness does not implement raymarching, opacity/depth compositing, volume animation, streaming, GPU residency management, or ORRERY compositor integration. It does not prove physical GPU support or zero-copy upload. Those remain separate gates.
-## Depth-aware raymarch
+Both elapsed times include CPU command submission, software execution, readback and synchronization. They are not isolated kernel timings or estimates for physical GPUs.
 
-The same WGSL module also exposes `raymarch_main`. The harness evaluates a 96×96 orthographic image in four depth scenarios: a shallow occluder, a mid-volume occluder, a full-volume traversal and a horizontally varying opaque-depth surface. Each ray integrates scalar density front-to-back using Beer–Lambert transmittance. The step count is explicitly capped at 96.
+## Scope and remaining work
 
-Rust OpenUSD evaluation [48086087862](https://github.com/zharia/orrery-window-manager/actions/runs/48086087862) passed on llvmpipe: 36,864 rays; 63 occupied 4³ bricks; maximum GPU/CPU alpha error 1.4305115e-6; mean error 1.2183510e-7; zero integrated-sample-count delta. GPU and CPU aggregate alpha sums match within the OpenVDB C++ fixture's 0.5 tolerance. Dispatch/readback/synchronization was 195.136 ms on the software adapter.
+The raymarch pass computes per-ray transmittance and alpha with opaque-depth clipping. It does not yet accumulate a lighting/color model, write a displayable color image, sample the compositor's live opaque depth buffer, or integrate with the ORRERY frame lifecycle.
 
-This remains a scalar-density correctness experiment. The output is alpha/transmittance/sample-count diagnostics, not production RGBA shading. Real scene depth binding, perspective rays, transfer functions, lighting, scene compositing, streaming, compositor integration and physical-GPU performance are not yet implemented.
+The harness does not prove physical GPU support/performance, streaming, GPU residency management, temporal volume updates, or production suitability of the linear brick map. Next: add premultiplied color accumulation and deterministic image output, then integrate a depth source and volume pass into the compositor. Benchmark on a physical target GPU before selecting production upload formats or tuning step sizes.
