@@ -11,24 +11,31 @@ use orrery_compositor::spatial::{
     SpatialIndexSnapshot, SpatialPointRecord, SpatialPointSnapshot, SpatialRay, Vec3,
 };
 
-const ITERATIONS: usize = 500;
+const SMALL_ITERATIONS: usize = 500;
+const LARGE_ITERATIONS: usize = 50;
 
 fn bounds(min: Vec3, max: Vec3) -> SpatialAabb {
     SpatialAabb::new(min, max).expect("benchmark bounds are valid")
 }
 
-fn measure(mut operation: impl FnMut() -> usize) -> (u128, usize) {
+fn measure(iterations: usize, mut operation: impl FnMut() -> usize) -> (u128, usize) {
     let started = Instant::now();
     let mut observed: usize = 0;
-    for _ in 0..ITERATIONS {
+    for _ in 0..iterations {
         observed = observed.wrapping_add(black_box(operation()));
     }
-    (started.elapsed().as_nanos() / ITERATIONS as u128, observed)
+    (started.elapsed().as_nanos() / iterations as u128, observed)
 }
 
 fn main() {
-    println!("spatial_baseline,iterations={ITERATIONS},unit=ns_per_query");
-    for count in [100_usize, 1_000, 10_000] {
+    println!("spatial_baseline,unit=ns_per_query");
+    for count in [100_usize, 1_000, 10_000, 100_000] {
+        let iterations = if count <= 10_000 {
+            SMALL_ITERATIONS
+        } else {
+            LARGE_ITERATIONS
+        };
+        println!("dataset,entities={count},iterations={iterations}");
         let side = (count as f64).sqrt().ceil() as usize;
         let spacing = 100.0 / side as f64;
         let center_offset = (side as f64 - 1.0) * 0.5;
@@ -46,10 +53,12 @@ fn main() {
                     position + Vec3::new(0.25, 0.25, 0.25),
                 ),
             });
-            point_records.push(
-                SpatialPointRecord::new(format!("point-{index:08}"), position)
-                    .expect("benchmark point is valid"),
-            );
+            if count <= 10_000 {
+                point_records.push(
+                    SpatialPointRecord::new(format!("point-{index:08}"), position)
+                        .expect("benchmark point is valid"),
+                );
+            }
         }
 
         let linear_build_started = Instant::now();
@@ -64,11 +73,14 @@ fn main() {
             "build,entities={count},linear_ns={linear_build_ns},bvh_ns={bvh_build_ns},bvh_nodes={}",
             bvh_index.node_count()
         );
-        let point_index =
-            SpatialPointSnapshot::new(1, 1, point_records).expect("valid point snapshot");
+        let point_index = if count <= 10_000 {
+            Some(SpatialPointSnapshot::new(1, 1, point_records).expect("valid point snapshot"))
+        } else {
+            None
+        };
 
         let region = bounds(Vec3::new(-10.0, -10.0, -1.0), Vec3::new(10.0, 10.0, 1.0));
-        let (nanos, hits) = measure(|| {
+        let (nanos, hits) = measure(iterations, || {
             bounds_index
                 .query_aabb(1, region)
                 .expect("matching revision")
