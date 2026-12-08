@@ -1152,6 +1152,7 @@ impl SpatialBvhSnapshot {
 }
 
 /// Bounded background builder errors. Queue submission never waits for capacity.
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpatialBvhBuildError {
     InvalidQueueCapacity,
