@@ -550,9 +550,8 @@ mod tests {
     fn registry_rejects_new_scenes_after_bounded_capacity() {
         let registry = SceneWorkerRegistry::new(1, 1).unwrap();
         registry.open("scene.alpha", EPOCH).unwrap();
-        registry.open("scene.beta", EPOCH).unwrap();
+        assert_eq!(registry.open("scene.beta", EPOCH).unwrap_err(), "scene_capacity_reached");
         let first = registry.submit(request("scene.alpha", 1), EPOCH).unwrap();
-        assert_eq!(registry.submit(request("scene.beta", 1), EPOCH).unwrap_err(), "scene_capacity_reached");
         assert_eq!(first.recv().unwrap().unwrap().scene_id(), Some("scene.alpha"));
         assert_eq!(registry.scene_count(), 1);
     }
