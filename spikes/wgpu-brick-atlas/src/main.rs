@@ -180,12 +180,7 @@ fn sample_cpu(atlas: &BrickAtlas, world: [f32; 3]) -> f32 {
     sample_index(atlas, [world[0] * 2.0, world[1] * 2.0, world[2] * 2.0])
 }
 
-fn raymarch_cpu(
-    atlas: &BrickAtlas,
-    x: f32,
-    y: f32,
-    opaque_depth: f32,
-) -> ([f32; 4], u32) {
+fn raymarch_cpu(atlas: &BrickAtlas, x: f32, y: f32, opaque_depth: f32) -> ([f32; 4], u32) {
     let mut z = 12.0f32;
     let mut transmittance = 1.0f32;
     let mut accumulated_color = [0.0f32; 3];
