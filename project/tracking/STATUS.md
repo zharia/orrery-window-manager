@@ -387,3 +387,11 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Extended native C API and Rust integration fixtures to check active density, background and interpolated samples, plus invalid batch arguments.
 - This reduces FFI crossings and sampler construction overhead; it does not yet establish throughput gains. GPU upload, renderer integration, async scheduling and representative CPU/GPU benchmarks remain open.
 - OpenVDB evaluation run [48066134315](https://github.com/zharia/orrery-window-manager/actions/runs/48066134315) passed all steps: native C++ build, C ABI smoke, Rust dynamic-loader integration and batch sampling against a real VDB fixture, 10k/100k point-index checks, sparse-volume round-trip and normalized metadata verification.
+
+
+## OpenVDB batch sampling verification — 2026-12-08
+
+- Follow-up compatibility refinement makes the ABI 1.1 batch-sampling symbol optional at load time. The Rust bridge remains able to load ABI 1.0 libraries for scalar inspection/sampling; a batch request against such a library returns `BatchSamplingUnavailable`.
+- OpenVDB evaluation [48067234532](https://github.com/zharia/orrery-window-manager/actions/runs/48067234532) passed on `c6b5f1b`, including native C++ build, C ABI smoke tests, Rust dynamic loading and batch sampling against the generated VDB fixture, point-query checks, sparse-volume round-trip and metadata verification.
+- Full CI [48067234701](https://github.com/zharia/orrery-window-manager/actions/runs/48067234701) passed on `c6b5f1b`: TypeScript workspace, Rust formatting, Clippy, all Rust workspace tests, compositor build and live Wayland client smoke, Lapin compatibility and both persistence platform evaluations.
+- Batch sampling is now integration-tested, but its throughput advantage has not yet been quantified. The next useful measurement is a controlled scalar-versus-batch benchmark across several batch sizes, separating FFI overhead from sampler/query cost.
