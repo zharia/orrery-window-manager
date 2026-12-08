@@ -48,4 +48,4 @@ That work is now a migration source, not a competing architecture. Retain useful
 7. The compositor remains responsive when the runtime or broker is slow or unavailable.
 8. The previous bespoke UDS protocol is removed after the Hyrx path passes equivalent integration tests.
 
-See [ADR-0001: Spatial interaction and Hyrx](../adr/0001-spatial-interaction-and-hyrx.md) for the full architectural decision.
+See [ADR-0001: Spatial interaction and Hyrx](../adr/0001-spatial-interaction-and-hyrx.md) for the full architectural decision. The experimental scene-scoped BVH request/reply boundary and its lifecycle limitations are documented in [Spatial Index Service](SPATIAL_INDEX_SERVICE.md).
