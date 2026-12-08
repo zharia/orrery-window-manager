@@ -6,7 +6,11 @@
 //! bottom edge (surface-local coordinates are top-left-origin, Y-down).
 //! Device adapters are responsible for transforming rays into this world frame.
 
-use std::sync::{Arc, RwLock};
+use std::sync::{
+    mpsc::{self, Receiver, SyncSender, TrySendError},
+    Arc, RwLock,
+};
+use std::thread::{self, JoinHandle};
 
 const EPSILON: f64 = 1.0e-9;
 
@@ -1144,6 +1148,111 @@ impl SpatialBvhSnapshot {
                 .then_with(|| left.0.entity_id.cmp(&right.0.entity_id))
         });
         Some(hits)
+    }
+}
+
+/// Bounded background builder errors. Queue submission never waits for capacity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpatialBvhBuildError {
+    InvalidQueueCapacity,
+    QueueFull,
+    WorkerStopped,
+    InvalidSnapshot(SpatialIndexError),
+    Publication(SpatialSnapshotPublishError),
+}
+
+struct SpatialBvhBuildRequest {
+    scene_revision: u64,
+    index_generation: u64,
+    records: Vec<SpatialBoundsRecord>,
+    reply: SyncSender<Result<Arc<SpatialBvhSnapshot>, SpatialBvhBuildError>>,
+}
+
+/// Bounded worker that builds complete BVH generations away from compositor
+/// input/frame paths, then atomically publishes the finished snapshot.
+///
+/// submit() is non-blocking and rejects overload rather than stalling the
+/// caller. The worker owns the build; readers acquire immutable Arc snapshots.
+pub struct SpatialBvhBuildWorker {
+    sender: Option<SyncSender<SpatialBvhBuildRequest>>,
+    publisher: Arc<SpatialSnapshotPublisher<SpatialBvhSnapshot>>,
+    join: Option<JoinHandle<()>>,
+}
+
+impl SpatialBvhBuildWorker {
+    pub fn new(queue_capacity: usize) -> Result<Self, SpatialBvhBuildError> {
+        if queue_capacity == 0 {
+            return Err(SpatialBvhBuildError::InvalidQueueCapacity);
+        }
+        let (sender, receiver) = mpsc::sync_channel::<SpatialBvhBuildRequest>(queue_capacity);
+        let publisher = Arc::new(SpatialSnapshotPublisher::<SpatialBvhSnapshot>::new());
+        let worker_publisher = Arc::clone(&publisher);
+        let join = thread::Builder::new()
+            .name("orrery-spatial-bvh-builder".to_owned())
+            .spawn(move || Self::run(receiver, worker_publisher))
+            .map_err(|_| SpatialBvhBuildError::WorkerStopped)?;
+        Ok(Self {
+            sender: Some(sender),
+            publisher,
+            join: Some(join),
+        })
+    }
+
+    fn run(
+        receiver: Receiver<SpatialBvhBuildRequest>,
+        publisher: Arc<SpatialSnapshotPublisher<SpatialBvhSnapshot>>,
+    ) {
+        while let Ok(request) = receiver.recv() {
+            let result = SpatialBvhSnapshot::new(
+                request.scene_revision,
+                request.index_generation,
+                request.records,
+            )
+            .map_err(SpatialBvhBuildError::InvalidSnapshot)
+            .and_then(|candidate| {
+                publisher
+                    .publish(candidate)
+                    .map_err(SpatialBvhBuildError::Publication)
+            });
+            let _ = request.reply.send(result);
+        }
+    }
+
+    pub fn submit(
+        &self,
+        scene_revision: u64,
+        index_generation: u64,
+        records: Vec<SpatialBoundsRecord>,
+    ) -> Result<Receiver<Result<Arc<SpatialBvhSnapshot>, SpatialBvhBuildError>>, SpatialBvhBuildError>
+    {
+        let sender = self.sender.as_ref().ok_or(SpatialBvhBuildError::WorkerStopped)?;
+        let (reply, response) = mpsc::sync_channel(1);
+        let request = SpatialBvhBuildRequest {
+            scene_revision,
+            index_generation,
+            records,
+            reply,
+        };
+        match sender.try_send(request) {
+            Ok(()) => Ok(response),
+            Err(TrySendError::Full(_)) => Err(SpatialBvhBuildError::QueueFull),
+            Err(TrySendError::Disconnected(_)) => Err(SpatialBvhBuildError::WorkerStopped),
+        }
+    }
+
+    pub fn published(
+        &self,
+    ) -> Result<Option<Arc<SpatialBvhSnapshot>>, SpatialSnapshotPublishError> {
+        self.publisher.load()
+    }
+}
+
+impl Drop for SpatialBvhBuildWorker {
+    fn drop(&mut self) {
+        self.sender.take();
+        if let Some(join) = self.join.take() {
+            let _ = join.join();
+        }
     }
 }
 
