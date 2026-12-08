@@ -289,7 +289,7 @@ async fn run_server(
 
     // This bounded request count is intentional: the executable remains an
     // interoperability probe, not a daemon or production service.
-    for _ in 0..6 {
+    for _ in 0..8 {
         let delivery = consumer.next().await
             .ok_or("spatial request consumer ended")??;
         handle_delivery(&runtime, &workers, &channel, delivery).await?;
