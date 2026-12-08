@@ -172,6 +172,28 @@ export const SPATIAL_INDEX_BUILD_PROTOCOL_VERSION = 2 as const;
 export const SPATIAL_INDEX_BUILD_MESSAGE_TYPE = "spatial.index.build" as const;
 export const SPATIAL_INDEX_BUILD_MAX_RECORDS = 1_000_000;
 
+export const SPATIAL_SCENE_SESSION_OPEN_MESSAGE_TYPE = "spatial.scene.open" as const;
+export const SPATIAL_SCENE_SESSION_CLOSE_MESSAGE_TYPE = "spatial.scene.close" as const;
+
+export interface SpatialSceneSessionRequest {
+  readonly messageType:
+    | typeof SPATIAL_SCENE_SESSION_OPEN_MESSAGE_TYPE
+    | typeof SPATIAL_SCENE_SESSION_CLOSE_MESSAGE_TYPE;
+  readonly protocolVersion: typeof SPATIAL_INDEX_BUILD_PROTOCOL_VERSION;
+  readonly sceneId: SceneId;
+  readonly sessionEpoch: string;
+}
+
+/** Validate the control-plane envelope used to open or retire a scene session. */
+export function isSpatialSceneSessionRequest(value: unknown): value is SpatialSceneSessionRequest {
+  return isRecord(value)
+    && (value.messageType === SPATIAL_SCENE_SESSION_OPEN_MESSAGE_TYPE
+      || value.messageType === SPATIAL_SCENE_SESSION_CLOSE_MESSAGE_TYPE)
+    && value.protocolVersion === SPATIAL_INDEX_BUILD_PROTOCOL_VERSION
+    && isId(value.sceneId)
+    && isId(value.sessionEpoch);
+}
+
 export interface SpatialSceneIndexBuildRequest {
   readonly messageType: typeof SPATIAL_INDEX_BUILD_MESSAGE_TYPE;
   readonly protocolVersion: typeof SPATIAL_INDEX_BUILD_PROTOCOL_VERSION;
@@ -206,7 +228,8 @@ export function isSpatialSceneIndexBuildRequest(value: unknown): value is Spatia
 
 /**
  * Encode a complete build input as deterministic JSON for a future native
- * transport. This is serialization only: it does not enqueue or send work.
+ * transport. The caller supplies the active session epoch; this is serialization
+ * only and does not open a session, enqueue or send work.
  */
 export function encodeSpatialSceneIndexBuildRequest(
   input: SpatialSceneIndexBuildInput,
