@@ -76,3 +76,40 @@ export function decideSceneSessionReservation(
   if (request.sessionEpoch < current.highestReservedEpoch) return "stale-epoch";
   return request.openRequestId === current.openRequestId ? "duplicate" : "epoch-conflict";
 }
+
+
+/** Wire version for scene open/close control messages; build requests remain v2. */
+export const SCENE_SESSION_CONTROL_PROTOCOL_VERSION = 3 as const;
+
+export interface SceneSessionOpenControlV3 {
+  readonly messageType: "spatial.scene.open";
+  readonly protocolVersion: typeof SCENE_SESSION_CONTROL_PROTOCOL_VERSION;
+  readonly sceneId: SceneId;
+  readonly sessionEpoch: number;
+  readonly openRequestId: string;
+}
+
+export interface SceneSessionCloseControlV3 {
+  readonly messageType: "spatial.scene.close";
+  readonly protocolVersion: typeof SCENE_SESSION_CONTROL_PROTOCOL_VERSION;
+  readonly sceneId: SceneId;
+  readonly sessionEpoch: number;
+}
+
+export function isSceneSessionOpenControlV3(value: unknown): value is SceneSessionOpenControlV3 {
+  return isRecord(value)
+    && value.messageType === "spatial.scene.open"
+    && value.protocolVersion === SCENE_SESSION_CONTROL_PROTOCOL_VERSION
+    && isId(value.sceneId)
+    && isEpoch(value.sessionEpoch)
+    && isId(value.openRequestId);
+}
+
+export function isSceneSessionCloseControlV3(value: unknown): value is SceneSessionCloseControlV3 {
+  return isRecord(value)
+    && value.messageType === "spatial.scene.close"
+    && value.protocolVersion === SCENE_SESSION_CONTROL_PROTOCOL_VERSION
+    && isId(value.sceneId)
+    && isEpoch(value.sessionEpoch)
+    && !Object.prototype.hasOwnProperty.call(value, "openRequestId");
+}
