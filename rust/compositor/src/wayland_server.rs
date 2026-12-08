@@ -779,6 +779,18 @@ impl WaylandServer {
     /// Deliver a keyboard event to the currently focused Wayland client.
     pub fn keyboard_input(&self, keycode: Keycode, key_state: KeyState, time: u32) {
         let mut state = self.state.borrow_mut();
+        // Window shortcuts operate on the actual keyboard-focused toplevel,
+        // not merely the last item in the stacking order.
+        let focused_surface = state
+            .keyboard
+            .as_ref()
+            .and_then(|keyboard| keyboard.current_focus())
+            .filter(|surface| {
+                state
+                    .scene_toplevels
+                    .iter()
+                    .any(|window| window.mapped && window.surface == *surface)
+            });
 
         // Linux evdev keycodes: left/right Alt = 56/100, F4 = 62.
         // Track both Alt keys independently so releasing one does not cancel
@@ -791,12 +803,12 @@ impl WaylandServer {
             && key_state == KeyState::Pressed
             && (state.left_alt_pressed || state.right_alt_pressed)
         {
-            if let Some(surface) = state.scene_toplevels.iter().rev().find(|window| window.mapped).map(|window| window.surface.clone()) {
+            if let Some(surface) = focused_surface.as_ref() {
                 if let Some(toplevel) = state
                     .xdg_shell
                     .toplevel_surfaces()
                     .iter()
-                    .find(|toplevel| toplevel.wl_surface() == &surface)
+                    .find(|toplevel| toplevel.wl_surface() == surface)
                 {
                     toplevel.send_close();
                 }
@@ -807,9 +819,9 @@ impl WaylandServer {
         {
             // Alt+arrow resizes the topmost toplevel in 40 logical-pixel steps:
             // Up/Down change height; Left/Right change width.
-            if let Some(surface) = state.scene_toplevels.iter().rev().find(|window| window.mapped).map(|window| window.surface.clone()) {
+            if let Some(surface) = focused_surface.as_ref() {
                 let current_size =
-                    with_renderer_surface_state(&surface, |surface_state| surface_state.surface_size())
+                    with_renderer_surface_state(surface, |surface_state| surface_state.surface_size())
                         .flatten();
                 if let (Some(size), Some(toplevel)) = (
                     current_size,
@@ -817,7 +829,7 @@ impl WaylandServer {
                         .xdg_shell
                         .toplevel_surfaces()
                         .iter()
-                        .find(|toplevel| toplevel.wl_surface() == &surface),
+                        .find(|toplevel| toplevel.wl_surface() == surface),
                 ) {
                     let mut width = size.w;
                     let mut height = size.h;
