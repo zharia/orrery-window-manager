@@ -50,7 +50,7 @@ flowchart TD
 
 | ID | Milestone | Depends on | Sprints | Status |
 |---|---|---|---:|---|
-| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Only active milestone** — presentation exists in part; input/focus, window operations and target-hardware acceptance remain open |
+| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Only active milestone** — XDG/SHM presentation and input/focus paths exist; CI/hardware verification and resize/two-client acceptance remain open |
 | M002 | Runtime and Messaging Foundation | M001 accepted | 4 | Blocked — no expansion until Core MVP gate passes |
 | M003 | Ontology and Semantic Record Foundation | M002 | 3 | Parked — preserve completed groundwork; no active implementation |
 | M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Parked — blocked by core-first gate |
@@ -75,8 +75,8 @@ The following sequence overrides any broader feature inventory in this plan. His
 |---|---|---|---|
 | S001-01 | Minimal reproducible compositor build and VT/session lifecycle | Clean checkout builds; compositor acquires/releases target VT and DRM device safely | Repeatable launch/shutdown on target hardware |
 | S001-02 | Native output plus client buffer presentation | Ordinary XDG toplevel attaches SHM content and those pixels are composited to the DRM/KMS output | Visible client window on physical output |
-| S001-03 | Real Wayland seat and input delivery | Keyboard/pointer capabilities advertised; events reach the correctly focused client | Physical keyboard and pointer operate a client |
-| S001-04 | Minimal window-management policy | Map/unmap, stacking, click-to-focus, basic move/resize and close work | Two ordinary clients managed in one session |
+| S001-03 | Real Wayland seat and input delivery | Dynamic seat capabilities, keyboard/pointer forwarding, hit-testing and click-to-focus are implemented; verify with real clients | Physical keyboard and pointer operate the focused client on target hardware |
+| S001-04 | Minimal window-management policy | Map/unmap, stacking, click-to-focus, middle-button drag move and Alt+F4 close; add resize and verify two-client operation | Two ordinary clients can be focused, moved, resized and closed in one session |
 | S001-05 | Working Core MVP integration and target-hardware acceptance | Start compositor, launch ordinary clients through manual/external path, operate them, shut down cleanly | Complete end-to-end target-hardware acceptance |
 
 **Scope control:** SHM is the mandatory first client-buffer path. GPU/DMA-BUF optimisation must not block SHM presentation. One output is sufficient. Do not add layer-shell, clipboard, XWayland, multi-output policy, OpenUSD projection, spatial navigation, launcher, terminal hosting, Hyrx runtime IPC or additional rendering modalities unless a concrete defect prevents the defined journey. Sprints are sequential, not parallel.
@@ -88,16 +88,16 @@ The following sequence overrides any broader feature inventory in this plan. His
 
 **Objective:** Deliver a real, minimal DRM/KMS-backed Smithay Wayland compositor that hosts ordinary native Wayland clients independently of Node and Hyrx.
 
-**Scope:** Rust/Smithay; DRM/KMS, libseat, udev, GBM/EGL/GLES; Wayland globals and XDG Shell; input/focus; output lifecycle; selected layer-shell/clipboard support; buffer presentation and fallback.
+**Scope:** Rust/Smithay; one DRM/KMS output, libseat, udev, GBM/EGL/GLES; Wayland core, SHM and XDG Shell; input/focus; client buffer presentation; basic move/resize/close; safe output lifecycle.
 
 **Non-goals:** Strategic renderer, Context runtime, bespoke shell utilities, in-house terminal emulator, broad protocol implementation without a client requirement.
 
-### S001-01 — Repository and Toolchain Baseline *(In progress)*
+### S001-01 — Repository and Toolchain Baseline *(In progress; target-machine acceptance outstanding)*
 - **Goal:** Reproducible clean-checkout build and engineering gates.
 - **Work:** Pin Rust/Node/pnpm; validate Nix shell and lockfiles; align package scripts/CI; document clean Linux bootstrap and agent onboarding.
 - **Exit:** Clean locked build; Rust format/clippy/test and TS build/typecheck/test in CI; commands match docs; lockfiles committed; reproducible clean-run evidence attached.
 
-### S001-02 — DRM/KMS Backend Bootstrap *(In progress — persistent diagnostic monitor; compositor backend not yet integrated)*
+### S001-02 — DRM/KMS and Client Presentation *(Implementation path present; target-machine acceptance outstanding)*
 - **Goal:** Convert hardware preflight into interactive Smithay backend bootstrap.
 - **Work:** libseat session, DRM device selection, udev, GBM/EGL/GLES, calloop, backend lifecycle, diagnostics and clean shutdown.
 - **Implemented diagnostic slice:** `--probe-drm` registers libseat, udev and DRM event sources with calloop and dispatches a bounded 100 ms smoke cycle without modesetting or presentation. `--monitor-drm` uses a persistent calloop dispatch loop, integrates SIGINT/SIGTERM through calloop's signalfd source, and handles session pause/resume by retiring the old DRM notifier/resource owner and acquiring a fresh, master-verified resource generation through the still-live libseat session. Replacement is sequenced as five fallible stages (retire notifier, release owner, acquire replacement, register notifier, publish generation); failure-injection tests verify short-circuit ordering. Owner/monitor generation equality and checked increment prevent stale or wrapped generations. Each persistent generation owns EGL/GLES, KMS output surfaces and GBM buffered surfaces; format/modifier intersection and atomic test-only validation occur during buffered-surface construction. The monitor queues a deterministic diagnostic frame per output, thereby performing the initial diagnostic modeset, then retires exact frame IDs and queues one successor only on that output's vblank. A monotonic three-second pending-frame deadline is checked on a 250 ms dispatch poll; mismatched completion, timeout, notifier error, render/queue failure, selected-device removal or failed session reacquisition requests terminal shutdown. The renderer, buffers, surfaces and DRM/GBM descriptors are generation-owned and reconstructed before a resumed generation is published. This path remains diagnostic: it does not register libinput, create a Wayland display/socket or protocol globals, accept clients, render client content or implement compositor scene/focus policy. No target-hardware execution has yet verified the diagnostic modeset/page-flip or VT-resume behaviour.
