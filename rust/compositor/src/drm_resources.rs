@@ -689,9 +689,9 @@ impl DrmResourceOwner {
             // sync.wait() if native export returns None. Probe the actual export
             // and pass no SyncPoint on failure to avoid that event-loop wait.
             let native_fence_exported =
-                supports_explicit_fencing && sync.export().is_some();
+                *supports_explicit_fencing && sync.export().is_some();
             let fence_probe_elapsed = fence_probe_started.elapsed();
-            if supports_explicit_fencing && !native_fence_exported {
+            if *supports_explicit_fencing && !native_fence_exported {
                 eprintln!(
                     "DRM native fence export failed; using implicit dma-buf sync for frame={frame_id}"
                 );
@@ -861,8 +861,8 @@ impl DrmResourceOwner {
             renderer.unbind()?;
 
             let native_fence_exported =
-                supports_explicit_fencing && sync.export().is_some();
-            if supports_explicit_fencing && !native_fence_exported {
+                *supports_explicit_fencing && sync.export().is_some();
+            if *supports_explicit_fencing && !native_fence_exported {
                 eprintln!(
                     "DRM native fence export failed; using implicit dma-buf sync for diagnostic frame={frame_id}"
                 );
