@@ -1044,8 +1044,12 @@ class OpenUsdStage:
         purposes = tuple(dict.fromkeys(str(purpose) for purpose in included_purposes))
         if not purposes or any(not purpose for purpose in purposes):
             raise ValueError("included_purposes must be a non-empty sequence")
-        purpose_tokens = [UsdGeom.Tokens.Get(purpose) if hasattr(UsdGeom.Tokens, "Get")
-                          else purpose for purpose in purposes]
+        purpose_tokens = []
+        for purpose in purposes:
+            token = getattr(UsdGeom.Tokens, purpose, None)
+            if token is None:
+                raise ValueError(f"unsupported USD purpose: {purpose}")
+            purpose_tokens.append(token)
         time = Usd.TimeCode.Default() if time_code is None else Usd.TimeCode(float(time_code))
         cache = UsdGeom.BBoxCache(time, purpose_tokens, True, False)
         meters_per_unit = float(UsdGeom.GetStageMetersPerUnit(self.stage))
