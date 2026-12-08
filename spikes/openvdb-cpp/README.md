@@ -242,3 +242,25 @@ Added `brick_atlas.wgsl`, a compute-stage storage-buffer sampler for the CPU bri
 OpenVDB evaluation [48078326044](https://github.com/zharia/orrery-window-manager/actions/runs/48078326044) passed WGSL parsing and semantic validation using Naga CLI 27.0.0. Full CI [48078326093](https://github.com/zharia/orrery-window-manager/actions/runs/48078326093) passed all seven jobs.
 
 This is shader validation only. No wgpu device, storage-buffer upload, compute dispatch, readback, GPU/CPU parity or physical GPU timing has yet been exercised. The next increment is a small wgpu compute harness that uploads the exact CPU brick buffers, dispatches this kernel and compares every result against the OpenVDB/CPU-brick reference.
+
+## WGSL compute execution and CPU parity (2026-12-08)
+
+The same 4³ linear brick-atlas layout now executes through a standalone wgpu 31 GLES compute harness in `spikes/wgpu-brick-atlas`. The harness uploads the `u32` brick map and contiguous `f32` brick values as storage buffers, supplies deterministic world-space positions and the world-to-index matrix, dispatches `sample_main`, reads the results back, and compares every density value against the CPU reference.
+
+Rust OpenUSD evaluation [48081599023](https://github.com/zharia/orrery-window-manager/actions/runs/48081599023) passed on Mesa llvmpipe (LLVM 20.1.2, software CPU adapter):
+
+- 65,536 samples; 1,166 occupied 4³ bricks.
+- Brick map: 8,788 bytes; voxel values: 298,496 bytes.
+- Maximum absolute CPU/GPU difference: 0.0; mean absolute difference: 0.0.
+- GPU checksum: 6146.245449244976.
+- Dispatch + readback + synchronization: 239.193 ms on llvmpipe.
+
+The reported time includes command submission, software execution, readback and synchronization; it is not isolated shader time and must not be used as a hardware performance estimate. This proves that the shader's storage-buffer traversal, sparse-brick lookup, world-to-index mapping and trilinear interpolation execute correctly through wgpu GLES on a software adapter. It does not prove physical GPU support, zero-copy upload, renderer integration or production performance.
+
+Run locally with Mesa software rendering using:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless cargo run --manifest-path spikes/wgpu-brick-atlas/Cargo.toml --release -- --fallback
+```
+
+The OpenUSD evaluation workflow now formats and lints the standalone harness, runs the compute/readback parity check, and retains both Cargo lockfiles as a short-lived workflow artifact. Changes to the harness or the shared WGSL shader trigger this workflow on `development` and `main`.

@@ -130,3 +130,10 @@ This is a promising upload-friendly representation for compact density fields, b
 A compute-stage WGSL kernel now reads the CPU brick-atlas representation from storage buffers: dense brick map, contiguous float values and world-space positions. A uniform block supplies active-bounds origin/extent, brick dimensions and size, sample count and world-to-index transform. The kernel performs bounds-checked brick lookup and trilinear interpolation. Naga CLI 27.0.0 parsing and semantic validation passed in CI [48078326044](https://github.com/zharia/orrery-window-manager/actions/runs/48078326044).
 
 This is not a wgpu runtime proof. Device creation, buffer upload, dispatch, readback, CPU/GPU parity, camera-depth compositing and target-GPU performance remain open.
+## WGSL compute execution evidence
+
+The density brick-atlas shader is now executed, rather than merely parsed, by a standalone wgpu 31 GLES harness. It binds the sparse brick-index map and contiguous scalar values as storage buffers, transforms world-space positions into index space, traverses the 4³ brick map, and performs trilinear interpolation. The harness compares all 65,536 GPU outputs with a CPU implementation.
+
+Rust OpenUSD evaluation [48081599023](https://github.com/zharia/orrery-window-manager/actions/runs/48081599023) passed on Mesa llvmpipe (software CPU adapter): 1,166 bricks, 8,788-byte map, 298,496-byte values, maximum and mean absolute error 0.0, checksum 6146.245449244976. Dispatch/readback/synchronization took 239.193 ms. This is software execution and is not a performance estimate for physical GPUs.
+
+This establishes a portable compute correctness baseline for the shader and storage-buffer layout. It does not establish physical GPU performance, GPU upload/streaming costs, a volume rendering pass, compositor integration, or OpenVDB/NanoVDB replacement. The next gate is a WGSL raymarch/compositing pass with opaque-depth clipping and deterministic image readback, then physical-GPU measurements.

@@ -1039,3 +1039,10 @@ The Python stage adapter now merges a Node domain projection into the existing `
 
 - Added a WGSL compute kernel for storage-buffer brick lookup and trilinear density sampling. Naga CLI 27.0.0 parses and validates the module in the OpenVDB evaluation workflow [48078326044](https://github.com/zharia/orrery-window-manager/actions/runs/48078326044).
 - This is not GPU execution. wgpu device creation, buffer upload, dispatch, readback, CPU/GPU parity and target-GPU profiling remain open. Full CI [48078326093](https://github.com/zharia/orrery-window-manager/actions/runs/48078326093) passed all seven jobs.
+
+### S007-05 — WGSL brick-atlas compute execution (2026-12-08)
+
+- Added standalone wgpu 31 GLES compute harness using `brick_atlas.wgsl`, uploaded sparse brick-map/value storage buffers, deterministic world-space positions and CPU reference comparison.
+- Rust OpenUSD evaluation [48081599023](https://github.com/zharia/orrery-window-manager/actions/runs/48081599023) passed on llvmpipe: 65,536 samples, 1,166 bricks, 8,788-byte map, 298,496-byte values, exact CPU/GPU parity (max/mean error 0.0), checksum 6146.245449244976.
+- 239.193 ms dispatch/readback on llvmpipe is software-only and includes synchronization; it is not a hardware performance metric. Physical GPU and compositor integration remain unverified.
+- Next: GPU raymarch and opaque-depth compositing test with deterministic image readback, followed by a physical-GPU measurement.

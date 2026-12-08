@@ -478,3 +478,13 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - OpenVDB evaluation [48078326044](https://github.com/zharia/orrery-window-manager/actions/runs/48078326044) passed Naga CLI 27.0.0 parsing and semantic validation. Full CI [48078326093](https://github.com/zharia/orrery-window-manager/actions/runs/48078326093) passed all seven jobs.
 - No GPU execution is claimed. The kernel has not yet been dispatched through wgpu, nor have upload/readback, GPU-vs-CPU parity, device memory or target-hardware timing been measured.
 - Next: add an isolated wgpu compute runner to upload the exact CPU brick atlas and sample fixture, dispatch the kernel, read back all results and compare against CPU reference. Then run on software Vulkan in CI if available and provide a hardware-backed local test for the target GPU.
+
+## wgpu GLES density brick-atlas compute parity — 2026-12-08
+
+- Added a standalone wgpu 31 GLES compute harness using the same `brick_atlas.wgsl` shader and the 4³ CPU brick atlas. It uploads the sparse `u32` brick map, contiguous `f32` values, world-space sample positions and matrix parameters; dispatches 65,536 samples; maps results back and compares each value with the CPU reference.
+- Rust OpenUSD evaluation [48081599023](https://github.com/zharia/orrery-window-manager/actions/runs/48081599023) passed on Mesa llvmpipe (LLVM 20.1.2, software CPU adapter): 65,536 samples, 1,166 bricks, 8,788-byte map, 298,496-byte value buffer, max and mean absolute error both 0.0, checksum 6146.245449244976.
+- Dispatch/readback/synchronization measured 239.193 ms on llvmpipe. This includes software execution and readback and is not a physical-GPU performance result.
+- Verified: Naga shader validation, wgpu GLES compute pipeline, storage-buffer bindings, sparse brick lookup, world-to-index transform, trilinear interpolation and exact CPU/GPU parity on software rendering.
+- Not verified: physical GPU execution, GPU performance, upload/streaming cost, resource residency, integration with the compositor's output lifecycle, volume raymarching or compositing.
+- The standalone wgpu harness now has format, Clippy and execution gates in the Rust OpenUSD workflow. The workflow triggers for changes to `spikes/wgpu-brick-atlas/**` and `spikes/openvdb-cpp/brick_atlas.wgsl` on `development` and `main`.
+- Next: add a GPU raymarch/compositing pass over the same density field, with opaque-depth clipping and deterministic image readback; then measure on a physical target GPU before deciding whether the atlas is a production upload format.
