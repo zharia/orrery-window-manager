@@ -489,7 +489,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut cpu_alpha_sums = [0.0f64; RAYMARCH_SCENARIOS];
     let mut cpu_visible_pixels = [0usize; RAYMARCH_SCENARIOS];
     for scenario in 0..RAYMARCH_SCENARIOS {
-        for _py in 0..RAYMARCH_IMAGE_SIZE {
+        for py in 0..RAYMARCH_IMAGE_SIZE {
             for px in 0..RAYMARCH_IMAGE_SIZE {
                 let x = (px as f32 / (RAYMARCH_IMAGE_SIZE - 1) as f32 - 0.5) * 20.0;
                 let y = (0.5 - py as f32 / (RAYMARCH_IMAGE_SIZE - 1) as f32) * 20.0;
