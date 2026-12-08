@@ -9,14 +9,15 @@ The session store fences stale scene-session opens independently of the spatial 
 The `orrery-session-store` workspace crate exposes:
 
 - `SceneSessionEpochStore`: storage-neutral interface;
-- `SceneSessionEpochRecord`: scene ID, highest reserved epoch, and stable open-request ID;
-- `ReservationOutcome`: `Reserved`, `Duplicate`, `StaleEpoch`, or `EpochConflict`;
+- `SceneSessionEpochRecord`: scene ID, highest reserved epoch, stable open-request ID, and `Reserved`/`Retired` state;
+- `ReservationOutcome`: `Reserved`, `Duplicate`, `StaleEpoch`, `EpochConflict`, or `RetiredEpoch`;
+- `RetirementOutcome`: exact-epoch `Retired`, idempotent `AlreadyRetired`, `StaleEpoch`, or `EpochNotReserved`;
 - `SceneSessionStoreError`: invalid input, unavailable store, or corrupt state;
 - `InMemorySceneSessionEpochStore`: ephemeral test/development adapter.
 
 ## Required semantics
 
-A store implementation must perform comparison and mutation as one linearizable operation across every process sharing the store. Returning `Reserved` means the new record has crossed the implementation's documented durability boundary. The same epoch and same open-request ID returns `Duplicate`; the same epoch with another request ID returns `EpochConflict`; a lower epoch returns `StaleEpoch`.
+A store implementation must perform comparison and mutation as one linearizable operation across every process sharing the store. Returning `Reserved` means the new record has crossed the implementation's documented durability boundary. The same epoch and same open-request ID returns `Duplicate` only while the record is `Reserved`; the same identity after retirement returns `RetiredEpoch`. The same epoch with another request ID returns `EpochConflict`; a lower epoch returns `StaleEpoch`.
 
 The service must fail closed on store errors. It must reserve before publishing open success or admitting work. Closing a session does not erase its watermark.
 
