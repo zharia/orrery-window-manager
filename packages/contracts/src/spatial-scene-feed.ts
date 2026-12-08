@@ -3,7 +3,8 @@
  * into derived spatial indexes. This is a complete replacement snapshot, not a
  * delta: consumers may publish it only after validating every paired revision.
  */
-import type { SceneId, SceneRevision } from "./scene.js";
+import type { SceneId, SceneRevision, SceneSnapshot } from "./scene.js";
+import type { SpatialSurfaceGeometrySnapshot } from "./spatial-surface-geometry.js";
 
 export const SPATIAL_SCENE_FEED_VERSION = 1 as const;
 
@@ -56,9 +57,7 @@ function isBounds(value: unknown): boolean {
     && min.every((n, i) => n <= max[i]!);
 }
 
-/** Structural validation; mapping ownership and geometry revision are joined
- * against the matching SceneSnapshot and surface-geometry feed by the adapter.
- */
+/** Structural validation of the transport payload. */
 export function isSpatialSceneFeedSnapshot(value: unknown): value is SpatialSceneFeedSnapshot {
   if (!isRecord(value) || value.contractVersion !== SPATIAL_SCENE_FEED_VERSION
     || !isId(value.sceneId) || !isRevision(value.sceneRevision)
@@ -77,6 +76,50 @@ export function isSpatialSceneFeedSnapshot(value: unknown): value is SpatialScen
         || !isId(entity.surface.mappingId) || surfaceBindings.has(entity.surface.bindingId)) return false;
       surfaceBindings.add(entity.surface.bindingId);
     }
+  }
+  return true;
+}
+
+
+/**
+ * Prove that every Wayland-backed feed entity is paired with geometry and a
+ * calibration mapping from the same composed scene revision. This is the
+ * publication gate before any background spatial-index build is enqueued.
+ */
+export function isSpatialSceneFeedConsistent(
+  feed: SpatialSceneFeedSnapshot,
+  scene: SceneSnapshot,
+  surfaceGeometry: readonly SpatialSurfaceGeometrySnapshot[],
+): boolean {
+  if (!isSpatialSceneFeedSnapshot(feed)
+    || scene.sceneId !== feed.sceneId
+    || scene.revision !== feed.sceneRevision) return false;
+
+  const mappings = new Map(scene.frameMappings.map((mapping) => [mapping.mappingId, mapping]));
+  const windows = new Set(scene.nodes
+    .filter((node) => node.kind === "window")
+    .map((node) => node.surfaceBindingId));
+  const geometryByBinding = new Map<string, SpatialSurfaceGeometrySnapshot>();
+  for (const geometry of surfaceGeometry) {
+    if (geometry.sceneId !== feed.sceneId || geometry.sceneRevision !== feed.sceneRevision
+      || geometryByBinding.has(geometry.surfaceBindingId)) return false;
+    geometryByBinding.set(geometry.surfaceBindingId, geometry);
+  }
+
+  for (const entity of feed.entities) {
+    if (!entity.surface) continue;
+    const { bindingId, surfaceRevision, mappingId } = entity.surface;
+    const mapping = mappings.get(mappingId);
+    const geometry = geometryByBinding.get(bindingId);
+    if (!windows.has(bindingId)
+      || !mapping
+      || mapping.ownerId !== bindingId
+      || mapping.sourceFrame !== "wayland-surface-local"
+      || mapping.targetFrame !== "orrery-world-v1"
+      || !geometry
+      || geometry.mappingId !== mappingId
+      || geometry.surfaceRevision !== surfaceRevision
+      || geometry.committed !== true) return false;
   }
   return true;
 }
