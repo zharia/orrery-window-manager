@@ -112,6 +112,32 @@ async function main() {
     }
     console.log('SPATIAL_SCENE_SESSION_OPEN=PASS');
 
+    const duplicateOpen = await sendRequest({
+      messageType: 'spatial.scene.open',
+      protocolVersion: 3,
+      sceneId: 'scene-contract',
+      sessionEpoch: SESSION_EPOCH,
+      openRequestId: 'orrery-contract-scene-open-0',
+    }, 'orrery-contract-scene-open-retry');
+    if (duplicateOpen.status !== 'opened'
+      || duplicateOpen.openRequestId !== 'orrery-contract-scene-open-0') {
+      throw new Error('same logical open retry was not idempotent: ' + JSON.stringify(duplicateOpen));
+    }
+    console.log('SPATIAL_SCENE_OPEN_IDEMPOTENT_RETRY=PASS');
+
+    const conflictingOpen = await sendRequest({
+      messageType: 'spatial.scene.open',
+      protocolVersion: 3,
+      sceneId: 'scene-contract',
+      sessionEpoch: SESSION_EPOCH,
+      openRequestId: 'orrery-contract-conflicting-open',
+    }, 'orrery-contract-scene-open-conflict');
+    if (conflictingOpen.status !== 'rejected'
+      || conflictingOpen.errorCode !== 'session_epoch_conflict') {
+      throw new Error('conflicting same-epoch open was not rejected: ' + JSON.stringify(conflictingOpen));
+    }
+    console.log('SPATIAL_SCENE_OPEN_CONFLICT_REJECT=PASS');
+
     const valid = await sendRequest({
       messageType: 'spatial.index.build',
       protocolVersion: 2,
