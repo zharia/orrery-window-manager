@@ -269,3 +269,10 @@ Legacy unscoped constructors remain available for existing isolated tests and si
 
 
 Scene-scoped BVH snapshots also expose scene-aware AABB, frustum and ray query entry points. These require both the expected scene ID and revision to match; revision equality alone is not sufficient because independent scenes may share the same numeric revision. Legacy revision-only query methods remain for compatibility and must not be used by a multi-scene production query service.
+
+
+## Native spatial build admission and Hyrx boundary
+
+Rust now defines a typed `SpatialSceneIndexBuildRequest` admission model matching the versioned Node envelope's semantic fields: scene identity, scene revision, index generation and AABB records. Construction validates scene/entity IDs, positive generation, the one-million-record ceiling, finite ordered AABB bounds and duplicate entity IDs before a request can reach the bounded BVH worker. `SpatialBvhBuildWorker::submit_request` consumes the validated request and uses non-blocking bounded admission; the returned receiver reports the eventual build/publication result. Tests cover wire-record conversion, malformed bounds, duplicate identity, invalid generation and worker publication.
+
+This remains a typed native admission API, **not a JSON decoder or live Hyrx endpoint**. ADR-0001 and `COMPOSITOR_RUNTIME_IPC.md` designate Hyrx as ORRERY's sole owned messaging substrate; do not add another ORRERY-specific UDS/RPC protocol. The current Hyrx repository exposes its stable embedded API in Mojo, while ORRERY's compositor is Rust and runtime is Node/TypeScript. A supported Hyrx Rust/Node interoperability surface for this deployment has not yet been demonstrated. The next integration gate is to establish that language boundary in Hyrx (or use an already-supported Hyrx transport/interop API), then decode the versioned envelope into this request model. Until then, keep this admission API transport-neutral and do not claim end-to-end connectivity.
