@@ -358,19 +358,6 @@ async function main() {
     // delivers them in this channel's order; the server must preserve that
     // order even while other scenes are processed concurrently.
     const orderedScene = 'scene-ordered-delivery';
-    const orderedBuilds = Array.from({ length: 8 }, (_, index) => sendRequest({
-      messageType: 'spatial.index.build',
-      protocolVersion: 2,
-      sceneId: orderedScene,
-      sessionEpoch: 1,
-      sceneRevision: index + 1,
-      indexGeneration: index + 1,
-      records: [{
-        entityId: 'ordered.entity.' + index,
-        min: [index, 0, 0],
-        max: [index + 1, 1, 1],
-      }],
-    }, 'orrery-ordered-build-' + (16 + index)));
     const orderedResponses = await Promise.all([
       sendRequest({
         messageType: 'spatial.scene.open',
@@ -378,7 +365,19 @@ async function main() {
         sceneId: orderedScene,
         sessionEpoch: 1,
       }, 'orrery-ordered-open-15'),
-      ...orderedBuilds,
+      ...Array.from({ length: 8 }, (_, index) => sendRequest({
+        messageType: 'spatial.index.build',
+        protocolVersion: 2,
+        sceneId: orderedScene,
+        sessionEpoch: 1,
+        sceneRevision: index + 1,
+        indexGeneration: index + 1,
+        records: [{
+          entityId: 'ordered.entity.' + index,
+          min: [index, 0, 0],
+          max: [index + 1, 1, 1],
+        }],
+      }, 'orrery-ordered-build-' + (16 + index))),
       sendRequest({
         messageType: 'spatial.scene.close',
         protocolVersion: 2,
