@@ -4,14 +4,15 @@ import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { SurrealSceneSessionEpochRepository } from "./scene-session-epoch.mjs";
 
-async function directoryBytes(path) {
-  let total = 0;
+async function directoryFiles(path, prefix = "") {
+  const files = [];
   for (const entry of await readdir(path, { withFileTypes: true })) {
+    const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
     const child = join(path, entry.name);
-    if (entry.isDirectory()) total += await directoryBytes(child);
-    else total += (await stat(child)).size;
+    if (entry.isDirectory()) files.push(...await directoryFiles(child, relativePath));
+    else files.push({ path: relativePath, bytes: (await stat(child)).size });
   }
-  return total;
+  return files.sort((left, right) => left.path.localeCompare(right.path));
 }
 
 function percentile(samples, p) {
@@ -55,10 +56,12 @@ try {
   }
 
   const rssAfterWrites = process.memoryUsage().rss;
-  const bytesBeforeClose = await directoryBytes(directory);
+  const filesBeforeClose = await directoryFiles(directory);
   await repository.close();
   repository = undefined;
-  const bytesAfterClose = await directoryBytes(directory);
+  const filesAfterClose = await directoryFiles(directory);
+  const bytesBeforeClose = filesBeforeClose.reduce((total, file) => total + file.bytes, 0);
+  const bytesAfterClose = filesAfterClose.reduce((total, file) => total + file.bytes, 0);
 
   console.log(JSON.stringify({
     benchmark: "surrealkv-scene-session-epoch",
@@ -83,6 +86,10 @@ try {
     datastoreBytes: {
       beforeClose: bytesBeforeClose,
       afterClose: bytesAfterClose,
+    },
+    datastoreFiles: {
+      beforeClose: filesBeforeClose,
+      afterClose: filesAfterClose,
     },
     note: "Diagnostic CI measurement only; /tmp storage and shared runners are not representative target hardware.",
   }, null, 2));
