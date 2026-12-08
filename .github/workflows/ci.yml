@@ -83,9 +83,8 @@ jobs:
           nix develop --accept-flake-config --command bash -lc '
             set -euo pipefail
             node --version
-            corepack enable
             corepack prepare pnpm@9.15.9 --activate
-            pnpm --version
+            corepack pnpm --version
             corepack pnpm install --frozen-lockfile
             corepack pnpm --filter @orrery/contracts build
             corepack pnpm --filter @orrery/persistence build
