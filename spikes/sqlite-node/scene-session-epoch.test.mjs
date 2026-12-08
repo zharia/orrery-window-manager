@@ -58,7 +58,7 @@ test("SQLite backup API creates a cold restorable copy", async () => {
     const restored = new SqliteSceneSessionEpochRepository(backup);
     try {
       assert.equal((await restored.get("backup.scene"))?.highestReservedEpoch, 3);
-      assert.equal(restored.listRecords().length, 1);
+      assert.equal((await restored.listRecords()).length, 1);
     } finally { restored.close(); }
   });
 });
