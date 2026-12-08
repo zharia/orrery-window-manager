@@ -649,7 +649,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     if raymarch_max_error > 1e-4 || max_sample_count_delta > 1 {
         return Err(format!(
             "GPU/CPU raymarch parity failed: max alpha error {raymarch_max_error}, max sample-count delta {max_sample_count_delta}"
-        ).into());
+        )
+        .into());
     }
     let cxx_reference_alpha_sums = [
         0.0,
