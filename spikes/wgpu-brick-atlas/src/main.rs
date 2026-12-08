@@ -554,6 +554,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         format: wgpu::TextureFormat::R32Float,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: Some(wgpu::TextureViewDimension::D2),
     });
     queue.write_texture(
         wgpu::TexelCopyTextureInfo {
