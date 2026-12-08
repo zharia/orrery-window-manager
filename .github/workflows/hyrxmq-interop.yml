@@ -117,6 +117,12 @@ jobs:
           echo "== Lapin smol runtime =="
           cargo run --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-smol
 
+          echo "== Prepare Node AMQP client =="
+          node_dir="$RUNNER_TEMP/hyrxmq-node-interop"
+          mkdir -p "$node_dir"
+          cp hyrxmq/scripts/interop/node_package.json "$node_dir/package.json"
+          npm install --prefix "$node_dir" --no-audit --no-fund --ignore-scripts
+
           echo "== Node to Rust spatial-index request/reply contract =="
           server_log="$RUNNER_TEMP/orrery-spatial-server.log"
           AMQP_ADDR="$AMQP_ADDR" cargo run --manifest-path spikes/lapin-interop/Cargo.toml --bin orrery-spatial-amqp-server --no-default-features --features runtime-tokio >"$server_log" 2>&1 &
