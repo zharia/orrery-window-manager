@@ -48,3 +48,30 @@ test("lower epochs are stale even after the prior session has closed", () => {
 test("records from another scene cannot be used as the current watermark", () => {
   assert.equal(decideSceneSessionReservation({ ...record(3), sceneId: "scene.beta" }, open(4)), "epoch-conflict");
 });
+
+test("validates versioned session-control v3 opens and closes", async () => {
+  const {
+    isSceneSessionOpenControlV3,
+    isSceneSessionCloseControlV3,
+  } = await import("../dist/scene-session.js");
+
+  const openControl = {
+    messageType: "spatial.scene.open",
+    protocolVersion: 3,
+    sceneId: "scene.alpha",
+    sessionEpoch: 2,
+    openRequestId: "open-stable-2",
+  };
+  const closeControl = {
+    messageType: "spatial.scene.close",
+    protocolVersion: 3,
+    sceneId: "scene.alpha",
+    sessionEpoch: 2,
+  };
+
+  assert.equal(isSceneSessionOpenControlV3(openControl), true);
+  assert.equal(isSceneSessionOpenControlV3({ ...openControl, openRequestId: undefined }), false);
+  assert.equal(isSceneSessionOpenControlV3({ ...openControl, protocolVersion: 2 }), false);
+  assert.equal(isSceneSessionCloseControlV3(closeControl), true);
+  assert.equal(isSceneSessionCloseControlV3({ ...closeControl, openRequestId: "unexpected" }), false);
+});
