@@ -784,7 +784,9 @@ impl DrmResourceOwner {
             buffered.queue_buffer(submit_sync, None, frame_id)?;
             let queue_elapsed = queue_started.elapsed();
             self.frame_timing.scene_build.record(scene_build_elapsed);
-            self.frame_timing.surface_import.record(surface_import_elapsed);
+            self.frame_timing
+                .surface_import
+                .record(surface_import_elapsed);
             self.frame_timing
                 .surface_tree_build
                 .record(surface_tree_build_elapsed);
