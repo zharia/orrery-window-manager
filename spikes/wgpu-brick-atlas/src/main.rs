@@ -742,6 +742,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         std::env::var_os("ORRERY_RAYMARCH_IMAGE")
             .unwrap_or_else(|| "/tmp/orrery-brick-raymarch.ppm".into()),
     );
+    let expected_image_bytes = ppm.len();
+    let image_fnv1a64 = ppm.iter().fold(0xcbf29ce484222325u64, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
+    });
+    if expected_image_bytes < 2 * RAYMARCH_IMAGE_SIZE * 2 * RAYMARCH_IMAGE_SIZE * 3 {
+        return Err("raymarch PPM artifact is shorter than its RGB pixel payload".into());
+    }
     std::fs::write(&image_path, &ppm)?;
     drop(raymarch_mapped);
     raymarch_readback_buffer.unmap();
@@ -749,6 +756,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     if raymarch_max_error > 1e-4 || max_sample_count_delta > 0 {
         return Err(format!(
             "GPU/CPU raymarch parity failed: max RGBA error {raymarch_max_error}, max sample-count delta {max_sample_count_delta}"
+        )
+        .into());
+    }
+
+    // The first panel is deliberately occluded before the volume; the other
+    // three depth cases must retain visible volume contribution.
+    if gpu_visible_pixels[0] != 0 || gpu_visible_pixels[1..].iter().any(|count| *count == 0) {
+        return Err(format!(
+            "raymarch image panel visibility invariant failed: {gpu_visible_pixels:?}"
         )
         .into());
     }
@@ -769,7 +785,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let raymarch_elapsed_ns = raymarch_start.elapsed().as_nanos();
     println!(
-        "wgpu_raymarch_parity,adapter={},backend={:?},fallback={},rays={},volume_bricks={},max_abs_rgba_error={},mean_abs_rgba_error={},max_sample_count_delta={},alpha_sums={:?},visible_pixels={:?},cpu_alpha_sums={:?},dispatch_readback_ns={},image_path={},image_bytes={}",
+        "wgpu_raymarch_parity,adapter={},backend={:?},fallback={},rays={},volume_bricks={},max_abs_rgba_error={},mean_abs_rgba_error={},max_sample_count_delta={},alpha_sums={:?},visible_pixels={:?},cpu_alpha_sums={:?},dispatch_readback_ns={},image_path={},image_bytes={},image_fnv1a64={:016x}\",
         adapter_info.name,
         adapter_info.backend,
         fallback,
@@ -783,7 +799,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         cpu_alpha_sums,
         raymarch_elapsed_ns,
         image_path.to_string_lossy(),
-        ppm.len()
+        ppm.len(),
+        image_fnv1a64
     );
     Ok(())
 }
