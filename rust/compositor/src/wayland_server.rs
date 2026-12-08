@@ -1107,7 +1107,7 @@ mod tests {
 
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
-        logical_output_size, Keycode, KeyState, Mode, Scale, Transform,
+        logical_output_size, KeyState, Keycode, Mode, Scale, Transform,
     };
 
     #[test]
