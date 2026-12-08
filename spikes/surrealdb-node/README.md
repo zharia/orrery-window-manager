@@ -25,3 +25,9 @@ The first executable gate passed on Ubuntu 24.04 with the repository-pinned Node
 This establishes that the embedded Node engine and the prototype transaction model work in the Linux CI environment. A follow-up attempt to open a second independent SurrealKV client against the same directory failed during engine initialization with `UnexpectedConnectionError`; the Node runtime must therefore share one repository/client instance per datastore until the engine's multi-client semantics are clarified. Concurrent queries through that single client are exercised by the race tests. This does **not** yet establish cross-process access, NixOS packaging, process-kill durability, backup/restore, or production memory use.
 
 The embedded engine enforces one datastore lock per process, not one independent connection per repository object. The test therefore shares one `Surreal` instance for concurrent calls and closes it fully before reopening the path. The production Node composition root must own one database connection and inject repository/service instances over that connection; it must not instantiate a second embedded engine for the same path.
+
+## Nix and architecture verification
+
+The same test now passes inside the repository's locked Nix development shell on both `x86_64-linux` and `aarch64-linux`. The matrix runs on Ubuntu 24.04 x64 and ARM64 runners. The standard Node CI test passes on the pinned 22.16.0 runtime; the Nix flake currently resolves Node 22.22.2 from its locked Nixpkgs revision.
+
+This proves the native engine can load and operate on both supported Linux architectures in the development shell. It does not yet prove a full NixOS system deployment, boot-time service integration, or process-kill durability.
