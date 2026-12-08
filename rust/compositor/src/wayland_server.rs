@@ -6,7 +6,7 @@
 
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     error::Error,
     rc::Rc,
     sync::{
@@ -260,6 +260,8 @@ struct WaylandState {
     /// Tracks physical Alt state for the minimal Alt+F4 close binding.
     left_alt_pressed: bool,
     right_alt_pressed: bool,
+    /// Shortcut key presses consumed by the compositor; retain until matching release.
+    consumed_shortcut_keys: HashSet<Keycode>,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
 }
@@ -519,6 +521,7 @@ impl WaylandServer {
             move_drag: None,
             left_alt_pressed: false,
             right_alt_pressed: false,
+            consumed_shortcut_keys: HashSet::new(),
             shutdown_requested: false,
             dispatch_error: None,
         }));
@@ -759,6 +762,9 @@ impl WaylandServer {
             state.keyboard = Some(keyboard);
             println!("Wayland seat: keyboard capability enabled");
         } else if !has_keyboard && state.keyboard.is_some() {
+            state.left_alt_pressed = false;
+            state.right_alt_pressed = false;
+            state.consumed_shortcut_keys.clear();
             state.seat.remove_keyboard();
             state.keyboard = None;
             println!("Wayland seat: keyboard capability removed");
@@ -799,7 +805,24 @@ impl WaylandServer {
             state.left_alt_pressed = key_state == KeyState::Pressed;
         } else if keycode == 100 {
             state.right_alt_pressed = key_state == KeyState::Pressed;
-        } else if keycode == 62
+        }
+
+        // Consume both edges of a compositor shortcut. Otherwise clients can
+        // receive an unmatched release after the compositor handles its press.
+        let shortcut_key = matches!(keycode, 62 | 103 | 105 | 106 | 108);
+        let intercept_shortcut = match key_state {
+            KeyState::Pressed => {
+                let intercept = shortcut_key
+                    && (state.left_alt_pressed || state.right_alt_pressed);
+                if intercept {
+                    state.consumed_shortcut_keys.insert(keycode);
+                }
+                intercept
+            }
+            KeyState::Released => state.consumed_shortcut_keys.remove(&keycode),
+        };
+
+        if keycode == 62
             && key_state == KeyState::Pressed
             && (state.left_alt_pressed || state.right_alt_pressed)
         {
@@ -817,7 +840,7 @@ impl WaylandServer {
             && key_state == KeyState::Pressed
             && matches!(keycode, 103 | 105 | 106 | 108)
         {
-            // Alt+arrow resizes the topmost toplevel in 40 logical-pixel steps:
+            // Alt+arrow resizes the focused toplevel in 40 logical-pixel steps:
             // Up/Down change height; Left/Right change width.
             if let Some(surface) = focused_surface.as_ref() {
                 let current_size =
@@ -857,7 +880,13 @@ impl WaylandServer {
                 key_state,
                 SERIAL_COUNTER.next_serial(),
                 time,
-                |_, _, _| FilterResult::<()>::Forward,
+                |_, _, _| {
+                    if intercept_shortcut {
+                        FilterResult::Intercept(())
+                    } else {
+                        FilterResult::Forward
+                    }
+                },
             );
         }
     }
