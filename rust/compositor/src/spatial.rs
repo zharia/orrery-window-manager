@@ -640,6 +640,9 @@ impl SpatialSceneIndexBuildRequest {
         if scene_id.len() > 256 {
             return Err(SpatialIndexError::SceneIdTooLong);
         }
+        if !is_stable_spatial_id(&scene_id) {
+            return Err(SpatialIndexError::InvalidSceneId);
+        }
         if index_generation == 0 {
             return Err(SpatialIndexError::InvalidIndexGeneration);
         }
@@ -653,6 +656,9 @@ impl SpatialSceneIndexBuildRequest {
             }
             if record.entity_id.len() > 256 {
                 return Err(SpatialIndexError::EntityIdTooLong);
+            }
+            if !is_stable_spatial_id(&record.entity_id) {
+                return Err(SpatialIndexError::InvalidEntityId);
             }
             let min = Vec3::new(record.min[0], record.min[1], record.min[2]);
             let max = Vec3::new(record.max[0], record.max[1], record.max[2]);
@@ -857,13 +863,25 @@ impl SpatialFrustum {
     }
 }
 
+fn is_stable_spatial_id(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 256
+        && bytes[0].is_ascii_alphanumeric()
+        && bytes
+            .iter()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"._:-".contains(byte))
+}
+
 /// Failure while validating a derived spatial-index snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpatialIndexError {
     InvalidIndexGeneration,
     EmptySceneId,
+    InvalidSceneId,
     SceneIdTooLong,
     EmptyEntityId,
+    InvalidEntityId,
     EntityIdTooLong,
     DuplicateEntityId,
     BuildRequestTooLarge,
@@ -898,6 +916,9 @@ impl SpatialIndexSnapshot {
             }
             if record.entity_id.len() > 256 {
                 return Err(SpatialIndexError::EntityIdTooLong);
+            }
+            if !is_stable_spatial_id(&record.entity_id) {
+                return Err(SpatialIndexError::InvalidEntityId);
             }
         }
 
