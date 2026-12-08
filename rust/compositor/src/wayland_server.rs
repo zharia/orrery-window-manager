@@ -787,6 +787,40 @@ impl WaylandServer {
                     toplevel.send_close();
                 }
             }
+        } else if state.alt_pressed && key_state == KeyState::Pressed
+            && matches!(keycode, 103 | 105 | 106 | 108)
+        {
+            // Alt+arrow resizes the topmost toplevel in 40 logical-pixel steps:
+            // Up/Down change height; Left/Right change width.
+            if let Some(surface) = state.scene_toplevels.last().map(|window| window.surface.clone()) {
+                let current_size =
+                    with_renderer_surface_state(&surface, |surface_state| surface_state.surface_size())
+                        .flatten();
+                if let (Some(size), Some(toplevel)) = (
+                    current_size,
+                    state
+                        .xdg_shell
+                        .toplevel_surfaces()
+                        .iter()
+                        .find(|toplevel| toplevel.wl_surface() == &surface),
+                ) {
+                    let mut width = size.w;
+                    let mut height = size.h;
+                    match keycode {
+                        103 => height = height.saturating_sub(40),
+                        108 => height = height.saturating_add(40),
+                        105 => width = width.saturating_sub(40),
+                        106 => width = width.saturating_add(40),
+                        _ => {}
+                    }
+                    width = width.max(320);
+                    height = height.max(200);
+                    toplevel.with_pending_state(|pending| {
+                        pending.size = Some((width, height).into());
+                    });
+                    toplevel.send_configure();
+                }
+            }
         }
 
         if let Some(keyboard) = state.keyboard.clone() {
