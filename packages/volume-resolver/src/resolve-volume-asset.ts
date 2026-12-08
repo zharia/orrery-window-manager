@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { constants as fsConstants, createReadStream, createWriteStream } from "node:fs";
+import { constants as fsConstants, createWriteStream, type ReadStream } from "node:fs";
 import { mkdir, mkdtemp, open, realpath, rm, stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { Transform } from "node:stream";
@@ -82,7 +82,7 @@ export async function resolveVerifiedVolumeAsset(
   if (options.signal?.aborted) fail("aborted", "Volume asset resolution was cancelled");
 
   let stagingDirectory: string | undefined;
-  let source: ReturnType<typeof createReadStream> | undefined;
+  let source: ReadStream | undefined;
   try {
     const root = await realpath(resolve(options.assetRoot));
     const segments = decodeResolverUri(descriptor.assetUri);
@@ -105,7 +105,7 @@ export async function resolveVerifiedVolumeAsset(
       await sourceHandle.close();
       fail("asset-size-limit", "Opened volume asset exceeds byte limit");
     }
-    source = createReadStream(resolvedPath, { fd: sourceHandle.fd, autoClose: true });
+    source = sourceHandle.createReadStream({ autoClose: true });
 
     await mkdir(resolve(options.stagingRoot), { recursive: true });
     stagingDirectory = await mkdtemp(resolve(options.stagingRoot, "orrery-volume-"));
