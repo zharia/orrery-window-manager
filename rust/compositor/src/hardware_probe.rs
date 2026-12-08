@@ -203,7 +203,8 @@ fn register_drm_notifier(
                                 match monotonic_millis() {
                                     Ok(time_ms) => {
                                         for frame_id in &completed {
-                                            let _callbacks = server.complete_frame_callbacks(*frame_id, time_ms);
+                                            let _callbacks =
+                                                server.complete_frame_callbacks(*frame_id, time_ms);
                                         }
                                     }
                                     Err(error) => {
@@ -219,11 +220,18 @@ fn register_drm_notifier(
                             // pattern. The interactive compositor is rendered below,
                             // after event dispatch, when its scene is dirty.
                             if wayland_server.is_none() && !completed.is_empty() {
-                                let next = resources.borrow_mut().as_mut()
+                                let next = resources
+                                    .borrow_mut()
+                                    .as_mut()
                                     .ok_or_else(|| "DRM resource owner absent".to_owned())
-                                    .and_then(|owner| owner
-                                        .render_diagnostic_frame_for_crtc(crtc, cursor_position.get())
-                                        .map_err(|error| error.to_string()));
+                                    .and_then(|owner| {
+                                        owner
+                                            .render_diagnostic_frame_for_crtc(
+                                                crtc,
+                                                cursor_position.get(),
+                                            )
+                                            .map_err(|error| error.to_string())
+                                    });
                                 match next {
                                     Ok(Some(_)) => state.borrow_mut().submitted_frames += 1,
                                     Ok(None) => {}
@@ -903,8 +911,12 @@ fn run_internal(
         if !event_state.borrow().shutdown_requested {
             if let Some(server) = wayland_server.as_ref() {
                 match server.launch_diagnostic_client() {
-                    Ok(pid) => println!("Diagnostic client launched automatically: kitty pid={pid}"),
-                    Err(error) => eprintln!("Diagnostic client unavailable; continuing hardware collection: {error}"),
+                    Ok(pid) => {
+                        println!("Diagnostic client launched automatically: kitty pid={pid}")
+                    }
+                    Err(error) => eprintln!(
+                        "Diagnostic client unavailable; continuing hardware collection: {error}"
+                    ),
                 }
             }
         }
@@ -933,14 +945,23 @@ fn run_internal(
                         let rendered = resources
                             .borrow_mut()
                             .as_mut()
-                            .ok_or_else(|| "DRM resource owner disappeared during scene rendering".to_owned())
+                            .ok_or_else(|| {
+                                "DRM resource owner disappeared during scene rendering".to_owned()
+                            })
                             .and_then(|owner| {
-                                owner.render_client_frame_for_crtc(crtc, &surfaces, cursor_position.get())
+                                owner
+                                    .render_client_frame_for_crtc(
+                                        crtc,
+                                        &surfaces,
+                                        cursor_position.get(),
+                                    )
                                     .map_err(|error| error.to_string())
                             });
                         match rendered {
                             Ok(Some(frame_id)) => {
-                                if let Err(error) = server.capture_frame_callbacks(frame_id, &surfaces) {
+                                if let Err(error) =
+                                    server.capture_frame_callbacks(frame_id, &surfaces)
+                                {
                                     let mut state = event_state.borrow_mut();
                                     state.drm_callback_error = Some(error);
                                     state.lifecycle.fail();
@@ -951,7 +972,9 @@ fn run_internal(
                             }
                             Ok(None) => {}
                             Err(error) => {
-                                eprintln!("DRM client-scene rendering failed for CRTC {crtc:?}: {error}");
+                                eprintln!(
+                                    "DRM client-scene rendering failed for CRTC {crtc:?}: {error}"
+                                );
                                 let mut state = event_state.borrow_mut();
                                 state.drm_callback_error = Some(error);
                                 state.lifecycle.fail();
@@ -1017,8 +1040,10 @@ fn run_internal(
     );
     if let Some(server) = wayland_server.as_ref() {
         let (received, forwarded, intercepted, unavailable) = server.keyboard_diagnostic_summary();
-        println!("Keyboard aggregate: received={} forwarded={} compositor_shortcuts={} unavailable={}",
-            received, forwarded, intercepted, unavailable);
+        println!(
+            "Keyboard aggregate: received={} forwarded={} compositor_shortcuts={} unavailable={}",
+            received, forwarded, intercepted, unavailable
+        );
     }
 
     let input_capabilities = input_registry.borrow().capabilities();
