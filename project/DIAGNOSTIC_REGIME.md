@@ -101,3 +101,31 @@ Still outstanding: a bounded automatic stop option and duration instrumentation 
 Issue #39 reports 11 measured surface imports with a mean of 47.41 ms but a median bucket of at most 1 ms; the maximum was 374.99 ms. Therefore the mean is dominated by a small number of severe outliers and must not be described as a constant 47 ms import cost. Scene-tree construction remained at 0.03 ms mean and drawing at 0.86 ms mean. GBM queue averaged 0.47 ms, and queue-to-flip averaged 12.65 ms. The next investigation must attribute the rare long import calls to userspace stacks rather than infer a general throughput problem.
 
 The runtime launcher now attempts an inherited 99 Hz `perf` CPU-clock profile with DWARF call stacks. The generated text report is included in the automatically uploaded issue; raw `perf.data` remains in the local trace directory. If the host denies performance-counter access or lacks `perf`, the launcher transparently falls back to the existing `strace` process-tree trace. This is an attribution increment, not a rendering fix. The `Error: No directories to watch provided` line remains unassigned and must be traced independently.
+
+
+## Issue #40 findings — software-rendered Kitty and unresolved import outliers
+
+Issue #40 (session `20261208T213018Z`, commit `0420b31`) completed normally and produced a usable CPU profile.
+
+Measured facts:
+- The profiler attributes samples to the `kitty` process and its `llvmpipe` worker threads. The sampled client stack enters Mesa `llvmpipe_draw_vbo`, and its presentation path includes `dri2_wl_swrast_swap_buffers`, `dri2_wl_swrast_get_image` and `memcpy`. This establishes that **Kitty used Mesa's software rasteriser during this session**.
+- This does **not** establish that ORRERY's GBM-backed GLES renderer used llvmpipe. The two renderers are separate and the report does not yet print the compositor EGL vendor/renderer/version.
+- Surface import averaged 88.87 ms across eight samples, with p50 at most 8 ms and maximum 252.44 ms. Scene build averaged 88.92 ms and closely tracks surface import; surface-tree construction itself averaged 0.04 ms. This points to the import interval as the measured cost, but the average is dominated by rare outliers.
+- Compositor drawing averaged 0.44 ms; surface drawing 0.12 ms; cursor drawing 0.03 ms; GBM queue 0.24 ms; queue-to-flip 8.04 ms. Nine submitted frames completed over the session.
+- Eight keyboard events were received and forwarded. Input-to-frame-queue and input-to-page-flip both had zero correlated samples. The report therefore does not prove client-side text delivery.
+- Cursor drawing was invoked eight times. This does not prove that the cursor was visible on the physical display.
+- The process exited with status zero. The report does not establish that the earlier `No directories to watch provided` message was resolved.
+
+Interpretation:
+1. Kitty's software renderer is a concrete client-side inefficiency and a plausible contributor to sluggish terminal presentation. Do not attribute it to ORRERY's compositor renderer without independent EGL identity.
+2. The import outliers remain unresolved. The call graph excerpt is dominated by Kitty's software rendering and does not yet isolate the compositor's import call stack. Do not change surface-import architecture based on this profile alone.
+3. Input forwarding and cursor drawing remain software-side observations, not end-to-end acceptance evidence.
+
+Next diagnostic increment:
+- The launcher now records only graphics-selection environment overrides that are inherited by both the compositor and its automatically launched Kitty client: `LIBGL_ALWAYS_SOFTWARE`, `MESA_LOADER_DRIVER_OVERRIDE`, `DRI_PRIME`, `__GLX_VENDOR_LIBRARY_NAME`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GBM_BACKEND` and `EGL_PLATFORM`.
+- Add explicit EGL vendor/renderer/version reporting for the compositor's GBM-created EGL display and an independent client-side GL identity probe. Keep the identities separate.
+- Split CPU profiling by process role or provide a compositor-only profile around the surface-import path, so client rendering cannot obscure compositor attribution.
+- Add a client-side acknowledgement for a deterministic keyboard probe and correlate it to the compositor's focused surface; do not log typed content.
+- Verify cursor pixels in a captured output frame or equivalent renderer-level test. A draw invocation counter is insufficient.
+
+Issue #40 is diagnostic evidence, not a performance fix and not completion of the input/cursor acceptance criteria.
