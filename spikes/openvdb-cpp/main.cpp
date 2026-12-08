@@ -205,6 +205,32 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // Extract metadata from the grids actually read back from disk. This is
+    // the native-side source of truth that the future Node/Rust adapter must
+    // map into VolumeGridMetadata before the TypeScript admission gate.
+    const auto inspectFloatGrid = [](const openvdb::FloatGrid& grid, const char* expectedName) {
+        const openvdb::CoordBBox activeBounds = grid.evalActiveVoxelBoundingBox();
+        const bool valid = grid.getName() == expectedName
+            && grid.valueType() == "float"
+            && grid.activeVoxelCount() > 0
+            && !activeBounds.empty()
+            && std::isfinite(grid.tree().getValue(activeBounds.min()));
+        std::cout << "openvdb_grid_metadata,name=" << grid.getName()
+                  << ",value_type=" << grid.valueType()
+                  << ",active_voxels=" << grid.activeVoxelCount()
+                  << ",bbox_min=" << activeBounds.min()
+                  << ",bbox_max=" << activeBounds.max()
+                  << ",valid=" << (valid ? "true" : "false") << '\n';
+        return valid;
+    };
+    if (!inspectFloatGrid(*loadedDensity, "density")
+        || !inspectFloatGrid(*loadedSmoke, "smoke_density")
+        || !inspectFloatGrid(*loadedFog, "fog_density")
+        || !inspectFloatGrid(*loadedLevelSet, "smoke_level_set")) {
+        std::cerr << "OpenVDB grid metadata extraction failed\n";
+        return 1;
+    }
+
     std::cout << "openvdb_volume_roundtrip,cloud_voxels="
               << loadedDensity->activeVoxelCount()
               << ",smoke_voxels=" << loadedSmoke->activeVoxelCount()

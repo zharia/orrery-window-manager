@@ -65,3 +65,10 @@ The evaluation now authors and reloads separate sparse fields for a cloud-like d
 - Depth-clipped 96×96 CPU raymarch: cloud 22.60 ms / 5,016 visible pixels; smoke 23.43 ms / 5,130 pixels; fog 23.96 ms / 7,056 pixels.
 
 This verifies sparse grid creation, file round-trip, sampling and a basic density-compositing algorithm for three effect profiles. It does not integrate the grids into ORRERY's USD asset resolver, scene lifecycle or wgpu renderer.
+
+
+## Native grid metadata extraction gate
+
+The round-trip harness now inspects the grids reopened from the VDB file rather than relying only on the in-memory grids used to write it. For each selected FloatGrid it extracts the grid name, OpenVDB value type, active voxel count and active index-space bounding box, and rejects empty or non-finite results. This is the first native metadata-extraction slice for the eventual adapter.
+
+This remains an evaluation executable, not the production loader: it does not yet map ORRERY semantic labels, calculate world-space bounds, expose a stable C ABI, enforce descriptor byte/digest limits itself, or bind into Node/Rust. Those responsibilities remain explicit follow-on gates.

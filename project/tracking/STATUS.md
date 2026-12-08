@@ -317,3 +317,11 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Adds an injected decoder contract, immutable descriptor/metadata snapshot, explicit idempotent native-resource disposal, cancellation checks and staging cleanup.
 - Tests cover successful ownership transfer, stale-before-decode, revision change during decode and metadata rejection cleanup.
 - Native OpenVDB decoding and GPU rendering remain unimplemented; this package establishes the lifecycle boundary without faking either.
+
+
+## 2026-12-08 — Native OpenVDB metadata extraction
+
+- Extended the OpenVDB round-trip evaluation to inspect metadata from grids reopened from disk, not merely the in-memory authoring grids.
+- Extracts grid name, native value type, active voxel count and active index-space bounding box for cloud, smoke, fog and level-set FloatGrids.
+- Rejects empty grids and non-finite sample values. This validates native metadata extraction against actual serialized assets.
+- This is still an isolated C++ evaluation executable; no stable C ABI, Node/Rust binding, descriptor-to-grid semantic mapping or production resolver integration is claimed.
