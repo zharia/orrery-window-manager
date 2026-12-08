@@ -6,5 +6,5 @@ cd "$ROOT"
 TRACE_DIR="${1:?usage: build-and-trace.sh TRACE_DIRECTORY}"
 
 cargo build --manifest-path rust/Cargo.toml -p orrery-compositor
-exec bash scripts/diagnostics/run-traced.sh "$TRACE_DIR" \
+exec bash scripts/diagnostics/run-profiled.sh "$TRACE_DIR" \
   rust/target/debug/orrery-compositor --compositor-smoke
