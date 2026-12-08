@@ -798,3 +798,12 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The ordinary CI run [763](https://github.com/zharia/orrery-window-manager/actions/runs/48002151852) also passed Rust compositor, TypeScript workspace and both Lapin compile profiles.
 - Next: run HyrxMQ's Node `amqplib` interop script against the same broker (now added to the live workflow); then implement a contract-level Node-to-Rust spatial-index request and correlated response. Add restart recovery, queue saturation and throughput tests before selecting a production runtime or adding Lapin to the compositor.
 - This closes basic Lapin/HyrxMQ compatibility only. It does not justify adding Lapin to Smithay/calloop, nor does it prove production runtime selection. The spike remains isolated outside the compositor workspace.
+
+
+### M007 — Node and Rust AMQP client matrix passed (2026-12-08)
+
+- [Live interop run 8](https://github.com/zharia/orrery-window-manager/actions/runs/48002504770) passed against HyrxMQ commit `1bceeaaddbcfead1af130266b3783dc3ff01691e`.
+- Lapin 4.13.0 passed under both Tokio and smol against the live broker, including publisher confirms (`Ack(None)`), consume, exact body, `correlation_id`, `reply_to`, ack and close.
+- Node `amqplib` passed HyrxMQ's existing client interop gate against that same broker process: ten published messages, publisher confirms, ten verified deliveries/acks, and mandatory unroutable publish returned with reply code 312.
+- This establishes independent Node and Rust client interoperability with HyrxMQ. It does **not** yet prove the ORRERY-specific versioned spatial request/response envelope across the language boundary.
+- Next: implement the application-level contract test. Node publishes `spatial.index.build` with the existing TypeScript schema; Rust deserializes into a transport DTO, validates by constructing the existing typed `SpatialSceneIndexBuildRequest`, submits it to the background BVH worker, and publishes a correlated result using AMQP `correlation_id`/`reply_to`. Then test invalid payloads, duplicate IDs, stale revisions/generations, bounded admission, broker restart and queue saturation.
