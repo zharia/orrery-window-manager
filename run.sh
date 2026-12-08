@@ -46,7 +46,7 @@ submit_diagnostics() {
   # Preserve a machine-readable summary beside the full local log. Parse only
   # bounded aggregate/phase lines; never include raw input events or key data.
   if command -v python3 >/dev/null 2>&1; then
-    python3 - "$LOG" "$json_report" "$commit" "$status" "$STAMP" <<'PY'
+    if python3 - "$LOG" "$json_report" "$commit" "$status" "$STAMP" <<'PY'
 import json
 import re
 import sys
@@ -64,6 +64,7 @@ for line in text.splitlines():
         "Pointer input aggregate:", "Frame timing aggregate:",
         "Graphics inventory:", "DRM inventory:", "KMS inventory:",
         "Compositor lifecycle:", "Kitty diagnostic client:",
+        "monitor stopped:",
     )):
         summary.append(line.strip())
 
@@ -107,7 +108,12 @@ report = {
 }
 Path(output_path).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
 PY
-    printf 'Machine-readable diagnostic report: %s\n' "$json_report"
+    then
+      printf 'Machine-readable diagnostic report: %s\n' "$json_report"
+    else
+      printf 'JSON report generation failed; retaining the original diagnostic log.\n'
+      json_report=''
+    fi
   else
     printf 'Python 3 unavailable; machine-readable JSON report was not generated.\n'
     json_report=''
