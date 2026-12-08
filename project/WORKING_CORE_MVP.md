@@ -4,13 +4,15 @@ This is the deliberately small native compositor milestone. It is not the finish
 
 ## Start the compositor
 
-Run from a Linux virtual terminal (not from inside an existing graphical desktop). The user session must have permission to acquire the VT through libseat and access the selected DRM device.
+Run the repository launcher from a Linux virtual terminal (not from inside an existing graphical desktop). Press Ctrl+Alt+F4, log in, enter the repository directory and run:
 
 ```bash
-ORRERY_DRM_DEVICE=/dev/dri/by-path/<your-gpu>-card \
-  cargo run --manifest-path rust/Cargo.toml \
-  -p orrery-compositor -- --compositor-smoke
+bash run.sh
 ```
+
+The launcher checks the active VT and DRM device, enters the Nix development shell when available, and starts the interactive compositor. Every attempt is logged under `~/.local/state/orrery/logs/`. If startup fails, the log path is printed and the launcher offers to create a GitHub issue. Submission is opt-in; the report includes the launch log, which may contain local paths and device information. If GitHub CLI (`gh`) is unavailable or unauthenticated, the log remains on disk. You do not need to rerun the failed launch merely to recover its output.
+
+The lower-level Cargo invocation remains available for development and debugging, but is not the normal operator path.
 
 Use the actual primary DRM node for the machine. The compositor prints the Wayland socket name and the selected DRM device. `--compositor-smoke` is the persistent interactive compositor path; despite the historical option name, it runs the Wayland server, libinput, client-surface renderer and DRM output in one event loop.
 
