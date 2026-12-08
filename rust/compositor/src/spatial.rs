@@ -1382,7 +1382,7 @@ struct SpatialBvhBuildRequest {
 ///
 /// submit() is non-blocking and rejects overload rather than stalling the
 /// caller. The worker owns the build; readers acquire immutable Arc snapshots.
-type SpatialBuildGate = Arc<(Mutex<(bool, bool)>, Condvar)>;
+pub(super) type SpatialBuildGate = Arc<(Mutex<(bool, bool)>, Condvar)>;
 
 pub struct SpatialBvhBuildWorker {
     sender: Option<SyncSender<SpatialBvhBuildRequest>>,
@@ -1396,7 +1396,7 @@ impl SpatialBvhBuildWorker {
     }
 
     #[cfg(test)]
-    fn new_with_gate(
+    pub(super) fn new_with_gate(
         queue_capacity: usize,
         gate: SpatialBuildGate,
     ) -> Result<Self, SpatialBvhBuildError> {
