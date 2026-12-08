@@ -279,6 +279,56 @@ async function main() {
     }
     console.log('SPATIAL_BUILD_POISON_DELIVERIES_NOT_REQUEUED=PASS');
 
+    const parallelScenes = ['scene-parallel-a', 'scene-parallel-b', 'scene-parallel-c', 'scene-parallel-d'];
+    const parallelEpoch = 1;
+    const openedParallel = await Promise.all(parallelScenes.map((sceneId, index) =>
+      sendRequest({
+        messageType: 'spatial.scene.open',
+        protocolVersion: 2,
+        sceneId,
+        sessionEpoch: parallelEpoch,
+      }, 'orrery-parallel-open-' + index),
+    ));
+    if (openedParallel.some((response) => response.status !== 'opened')) {
+      throw new Error('one or more parallel scene sessions failed to open');
+    }
+
+    const parallelBuilds = await Promise.all(parallelScenes.map((sceneId, index) =>
+      sendRequest({
+        messageType: 'spatial.index.build',
+        protocolVersion: 2,
+        sceneId,
+        sessionEpoch: parallelEpoch,
+        sceneRevision: 1,
+        indexGeneration: 1,
+        records: [{
+          entityId: 'entity-' + index,
+          min: [index, 0, 0],
+          max: [index + 1, 1, 1],
+        }],
+      }, 'orrery-parallel-build-' + index),
+    ));
+    if (parallelBuilds.some((response, index) =>
+      response.status !== 'built' || response.sceneId !== parallelScenes[index]
+        || response.sessionEpoch !== parallelEpoch,
+    )) {
+      throw new Error('parallel per-scene builds did not all complete: ' + JSON.stringify(parallelBuilds));
+    }
+    console.log('SPATIAL_PARALLEL_SCENE_BUILDS=PASS (4 independent scenes)');
+
+    const closedParallel = await Promise.all(parallelScenes.map((sceneId, index) =>
+      sendRequest({
+        messageType: 'spatial.scene.close',
+        protocolVersion: 2,
+        sceneId,
+        sessionEpoch: parallelEpoch,
+      }, 'orrery-parallel-close-' + index),
+    ));
+    if (closedParallel.some((response) => response.status !== 'closed')) {
+      throw new Error('one or more parallel scene sessions failed to close');
+    }
+    console.log('SPATIAL_PARALLEL_SCENE_CLOSE=PASS');
+
     const staleEpoch = await sendRequest({
       messageType: 'spatial.index.build',
       protocolVersion: 2,
