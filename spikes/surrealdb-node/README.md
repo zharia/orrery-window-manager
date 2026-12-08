@@ -1,0 +1,19 @@
+# SurrealDB Node / SurrealKV evaluation spike
+
+This isolated spike evaluates the current SurrealDB embedded Node engine against the ORRERY scene-session epoch repository contract. It is deliberately outside the production workspace and does not make SurrealDB a runtime dependency.
+
+Pinned direct dependencies:
+- `surrealdb` 2.2.2
+- `@surrealdb/node` 3.2.0
+- `@surrealdb/node-native` 4.0.2
+
+The spike opens a file-backed SurrealKV datastore with `sync=every`, defines transactional reserve/retire functions, and exercises monotonicity, idempotency, conflicting concurrent opens, retire-versus-advance races and close/reopen persistence.
+
+Run with Node 22.16.0:
+
+```sh
+npm install --no-save --no-package-lock
+npm test
+```
+
+This is an evaluation harness, not a production adapter. Its direct dependencies are pinned, but it intentionally has no committed lockfile yet. It does not establish NixOS packaging, cross-process access, full crash recovery, backup/restore, or production memory characteristics.
