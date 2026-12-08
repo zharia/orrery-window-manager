@@ -894,19 +894,31 @@ mod tests {
             }
         }
 
+        let mut unexpected_admission = false;
         for generation in 2..=MAX_PENDING_BUILDS_PER_SCENE as u64 {
             match prepare_build_delivery(&workers, make_delivery(generation), pending.len()) {
                 PreparedBuildDelivery::Pending(build) => pending.push_back(build),
-                _ => panic!("build {generation} should fit in the four queued slots"),
+                _ => unexpected_admission = true,
             }
         }
-        assert_eq!(pending.len(), MAX_PENDING_BUILDS_PER_SCENE);
 
         let overloaded = prepare_build_delivery(
             &workers,
             make_delivery(MAX_PENDING_BUILDS_PER_SCENE as u64 + 1),
             pending.len(),
         );
+
+        // Release the worker before assertions, including admission assertions,
+        // so a regression cannot strand its worker thread during test unwinding.
+        {
+            let (state, changed) = &*gate;
+            let mut state = state.lock().unwrap();
+            state.1 = true;
+            changed.notify_all();
+        }
+
+        assert!(!unexpected_admission, "all four queue slots must admit a build");
+        assert_eq!(pending.len(), MAX_PENDING_BUILDS_PER_SCENE);
         let PreparedBuildDelivery::Rejected(delivery, response) = overloaded else {
             panic!("the sixth build must be rejected at the admission boundary");
         };
@@ -916,15 +928,6 @@ mod tests {
             delivery.properties.correlation_id().as_ref().map(|id| id.as_str()),
             Some("build-6"),
         );
-
-        // Release the worker before collecting results, including on assertion
-        // failures, so the test cannot strand its worker thread.
-        {
-            let (state, changed) = &*gate;
-            let mut state = state.lock().unwrap();
-            state.1 = true;
-            changed.notify_all();
-        }
 
         for (offset, build) in pending.into_iter().enumerate() {
             let generation = offset as u64 + 1;
