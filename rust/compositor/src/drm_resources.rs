@@ -840,30 +840,32 @@ impl DrmResourceOwner {
             if !surfaces.is_empty() {
                 if let Some(path) = self.screenshot_path.take() {
                     let capture = (|| -> Result<(), Box<dyn Error>> {
-                    let capture_size = Size::<i32, BufferCoord>::from((size.w, size.h));
-                    let mapping = renderer
-                        .copy_framebuffer(Rectangle::from_size(capture_size), Fourcc::Abgr8888)?;
-                    let pixels = renderer.map_texture(&mapping)?.to_vec();
-                    write_screenshot_bmp(
-                        &path,
-                        size.w as u32,
-                        size.h as u32,
-                        &pixels,
-                        mapping.flipped(),
-                    )?;
-                    Ok(())
-                })();
-                match capture {
-                    Ok(()) => println!(
-                        "Compositor screenshot captured: path={} size={}x{} format=BMP32",
-                        path.display(),
-                        size.w,
-                        size.h
-                    ),
-                    Err(error) => eprintln!(
-                        "Compositor screenshot capture failed: path={} error={error}",
-                        path.display()
-                    ),
+                        let capture_size = Size::<i32, BufferCoord>::from((size.w, size.h));
+                        let mapping = renderer.copy_framebuffer(
+                            Rectangle::from_size(capture_size),
+                            Fourcc::Abgr8888,
+                        )?;
+                        let pixels = renderer.map_texture(&mapping)?.to_vec();
+                        write_screenshot_bmp(
+                            &path,
+                            size.w as u32,
+                            size.h as u32,
+                            &pixels,
+                            mapping.flipped(),
+                        )?;
+                        Ok(())
+                    })();
+                    match capture {
+                        Ok(()) => println!(
+                            "Compositor screenshot captured: path={} size={}x{} format=BMP32",
+                            path.display(),
+                            size.w,
+                            size.h
+                        ),
+                        Err(error) => eprintln!(
+                            "Compositor screenshot capture failed: path={} error={error}",
+                            path.display()
+                        ),
                     }
                 }
             }
