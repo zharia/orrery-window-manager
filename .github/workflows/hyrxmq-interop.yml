@@ -112,10 +112,10 @@ jobs:
           export AMQP_ADDR='amqp://admin:password@127.0.0.1:5673/'
 
           echo "== Lapin Tokio runtime =="
-          cargo run --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-tokio
+          cargo run --manifest-path spikes/lapin-interop/Cargo.toml --bin orrery-lapin-interop-spike --no-default-features --features runtime-tokio
 
           echo "== Lapin smol runtime =="
-          cargo run --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-smol
+          cargo run --manifest-path spikes/lapin-interop/Cargo.toml --bin orrery-lapin-interop-spike --no-default-features --features runtime-smol
 
           echo "== Prepare Node AMQP client =="
           node_dir="$RUNNER_TEMP/hyrxmq-node-interop"
