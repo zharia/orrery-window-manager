@@ -962,7 +962,7 @@ impl WaylandServer {
         }
 
         if let Some(keyboard) = state.keyboard.clone() {
-            let dispatch = keyboard.input(
+            let _dispatch = keyboard.input(
                 &mut *state,
                 keycode,
                 key_state,
