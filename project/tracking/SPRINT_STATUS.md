@@ -10,7 +10,7 @@
 | M004 | 3 | S004-01 In progress; S004-02 in progress (view contract/evaluation); S004-03 in progress (navigation primitive) |
 | M005 | 3 | Planned |
 | M006 | 5 | Planned |
-| M007 | 3 | In progress (spatial index and HyrxMQ integration) |
+| M007 | 5 | In progress (spatial index and volumetric presentation; renderer pass contract now defined) |
 | M008 | 6 | Planned |
 | M009 | 2 | Planned |
 | M010 | 3 | Planned |
