@@ -264,6 +264,31 @@ impl SurfacePlane {
             v,
         })
     }
+    /// Conservative world-space AABB of the calibrated rectangular surface.
+    /// The four corners use the calibrated origin and orthonormal U/V axes;
+    /// zero thickness is valid for a plane.
+    pub fn bounds(self) -> SpatialAabb {
+        let corners = [
+            self.origin,
+            self.origin + self.u_axis * self.width_metres,
+            self.origin + self.v_axis * self.height_metres,
+            self.origin
+                + self.u_axis * self.width_metres
+                + self.v_axis * self.height_metres,
+        ];
+        let mut min = corners[0];
+        let mut max = corners[0];
+        for corner in corners.iter().skip(1) {
+            min.x = min.x.min(corner.x);
+            min.y = min.y.min(corner.y);
+            min.z = min.z.min(corner.z);
+            max.x = max.x.max(corner.x);
+            max.y = max.y.max(corner.y);
+            max.z = max.z.max(corner.z);
+        }
+        SpatialAabb::new(min, max).expect("validated surface plane yields finite bounds")
+    }
+
 }
 
 /// Geometric intersection shared by rectangular surfaces and native 3D targets.
