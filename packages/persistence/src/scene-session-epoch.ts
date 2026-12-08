@@ -89,12 +89,10 @@ export class SceneSessionEpochService {
       throw new TypeError("invalid scene-session epoch reserve command");
     }
     const outcome = await this.repository.reserve(command.request);
-    const record = await this.repository.get(command.request.sceneId);
     return {
       messageType: "scene.session.epoch.reserve.result",
       contractVersion: 1,
       outcome,
-      ...(record === undefined ? {} : { record }),
     };
   }
 
@@ -105,12 +103,10 @@ export class SceneSessionEpochService {
       throw new TypeError("invalid scene-session epoch retire command");
     }
     const outcome = await this.repository.retire(command.sceneId, command.sessionEpoch);
-    const record = await this.repository.get(command.sceneId);
     return {
       messageType: "scene.session.epoch.retire.result",
       contractVersion: 1,
       outcome,
-      ...(record === undefined ? {} : { record }),
     };
   }
 }
