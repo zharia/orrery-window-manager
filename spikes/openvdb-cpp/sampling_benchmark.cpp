@@ -7,10 +7,12 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <numeric>
 #include <string>
 #include <thread>
@@ -97,7 +99,8 @@ int main() {
 
     std::vector<float> scalarValues(kSampleCount);
     std::vector<std::uint8_t> scalarActive(kSampleCount);
-    double scalarChecksum = 0.0;\n    const auto scalar = measure([&] {
+    double scalarChecksum = 0.0;
+    const auto scalar = measure([&] {
         double checksum = 0.0;
         for (std::size_t i = 0; i < kSampleCount; ++i) {
             require(orrery_openvdb_grid_sample_world_v1(
@@ -105,6 +108,7 @@ int main() {
                 &scalarValues[i], &scalarActive[i]) == 0, "scalar sample failed");
             checksum += scalarValues[i] + static_cast<double>(scalarActive[i]);
         }
+        scalarChecksum = checksum;
         return checksum;
     }, kWarmupPasses + kMeasuredPasses);
 
@@ -141,7 +145,7 @@ int main() {
     // same immutable grid with private output buffers; the native registry
     // mutex currently serializes these calls. Thread creation is included in
     // this diagnostic so the result is not presented as a kernel-only metric.
-    std::cout << "concurrency_threads,samples_per_thread,total_samples,elapsed_ns,samples_per_second,scaling_vs_single\\n";
+    std::cout << "concurrency_threads,samples_per_thread,total_samples,elapsed_ns,samples_per_second,scaling_vs_single\n";
     double singleThreadRate = 0.0;
     for (const std::size_t threadCount : {1U, 2U, 4U, 8U}) {
         std::vector<double> trialRates;
@@ -192,7 +196,7 @@ int main() {
         if (threadCount == 1) singleThreadRate = rate;
         std::cout << threadCount << ',' << kSampleCount << ','
                   << (threadCount * kSampleCount) << ',' << lastElapsedNs << ','
-                  << rate << ',' << (rate / singleThreadRate) << '\\n';
+                  << rate << ',' << (rate / singleThreadRate) << '\n';
     }
 
     orrery_openvdb_grid_release_v1(handle);
