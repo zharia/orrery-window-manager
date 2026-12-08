@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { SurrealSceneSessionEpochRepository } from "./scene-session-epoch.mjs";
+import { runSceneSessionEpochRepositoryContract } from "../../packages/persistence/dist/test-support.js";
 
 const open = (sessionEpoch, openRequestId = `open-${sessionEpoch}`) => ({
   contractVersion: 1,
@@ -63,6 +64,8 @@ test("SurrealKV atomically fences epochs and preserves acknowledged state across
       records.map((record) => record.sceneId),
       ["scene.alpha", "scene.race", "scene.retired", "scene.transition"],
     );
+
+    await runSceneSessionEpochRepositoryContract(repository);
 
     await repository.close();
     repository = await SurrealSceneSessionEpochRepository.open(resolve(directory));
