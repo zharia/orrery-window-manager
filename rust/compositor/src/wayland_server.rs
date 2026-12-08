@@ -293,6 +293,7 @@ struct WaylandState {
     consumed_shortcut_keys: HashSet<Keycode>,
     shutdown_requested: bool,
     dispatch_error: Option<String>,
+    render_requested: bool,
 }
 
 impl WaylandState {
@@ -342,6 +343,7 @@ impl CompositorHandler for WaylandState {
     }
 
     fn commit(&mut self, surface: &WlSurface) {
+        self.render_requested = true;
         // Read the buffer transition before Smithay's renderer helper consumes
         // it. Only registered XDG toplevel roots participate in scene mapping.
         let buffer_update = with_states(surface, |states| {
@@ -426,6 +428,7 @@ impl XdgShellHandler for WaylandState {
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
+        self.render_requested = true;
         let wl_surface = surface.wl_surface().clone();
         // A temporary deterministic cascade keeps new roots distinguishable
         // until workspace layout and interactive placement are implemented.
@@ -588,6 +591,7 @@ impl WaylandServer {
             consumed_shortcut_keys: HashSet::new(),
             shutdown_requested: false,
             dispatch_error: None,
+            render_requested: true,
         }));
 
         // The wl_seat global is present immediately; capabilities are added
@@ -1037,13 +1041,8 @@ impl WaylandServer {
         }
 
         state.pointer_location = location;
+        state.render_requested = true;
         let focus = Self::surface_under_pointer(&state, location);
-        println!(
-            "Pointer motion: location=({:.1},{:.1}) focus={:?}",
-            location.x,
-            location.y,
-            focus.as_ref().map(|(surface, _)| surface.id())
-        );
         if let Some(pointer) = state.pointer.clone() {
             pointer.motion(
                 &mut *state,
@@ -1061,11 +1060,7 @@ impl WaylandServer {
     /// Focus and raise a toplevel on a primary-button press, then forward the button.
     pub fn pointer_button(&self, button: u32, button_state: ButtonState, time: u32) {
         let mut state = self.state.borrow_mut();
-        println!(
-            "Pointer button: code={button:#x} state={button_state:?} location=({:.1},{:.1})",
-            state.pointer_location.x,
-            state.pointer_location.y
-        );
+        state.render_requested = true;
 
         // BTN_MIDDLE (0x112) starts/stops compositor-side window movement.
         if button == 0x112 {
@@ -1135,6 +1130,12 @@ impl WaylandServer {
 
     pub fn request_shutdown(&self) {
         self.state.borrow_mut().shutdown_requested = true;
+    }
+
+    /// Consume the scene invalidation raised by input or a Wayland surface commit.
+    pub fn take_render_request(&self) -> bool {
+        let mut state = self.state.borrow_mut();
+        std::mem::take(&mut state.render_requested)
     }
 
     pub fn dispatch_error(&self) -> Option<String> {
