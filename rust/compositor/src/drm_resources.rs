@@ -282,9 +282,9 @@ struct FrameTimingStats {
 }
 impl FrameTimingStats {
     fn report(&self) {
-        println!("Frame timing aggregate: scene_build [{}] draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}]",
+        println!("Frame timing aggregate: scene_build [{}] draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}] queue_to_flip [{}]",
             self.scene_build.report(), self.draw.report(), self.finish.report(),
-            self.unbind.report(), self.fence_probe.report(), self.queue.report());
+            self.unbind.report(), self.fence_probe.report(), self.queue.report(), self.queue_to_flip.report());
     }
 }
 #[derive(Debug, Clone, Copy)]
@@ -350,12 +350,18 @@ impl ManagedDrmOutput {
         self.surface.is_buffered()
     }
 
-    fn frame_submitted(&mut self) -> Result<Option<u64>, Box<dyn Error>> {
+    fn frame_submitted(&mut self) -> Result<Option<(u64, Duration)>, Box<dyn Error>> {
         let completed = self.surface.frame_submitted()?;
+        let queued_at = self.pending_frame.map(|pending| pending.queued_at);
         let (pending, completed) = reconcile_pending_frame(self.pending_frame, completed)
             .map_err(|error| format!("{error} for CRTC {:?}", self.crtc))?;
         self.pending_frame = pending;
-        Ok(completed)
+        Ok(completed.map(|frame_id| {
+            let elapsed = queued_at
+                .map(|queued| queued.elapsed())
+                .unwrap_or_default();
+            (frame_id, elapsed)
+        }))
     }
 }
 
@@ -806,8 +812,9 @@ impl DrmResourceOwner {
     pub fn handle_vblank(&mut self, crtc: crtc::Handle) -> Result<Vec<u64>, Box<dyn Error>> {
         let mut completed = Vec::new();
         for output in self.outputs.iter_mut().filter(|output| output.crtc == crtc) {
-            if let Some(frame_id) = output.frame_submitted()? {
+            if let Some((frame_id, queue_to_flip)) = output.frame_submitted()? {
                 completed.push(frame_id);
+                self.frame_timing.queue_to_flip.record(queue_to_flip);
             }
         }
         Ok(completed)
