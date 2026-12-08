@@ -461,3 +461,13 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - This is a CPU C reference for a future WGSL port, not GPU validation. NanoVDB 10.0.1 headers used by the evaluation declare MPL-2.0; licensing review is a production gate. Official documented graphics languages include C99/GLSL/HLSL; WGSL traversal must be implemented and tested separately.
 - Full CI [48076840693](https://github.com/zharia/orrery-window-manager/actions/runs/48076840693) passed all seven jobs. OpenVDB evaluation artifacts are retained for 14 days.
 - Next: port the smallest required PNanoVDB read-only subset to WGSL (grid header, map inverse, root/upper/lower/leaf lookup, active mask, float read and trilinear sampling), then validate GPU compute output against the CPU C++/C references. Keep upload lifetime and device-memory budgeting separate from the CPU evaluation.
+
+## Density brick-atlas representation evaluation — 2026-12-08
+
+- Added a density-only linear brick atlas with a dense `u32` brick-index map and contiguous `f32` voxel values. It allocates only bricks containing active density voxels and compares 4³, 8³ and 16³ edge lengths.
+- Every one of 65,536 deterministic world-space samples is checked against OpenVDB trilinear sampling to 1e-5 before measurement. OpenVDB evaluation [48077607396](https://github.com/zharia/orrery-window-manager/actions/runs/48077607396) passed.
+- Results: 4³ = 1,166 bricks, 307,284 bytes, 2.224 ms build, 40.385 ns/sample (24.76 M/s); 8³ = 184 bricks, 378,204 bytes, 2.342 ms, 40.577 ns/sample; 16³ = 30 bricks, 491,776 bytes, 2.565 ms, 41.111 ns/sample.
+- For this synthetic compact density field, 4³ bricks are about 9.2× smaller than NanoVDB and about 1.54× faster to sample. This is CPU-only and runner-specific.
+- Limitations: dense brick map spans the active bounding box; widely separated sparse clusters may waste map memory. Prototype covers zero-background density voxels, not inactive non-zero tiles or generic OpenVDB semantics. It is not a GPU texture or WGSL renderer.
+- Full CI [48077607622](https://github.com/zharia/orrery-window-manager/actions/runs/48077607622) passed all seven jobs. The 14-day workflow artifact includes `brick-atlas-benchmark.csv`.
+- Next: use the same map/value arrays as wgpu storage buffers, implement WGSL world-to-index and trilinear sampling, and compare GPU output against the CPU reference. Add tests for far-separated sparse regions before considering a production brick-map layout.

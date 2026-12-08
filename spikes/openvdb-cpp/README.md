@@ -216,3 +216,21 @@ OpenVDB evaluation [48076840784](https://github.com/zharia/orrery-window-manager
 All paths reported 16,258 active samples. OpenVDB and NanoVDB checksums matched; pointerless C differed by 0.0002 in the aggregate checksum while meeting the per-sample 1e-4 tolerance. The pointerless C path was about 1.114× faster than OpenVDB and about 5% slower than the higher-level NanoVDB accessor in this synthetic CPU workload. The same conversion produced a 2,829,600-byte NanoVDB buffer from a 2,829,016-byte OpenVDB tree in 1.821 ms.
 
 This is a useful reference for the eventual WGSL port: it validates address arithmetic, root/tree traversal, map inversion, active masks and trilinear reconstruction against the official NanoVDB accessor. It is still CPU C code, not WGSL or GPU execution. The NanoVDB 10.0.1 `PNanoVDB.h`, `OpenToNanoVDB.h` and related headers declare MPL-2.0; production use and any shader-porting work require an explicit licensing review. The documented graphics-language surface includes C99/GLSL/HLSL but not WGSL, so WGSL traversal remains ORRERY implementation work.
+
+## Sparse linear brick-atlas CPU evaluation (2026-12-08)
+
+A density-only brick atlas is now evaluated alongside OpenVDB and NanoVDB. It partitions the active voxel bounding box into 4³, 8³ or 16³ bricks, allocates only bricks containing active density voxels, and stores a dense `u32` brick-index map plus contiguous `f32` brick values. Sampling performs the same eight-corner trilinear interpolation as the OpenVDB reference. Every one of the 65,536 deterministic world-space samples is checked to 1e-5 before timing.
+
+OpenVDB evaluation [48077607396](https://github.com/zharia/orrery-window-manager/actions/runs/48077607396) passed. Results on the same runner and workload:
+
+| Brick edge | Bricks | Map bytes | Value bytes | Total bytes | Build | Median sample | Throughput |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 1,166 | 8,788 | 298,496 | 307,284 | 2.224 ms | 40.385 ns | 24.76 M/s |
+| 8 | 184 | 1,372 | 376,832 | 378,204 | 2.342 ms | 40.577 ns | 24.64 M/s |
+| 16 | 30 | 256 | 491,520 | 491,776 | 2.565 ms | 41.111 ns | 24.32 M/s |
+
+For this compact spherical density field, 4³ bricks were both smallest and fastest: 307 KB total, about 9.2× smaller than the 2.83 MB NanoVDB buffer and 2.83 MB OpenVDB tree report. Throughput was about 1.54× the NanoVDB C++ sampler and 1.89× OpenVDB in this run. Build time was 2.224 ms. These figures are synthetic and runner-specific.
+
+Important limitations: this is a density-only derived layout with zero background and a dense brick-index grid spanning the active bounding box. Widely separated active regions can make that map sparse and wasteful; inactive non-zero tiles and non-density grid semantics are not covered. The representation is a pair of linear CPU arrays suitable for a wgpu storage-buffer experiment, not an actual GPU texture, WGSL shader or renderer.
+
+The next test should move these arrays unchanged into WGSL storage buffers, implement world-to-index and trilinear sampling, and compare GPU outputs with this CPU reference. GPU upload lifetime, device memory, sparse map strategy and camera-depth compositing remain unverified.

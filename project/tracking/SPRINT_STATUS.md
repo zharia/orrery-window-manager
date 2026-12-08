@@ -1028,3 +1028,9 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Added 32-bit, bounds-checked PNanoVDB C-mode traversal over the NanoVDB buffer. The test covers embedded map inversion, root/tree lookup, accessor cache, active-mask lookup and explicit trilinear interpolation.
 - OpenVDB evaluation [48076840784](https://github.com/zharia/orrery-window-manager/actions/runs/48076840784) passed 65,536-sample parity against both OpenVDB and NanoVDB C++ (1e-4 value tolerance, exact active flags). Median results: OpenVDB 48.117 ns/sample, NanoVDB 41.131, PNanoVDB pointerless C 43.175.
 - This gives a portable CPU reference for WGSL translation, not a WGSL implementation. Licensing review for MPL-2.0 NanoVDB 10.0.1 headers and GPU shader parity remain open.
+
+### S007-05 — Linear density brick atlas comparison (2026-12-08)
+
+- Added a CPU linear-brick representation (dense brick map + contiguous float bricks), comparing 4³, 8³ and 16³ bricks. All 65,536 world-space trilinear samples are checked against OpenVDB before timing.
+- OpenVDB evaluation [48077607396](https://github.com/zharia/orrery-window-manager/actions/runs/48077607396) passed. 4³: 307,284 bytes / 2.224 ms build / 40.385 ns per sample; 8³: 378,204 bytes / 2.342 ms / 40.577 ns; 16³: 491,776 bytes / 2.565 ms / 41.111 ns.
+- This compact synthetic field favours 4³ bricks (about 9.2× less memory than NanoVDB, 1.54× its CPU sample throughput). Dense map spans the active bbox and may be poor for disconnected distant clusters. No GPU/WGSL result yet.
