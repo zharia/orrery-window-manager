@@ -204,9 +204,6 @@ fn register_drm_notifier(
                                     Ok(time_ms) => {
                                         for frame_id in &completed {
                                             let callbacks = server.complete_frame_callbacks(*frame_id, time_ms);
-                                            if callbacks > 0 {
-                                                println!("Wayland: completed {callbacks} frame callbacks for presented frame={frame_id}");
-                                            }
                                         }
                                     }
                                     Err(error) => {
@@ -218,21 +215,14 @@ fn register_drm_notifier(
                                     }
                                 }
                             }
-                            if let Some(metadata) = metadata.as_ref() {
-                                println!(
-                                    "DRM: vblank crtc={crtc:?} sequence={} completed_frame_ids={completed:?} generation={generation}",
-                                    metadata.sequence
-                                );
-                            } else {
-                                println!(
-                                    "DRM: vblank crtc={crtc:?} completed_frame_ids={completed:?} generation={generation}"
-                                );
-                            }
-
                             // Drive the diagnostic swapchain from the matching
                             // output's vblank. This exercises the steady-state
                             // page-flip path without queuing against other CRTCs.
-                            if !completed.is_empty() {
+                            let scene_needs_render = wayland_server
+                                .as_ref()
+                                .map(crate::wayland_server::WaylandServer::take_render_request)
+                                .unwrap_or(true);
+                            if !completed.is_empty() && scene_needs_render {
                                 let mut callback_capture = None;
                                 let next_frame = match resources.borrow_mut().as_mut() {
                                     Some(owner) => match wayland_server.as_ref() {
@@ -271,9 +261,6 @@ fn register_drm_notifier(
                                             }
                                         }
                                         state.borrow_mut().submitted_frames += 1;
-                                        println!(
-                                            "DRM: queued compositor frame={frame_id} after vblank crtc={crtc:?} generation={generation}"
-                                        );
                                     }
                                     Ok(None) => {}
                                     Err(error) => {
