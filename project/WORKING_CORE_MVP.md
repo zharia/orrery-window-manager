@@ -1,0 +1,56 @@
+# Working Core MVP — operator notes
+
+This is the deliberately small native compositor milestone. It is not the finished spatial desktop. It exists to prove that ORRERY can host ordinary Wayland applications before runtime, Context, scene-graph and strategic-interface work resumes.
+
+## Start the compositor
+
+Run from a Linux virtual terminal (not from inside an existing graphical desktop). The user session must have permission to acquire the VT through libseat and access the selected DRM device.
+
+```bash
+ORRERY_DRM_DEVICE=/dev/dri/by-path/<your-gpu>-card \
+  cargo run --manifest-path rust/Cargo.toml \
+  -p orrery-compositor -- --compositor-smoke
+```
+
+Use the actual primary DRM node for the machine. The compositor prints the Wayland socket name and the selected DRM device. `--compositor-smoke` is the persistent interactive compositor path; despite the historical option name, it runs the Wayland server, libinput, client-surface renderer and DRM output in one event loop.
+
+Do not use `--monitor-drm` to evaluate client presentation. That mode is a diagnostic monitor and presents diagnostic frames, not application windows.
+
+## Launch clients
+
+Launch ordinary native Wayland applications from another terminal/VT or a remote shell in the same user session. Set `WAYLAND_DISPLAY` to the socket name printed by ORRERY if it is not already inherited, and preserve the same `XDG_RUNTIME_DIR`. Begin with simple XDG-Shell clients such as `weston-terminal`, `foot` or another installed Wayland application.
+
+The first required client-buffer path is SHM. DMA-BUF optimisation, XWayland and shell-specific protocols are deliberately outside this MVP gate.
+
+## Current MVP interactions
+
+| Interaction | Operation |
+|---|---|
+| Focus and raise | Primary-button click on a mapped window |
+| Move | Hold the middle mouse button over a window and drag |
+| Resize | Hold Alt and press an arrow key; each press changes the corresponding dimension by 40 logical pixels |
+| Close | Hold Alt and press F4; ORRERY sends the XDG toplevel close request |
+
+The resize floor is 320×200 logical pixels. These are intentionally provisional controls; no panel, title bar, window decoration or full desktop shell is required for the core acceptance gate.
+
+## Acceptance sequence
+
+1. Start ORRERY on the target VT and confirm one physical DRM/KMS output is active.
+2. Launch one ordinary Wayland client and confirm its actual contents—not a diagnostic test pattern—are visible.
+3. Type into the client and verify keyboard focus.
+4. Move the pointer, click the client, and verify pointer delivery and focus.
+5. Middle-drag the window, resize it with Alt+Arrow, and close it with Alt+F4.
+6. Launch a second client and repeat focus, stacking, move, resize and close operations.
+7. Stop ORRERY with Ctrl+C and confirm the VT, DRM and input resources are released.
+
+Record the machine, GPU/driver, DRM node, client applications, commit SHA, observed behaviour and logs under `reports/presentation/`. A CI pass or protocol smoke test is not a substitute for this physical acceptance run.
+
+## Explicit limitations
+
+- One output and a provisional 2D surface placement policy.
+- No title bars, decorations, panels, launcher, notification service or settings UI.
+- No Workspace navigation, Context runtime, Node dependency, Hyrx dependency or OpenUSD scene projection.
+- No XWayland, layer-shell, clipboard or advanced GPU/DMA-BUF optimisation.
+- Physical output, keyboard, pointer, multi-client behaviour and clean shutdown still require target-machine acceptance.
+
+The critical path ends when the ordinary-client journey above works reliably. Only then may feature expansion resume.
