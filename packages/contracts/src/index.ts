@@ -192,3 +192,5 @@ export * from "./semantic-records.js";
 export * from "./scene.js";
 
 export * from "./spatial.js";
+
+export * from "./spatial-surface-geometry.js";
