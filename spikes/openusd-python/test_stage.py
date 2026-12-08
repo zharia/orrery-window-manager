@@ -924,3 +924,58 @@ class OpenUsdStageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_spatial_extractor_returns_composed_world_bounds_in_metres(self) -> None:
+        self.scene.stage.SetEditTarget(self.scene.workspace_layer)
+        parent = UsdGeom.Xform.Define(self.scene.stage, "/ORRERY/Geometry").GetPrim()
+        parent_xform = UsdGeom.Xformable(parent)
+        parent_xform.AddTranslateOp().Set(Gf.Vec3d(2, 3, 4))
+        cube = UsdGeom.Cube.Define(self.scene.stage, "/ORRERY/Geometry/Cube")
+        cube.GetSizeAttr().Set(2.0)
+        cube_prim = cube.GetPrim()
+        cube_prim.SetCustomDataByKey("orrery", {"entityId": "entity-cube"})
+        result = self.scene.extract_spatial_bounds()
+        self.assertEqual(result["sceneRevision"], 0)
+        self.assertEqual(result["worldFrame"], "orrery-world-v1")
+        self.assertEqual(len(result["bounds"]), 1)
+        bound = result["bounds"][0]
+        self.assertEqual(bound["entityId"], "entity-cube")
+        for actual, expected in zip(bound["min"], [1.0, 2.0, 3.0]):
+            self.assertAlmostEqual(actual, expected, places=6)
+        for actual, expected in zip(bound["max"], [3.0, 4.0, 5.0]):
+            self.assertAlmostEqual(actual, expected, places=6)
+
+    def test_spatial_extractor_respects_inherited_visibility_and_rotated_bounds(self) -> None:
+        self.scene.stage.SetEditTarget(self.scene.workspace_layer)
+        root = UsdGeom.Xform.Define(self.scene.stage, "/ORRERY/SpatialTest").GetPrim()
+        root_xform = UsdGeom.Xformable(root)
+        root_xform.AddRotateZOp().Set(45.0)
+        cube = UsdGeom.Cube.Define(self.scene.stage, "/ORRERY/SpatialTest/VisibleCube")
+        cube.GetSizeAttr().Set(2.0)
+        cube.GetPrim().SetCustomDataByKey("orrery", {"entityId": "entity-visible"})
+        hidden = UsdGeom.Cube.Define(self.scene.stage, "/ORRERY/SpatialTest/HiddenCube")
+        hidden.GetPrim().SetCustomDataByKey("orrery", {"entityId": "entity-hidden"})
+        UsdGeom.Imageable(root).CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+
+        result = self.scene.extract_spatial_bounds()
+        self.assertEqual(result["bounds"], [])
+        self.assertEqual(
+            result["omissions"],
+            [
+                {"entityId": "entity-hidden", "reason": "invisible"},
+                {"entityId": "entity-visible", "reason": "invisible"},
+            ],
+        )
+
+    def test_spatial_extractor_rejects_duplicate_entity_ids(self) -> None:
+        self.scene.stage.SetEditTarget(self.scene.workspace_layer)
+        first = UsdGeom.Cube.Define(self.scene.stage, "/ORRERY/SpatialA").GetPrim()
+        second = UsdGeom.Cube.Define(self.scene.stage, "/ORRERY/SpatialB").GetPrim()
+        first.SetCustomDataByKey("orrery", {"entityId": "entity-duplicate"})
+        second.SetCustomDataByKey("orrery", {"entityId": "entity-duplicate"})
+        with self.assertRaisesRegex(ValueError, "duplicate spatial entity ID"):
+            self.scene.extract_spatial_bounds()
+
+    def test_spatial_extractor_rejects_non_finite_time_code(self) -> None:
+        with self.assertRaisesRegex(ValueError, "time_code must be finite"):
+            self.scene.extract_spatial_bounds(float("nan"))
