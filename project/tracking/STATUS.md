@@ -368,3 +368,12 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - The wrapper accepts only trusted deployment-controlled library paths and resolver-staged file paths. Resolver digest identity and TypeScript scene admission remain authoritative; no OpenVDB pointer or decoded grid handle crosses the Rust interface.
 - Rust unit tests cover ABI major handling, status-code distinction and output bounds. The OpenVDB C ABI smoke test and full CI evidence are tracked by the native evaluation workflow.
 - OpenVDB evaluation workflow [48053441496](https://github.com/zharia/orrery-window-manager/actions/runs/48053441496) passed: native shared-library build, C ABI smoke test, Rust 1.89 dynamic-loader integration against the generated VDB fixture, 10k/100k point-query checks, sparse-volume round-trip and metadata verifier. Full repository CI [48053441377](https://github.com/zharia/orrery-window-manager/actions/runs/48053441377) also passed all seven jobs, including Rust format/Clippy/tests, compositor build and live Wayland smoke. A production-safe library deployment/loading policy remains outstanding; actual decoded-grid handles and sampling remain outside this metadata-only ABI.
+
+
+## OpenVDB native grid sampling increment
+
+- Extended ABI v1 with opaque grid loading, metadata retrieval from a live handle, world-space scalar sampling and deterministic release.
+- The C++ library owns every OpenVDB grid pointer behind a registry of opaque handles. Registry lookup rejects stale/foreign handles; a registry mutex serializes sample/metadata/release operations.
+- Rust `OpenVdbGrid` borrows `OpenVdbLibrary`, preventing the shared library from unloading while a handle exists. `Drop` releases the native handle. No C++ object or OpenVDB pointer crosses into Rust.
+- Sampling accepts world metres, returns a box-filtered scalar sample and reports whether the nearest voxel is active. The current API is a CPU reference sampling path; GPU upload, renderer integration and time-varying volume playback remain outstanding.
+- C ABI and Rust integration tests cover handle creation, metadata, active density sampling, background sampling, stale-handle rejection and RAII release. CI evidence will be recorded after the next run.
