@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {adaptOpenVdbMetadata,OpenVdbMetadataError} from "../dist/openvdb-metadata.js";
+import {adaptOpenVdbMetadata,OpenVdbMetadataError} from "../dist/index.js";
 const asset={bytes:1234,sha256:"a".repeat(64)};
 function rec(overrides={}){return {record:"openvdb_grid_metadata",schemaVersion:1,gridName:"density",fieldType:"float",semantic:"density",gridClass:"fog-volume",gridCount:1,activeVoxelCount:8,voxelSizeMeters:1,indexToWorld:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],activeIndexBounds:{min:[0,0,0],max:[1,1,1]},boundsWorldMeters:{min:[-.5,-.5,-.5],max:[1.5,1.5,1.5]},valid:true,...overrides};}
 test("adapts metadata using resolver-owned identity",()=>{const m=adaptOpenVdbMetadata(JSON.stringify(rec()),asset);assert.equal(m.length,1);assert.equal(m[0].assetBytes,1234);assert.equal(m[0].assetSha256,asset.sha256);assert.deepEqual(m[0].boundsWorldMeters,{min:[-.5,-.5,-.5],max:[1.5,1.5,1.5]});assert.ok(Object.isFrozen(m[0].indexToWorld));});
