@@ -35,6 +35,7 @@
               git
               just
               nix
+              strace
             ];
 
             buildInputs = runtimeLibraries;
