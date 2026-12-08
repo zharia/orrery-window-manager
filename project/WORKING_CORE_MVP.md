@@ -10,7 +10,7 @@ Run the repository launcher from a Linux virtual terminal (not from inside an ex
 bash run.sh
 ```
 
-The launcher checks the active VT and DRM device, enters the Nix development shell when available, and starts the interactive compositor. Every attempt is logged under `~/.local/state/orrery/logs/`. If startup fails, the log path is printed and the launcher offers to create a GitHub issue. Submission is opt-in; the report includes the launch log, which may contain local paths and device information. If GitHub CLI (`gh`) is unavailable or unauthenticated, the log remains on disk. You do not need to rerun the failed launch merely to recover its output.
+The launcher checks the active VT and DRM device, enters the Nix development shell when available, and starts the interactive compositor. Every attempt is logged under `~/.local/state/orrery/logs/`. When the compositor exits—whether normally or after a failure—the launcher automatically creates a GitHub issue containing the latest 50 KB of the launch and runtime log. This transfers live input, cursor and compositor diagnostics without requiring you to copy or upload anything. Logs can contain local paths and device information. If GitHub CLI (`gh`) is unavailable or unauthenticated, the log remains on disk and the launcher reports the reason.
 
 The lower-level Cargo invocation remains available for development and debugging, but is not the normal operator path.
 
