@@ -402,6 +402,11 @@ mod tests {
     use std::sync::{Arc, Barrier};
 
     #[test]
+    fn in_memory_adapter_passes_the_reusable_store_contract() {
+        test_support::run_store_contract(|| Arc::new(InMemorySceneSessionEpochStore::new()));
+    }
+
+    #[test]
     fn reserves_and_advances_monotonically() {
         let store = InMemorySceneSessionEpochStore::new();
         assert_eq!(
