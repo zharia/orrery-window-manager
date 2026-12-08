@@ -134,3 +134,42 @@ test("does not index invisible entities but preserves their canonical source", (
   assert.equal(input.indexGeneration, 4);
   assert.deepEqual(input.records, []);
 });
+
+
+test("encodes a versioned native build request without losing scene identity", async () => {
+  const { encodeSpatialSceneIndexBuildRequest, isSpatialSceneIndexBuildRequest } =
+    await import("../dist/spatial-scene-feed.js");
+  const input = createSpatialSceneIndexBuildInput(valid, matchingScene, matchingGeometry);
+  const encoded = encodeSpatialSceneIndexBuildRequest(input);
+  const decoded = JSON.parse(encoded);
+  assert.equal(isSpatialSceneIndexBuildRequest(decoded), true);
+  assert.equal(decoded.messageType, "spatial.index.build");
+  assert.equal(decoded.protocolVersion, 1);
+  assert.equal(decoded.sceneId, "scene-main");
+  assert.equal(decoded.sceneRevision, 12);
+  assert.equal(decoded.indexGeneration, 4);
+  assert.deepEqual(decoded.records[0], {
+    entityId: "window-1", min: [0, 0, 0], max: [1.2, 0.8, 0.01],
+  });
+});
+
+test("rejects malformed, duplicate and oversized native build requests", async () => {
+  const { isSpatialSceneIndexBuildRequest, SPATIAL_INDEX_BUILD_MAX_RECORDS } =
+    await import("../dist/spatial-scene-feed.js");
+  const input = createSpatialSceneIndexBuildInput(valid, matchingScene, matchingGeometry);
+  const request = {
+    messageType: "spatial.index.build", protocolVersion: 1,
+    sceneId: input.sceneId, sceneRevision: input.sceneRevision,
+    indexGeneration: input.indexGeneration, records: input.records,
+  };
+  assert.equal(isSpatialSceneIndexBuildRequest({ ...request, protocolVersion: 2 }), false);
+  assert.equal(isSpatialSceneIndexBuildRequest({
+    ...request, records: [request.records[0], request.records[0]],
+  }), false);
+  assert.equal(isSpatialSceneIndexBuildRequest({
+    ...request, records: Array(SPATIAL_INDEX_BUILD_MAX_RECORDS + 1).fill(request.records[0]),
+  }), false);
+  assert.equal(isSpatialSceneIndexBuildRequest({
+    ...request, records: [{ entityId: "bad", min: [2, 0, 0], max: [1, 1, 1] }],
+  }), false);
+});
