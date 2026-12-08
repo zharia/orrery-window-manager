@@ -1091,6 +1091,7 @@ fn run_internal(
                 if !available_crtcs.is_empty() && server.take_render_request() {
                     for crtc in available_crtcs {
                         let surfaces = server.mapped_toplevels();
+                        let input_at = last_input_at.take();
                         let rendered = resources
                             .borrow_mut()
                             .as_mut()
@@ -1103,12 +1104,13 @@ fn run_internal(
                                         crtc,
                                         &surfaces,
                                         cursor_position.get(),
+                                        input_at,
                                     )
                                     .map_err(|error| error.to_string())
                             });
                         match rendered {
                             Ok(Some(frame_id)) => {
-                                if let Some(input_at) = last_input_at.take() {
+                                if let Some(input_at) = input_at {
                                     input_dispatch_latency
                                         .borrow_mut()
                                         .record_input_to_frame(input_at.elapsed());
