@@ -838,7 +838,7 @@ impl DrmResourceOwner {
             // element has been drawn; otherwise the uploaded image would merely
             // show the compositor's initial background.
             if element_count > 0 {
-                if let Some(path) = self.screenshot_path.take() {
+                if let Some(path) = self.screenshot_path.clone() {
                     let capture = (|| -> Result<(), Box<dyn Error>> {
                         let capture_size = Size::<i32, BufferCoord>::from((size.w, size.h));
                         let mapping = renderer
@@ -854,14 +854,17 @@ impl DrmResourceOwner {
                         Ok(())
                     })();
                     match capture {
-                        Ok(()) => println!(
-                            "Compositor screenshot captured: path={} size={}x{} format=BMP32",
-                            path.display(),
-                            size.w,
-                            size.h
-                        ),
+                        Ok(()) => {
+                            self.screenshot_path = None;
+                            println!(
+                                "Compositor screenshot captured: path={} size={}x{} format=BMP32",
+                                path.display(),
+                                size.w,
+                                size.h
+                            );
+                        }
                         Err(error) => eprintln!(
-                            "Compositor screenshot capture failed: path={} error={error}",
+                            "Compositor screenshot capture failed; will retry: path={} error={error}",
                             path.display()
                         ),
                     }
