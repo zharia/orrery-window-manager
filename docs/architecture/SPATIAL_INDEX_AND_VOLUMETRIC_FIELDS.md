@@ -365,3 +365,15 @@ The versioned VolumeAssetDescriptor is now stricter about two inputs that could 
 - indexToWorld must be affine and its three grid basis vectors must be mutually orthogonal with the declared isotropic voxelSizeMeters. Anisotropic scale or shear is rejected rather than represented by a misleading scalar voxel-size field. Rotation and translation remain valid.
 
 The contract tests now cover encoded traversal, URI/path attacks, singular matrices, mismatched voxel scale, shear and a rotated isotropic basis. This is validation-only: no VDB file is loaded by the TypeScript contract, and no OpenVDB object crosses the service boundary. Grid class/semantic compatibility, bounds-versus-asset verification, byte/voxel budgets and resolver enforcement remain loader responsibilities.
+
+
+## Volume admission boundary
+
+A structurally valid descriptor is not sufficient authority to publish a decoded grid. The TypeScript contract package now exposes a two-stage, I/O-free admission gate:
+
+1. `validateVolumeAssetBytes` is called by the resolver after streaming the asset and verifying its SHA-256. It enforces a configurable byte ceiling and rejects stale scene revisions before native decoding.
+2. `validateVolumeGridMetadata` is called by the OpenVDB adapter after extracting file/grid metadata. It checks the asset identity, grid count, requested grid name, field type, semantic, class, active-voxel ceiling, voxel size, index-to-world transform and world bounds.
+
+The default policy caps a VDB file at 512 MiB, grids per file at 128 and active voxels in the selected grid at 100 million. These are initial defensive defaults, not measured production limits; they must remain configurable and be tuned against representative cloud, smoke and fog assets. The native adapter must enforce byte limits while streaming (not after buffering an unbounded file), hash the exact bytes it decodes, and reject rather than truncate or silently substitute a grid.
+
+Admission is not a decoder, sandbox or renderer. The native OpenVDB reader remains outside the compositor hot path; accepted grids must next be converted into immutable, revision-tagged scene snapshots, with cancellation and lifecycle ownership in the volume service.

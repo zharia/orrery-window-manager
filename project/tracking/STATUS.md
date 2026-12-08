@@ -291,3 +291,11 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Green jobs: TypeScript workspace (build, typecheck and tests), Rust compositor (format, Clippy, workspace tests, spatial diagnostic and live Wayland smoke), Lapin compatibility, SQLite persistence/recovery, SurrealKV standalone comparison and both x86_64/aarch64 Nix comparison jobs.
 - SQLite's four repository tests passed, including independent-connection conformance, close/reopen, cold backup and SIGKILL recovery. The benchmark ran successfully after adding the missing package script.
 - OpenVDB volume-contract validation is now TypeScript-tested; production VDB loading and wgpu volume rendering remain future integration work.
+
+
+## Volume asset admission — 2026-12-08
+
+- Added a two-stage TypeScript admission gate for the OpenVDB asset boundary: verified byte stream before native decode, then grid metadata before publication.
+- Checks digest, asset byte limit, scene revision freshness, grid count/name/type/semantic/class, active-voxel ceiling, voxel size, grid-to-world transform and world bounds.
+- Default limits: 512 MiB per file, 128 grids per file, 100 million active voxels in the selected grid. These are configurable safety defaults, not production performance limits.
+- The gate performs no file I/O and owns no native grid. OpenVDB decoding, cancellation, immutable snapshot publication and wgpu integration remain future service/rendering work.
