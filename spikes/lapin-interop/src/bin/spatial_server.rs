@@ -198,7 +198,7 @@ async fn handle_delivery(
                                 ),
                                 Ok(completion) => {
                                     match runtime.spawn_blocking(move || completion.recv()).await? {
-                                        Ok(Ok(built)) => SpatialIndexBuildResponse {
+                                        Ok(built) => SpatialIndexBuildResponse {
                                             message_type: RESPONSE_TYPE,
                                             protocol_version: PROTOCOL_VERSION,
                                             scene_id,
@@ -209,7 +209,7 @@ async fn handle_delivery(
                                             node_count: built.node_count(),
                                             error_code: None,
                                         },
-                                        Ok(Err(_)) | Err(_) => rejected_response(
+                                        Err(_) => rejected_response(
                                             scene_id, scene_revision, index_generation, "build_failed",
                                         ),
                                     }
