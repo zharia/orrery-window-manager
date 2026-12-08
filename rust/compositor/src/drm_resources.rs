@@ -835,12 +835,9 @@ impl DrmResourceOwner {
             // readback or synchronization penalty.
             if let Some(path) = self.screenshot_path.take() {
                 let capture = (|| -> Result<(), Box<dyn Error>> {
-                    let capture_size =
-                        Size::<i32, BufferCoord>::from((size.w, size.h));
-                    let mapping = renderer.copy_framebuffer(
-                        Rectangle::from_size(capture_size),
-                        Fourcc::Abgr8888,
-                    )?;
+                    let capture_size = Size::<i32, BufferCoord>::from((size.w, size.h));
+                    let mapping = renderer
+                        .copy_framebuffer(Rectangle::from_size(capture_size), Fourcc::Abgr8888)?;
                     let pixels = renderer.map_texture(&mapping)?.to_vec();
                     write_screenshot_bmp(
                         &path,
