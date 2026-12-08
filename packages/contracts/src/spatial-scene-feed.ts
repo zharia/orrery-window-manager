@@ -199,7 +199,7 @@ export interface SpatialSceneIndexBuildRequest {
   readonly messageType: typeof SPATIAL_INDEX_BUILD_MESSAGE_TYPE;
   readonly protocolVersion: typeof SPATIAL_INDEX_BUILD_PROTOCOL_VERSION;
   readonly sceneId: SceneId;
-  readonly sessionEpoch: string;
+  readonly sessionEpoch: number;
   readonly sceneRevision: SceneRevision;
   readonly indexGeneration: number;
   readonly records: SpatialSceneIndexBuildInput["records"];
