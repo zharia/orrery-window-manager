@@ -1,6 +1,6 @@
 # ADR-0021: Durable Scene Session Epochs and Restart Recovery
 
-- **Status:** Accepted for the spatial-service recovery contract; durable adapter implementation pending
+- **Status:** Accepted recovery contract; Node-owned durable authority integration pending
 - **Date:** 2026-12-08
 - **Owners:** ORRERY architecture
 - **Related:** ADR-0001 (Hyrx messaging substrate), ADR-0017 (OpenUSD canonical scene graph), ADR-0020 (spatial index and volumetric fields)
@@ -65,27 +65,29 @@ After service startup:
 
 The first implementation may expose opening, reconciling, ready and failed as internal lifecycle states. A partially rebuilt index is never queryable. A retry of the same open operation after a crash may resume/restart reconciliation, but it must not expose stale pre-crash worker state.
 
-### 4. Storage interface and implementation boundary
+### 4. Storage ownership and implementation boundary
 
-Define a storage-neutral interface with:
+Node/TypeScript owns the authoritative repository and is the only process permitted to access the persistence backend, in accordance with ADR-0001 and ADR-0014. The repository is a vendor-neutral port in `packages/persistence`; the selected backend remains governed by ADR-0002.
+
+Rust does not open a database. It invokes the Node-owned authority through versioned Hyrx reserve/retire service commands and awaits explicit outcomes. The synchronous Rust `SceneSessionEpochStore` in the Lapin spike is a test seam and ephemeral local adapter only; it is not the production persistence boundary. The production Rust client must be asynchronous and must not fall back to local memory when the Node authority is unavailable.
+
+The Node repository contract requires:
 - atomic monotonic reservation;
 - atomic retirement of an exact reserved epoch;
-- lookup of the current watermark, reservation ID and lifecycle state;
-- enumeration or bounded lookup needed for startup validation;
-- explicit unavailable/corrupt/conflict outcomes.
-
-The interface does not prescribe SQLite, RocksDB, files, Postgres or another engine. Select an adapter only after comparing the required atomicity, crash consistency, operational burden, backup/restore behaviour, multi-process locking and deployment footprint.
+- lookup/enumeration for startup validation and reconciliation;
+- explicit unavailable/corrupt/conflict outcomes;
+- durable commit before successful Hyrx response.
 
 An in-memory implementation is permitted for unit tests and ephemeral development only. It MUST NOT be presented as restart-safe.
 
 ### 5. Failure and delivery semantics
 
-- If the durable store is unavailable, the service fails closed: it does not accept a new session or claim that an epoch was reserved.
+- If the Node-owned authority or Hyrx service is unavailable, Rust fails closed: it does not accept a new session or claim that an epoch was reserved.
 - If the service crashes after reservation but before replying, the same openRequestId retry is idempotent.
 - If the service crashes after replying but before scene reconciliation, restart begins with no active session; the owner retries/replays the same logical open and the service rebuilds from canonical state.
 - If the service crashes while processing builds, unconfirmed AMQP deliveries may be redelivered. Build handling must remain idempotent or reject stale generations; only complete snapshots are published.
 - A broker acknowledgement is not a substitute for durable epoch reservation. The open response is published only after reservation durability; the request delivery is acknowledged only after the response publish is confirmed.
-- Epoch records are not deleted on close. Close retires the active in-memory session but preserves the durable high-water mark.
+- Epoch records are not deleted on close. Node atomically retires the exact epoch and preserves the durable high-water mark.
 
 ## Consequences
 
@@ -97,7 +99,7 @@ An in-memory implementation is permitted for unit tests and ephemeral developmen
 
 ### Costs and unresolved work
 - The wire contract needs a stable openRequestId; introducing it requires a protocol-versioned change and Node/Rust interoperability tests.
-- A durable store adapter and crash/fault-injection tests remain to be implemented.
+- The production Node repository adapter, Hyrx service binding, asynchronous Rust client and crash/fault-injection tests remain to be implemented.
 - Multi-replica operation requires all instances to share a linearizable store and a clearly defined ownership/lease model. This ADR does not claim that the current spike supports active-active service replicas.
 - Scene-feed replay and query-readiness gating are not implemented by the current Lapin spike.
 - Backup restore must not roll the epoch watermark backwards. Recovery procedures must either restore a monotonic watermark or require a new externally fenced namespace.
@@ -133,4 +135,4 @@ The Rust workspace now contains the storage-neutral `orrery-session-store` crate
 
 Session-control messages now use protocol version 3 independently of spatial build protocol version 2. Open requires a stable `openRequestId`; close rejects that field. The response echoes the open request ID. The live Node interoperability probe covers retrying the same open with a different AMQP correlation ID and rejecting a different open request at the same epoch.
 
-This is an integration milestone, not restart-safe deployment. The server still constructs an in-memory store by default, so its watermark and retired state are lost on process restart. The store contract now represents `Reserved` and `Retired` lifecycle states and exposes atomic exact-epoch retirement. The registry retires the record before closing local admission and draining the worker. Same-epoch retries after retirement are rejected, while a crash after reservation but before acknowledgement remains retryable as long as the record is still `Reserved`. The production durable adapter, explicit startup watermark validation, and canonical scene reconciliation remain outstanding. The crate now exposes an optional `test-support` feature with a reusable adapter conformance suite covering reservation, retirement, enumeration, conflicting concurrent opens, and the retire-versus-advance race. This suite tests observable contract semantics but does not establish crash consistency, fsync durability, or cross-process locking.
+This is an integration milestone, not restart-safe deployment. The server still constructs an in-memory store by default, so its watermark and retired state are lost on process restart. The store contract now represents `Reserved` and `Retired` lifecycle states and exposes atomic exact-epoch retirement. The registry retires the record before closing local admission and draining the worker. Same-epoch retries after retirement are rejected, while a crash after reservation but before acknowledgement remains retryable as long as the record is still `Reserved`. The production Node repository adapter, Hyrx service binding, asynchronous Rust client, explicit startup watermark validation, and canonical scene reconciliation remain outstanding. The Rust crate exposes an optional `test-support` feature with a reusable in-memory contract suite; it is not a database adapter and does not establish crash consistency, fsync durability, or cross-process locking. ADR-0022 establishes the Node-owned authority boundary.
