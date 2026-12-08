@@ -1,0 +1,32 @@
+name: OpenVDB evaluation
+
+on:
+  push:
+    paths:
+      - "spikes/openvdb-cpp/**"
+      - ".github/workflows/openvdb-evaluation.yml"
+  pull_request:
+    paths:
+      - "spikes/openvdb-cpp/**"
+      - ".github/workflows/openvdb-evaluation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  openvdb-api-and-benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenVDB development package
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential cmake libopenvdb-dev
+      - name: Configure isolated evaluation
+        run: cmake -S spikes/openvdb-cpp -B build/openvdb-evaluation -DCMAKE_BUILD_TYPE=Release
+      - name: Build evaluation
+        run: cmake --build build/openvdb-evaluation --parallel 2
+      - name: Verify point-query parity and sparse-volume round trip
+        run: ./build/openvdb-evaluation/orrery_openvdb_evaluation 10000
