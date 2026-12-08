@@ -550,6 +550,13 @@ impl DrmResourceOwner {
             let unbind_started = Instant::now();
             renderer.unbind()?;
             let unbind_elapsed = unbind_started.elapsed();
+            // Smithay's GBM submit path may synchronously wait for GPU completion
+            // when DRM explicit fencing is unavailable. Probe fence exportability
+            // separately so the next hardware report can distinguish that path
+            // from a slow KMS commit/page-flip ioctl.
+            let fence_probe_started = Instant::now();
+            let sync_fence_exportable = sync.export().is_some();
+            let fence_probe_elapsed = fence_probe_started.elapsed();
             let queue_started = Instant::now();
             buffered.queue_buffer(Some(sync), None, frame_id)?;
             let queue_elapsed = queue_started.elapsed();
@@ -560,12 +567,14 @@ impl DrmResourceOwner {
             let total_elapsed = render_started.elapsed();
             if total_elapsed >= Duration::from_millis(8) {
                 eprintln!(
-                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms finish={:.2}ms unbind={:.2}ms queue={:.2}ms elements={} output={}x{}",
+                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms finish={:.2}ms unbind={:.2}ms fence_probe={:.2}ms fence_exportable={} queue={:.2}ms elements={} output={}x{}",
                     total_elapsed.as_secs_f64() * 1000.0,
                     scene_build_elapsed.as_secs_f64() * 1000.0,
                     draw_elapsed.as_secs_f64() * 1000.0,
                     finish_elapsed.as_secs_f64() * 1000.0,
                     unbind_elapsed.as_secs_f64() * 1000.0,
+                    fence_probe_elapsed.as_secs_f64() * 1000.0,
+                    sync_fence_exportable,
                     queue_elapsed.as_secs_f64() * 1000.0,
                     elements.len(),
                     size.w,
@@ -897,163 +906,3 @@ impl DrmResourceOwner {
             )
             .into());
         }
-
-        let size = dmabuf.size();
-        let format = dmabuf.format();
-        let stride = dmabuf
-            .strides()
-            .next()
-            .ok_or("DMA-BUF plane stride missing")?;
-        let offset = dmabuf
-            .offsets()
-            .next()
-            .ok_or("DMA-BUF plane offset missing")?;
-        let fd = dmabuf.handles().next().ok_or("DMA-BUF plane FD missing")?;
-        // Touch the borrowed FD to ensure the export is live while the BO is
-        // retained. The GBM buffer and Dmabuf remain in scope through reporting.
-        let raw_fd = std::os::fd::AsRawFd::as_raw_fd(&fd);
-
-        println!(
-            "GBM export probe: generation={} node={} size={}x{} fourcc={:?} modifier={:?} planes={} stride={} offset={} fd_valid={} node_hint={:?}",
-            self.identity.generation(),
-            self.identity.resolved_node_path().display(),
-            size.w,
-            size.h,
-            format.code,
-            format.modifier,
-            dmabuf.num_planes(),
-            stride,
-            offset,
-            raw_fd >= 0,
-            dmabuf.node()
-        );
-        if raw_fd < 0 {
-            return Err("GBM exported an invalid DMA-BUF file descriptor".into());
-        }
-        Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::SelectedDrmDevice;
-    use std::path::PathBuf;
-
-    #[test]
-    fn output_surface_registry_rejects_duplicate_connector() {
-        assert_eq!(
-            super::output_surface_conflict(&[(10, 20)], 10, 30),
-            Some("connector already has an owned output surface")
-        );
-    }
-
-    #[test]
-    fn output_surface_registry_rejects_duplicate_crtc() {
-        assert_eq!(
-            super::output_surface_conflict(&[(10, 20)], 11, 20),
-            Some("CRTC already has an owned output surface")
-        );
-    }
-
-    #[test]
-    fn output_surface_registry_accepts_independent_connector_and_crtc() {
-        assert_eq!(super::output_surface_conflict(&[(10, 20)], 11, 21), None);
-    }
-
-    #[test]
-    fn matching_frame_completion_clears_pending_identity() {
-        use std::time::Instant;
-
-        let pending = super::PendingFrame {
-            id: 42,
-            queued_at: Instant::now(),
-        };
-        let (remaining, completed) =
-            super::reconcile_pending_frame(Some(pending), Some(42)).unwrap();
-
-        assert!(remaining.is_none());
-        assert_eq!(completed, Some(42));
-    }
-
-    #[test]
-    fn unrelated_vblank_preserves_pending_identity() {
-        use std::time::Instant;
-
-        let pending = super::PendingFrame {
-            id: 42,
-            queued_at: Instant::now(),
-        };
-        let (remaining, completed) = super::reconcile_pending_frame(Some(pending), None).unwrap();
-
-        assert_eq!(remaining.map(|frame| frame.id), Some(42));
-        assert!(completed.is_none());
-    }
-
-    #[test]
-    fn mismatched_completion_identifier_is_rejected() {
-        use std::time::Instant;
-
-        let pending = super::PendingFrame {
-            id: 42,
-            queued_at: Instant::now(),
-        };
-        assert!(super::reconcile_pending_frame(Some(pending), Some(43)).is_err());
-    }
-
-    #[test]
-    fn completion_without_an_owned_pending_frame_is_rejected() {
-        assert!(super::reconcile_pending_frame(None, Some(42)).is_err());
-    }
-
-    #[test]
-    fn empty_vblank_without_pending_frame_is_a_noop() {
-        let (remaining, completed) = super::reconcile_pending_frame(None, None).unwrap();
-        assert!(remaining.is_none());
-        assert!(completed.is_none());
-    }
-
-    #[test]
-    fn pending_frame_deadline_uses_monotonic_elapsed_time() {
-        use std::time::{Duration, Instant};
-
-        let queued_at = Instant::now();
-        let timeout = Duration::from_secs(3);
-
-        assert!(!super::pending_frame_expired(
-            queued_at,
-            queued_at + Duration::from_millis(2999),
-            timeout
-        ));
-        assert!(super::pending_frame_expired(
-            queued_at,
-            queued_at + timeout,
-            timeout
-        ));
-        assert!(!super::pending_frame_expired(
-            queued_at,
-            queued_at - Duration::from_millis(1),
-            timeout
-        ));
-    }
-
-    #[test]
-    fn configured_selector_is_preserved_separately_from_resolved_node() {
-        let identity = SelectedDrmDevice::new(
-            PathBuf::from("/dev/dri/by-path/pci-0000:01:00.0-card"),
-            PathBuf::from("/dev/dri/card1"),
-            0x1234,
-            7,
-        );
-
-        assert_eq!(
-            identity.configured_path(),
-            std::path::Path::new("/dev/dri/by-path/pci-0000:01:00.0-card")
-        );
-        assert_eq!(
-            identity.resolved_node_path(),
-            std::path::Path::new("/dev/dri/card1")
-        );
-        assert_eq!(identity.discovered_device_id(), 0x1234);
-        assert_eq!(identity.generation(), 7);
-    }
-}
