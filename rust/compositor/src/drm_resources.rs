@@ -555,7 +555,9 @@ impl DrmResourceOwner {
             // separately so the next hardware report can distinguish that path
             // from a slow KMS commit/page-flip ioctl.
             let fence_probe_started = Instant::now();
-            let sync_fence_exportable = sync.export().is_some();
+            let sync_has_fence = sync.contains_fence();
+            let sync_fence_reached = sync.is_reached();
+            let sync_fence_exportable = sync.is_exportable();
             let fence_probe_elapsed = fence_probe_started.elapsed();
             let queue_started = Instant::now();
             buffered.queue_buffer(Some(sync), None, frame_id)?;
@@ -567,13 +569,15 @@ impl DrmResourceOwner {
             let total_elapsed = render_started.elapsed();
             if total_elapsed >= Duration::from_millis(8) {
                 eprintln!(
-                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms finish={:.2}ms unbind={:.2}ms fence_probe={:.2}ms fence_exportable={} queue={:.2}ms elements={} output={}x{}",
+                    "Slow compositor frame: total={:.2}ms scene_build={:.2}ms draw={:.2}ms finish={:.2}ms unbind={:.2}ms fence_probe={:.2}ms fence_present={} fence_reached={} fence_exportable={} queue={:.2}ms elements={} output={}x{}",
                     total_elapsed.as_secs_f64() * 1000.0,
                     scene_build_elapsed.as_secs_f64() * 1000.0,
                     draw_elapsed.as_secs_f64() * 1000.0,
                     finish_elapsed.as_secs_f64() * 1000.0,
                     unbind_elapsed.as_secs_f64() * 1000.0,
                     fence_probe_elapsed.as_secs_f64() * 1000.0,
+                    sync_has_fence,
+                    sync_fence_reached,
                     sync_fence_exportable,
                     queue_elapsed.as_secs_f64() * 1000.0,
                     elements.len(),
