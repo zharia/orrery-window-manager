@@ -2106,6 +2106,37 @@ mod tests {
     }
 
     #[test]
+    fn background_bvh_builder_keeps_publication_bound_to_one_scene() {
+        use super::{
+            SpatialBoundsRecord, SpatialBvhBuildError, SpatialBvhBuildWorker,
+            SpatialSnapshotPublishError,
+        };
+        use std::time::Duration;
+
+        let worker = SpatialBvhBuildWorker::new(2).unwrap();
+        let records = vec![SpatialBoundsRecord {
+            entity_id: "scene-entity".into(),
+            bounds: bounds(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)),
+        }];
+        let first = worker.submit_for_scene(
+            Some("scene-one".into()), 8, 1, records.clone(),
+        ).unwrap();
+        let first = first.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
+        assert_eq!(first.scene_id(), Some("scene-one"));
+
+        let cross_scene = worker.submit_for_scene(
+            Some("scene-two".into()), 1, 2, records,
+        ).unwrap();
+        assert_eq!(
+            cross_scene.recv_timeout(Duration::from_secs(5)).unwrap(),
+            Err(SpatialBvhBuildError::Publication(
+                SpatialSnapshotPublishError::SceneIdentityMismatch,
+            )),
+        );
+        assert_eq!(worker.published().unwrap().unwrap().scene_id(), Some("scene-one"));
+    }
+
+    #[test]
     fn background_bvh_builder_requires_a_bounded_positive_queue() {
         use super::{SpatialBvhBuildError, SpatialBvhBuildWorker};
         assert!(matches!(
