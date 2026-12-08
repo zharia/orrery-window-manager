@@ -209,13 +209,12 @@ int main(int argc, char** argv) {
     // the native-side source of truth that the future Node/Rust adapter must
     // map into VolumeGridMetadata before the TypeScript admission gate.
     const auto inspectFloatGrid = [](const openvdb::FloatGrid& grid, const char* expectedName) {
-        openvdb::CoordBBox activeBounds;
-        grid.evalActiveVoxelBoundingBox(activeBounds);
+        const openvdb::CoordBBox activeBounds = grid.evalActiveVoxelBoundingBox();
         const bool valid = grid.getName() == expectedName
             && grid.valueType() == "float"
             && grid.activeVoxelCount() > 0
             && !activeBounds.empty()
-            && std::isfinite(grid.tree().getValue(openvdb::Coord(0, 0, 0)));
+            && std::isfinite(grid.tree().getValue(activeBounds.min()));
         std::cout << "openvdb_grid_metadata,name=" << grid.getName()
                   << ",value_type=" << grid.valueType()
                   << ",active_voxels=" << grid.activeVoxelCount()
