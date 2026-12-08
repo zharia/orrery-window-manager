@@ -181,7 +181,7 @@ int main() {
             const auto begin = Clock::now();
             start.store(true, std::memory_order_release);
             for (auto& worker : workers) worker.join();
-            lastElapsedNs = static_cast<double>(
+            const double elapsedNs = static_cast<double>(
                 std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - begin).count());
             const double expected = scalarChecksum;
             for (const double checksum : checksums) {
@@ -189,7 +189,7 @@ int main() {
                     "concurrent sample result mismatch");
             }
             const double totalSamples = static_cast<double>(threadCount * kSampleCount);
-            trialElapsedNs.push_back(lastElapsedNs);
+            trialElapsedNs.push_back(elapsedNs);
         }
         std::sort(trialElapsedNs.begin(), trialElapsedNs.end());
         medianElapsedNs = trialElapsedNs[trialElapsedNs.size() / 2];
