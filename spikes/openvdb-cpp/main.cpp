@@ -129,8 +129,8 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // Minimal sparse-volume capability smoke: author density and level-set
-    // grids, persist both, reopen, and sample in world coordinates.
+    // Author distinct sparse cloud, smoke-plume and fog fields plus a
+    // level-set boundary, then persist/reload them as one OpenVDB asset.
     auto density = openvdb::FloatGrid::create(0.0f);
     density->setName("density");
     density->setTransform(transform->copy());
@@ -146,49 +146,92 @@ int main(int argc, char** argv) {
             }
         }
     }
+
+    auto smoke = openvdb::FloatGrid::create(0.0f);
+    smoke->setName("smoke_density");
+    smoke->setTransform(transform->copy());
+    auto smokeAccessor = smoke->getAccessor();
+    for (int z = -8; z <= 8; ++z) {
+        for (int y = -8; y <= 8; ++y) {
+            for (int x = -8; x <= 8; ++x) {
+                const double radial = double(x*x + z*z);
+                const double vertical = (static_cast<double>(y - 1) / 5.0);
+                const double value = 0.9 * std::exp(-radial / 10.0)
+                    * std::exp(-0.5 * vertical * vertical);
+                if (value > 0.005) {
+                    smokeAccessor.setValueOn(
+                        openvdb::Coord(x, y, z), static_cast<float>(value));
+                }
+            }
+        }
+    }
+
+    auto fog = openvdb::FloatGrid::create(0.0f);
+    fog->setName("fog_density");
+    fog->setTransform(transform->copy());
+    auto fogAccessor = fog->getAccessor();
+    for (int z = -8; z <= 8; ++z) {
+        for (int y = -8; y <= 8; ++y) {
+            for (int x = -8; x <= 8; ++x) {
+                fogAccessor.setValueOn(openvdb::Coord(x, y, z), 0.03f);
+            }
+        }
+    }
+
     auto levelSet = openvdb::tools::createLevelSetSphere<openvdb::FloatGrid>(
         4.0, openvdb::Vec3f(0.0f), 0.5);
     levelSet->setName("smoke_level_set");
 
     const auto filePath = std::filesystem::temp_directory_path() / "orrery-openvdb-evaluation.vdb";
     openvdb::io::File file(filePath.string());
-    file.write({density, levelSet});
+    file.write({density, smoke, fog, levelSet});
     file.close();
 
     openvdb::io::File reopened(filePath.string());
     reopened.open();
     auto loadedDensity = openvdb::gridPtrCast<openvdb::FloatGrid>(reopened.readGrid("density"));
+    auto loadedSmoke = openvdb::gridPtrCast<openvdb::FloatGrid>(reopened.readGrid("smoke_density"));
+    auto loadedFog = openvdb::gridPtrCast<openvdb::FloatGrid>(reopened.readGrid("fog_density"));
     auto loadedLevelSet = openvdb::gridPtrCast<openvdb::FloatGrid>(reopened.readGrid("smoke_level_set"));
     reopened.close();
     std::filesystem::remove(filePath);
 
-    if (!loadedDensity || !loadedLevelSet
+    if (!loadedDensity || !loadedSmoke || !loadedFog || !loadedLevelSet
         || !loadedDensity->tree().isValueOn(openvdb::Coord(0, 0, 0))
+        || !loadedSmoke->tree().isValueOn(openvdb::Coord(0, 0, 0))
+        || !loadedFog->tree().isValueOn(openvdb::Coord(0, 0, 0))
         || !std::isfinite(loadedDensity->tree().getValue(openvdb::Coord(0, 0, 0)))) {
         std::cerr << "OpenVDB sparse volume round-trip failed\n";
         return 1;
     }
 
-    std::cout << "openvdb_volume_roundtrip,density_voxels="
+    std::cout << "openvdb_volume_roundtrip,cloud_voxels="
               << loadedDensity->activeVoxelCount()
+              << ",smoke_voxels=" << loadedSmoke->activeVoxelCount()
+              << ",fog_voxels=" << loadedFog->activeVoxelCount()
               << ",levelset_voxels=" << loadedLevelSet->activeVoxelCount()
-              << ",center_density=" << loadedDensity->tree().getValue(openvdb::Coord(0, 0, 0))
               << '\n';
 
-    RaymarchStats volumeStats;
-    const auto raymarchNs = timeNanoseconds([&] {
-        volumeStats = raymarchDensity(*loadedDensity);
-    });
-    if (volumeStats.visiblePixels == 0
-        || !std::isfinite(volumeStats.accumulatedAlpha)) {
-        std::cerr << "depth-clipped volume raymarch produced no valid samples\n";
+    const auto raymarchAndReport = [](const char* effect, const openvdb::FloatGrid& grid) {
+        RaymarchStats stats;
+        const auto elapsed = timeNanoseconds([&] {
+            stats = raymarchDensity(grid);
+        });
+        if (stats.visiblePixels == 0 || !std::isfinite(stats.accumulatedAlpha)) {
+            std::cerr << effect << " volume raymarch produced no valid samples\n";
+            return false;
+        }
+        std::cout << "volume_cpu_raymarch,effect=" << effect
+                  << ",image=96x96,opaque_depth_z=0,ns=" << elapsed
+                  << ",visible_pixels=" << stats.visiblePixels
+                  << ",mean_alpha=" << stats.accumulatedAlpha / (96.0 * 96.0)
+                  << '\n';
+        return true;
+    };
+    if (!raymarchAndReport("cloud", *loadedDensity)
+        || !raymarchAndReport("smoke", *loadedSmoke)
+        || !raymarchAndReport("fog", *loadedFog)) {
         return 1;
     }
-    std::cout << "volume_cpu_raymarch,image=96x96,opaque_depth_z=0,ns="
-              << raymarchNs
-              << ",visible_pixels=" << volumeStats.visiblePixels
-              << ",mean_alpha="
-              << volumeStats.accumulatedAlpha / (96.0 * 96.0)
-              << '\n';
     return 0;
 }
