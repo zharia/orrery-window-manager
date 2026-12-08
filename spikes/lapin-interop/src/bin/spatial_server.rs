@@ -163,7 +163,11 @@ async fn handle_delivery(
                         ),
                         Ok(request) => {
                             let entity_count = request.len();
-                            let completion = worker.submit_request(request)?;
+                            let completion = worker
+                                .submit_request(request)
+                                .map_err(|error| {
+                                    std::io::Error::other(format!("spatial worker admission failed: {error:?}"))
+                                })?;
                             let built = runtime
                                 .spawn_blocking(move || completion.recv())
                                 .await?
@@ -233,7 +237,9 @@ async fn run_server(address: String, runtime: async_rs::TokioRuntime) -> Result<
         )
         .await?;
 
-    let worker = spatial::SpatialBvhBuildWorker::new(4)?;
+    let worker = spatial::SpatialBvhBuildWorker::new(4).map_err(|error| {
+        std::io::Error::other(format!("spatial worker startup failed: {error:?}"))
+    })?;
     eprintln!("SPATIAL_SERVER_READY");
 
     for _ in 0..2 {
