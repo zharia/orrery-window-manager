@@ -191,9 +191,24 @@ impl SceneWorkerRegistry {
         }
         if let Some(active) = state.active_sessions.get(scene_id) {
             if *active != session_epoch {
-                return Err("scene_already_open");
+                return Err(if session_epoch < *active {
+                    "stale_session_epoch"
+                } else {
+                    "scene_already_open"
+                });
             }
         } else {
+            // A closed epoch cannot be reopened within the same registry
+            // lifetime. After process restart this volatile lifecycle marker
+            // is absent, so the durable request identity can safely recover
+            // an open whose acknowledgement may have been lost.
+            if state
+                .last_epochs
+                .get(scene_id)
+                .is_some_and(|last_epoch| session_epoch <= *last_epoch)
+            {
+                return Err("stale_session_epoch");
+            }
             if state.active_sessions.len() >= self.max_scenes {
                 return Err("scene_capacity_reached");
             }
