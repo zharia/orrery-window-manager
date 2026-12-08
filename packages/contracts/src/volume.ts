@@ -78,12 +78,11 @@ function isResolverRelativeAssetUri(value: unknown): value is string {
     || value.length > 2048
     || value.trim() !== value
     || value.startsWith("/")
-    || value.startsWith("\\\\")
-    || value.includes("\\\\")
+    || value.includes("\\")
     || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(value)
     || value.includes("?")
     || value.includes("#")
-    || /[\\u0000-\\u001f\\u007f]/.test(value)) return false;
+    || /[\u0000-\u001f\u007f]/.test(value)) return false;
 
   const segments = value.split("/");
   if (segments.some((segment) => segment.length === 0)) return false;
@@ -93,8 +92,8 @@ function isResolverRelativeAssetUri(value: unknown): value is string {
       return decoded !== "."
         && decoded !== ".."
         && !decoded.includes("/")
-        && !decoded.includes("\\\\")
-        && !/[\\u0000-\\u001f\\u007f]/.test(decoded);
+        && !decoded.includes("\\")
+        && !/[\u0000-\u001f\u007f]/.test(decoded);
     });
   } catch {
     return false;
