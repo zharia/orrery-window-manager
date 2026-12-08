@@ -37,3 +37,9 @@ This proves the native engine can load and operate on both supported Linux archi
 The spike now launches a separate Node writer process, commits one reservation and one retirement, emits an acknowledgement only after both repository calls return, and is then terminated by the parent with `SIGKILL`. A fresh process reopens the same SurrealKV directory and verifies both records, including the retired state and rejection of the retired epoch. This passed in the standalone Node job and in both Nix architecture jobs.
 
 This is evidence of recovery after abrupt process termination once `sync=every` has returned. It is not a power-loss test: the kernel and storage device remain running, and the test does not simulate torn writes, controller cache loss, or filesystem corruption.
+
+## Cold backup/restore result — PASS
+
+The spike now closes the source database cleanly, copies the complete SurrealKV directory, opens the copied directory as an independent datastore, verifies the reserved/retired state, mutates the restored copy, and reopens the source to prove the two copies are independent. This passed on the standalone Node job and both Nix architecture jobs.
+
+The test is intentionally a **cold filesystem copy**. It does not claim online backup consistency, incremental backup, encryption-at-rest, retention policy, or disaster recovery across a different filesystem/device.
