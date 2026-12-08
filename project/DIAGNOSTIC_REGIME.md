@@ -11,7 +11,7 @@ This regime is diagnostic, not an acceptance claim. It must distinguish what sof
 1. Update ORRERY from `main`.
 2. Run `bash run.sh` once from the active VT.
 3. Observe the display if desired; no sequence of key combinations, manual test cases, or log handling is required.
-4. Stop the session once with Ctrl+C (or allow the bounded diagnostic session to stop itself).
+4. Stop the session once with Ctrl+C.
 5. The launcher uploads one consolidated GitHub issue.
 
 No follow-up run is requested unless the first report identifies a specific missing measurement or a code change requires a before/after comparison.
