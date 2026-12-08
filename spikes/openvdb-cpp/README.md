@@ -123,3 +123,16 @@ OpenVDB evaluation run [48068648056](https://github.com/zharia/orrery-window-man
 | 65,536 | 82.582 | 2.03× |
 
 The principal improvement appears between batch sizes 1 and 16; gains largely flatten by 256. This supports bounded batches and argues against unbounded accumulation solely for throughput. It does **not** establish a production batch size: the workload is synthetic, timings are from a shared CI runner, and the current API serializes native access through the grid registry. Target-hardware measurements and representative scene distributions are still required. The benchmark checks value and active-flag parity; CI has no timing threshold.
+
+### Concurrent reader diagnostic (2026-12-08)
+
+OpenVDB evaluation run [48070329415](https://github.com/zharia/orrery-window-manager/actions/runs/48070329415) passed the scalar/batch parity checks and the concurrent-reader diagnostic. The benchmark launches 1, 2, 4 and 8 workers against one immutable grid; each worker processes 65,536 positions in 4,096-point batches with private output buffers. Five trials are reduced to median elapsed time, and every worker's checksum is checked against the scalar reference.
+
+| Workers | Total samples | Samples/second | Scaling vs. one worker |
+|---:|---:|---:|---:|
+| 1 | 65,536 | 17.24 M | 1.00× |
+| 2 | 131,072 | 18.11 M | 1.05× |
+| 4 | 262,144 | 18.74 M | 1.09× |
+| 8 | 524,288 | 18.63 M | 1.08× |
+
+This diagnostic calls the C ABI directly and therefore isolates native-side contention from the additional Rust bridge mutex. The native registry mutex is currently held across each complete sampling operation, so the weak scaling is consistent with serialisation at that boundary. Thread creation is included in the measured interval, and the shared CI runner is not a controlled performance environment; the numbers are diagnostic, not a throughput claim. The next engineering gate is to establish and test concurrent-read and release semantics before changing handle ownership or lock scope. In particular, an in-flight sample must retain the grid after concurrent handle release, and stale handles must never alias subsequently loaded grids.

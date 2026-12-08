@@ -413,3 +413,12 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - On the CI runner, scalar sampling measured 167.433 ns/sample. Batch sizes 16, 64, 256, 1,024, 4,096, 16,384 and 65,536 measured 91.005, 85.141, 83.355, 82.890, 82.827, 82.733 and 82.582 ns/sample respectively (1.84×–2.03× speedup). Batch size 1 was marginally slower than scalar (169.585 ns/sample).
 - The curve flattens substantially by batch size 256. This is evidence for bounded batches, not a production tuning decision. The synthetic workload and shared runner do not represent target hardware or real scene distributions.
 - Next gate: measure representative volume workloads on target hardware and assess lock contention/concurrent readers before introducing a persistent worker or asynchronous scheduling. No PR opened; this is an incremental development update.
+
+## OpenVDB concurrent-reader diagnostic — 2026-12-08
+
+- Added a C ABI concurrency benchmark for 1/2/4/8 readers sharing one immutable grid, with private output buffers, five trials per worker count, median end-to-end timing and per-worker scalar-reference checksum verification.
+- OpenVDB evaluation [48070329415](https://github.com/zharia/orrery-window-manager/actions/runs/48070329415) passed. Throughput measured 17.24 M, 18.11 M, 18.74 M and 18.63 M samples/s at 1, 2, 4 and 8 workers respectively (1.00×, 1.05×, 1.09× and 1.08× scaling).
+- The benchmark calls the C ABI directly; it does not include the Rust bridge's separate global call mutex. The native registry mutex currently spans sampling, so the observed weak scaling is consistent with native serialisation. Thread creation is included and CI hardware is shared; no production performance conclusion is drawn.
+- Before narrowing the native lock, specify and test safe concurrent reads, grid lifetime during in-flight sampling/release, stale-handle rejection and non-reuse/ABA prevention. Do not simply remove the mutex: the registry currently also protects object lifetime.
+- Full CI [48070329418](https://github.com/zharia/orrery-window-manager/actions/runs/48070329418) passed all seven jobs, including Rust formatting/Clippy/tests and compositor smoke, TypeScript, Lapin and persistence evaluations.
+- Current development head at verification: 7ba3dccefb57a1a541ad731ed23f405ee79201de. No PR opened; no milestone boundary reached.
