@@ -937,5 +937,13 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Updated ADR-0002 with a current comparison: SurrealDB 4.x embeds in the Node process with SurrealKV; the datastore is single-process and therefore fits the Node-only persistence ownership rule. SQLite remains the narrow transactional fallback. Node 22.16's built-in `node:sqlite` remains experimental, so it is not the production default.
 - Added an isolated `spikes/surrealdb-node` evaluation package pinned to `surrealdb@2.2.2`, `@surrealdb/node@3.2.0`, and `@surrealdb/node-native@4.0.2`. The prototype uses database-defined transactional functions for reserve/retire and retries transaction conflicts.
 - Added a CI job on the pinned Node 22.16.0 runtime to test the file-backed SurrealKV implementation with `sync=every`, concurrent conflicting opens, retire-versus-advance, and close/reopen persistence.
-- The spike is not a production adapter. Nix packaging, process-kill recovery, backup/restore, cross-process lock behaviour, resource use and the exact durability guarantees under the target filesystem remain gated.
+- The same spike also passed inside the actual ORRERY Nix development shell on Ubuntu 24.04, using Nixpkgs Node 22.22.2. The ordinary CI gate passed on Node 22.16.0. The native addon therefore loads and executes in both environments. Native NixOS deployment, aarch64, process-kill recovery, backup/restore, cross-process lock behaviour, resource use and target-filesystem durability remain gated.
 - The SurrealKV spike job **passed** in CI run [48030235009](https://github.com/zharia/orrery-window-manager/actions/runs/48030235009) on commit `1a31668e9e7d9ca624cb96b3e0f405cb6686cec4`. It verified the full listed state-machine/race/reopen test on Ubuntu 24.04 / Node 22.16.0. At the time of this update, the Rust compositor job in that same full workflow was still running; the SurrealKV job itself is complete and green.
+
+### M007 — SurrealKV Nix devShell compatibility (2026-12-08)
+
+- Added a dedicated CI job which installs Nix and runs the SurrealKV persistence spike inside the repository's locked flake development shell.
+- The Nix gate passed on x86_64 Ubuntu using Nixpkgs Node 22.22.2; the regular spike gate passed on Node 22.16.0. The native addon successfully loaded and exercised reserve/retire concurrency and reopen persistence in both environments.
+- Corrected the Nix shell status line to report its actual Node patch version and relaxed the isolated spike's Node engine constraint to the tested Node 22 LTS range (`>=22.16.0 <23`).
+- This validates the development shell, not a NixOS system deployment or aarch64 runtime. Those remain explicit gates.
+
