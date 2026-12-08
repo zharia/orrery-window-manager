@@ -2,11 +2,17 @@
 
 ## Purpose
 
-The session store fences stale scene-session opens independently of the spatial index, worker queues, and canonical scene state. It stores only the durable high-water mark for each stable scene identity.
+The scene-session epoch authority fences stale opens independently of the spatial index, worker queues, and canonical scene state. Node/TypeScript owns the authoritative repository and is the only database owner. Rust spatial services invoke it through Hyrx; Rust never opens a persistence backend.
 
-## Rust API
+## Rust test seam
 
-The `orrery-session-store` workspace crate exposes:
+The `orrery-session-store` workspace crate exposes an in-process state-machine seam for unit tests and the Lapin spike. Its synchronous `InMemorySceneSessionEpochStore` is ephemeral only; it is not the production persistence boundary.
+
+## Node repository and service
+
+The `@orrery/persistence` package defines the Node-owned `SceneSessionEpochRepository` port and `SceneSessionEpochService`. It consumes the transport-neutral Hyrx command contracts exported by `@orrery/contracts`. The selected database adapter remains governed by ADR-0002.
+
+The Rust test crate exposes:
 
 - `SceneSessionEpochStore`: storage-neutral interface;
 - `SceneSessionEpochRecord`: scene ID, highest reserved epoch, stable open-request ID, and `Reserved`/`Retired` state;
@@ -24,7 +30,9 @@ The service must fail closed on store errors. It must reserve before publishing 
 
 ## Current implementation and limitations
 
-The Lapin spatial server is wired to the `SceneSessionEpochStore` trait through dependency injection. Its default constructor still selects `InMemorySceneSessionEpochStore`, so the running spike is explicitly **not restart-safe**. The server does not claim production durability or cross-process linearizability.
+The Lapin spatial server is wired to the synchronous `SceneSessionEpochStore` test seam through dependency injection. Its default constructor selects `InMemorySceneSessionEpochStore`, so the spike is explicitly **not restart-safe**. This trait is not the production persistence boundary and must not be implemented by opening a database in Rust.
+
+The Node persistence package now defines the repository port, service logic and in-memory test adapter. The versioned Hyrx reserve/retire payloads are defined in `@orrery/contracts`, but the Hyrx transport binding and asynchronous Rust authority client are not yet connected. No durable backend has been selected or implemented.
 
 Scene-control protocol v3 requires a stable `openRequestId` on open, independent of the AMQP correlation ID. The server reserves before activating the session, echoes the request ID, and distinguishes stale epochs, same-epoch identity conflicts, and store failures. The live Node probe covers same-operation retry and conflicting opens.
 
@@ -34,8 +42,8 @@ The same semantics are exercised across a simulated registry restart using a sha
 
 ## Next required work
 
-1. Run the reusable conformance suite against each future adapter and extend it with adapter-specific crash/reopen and fail-closed fault injection.
-2. Implement and fault-test a durable adapter only after comparing SQLite and other embedded transactional stores against actual concurrency, durability, backup and deployment requirements.
+1. Bind the Node `SceneSessionEpochService` to the supported Hyrx runtime and implement the asynchronous Rust Hyrx client. Open/close must await the Node authority and fail closed on timeout, disconnect or malformed response.
+2. Complete the ADR-0002 persistence evaluation (SurrealDB/SurrealKV versus SQLite) and implement the selected backend behind the Node repository port. Run the reusable conformance suite plus process-restart, crash-recovery, backup/restore and multi-connection tests against it.
 3. Add startup watermark validation and canonical scene-feed reconciliation before query readiness.
 
 The spatial build protocol remains v2; session-control protocol is v3. No database engine has been selected.
