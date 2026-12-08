@@ -584,14 +584,12 @@ async fn handle_delivery(
     channel: &lapin::Channel,
     delivery: lapin::message::Delivery,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let Some(reply_to) = delivery.properties.reply_to().clone() else {
+    if delivery.properties.reply_to().is_none()
+        || delivery.properties.correlation_id().is_none()
+    {
         delivery.reject(BasicRejectOptions { requeue: false }).await?;
         return Ok(());
-    };
-    let Some(correlation_id) = delivery.properties.correlation_id().clone() else {
-        delivery.reject(BasicRejectOptions { requeue: false }).await?;
-        return Ok(());
-    };
+    }
 
     let response = if payload_is_too_large(delivery.data.len()) {
         serde_json::json!({
@@ -798,6 +796,12 @@ mod tests {
                 max: [1.0, 1.0, 1.0],
             }],
         ).expect("valid request")
+    }
+
+    #[test]
+    fn pending_build_admission_is_bounded_to_active_plus_worker_queue() {
+        assert_eq!(MAX_PENDING_BUILDS_PER_SCENE, SCENE_QUEUE_CAPACITY + 1);
+        assert!(MAX_PENDING_BUILDS_PER_SCENE > SCENE_QUEUE_CAPACITY);
     }
 
     #[test]
