@@ -61,6 +61,8 @@ jobs:
         run: npm install --no-save --no-package-lock
       - name: Test embedded SurrealKV session epoch repository
         run: npm test
+      - name: Measure diagnostic SurrealKV latency and memory
+        run: npm run benchmark
 
   surrealdb-nix-spike:
     name: SurrealKV in Nix devShell (${{ matrix.arch }})
@@ -91,6 +93,7 @@ jobs:
             cd spikes/surrealdb-node
             npm install --no-save --no-package-lock
             npm test
+            npm run benchmark
           '
 
   lapin-spike:
