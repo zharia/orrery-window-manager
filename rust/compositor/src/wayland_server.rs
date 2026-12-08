@@ -858,9 +858,10 @@ impl WaylandServer {
             // Alt+arrow resizes the focused toplevel in 40 logical-pixel steps:
             // Up/Down change height; Left/Right change width.
             if let Some(surface) = focused_surface.as_ref() {
-                let current_size =
-                    with_renderer_surface_state(surface, |surface_state| surface_state.surface_size())
-                        .flatten();
+                let current_size = with_renderer_surface_state(surface, |surface_state| {
+                    surface_state.surface_size()
+                })
+                .flatten();
                 if let (Some(size), Some(toplevel)) = (
                     current_size,
                     state
@@ -922,11 +923,9 @@ impl WaylandServer {
             let top = f64::from(toplevel.location.1);
             let right = left + f64::from(size.w);
             let bottom = top + f64::from(size.h);
-            if location.x >= left && location.x < right && location.y >= top && location.y < bottom {
-                Some((
-                    toplevel.surface.clone(),
-                    Point::from((left, top)),
-                ))
+            if location.x >= left && location.x < right && location.y >= top && location.y < bottom
+            {
+                Some((toplevel.surface.clone(), Point::from((left, top))))
             } else {
                 None
             }
