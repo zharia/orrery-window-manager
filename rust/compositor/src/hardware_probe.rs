@@ -86,6 +86,61 @@ use smithay::{
     },
 };
 
+#[derive(Debug, Clone, Copy, Default)]
+struct InputLatencyStats {
+    count: u64,
+    total_ms: u128,
+    max_ms: u32,
+    buckets: [u64; 8],
+}
+impl InputLatencyStats {
+    const LIMITS_MS: [u32; 8] = [1, 2, 4, 8, 16, 33, 100, 500];
+
+    fn record(&mut self, delay_ms: u32) {
+        self.count = self.count.saturating_add(1);
+        self.total_ms = self.total_ms.saturating_add(u128::from(delay_ms));
+        self.max_ms = self.max_ms.max(delay_ms);
+        let index = Self::LIMITS_MS.iter().position(|limit| delay_ms <= *limit).unwrap_or(7);
+        self.buckets[index] = self.buckets[index].saturating_add(1);
+    }
+
+    fn report(&self) {
+        if self.count == 0 {
+            println!("Input event-to-dispatch latency: count=0");
+            return;
+        }
+        let target = (self.count * 95).div_ceil(100);
+        let mut cumulative = 0_u64;
+        let mut p95 = ">500";
+        for (index, count) in self.buckets.iter().enumerate() {
+            cumulative = cumulative.saturating_add(*count);
+            if cumulative >= target {
+                p95 = match index {
+                    0 => "<=1", 1 => "<=2", 2 => "<=4", 3 => "<=8",
+                    4 => "<=16", 5 => "<=33", 6 => "<=100", _ => "<=500",
+                };
+                break;
+            }
+        }
+        println!(
+            "Input event-to-dispatch latency: count={} avg={:.2}ms p95={}ms max={}ms",
+            self.count,
+            self.total_ms as f64 / self.count as f64,
+            p95,
+            self.max_ms
+        );
+    }
+}
+
+fn record_input_dispatch_age(
+    stats: &Rc<RefCell<InputLatencyStats>>,
+    event_time_ms: u32,
+) {
+    if let Ok(now_ms) = monotonic_millis() {
+        stats.borrow_mut().record(now_ms.wrapping_sub(event_time_ms));
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum BackendLifecycle {
     #[default]
@@ -451,6 +506,7 @@ fn run_internal(
     // through the session interface, never through direct process permissions.
     let input_registry = Rc::new(RefCell::new(InputDeviceRegistry::default()));
     let input_events_seen = Rc::new(std::cell::Cell::new(0_u64));
+    let input_dispatch_latency = Rc::new(RefCell::new(InputLatencyStats::default()));
     let shutdown_key_requested = Rc::new(std::cell::Cell::new(false));
     let cursor_position = Rc::new(std::cell::Cell::new((0.5_f64, 0.5_f64)));
     let cursor_extent = Rc::new(std::cell::Cell::new((1_i32, 1_i32)));
@@ -465,6 +521,7 @@ fn run_internal(
         let context = Rc::new(RefCell::new(context));
         let registry = Rc::clone(&input_registry);
         let event_counter = Rc::clone(&input_events_seen);
+        let dispatch_latency = Rc::clone(&input_dispatch_latency);
         let shutdown_requested = Rc::clone(&shutdown_key_requested);
         let pointer_position = Rc::clone(&cursor_position);
         let pointer_extent = Rc::clone(&cursor_extent);
@@ -518,6 +575,7 @@ fn run_internal(
                     println!("libinput device removed: id={id} tracked={removed}");
                 }
                 InputEvent::PointerMotion { event } => {
+                    record_input_dispatch_age(&dispatch_latency, BackendInputEvent::time_msec(&event));
                     let (width, height) = pointer_extent.get();
                     let (x, y) = pointer_position.get();
                     let (next_x, next_y) = update_relative_cursor_position(
@@ -536,6 +594,7 @@ fn run_internal(
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
                 InputEvent::PointerMotionAbsolute { event } => {
+                    record_input_dispatch_age(&dispatch_latency, BackendInputEvent::time_msec(&event));
                     let (width, height) = pointer_extent.get();
                     let width = width.max(1);
                     let height = height.max(1);
@@ -554,6 +613,7 @@ fn run_internal(
                     event_counter.set(event_counter.get().saturating_add(1));
                 }
                 InputEvent::Keyboard { event } => {
+                    record_input_dispatch_age(&dispatch_latency, BackendInputEvent::time_msec(&event));
                     // Linux evdev keycodes: KEY_LEFTCTRL=29, KEY_RIGHTCTRL=97, KEY_C=46.
                     // The compositor owns the VT keyboard, so Ctrl+C arrives via libinput
                     // rather than the tty line discipline's SIGINT generation.
@@ -579,6 +639,7 @@ fn run_internal(
                     }
                 }
                 InputEvent::PointerButton { event } => {
+                    record_input_dispatch_age(&dispatch_latency, BackendInputEvent::time_msec(&event));
                     if let Some(server) = input_wayland_server.as_ref() {
                         server.pointer_button(
                             event.button_code(),
@@ -1038,6 +1099,7 @@ fn run_internal(
         "Diagnostic input aggregate: non_device_events_observed={}",
         input_events_seen.get()
     );
+    input_dispatch_latency.borrow().report();
     if let Some(server) = wayland_server.as_ref() {
         let (received, forwarded, intercepted, unavailable) = server.keyboard_diagnostic_summary();
         println!(
