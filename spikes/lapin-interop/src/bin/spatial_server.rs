@@ -21,8 +21,10 @@ mod spatial;
 
 const REQUEST_QUEUE: &str = "orrery.spatial.index.build";
 const MESSAGE_TYPE: &str = "spatial.index.build";
+const OPEN_TYPE: &str = "spatial.scene.open";
+const CLOSE_TYPE: &str = "spatial.scene.close";
 const RESPONSE_TYPE: &str = "spatial.index.build.result";
-const PROTOCOL_VERSION: u16 = 1;
+const PROTOCOL_VERSION: u16 = 2;
 const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SCENE_WORKERS: usize = 8;
 const SCENE_QUEUE_CAPACITY: usize = 4;
@@ -37,6 +39,7 @@ struct SpatialIndexBuildWireRequest {
     message_type: String,
     protocol_version: u16,
     scene_id: String,
+    session_epoch: String,
     scene_revision: u64,
     index_generation: u64,
     records: Vec<SpatialIndexBuildWireRecord>,
@@ -44,6 +47,27 @@ struct SpatialIndexBuildWireRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SpatialSceneSessionWireRequest {
+    message_type: String,
+    protocol_version: u16,
+    scene_id: String,
+    session_epoch: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SpatialSceneSessionResponse {
+    message_type: &'static str,
+    protocol_version: u16,
+    scene_id: String,
+    session_epoch: String,
+    status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error_code: Option<&'static str>,
+}
+
 struct SpatialIndexBuildWireRecord {
     entity_id: String,
     min: [f64; 3],
@@ -56,6 +80,7 @@ struct SpatialIndexBuildResponse {
     message_type: &'static str,
     protocol_version: u16,
     scene_id: String,
+    session_epoch: String,
     scene_revision: u64,
     index_generation: u64,
     status: &'static str,
@@ -74,8 +99,9 @@ struct SceneWorkerRegistry {
 #[derive(Default)]
 struct SceneWorkerRegistryState {
     workers: HashMap<String, spatial::SpatialBvhBuildWorker>,
+    active_sessions: HashMap<String, String>,
     closing: HashSet<String>,
-    retired: HashSet<String>,
+    retired: HashSet<(String, String)>,
 }
 
 impl SceneWorkerRegistry {
@@ -90,14 +116,35 @@ impl SceneWorkerRegistry {
         })
     }
 
+    fn open(&self, scene_id: &str, session_epoch: &str) -> Result<(), &'static str> {
+        if !valid_session_epoch(session_epoch) {
+            return Err("invalid_session_epoch");
+        }
+        let mut state = self.state.lock().map_err(|_| "worker_registry_poisoned")?;
+        if state.closing.contains(scene_id) {
+            return Err("scene_closing");
+        }
+        if state.retired.contains(&(scene_id.to_owned(), session_epoch.to_owned())) {
+            return Err("stale_session_epoch");
+        }
+        if let Some(active) = state.active_sessions.get(scene_id) {
+            return if active == session_epoch { Ok(()) } else { Err("scene_already_open") };
+        }
+        state.active_sessions.insert(scene_id.to_owned(), session_epoch.to_owned());
+        Ok(())
+    }
+
     fn submit(
         &self,
         request: spatial::SpatialSceneIndexBuildRequest,
+        session_epoch: &str,
     ) -> Result<Receiver<Result<std::sync::Arc<spatial::SpatialBvhSnapshot>, spatial::SpatialBvhBuildError>>, &'static str> {
         let scene_id = request.scene_id().to_owned();
         let mut state = self.state.lock().map_err(|_| "worker_registry_poisoned")?;
-        if state.retired.contains(&scene_id) {
-            return Err("scene_closed");
+        match state.active_sessions.get(&scene_id) {
+            Some(active) if active == session_epoch => {}
+            Some(_) => return Err("stale_session_epoch"),
+            None => return Err("scene_not_open"),
         }
         if state.closing.contains(&scene_id) {
             return Err("scene_closing");
@@ -119,27 +166,26 @@ impl SceneWorkerRegistry {
             })
     }
 
-    /// Close admission, retire this scene identity, and drain accepted work.
-    /// Reopening requires a future protocol carrying a distinct session epoch.
-    fn close(&self, scene_id: &str) -> Result<(), &'static str> {
+    /// Close the exact active session, retire its epoch and drain accepted work.
+    fn close(&self, scene_id: &str, session_epoch: &str) -> Result<(), &'static str> {
         let worker = {
             let mut state = self.state.lock().map_err(|_| "worker_registry_poisoned")?;
-            if state.retired.contains(scene_id) {
-                return Err("scene_already_closed");
-            }
-            if !state.closing.insert(scene_id.to_owned()) {
+            if state.closing.contains(scene_id) {
                 return Err("scene_closing");
             }
-            let Some(worker) = state.workers.remove(scene_id) else {
-                state.closing.remove(scene_id);
-                return Err("scene_not_found");
-            };
-            state.retired.insert(scene_id.to_owned());
-            worker
+            match state.active_sessions.get(scene_id) {
+                Some(active) if active == session_epoch => {}
+                Some(_) => return Err("stale_session_epoch"),
+                None => return Err("scene_not_open"),
+            }
+            state.closing.insert(scene_id.to_owned());
+            state.active_sessions.remove(scene_id);
+            state.retired.insert((scene_id.to_owned(), session_epoch.to_owned()));
+            state.workers.remove(scene_id)
         };
 
-        // Drop outside the registry mutex. Worker destruction closes its
-        // sender and joins the thread after it drains all accepted requests.
+        // Worker destruction closes its sender and joins the thread after it
+        // drains accepted builds. New opens are refused while this join runs.
         drop(worker);
 
         let mut state = self.state.lock().map_err(|_| "worker_registry_poisoned")?;
@@ -151,6 +197,14 @@ impl SceneWorkerRegistry {
     fn scene_count(&self) -> usize {
         self.state.lock().expect("registry lock").workers.len()
     }
+}
+
+fn valid_session_epoch(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 256
+        && value.trim() == value
+        && value.as_bytes()[0].is_ascii_alphanumeric()
+        && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._:-".contains(&byte))
 }
 
 fn error_code(error: &spatial::SpatialIndexError) -> &'static str {
@@ -191,6 +245,7 @@ fn build_error_code(error: &spatial::SpatialBvhBuildError) -> &'static str {
 
 fn rejected_response(
     scene_id: String,
+    session_epoch: String,
     scene_revision: u64,
     index_generation: u64,
     code: &'static str,
@@ -199,6 +254,7 @@ fn rejected_response(
         message_type: RESPONSE_TYPE,
         protocol_version: PROTOCOL_VERSION,
         scene_id,
+        session_epoch,
         scene_revision,
         index_generation,
         status: "rejected",
