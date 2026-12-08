@@ -72,6 +72,8 @@ export async function loadVolumeSnapshot<T>(options: LoadVolumeSnapshotOptions<T
     if (signal?.aborted) throw new VolumeLoadError("aborted", "Volume load was cancelled");
 
     decoded = await decoder.decode(staged.path, signal);
+    assertCurrent(descriptor, currentSceneRevision);
+    if (signal?.aborted) throw new VolumeLoadError("aborted", "Volume load was cancelled");
     const gridResult = validateVolumeGridMetadata(descriptor, decoded.metadata, currentSceneRevision(), limits);
     if (!gridResult.accepted) throw new VolumeLoadError("grid-admission-rejected", gridResult.reason);
     assertCurrent(descriptor, currentSceneRevision);
