@@ -109,5 +109,3 @@ export async function loadVolumeSnapshot<T>(options: LoadVolumeSnapshotOptions<T
     await staged.dispose();
   }
 }
-
-export { adaptOpenVdbMetadata, OpenVdbMetadataError, type VerifiedVolumeIdentity } from "./openvdb-metadata.js";
