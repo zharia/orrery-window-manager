@@ -785,7 +785,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let raymarch_elapsed_ns = raymarch_start.elapsed().as_nanos();
     println!(
-        "wgpu_raymarch_parity,adapter={},backend={:?},fallback={},rays={},volume_bricks={},max_abs_rgba_error={},mean_abs_rgba_error={},max_sample_count_delta={},alpha_sums={:?},visible_pixels={:?},cpu_alpha_sums={:?},dispatch_readback_ns={},image_path={},image_bytes={},image_fnv1a64={:016x}\",
+        "wgpu_raymarch_parity,adapter={},backend={:?},fallback={},rays={},volume_bricks={},max_abs_rgba_error={},mean_abs_rgba_error={},max_sample_count_delta={},alpha_sums={:?},visible_pixels={:?},cpu_alpha_sums={:?},dispatch_readback_ns={},image_path={},image_bytes={},image_fnv1a64={:016x}",
         adapter_info.name,
         adapter_info.backend,
         fallback,
