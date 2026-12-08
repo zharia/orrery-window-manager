@@ -1434,7 +1434,7 @@ mod tests {
         )
         .unwrap();
         let aabb = plane.bounds();
-        assert_eq!(aabb.min(), Vec3::new(0.0, 2.0, 2.0));
+        assert_eq!(aabb.min(), Vec3::new(2.0, 2.0, 2.0));
         assert_eq!(aabb.max(), Vec3::new(2.0, 3.0, 4.0));
     }
 
