@@ -181,17 +181,25 @@ async function main() {
   });
   console.log('HYRXMQ_EPOCH_REPLY_ACL=PASS (Node reply identity cannot read)');
 
-  // Same exchange/queue names in separate vhosts must denote separate resources.
-  await withTimeout(nodeReplyChannel.assertQueue(isolationQueue, { durable: false }), 'declare reply isolation queue');
-  await withTimeout(nodeReplyChannel.bindQueue(isolationQueue, replyExchange, isolationQueue), 'bind reply isolation queue');
-  nodeReplyChannel.publish(replyExchange, isolationQueue, Buffer.from('private-vhost-message'));
-  await withTimeout(nodeReplyChannel.waitForConfirms(), 'confirm isolated reply publish');
+  // ACL denials can close the entire AMQP connection. Use fresh, least-privilege
+  // connections for the vhost-isolation proof rather than reusing those channels.
+  const nodeReplyIsolationConnection = await connect(credentials.nodeReply);
+  const nodeReplyIsolationChannel = await withTimeout(nodeReplyIsolationConnection.createConfirmChannel(), 'create reply isolation channel');
+  nodeReplyIsolationChannel.on('error', () => {});
+  await withTimeout(nodeReplyIsolationChannel.assertExchange(replyExchange, 'direct', { durable: false }), 'declare reply isolation exchange');
+  await withTimeout(nodeReplyIsolationChannel.assertQueue(isolationQueue, { durable: false }), 'declare reply isolation queue');
+  await withTimeout(nodeReplyIsolationChannel.bindQueue(isolationQueue, replyExchange, isolationQueue), 'bind reply isolation queue');
+  nodeReplyIsolationChannel.publish(replyExchange, isolationQueue, Buffer.from('private-vhost-message'));
+  await withTimeout(nodeReplyIsolationChannel.waitForConfirms(), 'confirm isolated reply publish');
 
-  await withTimeout(nodeCommandChannel.assertExchange(replyExchange, 'direct', { durable: false }), 'declare command-side isolation exchange');
-  const nodeCommandIsolationQueue = await withTimeout(nodeCommandChannel.assertQueue(isolationQueue, { durable: false }), 'declare command-side isolation queue');
+  const nodeCommandIsolationConnection = await connect(credentials.nodeCommand);
+  const nodeCommandIsolationChannel = await withTimeout(nodeCommandIsolationConnection.createChannel(), 'create command isolation channel');
+  nodeCommandIsolationChannel.on('error', () => {});
+  await withTimeout(nodeCommandIsolationChannel.assertExchange(replyExchange, 'direct', { durable: false }), 'declare command-side isolation exchange');
+  const nodeCommandIsolationQueue = await withTimeout(nodeCommandIsolationChannel.assertQueue(isolationQueue, { durable: false }), 'declare command-side isolation queue');
   assert.equal(nodeCommandIsolationQueue.queue, isolationQueue);
-  await withTimeout(nodeCommandChannel.bindQueue(isolationQueue, replyExchange, isolationQueue), 'bind command-side isolation queue');
-  const isolated = await withTimeout(nodeCommandChannel.get(isolationQueue, { noAck: true }), 'read command-side isolation queue');
+  await withTimeout(nodeCommandIsolationChannel.bindQueue(isolationQueue, replyExchange, isolationQueue), 'bind command-side isolation queue');
+  const isolated = await withTimeout(nodeCommandIsolationChannel.get(isolationQueue, { noAck: true }), 'read command-side isolation queue');
   assert.equal(isolated, false);
   console.log('HYRXMQ_EPOCH_VHOST_ISOLATION=PASS');
 
@@ -201,10 +209,14 @@ async function main() {
     spatialCommandChannel,
     nodeCommandChannel,
     nodeReplyChannel,
+    nodeReplyIsolationChannel,
+    nodeCommandIsolationChannel,
     spatialCommandConnection,
     nodeCommandConnection,
     spatialReplyConnection,
     nodeReplyConnection,
+    nodeReplyIsolationConnection,
+    nodeCommandIsolationConnection,
   );
   console.log('HYRXMQ_EPOCH_AUTHZ_CONTRACT=PASS');
 }
