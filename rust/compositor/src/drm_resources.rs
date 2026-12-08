@@ -834,17 +834,15 @@ impl DrmResourceOwner {
             // rendering, before unbinding the GBM target. Normal frames incur no
             // readback or synchronization penalty.
             // A toplevel can request a render before its first buffer commit.
-            // Keep the one-shot capture armed until at least one mapped client
-            // surface is actually composited; otherwise the uploaded image would
-            // merely show the compositor's initial background.
-            if !surfaces.is_empty() {
+            // Keep the one-shot capture armed until at least one client render
+            // element has been drawn; otherwise the uploaded image would merely
+            // show the compositor's initial background.
+            if element_count > 0 {
                 if let Some(path) = self.screenshot_path.take() {
                     let capture = (|| -> Result<(), Box<dyn Error>> {
                         let capture_size = Size::<i32, BufferCoord>::from((size.w, size.h));
-                        let mapping = renderer.copy_framebuffer(
-                            Rectangle::from_size(capture_size),
-                            Fourcc::Abgr8888,
-                        )?;
+                        let mapping = renderer
+                            .copy_framebuffer(Rectangle::from_size(capture_size), Fourcc::Abgr8888)?;
                         let pixels = renderer.map_texture(&mapping)?.to_vec();
                         write_screenshot_bmp(
                             &path,
