@@ -109,6 +109,8 @@ Do not assume that a schema declaration alone supplies a working plugin, reader,
 
 The descriptor contains no GPU handles, textures or native OpenVDB objects. The renderer adapter owns actual depth attachment binding and resource lifetime. A renderer must reject a descriptor whose scene revision or output no longer matches its prepared frame; validation alone does not schedule or execute a pass. The current wgpu brick-atlas spike remains an isolated evaluation harness and is not yet connected to the compositor's frame lifecycle.
 
+The native compositor module also exposes `volume_march_budget`, a per-ray work planner. The renderer supplies the ray segment length after clipping it against the nearest opaque depth; the planner rejects non-finite, negative or beyond-far segments, returns zero samples for an empty segment, and otherwise computes a sample count bounded by the descriptor's maximum. The returned sample spacing divides the full clipped segment evenly. When the nominal spacing would exceed the sample ceiling, spacing increases to cover the segment rather than terminating early and leaving an unintegrated tail. This is an algorithmic admission helper only: the renderer still owns ray reconstruction, depth decoding, midpoint sampling, transmittance accumulation and early termination.
+
 ## Rendering and runtime constraints
 
 - Rust/wgpu remains the selected strategic rendering direction; Smithay remains native presentation authority.
