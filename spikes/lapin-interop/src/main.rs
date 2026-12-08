@@ -19,6 +19,13 @@ fn main() -> lapin::Result<()> {
         }
     };
 
+    // Lapin's Tokio default_runtime() is tokio_current(): it deliberately
+    // borrows an already-running Tokio context. The standalone probe owns
+    // its runtime, so construct one here. The smol profile uses its global
+    // executor through Lapin's default runtime helper.
+    #[cfg(feature = "runtime-tokio")]
+    let runtime = async_rs::Runtime::tokio()?;
+    #[cfg(feature = "runtime-smol")]
     let runtime = lapin::runtime::default_runtime()?;
     runtime.clone().block_on(async move {
         let connection = Connection::connect(&address, ConnectionProperties::default()).await?;
