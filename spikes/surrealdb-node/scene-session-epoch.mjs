@@ -112,6 +112,10 @@ export class SurrealSceneSessionEpochRepository {
         ...createNodeEngines(),
       },
     });
+    console.log(`SurrealDB embedded native engine: ${engineVersion()}`);
+    db.subscribe("error", (error) => {
+      console.error("SurrealDB embedded engine initialisation error:", error, error.cause);
+    });
     try {
       const endpoint = `surrealkv://${directory}?sync=every`;
       await db.connect(endpoint);
