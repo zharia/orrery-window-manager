@@ -11,7 +11,6 @@ use std::{
     fmt,
     path::Path,
     ptr::NonNull,
-    sync::Mutex,
 };
 
 pub const OPENVDB_ABI_MAJOR: u32 = 1;
@@ -71,7 +70,6 @@ pub enum OpenVdbError {
     NativeStatus(i32),
     InvalidNativeOutput,
     OutputLimitExceeded(usize),
-    LockPoisoned,
 }
 
 impl fmt::Display for OpenVdbError {
@@ -115,7 +113,6 @@ impl fmt::Display for OpenVdbError {
                 f,
                 "OpenVDB metadata record requires {size} bytes, exceeding the configured limit"
             ),
-            Self::LockPoisoned => f.write_str("OpenVDB native bridge lock was poisoned"),
         }
     }
 }
@@ -125,8 +122,8 @@ impl std::error::Error for OpenVdbError {}
 /// Dynamically loaded OpenVDB metadata and sampling capability.
 ///
 /// The loaded library is retained for the lifetime of its function pointers.
-/// Calls are serialized until native-library concurrency guarantees are
-/// explicitly established. No OpenVDB C++ object or pointer escapes the ABI.
+/// The native ABI pins each immutable grid during an operation. Independent
+/// calls may execute concurrently; no OpenVDB C++ object escapes the ABI.
 pub struct OpenVdbLibrary {
     _library: Library,
     abi_version: u32,
@@ -136,8 +133,12 @@ pub struct OpenVdbLibrary {
     grid_sample_world_fn: GridSampleWorldFn,
     grid_sample_world_batch_fn: Option<GridSampleWorldBatchFn>,
     grid_release_fn: GridReleaseFn,
-    call_lock: Mutex<()>,
 }
+
+// SAFETY: the library handle and function pointers are immutable after load.
+// The C ABI supports concurrent calls and retains grids for in-flight work.
+unsafe impl Send for OpenVdbLibrary {}
+unsafe impl Sync for OpenVdbLibrary {}
 
 impl OpenVdbLibrary {
     /// Load a native library and verify that its ABI major version is supported.
@@ -196,7 +197,6 @@ impl OpenVdbLibrary {
             grid_sample_world_fn,
             grid_sample_world_batch_fn,
             grid_release_fn,
-            call_lock: Mutex::new(()),
         })
     }
 
@@ -210,10 +210,6 @@ impl OpenVdbLibrary {
         staged_asset_path: &Path,
         grid_name: &str,
     ) -> Result<String, OpenVdbError> {
-        let _guard = self
-            .call_lock
-            .lock()
-            .map_err(|_| OpenVdbError::LockPoisoned)?;
         let path = c_path(staged_asset_path)?;
         let grid_name = c_grid_name(grid_name)?;
         let mut required = 0usize;
@@ -255,10 +251,6 @@ impl OpenVdbLibrary {
         staged_asset_path: &Path,
         grid_name: &str,
     ) -> Result<OpenVdbGrid<'lib>, OpenVdbError> {
-        let _guard = self
-            .call_lock
-            .lock()
-            .map_err(|_| OpenVdbError::LockPoisoned)?;
         let path = c_path(staged_asset_path)?;
         let grid_name = c_grid_name(grid_name)?;
         let mut raw_handle = std::ptr::null_mut();
@@ -346,13 +338,19 @@ pub struct OpenVdbGrid<'lib> {
     metadata: String,
 }
 
+// SAFETY: the opaque token is never dereferenced. The native ABI acquires a
+// shared grid reference under its registry mutex before each operation; grids
+// are immutable after publication and each sampler owns its const accessor.
+unsafe impl Send for OpenVdbGrid<'_> {}
+unsafe impl Sync for OpenVdbGrid<'_> {}
+
 impl OpenVdbGrid<'_> {
     pub fn metadata_json(&self) -> &str {
         &self.metadata
     }
 
     /// Sample up to 65,536 world-space positions in one native call.
-    /// The native registry lock is held for the complete batch.
+    /// The registry lock is held only while acquiring shared grid ownership.
     pub fn sample_world_batch(
         &self,
         positions_meters: &[[f64; 3]],
@@ -373,11 +371,6 @@ impl OpenVdbGrid<'_> {
             .collect();
         let mut values = vec![0.0f32; positions_meters.len()];
         let mut active = vec![0u8; positions_meters.len()];
-        let _guard = self
-            .library
-            .call_lock
-            .lock()
-            .map_err(|_| OpenVdbError::LockPoisoned)?;
         let batch_fn = self
             .library
             .grid_sample_world_batch_fn
@@ -412,11 +405,6 @@ impl OpenVdbGrid<'_> {
         if !position_meters.iter().all(|value| value.is_finite()) {
             return Err(OpenVdbError::InvalidCoordinates);
         }
-        let _guard = self
-            .library
-            .call_lock
-            .lock()
-            .map_err(|_| OpenVdbError::LockPoisoned)?;
         let mut value = 0.0f32;
         let mut active = 0u8;
         let status = unsafe {
@@ -444,11 +432,6 @@ impl OpenVdbGrid<'_> {
 
 impl Drop for OpenVdbGrid<'_> {
     fn drop(&mut self) {
-        let _guard = self
-            .library
-            .call_lock
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
         unsafe { (self.library.grid_release_fn)(self.handle.as_ptr()) };
     }
 }

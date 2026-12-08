@@ -45,4 +45,25 @@ fn loads_native_abi_and_samples_a_real_grid() {
     assert_eq!(batch[1].value, 0.0);
     assert!(!batch[2].active);
     assert!((batch[2].value - 0.375).abs() < 1e-6);
+
+    // Independent readers must not be serialized by a Rust-side global lock.
+    let positions = [[0.0, 0.0, 0.0], [100.0, 0.0, 0.0], [0.5, 0.0, 0.0]];
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                for _ in 0..32 {
+                    let samples = grid
+                        .sample_world_batch(&positions)
+                        .expect("concurrent batch sampling");
+                    assert_eq!(samples.len(), 3);
+                    assert!(samples[0].active);
+                    assert!((samples[0].value - 0.75).abs() < 1e-6);
+                    assert!(!samples[1].active);
+                    assert_eq!(samples[1].value, 0.0);
+                    assert!(!samples[2].active);
+                    assert!((samples[2].value - 0.375).abs() < 1e-6);
+                }
+            });
+        }
+    });
 }
