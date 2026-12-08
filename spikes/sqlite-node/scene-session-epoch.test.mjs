@@ -85,7 +85,7 @@ test("acknowledged SQLite commits survive SIGKILL without close", async () => {
           resolve();
         }
       };
-      child.stdout.on("data", check);
+      child.stdout.on("data", check);\n      check();
       child.once("error", (error) => {
         clearTimeout(timeout);
         reject(error);
