@@ -1,0 +1,47 @@
+# Lapin / HyrxMQ interoperability spike
+
+This crate is deliberately outside the compositor Cargo workspace. It isolates the AMQP client and its async runtime so that no Lapin executor or dependency is pulled into Smithay/calloop while compatibility is being established.
+
+## Requirements
+
+- Rust 1.89.0 (same pin as `rust/rust-toolchain.toml`)
+- HyrxMQ exposing its AMQP 0-9-1 adapter
+- An AMQP URI in `AMQP_ADDR` for live tests
+
+Lapin is pinned to 4.13.0. The crate has mutually exclusive runtime feature selections:
+
+- `runtime-tokio` (default): Lapin's Tokio integration
+- `runtime-smol`: Lapin's smol integration
+
+Both use Lapin's `default_runtime()` abstraction. The spike must be built and exercised in both configurations; no runtime is selected for production by this experiment alone.
+
+## Compile both configurations
+
+```sh
+cargo check --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-tokio
+cargo check --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-smol
+```
+
+## Live broker round trip
+
+Run the binary against a disposable HyrxMQ instance:
+
+```sh
+AMQP_ADDR='amqp://user:password@127.0.0.1:5672/%2f' \
+  cargo run --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-tokio
+```
+
+The probe declares an exclusive auto-delete queue, applies prefetch 1, enables publisher confirms, publishes one message with `correlation_id` and `reply_to`, consumes it, validates the body and correlation ID, acknowledges the delivery and closes the connection.
+
+This proves only the AMQP primitives exercised against the broker. It does not yet test the ORRERY spatial request schema, Hyrx authorization, reconnect recovery, cancellation under load, queue saturation or Node interoperability. The same broker probe must be run with `runtime-smol` before comparing runtime behaviour.
+
+## Acceptance gates
+
+1. Both runtime configurations compile under the pinned Rust toolchain.
+2. Both complete the same live HyrxMQ round trip.
+3. Node `amqplib` and Rust Lapin exchange the same versioned request and correlated response.
+4. QoS/prefetch, confirms, ack/nack, bounded admission and broker restart behaviour are measured.
+5. Broker I/O is confined to a dedicated service thread; compositor dispatch/frame paths never await it.
+6. The production runtime choice is justified by measured idle/loaded resource use, tail latency, shutdown and recovery behaviour.
+
+No Lapin dependency is added to `rust/compositor` by this spike.
