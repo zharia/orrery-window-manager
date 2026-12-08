@@ -6,7 +6,8 @@
     "node": ">=22.16.0 <23"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "benchmark": "node benchmark.mjs"
   },
   "dependencies": {
     "@surrealdb/node": "3.2.0",
