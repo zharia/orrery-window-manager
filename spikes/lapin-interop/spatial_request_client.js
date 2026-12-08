@@ -123,6 +123,61 @@ async function main() {
       throw new Error(`invalid request was not rejected as expected: ${JSON.stringify(invalid)}`);
     }
     console.log('SPATIAL_BUILD_DUPLICATE_REJECT=PASS');
+
+    const invalidBounds = await sendRequest({
+      messageType: 'spatial.index.build',
+      protocolVersion: 1,
+      sceneId: 'scene-contract',
+      sceneRevision: 44,
+      indexGeneration: 3,
+      records: [
+        { entityId: 'window.inverted', min: [2, 0, 0], max: [1, 1, 1] },
+      ],
+    }, 'orrery-contract-invalid-bounds-3');
+    if (invalidBounds.status !== 'rejected' || invalidBounds.errorCode !== 'invalid_bounds') {
+      throw new Error(`invalid bounds were not rejected as expected: ${JSON.stringify(invalidBounds)}`);
+    }
+    console.log('SPATIAL_BUILD_INVALID_BOUNDS_REJECT=PASS');
+
+    const zeroGeneration = await sendRequest({
+      messageType: 'spatial.index.build',
+      protocolVersion: 1,
+      sceneId: 'scene-contract',
+      sceneRevision: 45,
+      indexGeneration: 0,
+      records: [],
+    }, 'orrery-contract-zero-generation-4');
+    if (zeroGeneration.status !== 'rejected' || zeroGeneration.errorCode !== 'invalid_generation') {
+      throw new Error(`zero generation was not rejected as expected: ${JSON.stringify(zeroGeneration)}`);
+    }
+    console.log('SPATIAL_BUILD_ZERO_GENERATION_REJECT=PASS');
+
+    const unsupportedProtocol = await sendRequest({
+      messageType: 'spatial.index.build',
+      protocolVersion: 2,
+      sceneId: 'scene-contract',
+      sceneRevision: 46,
+      indexGeneration: 4,
+      records: [],
+    }, 'orrery-contract-unsupported-protocol-5');
+    if (unsupportedProtocol.status !== 'rejected' || unsupportedProtocol.errorCode !== 'unsupported_protocol') {
+      throw new Error(`unsupported protocol was not rejected as expected: ${JSON.stringify(unsupportedProtocol)}`);
+    }
+    console.log('SPATIAL_BUILD_UNSUPPORTED_PROTOCOL_REJECT=PASS');
+
+    const unknownField = await sendRequest({
+      messageType: 'spatial.index.build',
+      protocolVersion: 1,
+      sceneId: 'scene-contract',
+      sceneRevision: 47,
+      indexGeneration: 5,
+      records: [],
+      unexpectedField: true,
+    }, 'orrery-contract-unknown-field-6');
+    if (unknownField.status !== 'rejected' || unknownField.errorCode !== 'invalid_payload') {
+      throw new Error(`unknown field was not rejected as expected: ${JSON.stringify(unknownField)}`);
+    }
+    console.log('SPATIAL_BUILD_UNKNOWN_FIELD_REJECT=PASS');
     console.log('ORRERY_SPATIAL_AMQP_CONTRACT=PASS');
   } finally {
     if (channel) {
