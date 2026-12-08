@@ -11,6 +11,7 @@ const valid = {
   mappingId: "mapping-surface-generation-1-sequence-7",
   logicalWidth: 1280,
   logicalHeight: 720,
+  surfaceTreeBounds: { x: -12, y: 0, width: 1292, height: 720 },
   committed: true,
 };
 
@@ -21,6 +22,10 @@ test("accepts committed, revision-paired logical surface geometry", () => {
 test("rejects missing dimensions, uncommitted geometry and invalid revisions", () => {
   assert.equal(isSpatialSurfaceGeometrySnapshot({ ...valid, logicalWidth: 0 }), false);
   assert.equal(isSpatialSurfaceGeometrySnapshot({ ...valid, logicalHeight: -1 }), false);
+  assert.equal(isSpatialSurfaceGeometrySnapshot({
+    ...valid,
+    surfaceTreeBounds: { x: 0, y: 0, width: 0, height: 720 },
+  }), false);
   assert.equal(isSpatialSurfaceGeometrySnapshot({ ...valid, committed: false }), false);
   assert.equal(isSpatialSurfaceGeometrySnapshot({ ...valid, surfaceRevision: 0 }), false);
   assert.equal(isSpatialSurfaceGeometrySnapshot({ ...valid, sceneRevision: -1 }), false);
