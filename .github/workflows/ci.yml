@@ -35,6 +35,22 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+  lapin-spike:
+    name: Lapin runtime compatibility spike
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.89.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: spikes/lapin-interop -> target
+      - name: Compile Lapin with Tokio runtime integration
+        run: cargo check --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-tokio
+      - name: Compile Lapin with smol runtime integration
+        run: cargo check --manifest-path spikes/lapin-interop/Cargo.toml --no-default-features --features runtime-smol
+
   rust:
     name: Rust compositor crate
     runs-on: ubuntu-24.04
