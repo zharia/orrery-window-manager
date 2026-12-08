@@ -1088,6 +1088,9 @@ impl SpatialBvhSnapshot {
         if scene_id.len() > 256 {
             return Err(SpatialIndexError::SceneIdTooLong);
         }
+        if !is_stable_spatial_id(&scene_id) {
+            return Err(SpatialIndexError::InvalidSceneId);
+        }
         Self::new_scoped(Some(scene_id), scene_revision, index_generation, records)
     }
 
@@ -1694,6 +1697,24 @@ mod tests {
         assert_eq!(
             SpatialSceneIndexBuildRequest::new("scene-wire", 12, 0, vec![]).unwrap_err(),
             SpatialIndexError::InvalidIndexGeneration,
+        );
+        assert_eq!(
+            SpatialSceneIndexBuildRequest::new("scene/invalid", 12, 1, vec![]).unwrap_err(),
+            SpatialIndexError::InvalidSceneId,
+        );
+        assert_eq!(
+            SpatialSceneIndexBuildRequest::new(
+                "scene-wire",
+                12,
+                1,
+                vec![SpatialSceneIndexBuildRecord {
+                    entity_id: "entity with spaces".into(),
+                    min: [0.0; 3],
+                    max: [1.0; 3],
+                }],
+            )
+            .unwrap_err(),
+            SpatialIndexError::InvalidEntityId,
         );
     }
 
