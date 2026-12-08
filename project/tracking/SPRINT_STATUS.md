@@ -787,3 +787,14 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - The probe's live path covers exclusive auto-delete queue declaration, prefetch=1, publisher confirms, publish, consume, body/correlation validation, explicit ack and connection close. These behaviours are implemented in the probe but **not yet executed against HyrxMQ**.
 - Next: run both runtime profiles against a real HyrxMQ listener, then add a Node `amqplib` peer test using the same versioned request/reply envelope. Measure QoS, confirms, reconnect, cancellation, queue saturation and restart behaviour before selecting a runtime or adding a production adapter.
 - The spike remains outside the compositor workspace; no Lapin dependency or async runtime has entered Smithay/calloop. The spike lockfile is still outstanding, so the resolved transitive graph is not yet fully reproducible.
+
+
+### M007 — Live Lapin/HyrxMQ round trip passed (2026-12-08)
+
+- [Live interop run 6](https://github.com/zharia/orrery-window-manager/actions/runs/48002163181) succeeded against HyrxMQ commit `1bceeaaddbcfead1af130266b3783dc3ff01691e`.
+- Lapin 4.13.0 `runtime-tokio` and `runtime-smol` both completed the same real broker round trip: exclusive auto-delete queue, QoS/prefetch 1, confirm-select, publish, broker publisher confirmation `Ack(None)`, consume, body validation, `correlation_id` and `reply_to` preservation, explicit ack and connection close.
+- The standalone Tokio probe now owns a Tokio runtime using `async_rs::Runtime::tokio()`. Lapin's `default_runtime()` under the Tokio feature resolves to `tokio_current()` and is not an owned runtime; calling it without an ambient Tokio context caused the first live attempt to panic. The smol profile continues to use Lapin's global smol executor.
+- The live test harness stages `libflare_tls.so` into HyrxMQ's `build/` directory and starts the listener from the HyrxMQ repository root, matching the binary's runtime expectations.
+- The ordinary CI run [763](https://github.com/zharia/orrery-window-manager/actions/runs/48002151852) also passed Rust compositor, TypeScript workspace and both Lapin compile profiles.
+- Next: run HyrxMQ's Node `amqplib` interop script against the same broker (now added to the live workflow); then implement a contract-level Node-to-Rust spatial-index request and correlated response. Add restart recovery, queue saturation and throughput tests before selecting a production runtime or adding Lapin to the compositor.
+- This closes basic Lapin/HyrxMQ compatibility only. It does not justify adding Lapin to Smithay/calloop, nor does it prove production runtime selection. The spike remains isolated outside the compositor workspace.
