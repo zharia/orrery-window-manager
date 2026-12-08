@@ -6,7 +6,6 @@
 
 use std::{
     error::Error,
-    fs,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -47,80 +46,64 @@ struct CursorSprite {
     hotspot: (i32, i32),
 }
 
-/// Load the requested Xcursor theme's default arrow, preserving artwork and hotspot.
+/// Rasterise the bundled ORRERY SVG cursor into the generation-owned GLES renderer.
 fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite>, Box<dyn Error>> {
-    let theme_name =
-        std::env::var("ORRERY_CURSOR_THEME").unwrap_or_else(|_| "Simp1e Nord".to_owned());
-    let theme_candidates = [
-        theme_name.as_str(),
-        "Simp1e-Nord",
-        "Simp1e Nord Dark",
-        "Simp1e-Nord-Dark",
-    ];
-    let resolved = theme_candidates.iter().find_map(|candidate| {
-        let theme = xcursor::CursorTheme::load(candidate);
-        ["left_ptr", "default", "arrow"]
-            .iter()
-            .find_map(|name| theme.load_icon(name))
-            .map(|path| ((*candidate).to_owned(), path))
-    });
-    let Some((theme_name, icon_path)) = resolved else {
-        eprintln!(
-            "Cursor theme unavailable: {theme_name:?}; install Simp1e Nord or set ORRERY_CURSOR_THEME"
-        );
-        return Ok(None);
-    };
+    const SVG: &[u8] = include_bytes!("../assets/orrery-cursor.svg");
+    let options = resvg::usvg::Options::default();
+    let tree = resvg::usvg::Tree::from_data(SVG, &options)?;
+    let width = tree.size().width().ceil() as u32;
+    let height = tree.size().height().ceil() as u32;
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(width, height)
+        .ok_or("could not allocate ORRERY SVG cursor pixmap")?;
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::identity(),
+        &mut pixmap.as_mut(),
+    );
 
-    let bytes = fs::read(&icon_path)?;
-    let mut images = xcursor::parser::parse_xcursor(&bytes)
-        .ok_or_else(|| format!("invalid Xcursor image: {}", icon_path.display()))?;
-    let image = images
-        .drain(..)
-        .min_by_key(|image| {
-            if image.size >= 48 {
-                (0_u8, image.size - 48)
-            } else {
-                (1_u8, 48 - image.size)
-            }
-        })
-        .ok_or("Xcursor arrow contains no image frames")?;
-    let width = i32::try_from(image.width)?;
-    let height = i32::try_from(image.height)?;
-    if width <= 0 || height <= 0 {
-        return Err("Xcursor arrow has invalid dimensions".into());
-    }
+    let width = i32::try_from(width)?;
+    let height = i32::try_from(height)?;
     let texture = renderer.import_memory(
-        &image.pixels_rgba,
+        pixmap.data(),
         Fourcc::Abgr8888,
         Size::<i32, BufferCoord>::from((width, height)),
         true,
     )?;
     println!(
-        "Cursor theme loaded: theme={theme_name:?} asset={} image={}x{} nominal={} hotspot={},{}",
-        icon_path.display(),
-        width,
-        height,
-        image.size,
-        image.xhot,
-        image.yhot
+        "ORRERY SVG cursor loaded: {}x{} hotspot=5,4",
+        width, height
     );
     Ok(Some(CursorSprite {
         texture,
-        hotspot: (i32::try_from(image.xhot)?, i32::try_from(image.yhot)?),
+        hotspot: (5, 4),
     }))
 }
 
-/// Draw the selected Xcursor image. The procedural diagnostic arrow is used
-/// only when the requested theme cannot be loaded; it must never cover theme art.
+/// Draw the bundled SVG cursor, retaining a procedural emergency fallback.
 fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
     frame: &mut F,
     size: Size<i32, Physical>,
     position: (f64, f64),
     _sprite: Option<&CursorSprite>,
 ) -> Result<(), F::Error> {
-    // Use the compositor-owned GLES primitive cursor for the MVP. The Xcursor
-    // import path is retained for later theme support, but the current imported
-    // texture has proved invisible on the target NVIDIA/GBM path.
+    if let Some(sprite) = _sprite {
+        let pointer_x = (position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32;
+        let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
+        let origin = (pointer_x - sprite.hotspot.0, pointer_y - sprite.hotspot.1);
+        frame.render_texture_at(
+            &sprite.texture,
+            origin.into(),
+            1,
+            1.0,
+            Transform::Normal,
+            &[Rectangle::from_size(size)],
+            &[],
+            1.0,
+        )?;
+        return Ok(());
+    }
+
+    // Last-resort primitive if SVG parsing or texture import failed.
     const SPANS: [(i32, i32); 32] = [
         (0, 1),
         (0, 3),
