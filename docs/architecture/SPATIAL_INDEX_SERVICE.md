@@ -65,7 +65,7 @@ Same-scene builds are admitted synchronously in broker order. Their completion r
 
 Every non-build delivery is an ordering barrier. In particular, `close` first flushes all preceding build results through broker confirmation, then closes and drains the scene worker, then publishes the close response. Thus a close response cannot overtake a build response. Pending results are also flushed at the end of each scene group. Independent scenes remain concurrent.
 
-The native worker queue's deterministic backpressure test remains useful, but does not alone prove broker-facing saturation. Live HyrxMQ run [62](https://github.com/zharia/orrery-window-manager/actions/runs/48015722354) passed an eight-build same-scene burst between open and close, requiring at least one correlated `worker_busy` and confirming the close completed after the earlier build results. The Node probe has since been strengthened to record reply arrival order and assert that every build response precedes the close response; that stricter assertion is being verified in live run [63](https://github.com/zharia/orrery-window-manager/actions/runs/48016200943) and ordinary CI [829](https://github.com/zharia/orrery-window-manager/actions/runs/48016200997).
+The native worker queue's deterministic backpressure test remains useful, but does not alone prove broker-facing saturation. Live HyrxMQ run [62](https://github.com/zharia/orrery-window-manager/actions/runs/48015722354) passed an eight-build same-scene burst between open and close, requiring at least one correlated `worker_busy`. The strengthened live probe records reply arrival order and asserts that every build response precedes the close response; live run [63](https://github.com/zharia/orrery-window-manager/actions/runs/48016200943) passed `SPATIAL_SAME_SCENE_FIFO`, `SPATIAL_SAME_SCENE_BOUNDED_ADMISSION`, `SPATIAL_SAME_SCENE_CLOSE_BARRIER`, the complete spatial contract and `NODE_INTEROP`. Ordinary CI [829](https://github.com/zharia/orrery-window-manager/actions/runs/48016200997) passed all three jobs. This proves the observed live burst and response-order contract, though a deterministic test gate is still needed to force worker saturation independently of scheduler timing.
 
 Passing these checks establishes interoperability and the tested contract. It does not establish production reliability, authorization, durable epoch reconciliation across restarts, overload handling through a persistent broker consumer, or integration into compositor queries.
 
@@ -84,8 +84,8 @@ Passing these checks establishes interoperability and the tested contract. It do
 
 ## Next work
 
-1. Verify the pipelined same-scene burst against live HyrxMQ and ordinary CI; the probe must observe correlated `worker_busy` and a close response after all earlier builds.
-2. Add a deterministic broker-facing test gate so overload and close-barrier behaviour can be proven without relying on scheduler timing; the current live burst is an integration check, not a fully deterministic saturation test.
+1. Add a deterministic worker-completion gate to the broker-facing service tests, so the active build and bounded queue can be held full on demand; prove correlated `worker_busy` and the close drain barrier without scheduler-timing assumptions.
+2. Add a failure-path test for a broker publish-confirmation failure while pending builds exist; unconfirmed deliveries must remain unacknowledged and recover through broker redelivery.
 3. Persist/restore authoritative session epochs and reconcile active scenes after broker/service restart.
 4. Test actual oversized-message transport behaviour and broker restart/reconciliation.
 5. Add authentication/authorization, metrics and a reconnect policy before persistent service operation.
