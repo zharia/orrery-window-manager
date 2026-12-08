@@ -81,7 +81,7 @@ fn intercept_shortcut_key(
     keycode: Keycode,
     key_state: KeyState,
 ) -> bool {
-    let shortcut_key = matches!(keycode.0, 62 | 103 | 105 | 106 | 108);
+    let shortcut_key = matches!(keycode.raw(), 62 | 103 | 105 | 106 | 108);
     match key_state {
         KeyState::Pressed => {
             let intercept = shortcut_key && alt_pressed;
@@ -850,9 +850,9 @@ impl WaylandServer {
         // Linux evdev keycodes: left/right Alt = 56/100, F4 = 62.
         // Track both Alt keys independently so releasing one does not cancel
         // the modifier while the other remains held.
-        if keycode.0 == 56 {
+        if keycode.raw() == 56 {
             state.left_alt_pressed = key_state == KeyState::Pressed;
-        } else if keycode.0 == 100 {
+        } else if keycode.raw() == 100 {
             state.right_alt_pressed = key_state == KeyState::Pressed;
         }
 
@@ -866,7 +866,7 @@ impl WaylandServer {
             key_state,
         );
 
-        if keycode.0 == 62
+        if keycode.raw() == 62
             && key_state == KeyState::Pressed
             && (state.left_alt_pressed || state.right_alt_pressed)
         {
@@ -882,7 +882,7 @@ impl WaylandServer {
             }
         } else if (state.left_alt_pressed || state.right_alt_pressed)
             && key_state == KeyState::Pressed
-            && matches!(keycode.0, 103 | 105 | 106 | 108)
+            && matches!(keycode.raw(), 103 | 105 | 106 | 108)
         {
             // Alt+arrow resizes the focused toplevel in 40 logical-pixel steps:
             // Up/Down change height; Left/Right change width.
@@ -901,7 +901,7 @@ impl WaylandServer {
                 ) {
                     let mut width = size.w;
                     let mut height = size.h;
-                    match keycode.0 {
+                    match keycode.raw() {
                         103 => height = height.saturating_sub(40),
                         108 => height = height.saturating_add(40),
                         105 => width = width.saturating_sub(40),
@@ -1113,7 +1113,7 @@ mod tests {
     #[test]
     fn compositor_shortcut_consumes_matching_press_and_release() {
         let mut consumed = HashSet::new();
-        let f4 = Keycode(62);
+        let f4 = Keycode::new(62);
         assert!(super::intercept_shortcut_key(
             &mut consumed,
             true,
@@ -1132,7 +1132,7 @@ mod tests {
     #[test]
     fn ordinary_key_events_are_not_consumed_as_shortcuts() {
         let mut consumed = HashSet::new();
-        let letter = Keycode(30);
+        let letter = Keycode::new(30);
         assert!(!super::intercept_shortcut_key(
             &mut consumed,
             true,
