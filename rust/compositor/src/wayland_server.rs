@@ -841,6 +841,19 @@ impl WaylandServer {
         }
 
         if let Some(pointer) = state.pointer.clone() {
+            // Refresh pointer focus before dispatching the button. This matters
+            // when a window was mapped beneath a stationary pointer.
+            let location = state.pointer_location;
+            let focus = Self::surface_under_pointer(&state, location);
+            pointer.motion(
+                &mut *state,
+                focus,
+                &MotionEvent {
+                    location,
+                    serial: SERIAL_COUNTER.next_serial(),
+                    time,
+                },
+            );
             pointer.button(
                 &mut *state,
                 &ButtonEvent {
