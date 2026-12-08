@@ -278,9 +278,7 @@ pub mod test_support {
 
     /// Run the common reservation, retirement, enumeration and concurrency
     /// contract against a fresh adapter instance.
-    pub fn run_store_contract(
-        factory: impl Fn() -> Arc<dyn SceneSessionEpochStore>,
-    ) {
+    pub fn run_store_contract(factory: impl Fn() -> Arc<dyn SceneSessionEpochStore>) {
         let prefix = format!(
             "contract.{}",
             NEXT_CONTRACT_ID.fetch_add(1, Ordering::Relaxed)
@@ -308,10 +306,7 @@ pub mod test_support {
             store.retire(&scene, 3).unwrap(),
             RetirementOutcome::StaleEpoch
         );
-        assert_eq!(
-            store.retire(&scene, 4).unwrap(),
-            RetirementOutcome::Retired
-        );
+        assert_eq!(store.retire(&scene, 4).unwrap(), RetirementOutcome::Retired);
         assert_eq!(
             store.retire(&scene, 4).unwrap(),
             RetirementOutcome::AlreadyRetired
@@ -333,7 +328,11 @@ pub mod test_support {
         assert_eq!(record.session_epoch, 5);
         assert_eq!(record.open_request_id, "open-five");
         assert_eq!(record.state, SceneSessionEpochState::Reserved);
-        assert!(store.list_records().unwrap().iter().any(|item| item.scene_id == scene));
+        assert!(store
+            .list_records()
+            .unwrap()
+            .iter()
+            .any(|item| item.scene_id == scene));
 
         let race_scene = format!("{prefix}.conflict-race");
         let race_store = factory();
@@ -355,7 +354,10 @@ pub mod test_support {
         barrier.wait();
         let outcomes = [first.join().unwrap(), second.join().unwrap()];
         assert_eq!(
-            outcomes.iter().filter(|item| **item == ReservationOutcome::Reserved).count(),
+            outcomes
+                .iter()
+                .filter(|item| **item == ReservationOutcome::Reserved)
+                .count(),
             1
         );
         assert_eq!(
@@ -408,8 +410,7 @@ mod tests {
     #[test]
     fn in_memory_adapter_passes_the_reusable_store_contract() {
         test_support::run_store_contract(|| {
-            Arc::new(InMemorySceneSessionEpochStore::new())
-                as Arc<dyn SceneSessionEpochStore>
+            Arc::new(InMemorySceneSessionEpochStore::new()) as Arc<dyn SceneSessionEpochStore>
         });
     }
 
