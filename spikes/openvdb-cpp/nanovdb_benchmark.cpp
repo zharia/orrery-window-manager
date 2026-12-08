@@ -1,7 +1,7 @@
 #include <openvdb/openvdb.h>
 #include <openvdb/tools/Interpolation.h>
-#include <nanovdb/tools/CreateNanoGrid.h>
-#include <nanovdb/math/SampleFromVoxels.h>
+#include <nanovdb/util/OpenToNanoVDB.h>
+#include <nanovdb/util/SampleFromVoxels.h>
 
 #include <algorithm>
 #include <array>
@@ -94,7 +94,7 @@ int main() {
     }
 
     const auto conversionStart = Clock::now();
-    auto nanoHandle = nanovdb::tools::createNanoGrid(*source);
+    auto nanoHandle = nanovdb::openToNanoVDB(*source);
     const auto conversionNs = std::chrono::duration_cast<std::chrono::nanoseconds>(
         Clock::now() - conversionStart).count();
     const auto* nanoGrid = nanoHandle.grid<float>();
@@ -104,7 +104,7 @@ int main() {
     auto nanoAccessor = nanoGrid->getAccessor();
     using OpenSampler = openvdb::tools::GridSampler<
         openvdb::FloatGrid::ConstAccessor, openvdb::tools::BoxSampler>;
-    using NanoSampler = nanovdb::math::SampleFromVoxels<decltype(nanoAccessor), 1>;
+    using NanoSampler = nanovdb::SampleFromVoxels<decltype(nanoAccessor), 1>;
     OpenSampler openSampler(openAccessor, source->transform());
     NanoSampler nanoSampler(nanoAccessor);
 
@@ -168,7 +168,7 @@ int main() {
     const double nanoThroughput = 1e9 / nanoResult.nanosecondsPerSample;
     std::cout << std::setprecision(9)
               << "nanovdb_conversion,source_bytes=" << source->memUsage()
-              << ",nano_bytes=" << nanoHandle.bufferSize()
+              << ",nano_bytes=" << nanoHandle.size()
               << ",conversion_ns=" << conversionNs
               << ",byte_ratio=" << static_cast<double>(nanoHandle.bufferSize())
                     / static_cast<double>(source->memUsage())
