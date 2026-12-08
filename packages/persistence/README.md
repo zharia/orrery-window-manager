@@ -12,6 +12,13 @@ The repository must atomically reserve a monotonically increasing epoch and atom
 
 The current package supplies service logic and the repository port; a concrete Hyrx transport binding and production repository adapter remain subsequent integration work.
 
+### Backend comparison status
+
+The production backend is **not selected**. The embedded SurrealKV spike is a unified-store candidate; the separate SQLite spike in `spikes/sqlite-node` evaluates whether the epoch authority can be implemented with a mature relational transaction engine using the same repository contract. SQLite is configured for WAL and `synchronous=FULL` in the spike; no custom WAL or journal implementation is being written.
+
+The SQLite adapter remains experimental until its CI conformance, durability, crash-recovery, backup/restore, packaging and workload measurements pass. Do not wire either spike into production composition yet, and do not create a permanent dual-store design without an explicit decision.
+
+
 The package also exports `runSceneSessionEpochRepositoryContract` from `test-support`. Backend adapter tests should pass two independently opened repository instances pointing at the same database to exercise cross-connection reservation and retire/advance races. The suite validates semantic and transactional outcomes; adapter-specific tests must still prove process restart, crash recovery, backup/restore and configured durability.
 
 ### Hyrx binding seam
