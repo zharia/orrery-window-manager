@@ -648,3 +648,13 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Final BVH benchmark at 100k: build 76.21 ms vs linear 6.71 ms; AABB 182.30 µs vs linear 250.24 µs; ray 0.548 µs vs linear 939.59 µs; frustum 1.829 ms vs linear 500.37 µs. Results are runner-specific. AABB savings need ~1,020 repeated queries to amortise build cost; ray savings need ~74. Keep BVH ray-focused and benchmark a packed R-tree/SAH candidate for AABB/frustum.
 - OpenVDB workflow run 12 passed: point-index parity at 10k/100k; sparse cloud, smoke, fog and level-set grids persisted/reloaded; three depth-clipped CPU raymarch profiles produced nonzero output. Latest 100k OpenVDB query 10.06 µs vs linear 107.65 µs; build 3.88 ms; 112/112 hits.
 - **M007 remains in progress.** Production scene-delta feed, live geometry-to-index join, query service integration, OpenVDB asset resolver/budgets/streaming, wgpu volume rendering and physical GPU verification are not complete.
+
+
+### M007 — revision-coherent scene-feed increment (2026-12-08)
+
+- Added `packages/contracts/src/spatial-scene-feed.ts`: complete replacement snapshots carry scene identity/revision, monotonic feed sequence, stable entity IDs, canonical metre-space AABBs, visibility and optional generation-scoped Wayland binding/surface revision/calibration mapping references.
+- Added Node contract tests for valid feeds, incomplete snapshots, unsafe sequence/revision values, duplicate entity IDs, duplicate surface bindings, malformed bounds and invalid surface revisions.
+- Exported the contract from `@orrery/contracts` and documented the adapter join requirements in `docs/architecture/SPATIAL_INDEX_AND_VOLUMETRIC_FIELDS.md`.
+- Important boundary: the structural validator does not itself prove that a surface geometry snapshot and calibration mapping belong to the same scene revision/binding. The future adapter must perform that cross-document join before enqueueing a spatial rebuild.
+- **Verification pending:** GitHub Actions did not return a workflow run associated with the documentation commit at the time of this update. Do not treat this increment as CI-verified yet.
+- **Still outstanding:** implement and test the cross-document join/scene-delta adapter, connect OpenUSD and Smithay feeds, enqueue immutable records into the bounded background builder, and publish queryable generations to a service.
