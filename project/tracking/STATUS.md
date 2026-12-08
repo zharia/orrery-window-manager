@@ -352,3 +352,10 @@ The wgpu GLES offscreen probe now inspects its HAL adapter through `Adapter::as_
 - Hyrx MAY transport application payload data, including suitable bulk/asset payloads. There is no blanket out-of-band-only requirement and no references-only rule. Select HyrxMQ versus direct local file/shared-memory paths per workload, using measured throughput, latency, message/frame limits, backpressure, memory use, integrity, authorization and recovery semantics.
 - OpenVDB's current resolver/staging pipeline remains a valid local-file implementation, not a restriction on future HyrxMQ asset delivery. If assets are transported over Hyrx, verify complete payload integrity before native decoding and keep decode work outside compositor frame/input paths.
 - Updated the architecture, messaging architecture, ADR-0014 and spatial/volumetric architecture to make this distinction explicit. This is a correction to the project's architecture record; it does not add Hyrx++ or change the current implementation's transport.
+
+
+## OpenVDB native ABI progress
+
+- Added a versioned C ABI shared library to the isolated OpenVDB evaluation build. ABI v1 exposes caller-buffer-based metadata inspection for supported ORRERY FloatGrid profiles; no C++/OpenVDB object or allocation crosses the ABI.
+- Added a native C ABI smoke test covering version, size query, metadata JSON, insufficient-buffer non-mutation, missing grid and invalid arguments. CI now runs this via CTest before the existing benchmark and metadata verifier.
+- This is a metadata-only native ABI. Rust ownership wrapper, Node/Rust bridge, native decoded-grid handle lifecycle and actual sampling/renderer integration remain future gates. Resolver remains responsible for secure staging and digest verification.

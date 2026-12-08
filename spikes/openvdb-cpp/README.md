@@ -86,3 +86,10 @@ These JSON records are a versioned-boundary prototype, not yet a stable C ABI or
 ## TypeScript metadata adapter boundary
 
 `@orrery/volume-service` exports `adaptOpenVdbMetadata(stdout, verifiedAsset)`. It parses the evaluation probe's line-oriented JSON records and maps the four supported reopened FloatGrid records into `VolumeGridMetadata`. It rejects unknown schemas, duplicate/unexpected grids, incomplete grid sets, invalid field semantics/classes/counts, non-finite/singular/non-isotropic/sheared transforms, and world bounds that do not recompute from active voxel-cell bounds. Byte count and SHA-256 are injected only from the resolver's verified staged-asset result. This is a metadata adapter, not a voxel decoder, process supervisor, stable C ABI or production native binding; the injected `VolumeDecoder` remains the decode boundary.
+
+
+## Versioned native C ABI (initial integration boundary)
+
+The evaluation build now produces `liborrery_openvdb_native.so.1` with a C ABI in `openvdb_c_api.h`. ABI version `0x00010000` exposes metadata inspection for the four supported ORRERY FloatGrid profiles. The caller supplies a resolver-staged VDB path and grid name, then receives a schema-v1 JSON record in a caller-owned buffer. A size query reports the required capacity; no C++ allocation, OpenVDB object or native pointer crosses the ABI. Return codes distinguish invalid arguments, file errors, missing grids, unsupported grid contracts, invalid transforms, insufficient capacity and unexpected native exceptions.
+
+The C ABI smoke test writes a real VDB fixture and checks ABI versioning, buffer sizing, successful metadata extraction, no partial writes on undersized buffers, missing-grid handling and invalid arguments. The API does not resolve URIs, verify SHA-256 or own resolver staging; those remain resolver/service responsibilities. This is the first stable native boundary, not yet a Rust wrapper, Node binding or production volume decoder. Decoded-grid handle ownership and sampling are separate future ABI work.

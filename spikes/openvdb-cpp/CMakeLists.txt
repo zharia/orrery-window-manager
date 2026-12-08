@@ -1,12 +1,18 @@
 cmake_minimum_required(VERSION 3.24)
 project(orrery_openvdb_evaluation LANGUAGES CXX)
-
-# Ubuntu's libopenvdb-dev package installs FindOpenVDB.cmake in the
-# architecture-specific cmake/OpenVDB directory (not a Config package).
-list(APPEND CMAKE_MODULE_PATH
-    "/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}/cmake/OpenVDB")
+list(APPEND CMAKE_MODULE_PATH "/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}/cmake/OpenVDB")
 find_package(OpenVDB REQUIRED)
-
+add_library(orrery_openvdb_native SHARED openvdb_c_api.cpp)
+target_compile_features(orrery_openvdb_native PUBLIC cxx_std_17)
+target_compile_definitions(orrery_openvdb_native PRIVATE ORRERY_OPENVDB_BUILD)
+target_include_directories(orrery_openvdb_native PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(orrery_openvdb_native PRIVATE OpenVDB::openvdb)
+set_target_properties(orrery_openvdb_native PROPERTIES VERSION 1.0.0 SOVERSION 1 CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
 add_executable(orrery_openvdb_evaluation main.cpp)
 target_compile_features(orrery_openvdb_evaluation PRIVATE cxx_std_17)
 target_link_libraries(orrery_openvdb_evaluation PRIVATE OpenVDB::openvdb)
+add_executable(orrery_openvdb_c_api_smoke c_api_smoke.cpp)
+target_compile_features(orrery_openvdb_c_api_smoke PRIVATE cxx_std_17)
+target_link_libraries(orrery_openvdb_c_api_smoke PRIVATE orrery_openvdb_native OpenVDB::openvdb)
+enable_testing()
+add_test(NAME openvdb_c_api_smoke COMMAND orrery_openvdb_c_api_smoke)
