@@ -73,7 +73,7 @@ Passing these checks establishes interoperability and the tested contract. It do
 ## Next work
 
 1. Verify protocol v2 lifecycle open/build/stale-epoch/close over live HyrxMQ and ordinary CI; then retain the passing run evidence.
-2. Replace the probe's serial consume/await loop with bounded concurrent delivery handling. Preserve broker prefetch and per-scene queue limits, and prove overload returns a correlated `worker_busy` response without unbounded task creation.
+2. Define and enforce per-scene request admission ordering under concurrent delivery. Add a broker-driven overload test proving saturation returns a correlated `worker_busy` response without unbounded task creation.
 3. Persist/restore authoritative session epochs and reconcile active scenes after broker/service restart.
 4. Test actual oversized-message transport behaviour and broker restart/reconciliation.
 5. Add authentication/authorization, metrics and a reconnect policy before persistent service operation.
