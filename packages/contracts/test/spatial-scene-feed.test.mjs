@@ -119,7 +119,9 @@ test("creates deterministic native build input from a coherent feed", () => {
       max: [1.2, 0.8, 0.01],
     }],
   });
-  assert.equal(Object.isFrozen(input), false);
+  assert.equal(Object.isFrozen(input), true);
+  assert.equal(Object.isFrozen(input.records), true);
+  assert.equal(Object.isFrozen(input.records[0].min), true);
   assert.equal(createSpatialSceneIndexBuildInput(valid, { ...matchingScene, revision: 11 }, matchingGeometry), undefined);
 });
 
