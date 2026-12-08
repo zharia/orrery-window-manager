@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  decideSceneSessionReservation,
+  isSceneSessionEpochRecord,
+  isSceneSessionOpenRequest,
+} from "../dist/scene-session.js";
+
+const open = (sessionEpoch, openRequestId = "open-1") => ({
+  contractVersion: 1,
+  sceneId: "scene.alpha",
+  sessionEpoch,
+  openRequestId,
+});
+
+const record = (highestReservedEpoch, openRequestId = "open-1") => ({
+  recordVersion: 1,
+  sceneId: "scene.alpha",
+  highestReservedEpoch,
+  openRequestId,
+});
+
+test("validates open requests and durable epoch records", () => {
+  assert.equal(isSceneSessionOpenRequest(open(1)), true);
+  assert.equal(isSceneSessionEpochRecord(record(1)), true);
+  assert.equal(isSceneSessionOpenRequest(open(0)), false);
+  assert.equal(isSceneSessionOpenRequest(open(Number.MAX_SAFE_INTEGER + 1)), false);
+  assert.equal(isSceneSessionOpenRequest(open(1, " bad-id")), false);
+});
+
+test("reserves a first epoch and advances monotonically", () => {
+  assert.equal(decideSceneSessionReservation(undefined, open(1)), "reserve");
+  assert.equal(decideSceneSessionReservation(record(1), open(2, "open-2")), "reserve");
+});
+
+test("same epoch and same open request is an idempotent retry", () => {
+  assert.equal(decideSceneSessionReservation(record(7, "retry-token"), open(7, "retry-token")), "duplicate");
+});
+
+test("same epoch with a different logical open is a conflict", () => {
+  assert.equal(decideSceneSessionReservation(record(7, "first-token"), open(7, "second-token")), "epoch-conflict");
+});
+
+test("lower epochs are stale even after the prior session has closed", () => {
+  assert.equal(decideSceneSessionReservation(record(8), open(7)), "stale-epoch");
+});
+
+test("records from another scene cannot be used as the current watermark", () => {
+  assert.equal(decideSceneSessionReservation({ ...record(3), sceneId: "scene.beta" }, open(4)), "epoch-conflict");
+});
