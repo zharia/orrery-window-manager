@@ -281,3 +281,34 @@ This remains a typed native admission API, **not a JSON decoder or live Hyrx end
 ### Native identifier parity
 
 The Rust native admission boundary now enforces the same stable-ID alphabet as the TypeScript envelope: ASCII alphanumeric first character, followed only by ASCII alphanumeric characters or `.`, `_`, `:`, `-`, with a 256-byte maximum. Scene-scoped BVH construction and the underlying bounds snapshot apply the same rule, preventing a payload accepted by one language boundary but rejected or interpreted differently by another. Invalid scene/entity identifier regression cases are included in the native request tests.
+
+ 
+## HyrxMQ cross-language transport feasibility (2026-12-08)
+
+A fresh source audit changes the previous assessment: a practical HyrxMQ cross-language route exists at the protocol boundary, although ORRERY has not yet integrated it.
+
+- Hyrx Core's embedded API remains Mojo. That does not imply every consumer must bind directly to the Mojo API: HyrxMQ exposes the AMQP 0-9-1 interoperability adapter.
+- HyrxMQ v0.0.4's sign-off records a passing multi-client interoperability gate for independent Python, Node.js (amqplib), Java and Go clients. Its Node interop harness exercises connection, exchange/queue declaration, binding, publish, consume, delivery, acknowledgement and publisher confirms. The current HyrxMQ README reports this as passing; the older initial-failure observations in the interop report are explicitly superseded by its later corrected run and the v0.0.4 sign-off.
+- ORRERY's Node runtime can therefore use the already-demonstrated amqplib client against HyrxMQ. A Rust AMQP 0-9-1 client is the remaining language-side feasibility gate; lapin is a candidate, not yet an approved or proven dependency. No Rust/HyrxMQ end-to-end result is claimed.
+- HyrxMQ's documented current gaps matter to topology: it is single-instance (no clustering), and it does not support multiple consumers on one connection. A consumer role must therefore own a dedicated connection. Do not design ORRERY around clustered broker semantics or multiple consumers multiplexed over one connection.
+
+### Proposed spatial build service contract — design, not implementation
+
+Use the HyrxMQ AMQP adapter as the cross-language boundary if and only if a small Rust client spike proves interoperability. This remains Hyrx/HyrxMQ, not a second ORRERY-specific socket/RPC protocol.
+
+- Node publishes the existing spatial.index.build v1 JSON envelope to a versioned spatial service exchange/routing key. The JSON body remains the domain contract; AMQP message properties carry transport metadata (type, contentType, messageId, correlationId, replyTo). Do not duplicate AMQP correlation metadata in the JSON body.
+- A Rust service consumes on a dedicated connection and dedicated Tokio runtime/thread, never on the Smithay/calloop dispatch thread. It decodes and validates the complete envelope, then submits the owned typed request through the existing bounded BVH worker.
+- The AMQP delivery acknowledgement means only that the message has been safely admitted or definitively rejected. It does not mean the BVH has finished building or been published. The service emits a separate correlated application outcome after asynchronous build/publication; distinguish accepted, published, stale, rejected and failed outcomes.
+- The reply queue is session-scoped and ephemeral. The producer uses publisher confirms. The consumer uses bounded prefetch aligned with native worker capacity. Queue length and payload-size limits must be explicit; queue saturation must be visible to the producer rather than hidden behind unbounded buffering.
+- Treat each request as a complete replacement snapshot. Include a producer/session epoch in the domain envelope before persistent service use, so a restarted producer cannot accidentally reuse an old generation namespace. The idempotency key is (sceneId, producerEpoch, indexGeneration); an identical retry is harmless, while the same key with a different canonical payload is a conflict. Stale generations must not replace newer published state.
+- On broker or service restart, do not replay stale transient scene snapshots as authoritative state. Reconnect by re-establishing the session and publishing a fresh complete snapshot from the canonical scene feed. The compositor must continue operating on its last valid immutable generation while disconnected.
+
+### Next feasibility gate
+
+1. Add a minimal Rust AMQP client spike using a candidate such as lapin, isolated from the compositor hot path.
+2. Run it against the actual HyrxMQ v0.0.4-compatible broker with the same exchange/queue/publish/consume/ack lifecycle used by the Node amqplib client.
+3. Verify AMQP properties needed by request/reply (correlationId, replyTo, messageId, type, contentType), publisher confirms, QoS/prefetch, reconnect and consumer cancellation. Do not infer these from basic publish/consume success.
+4. Measure payload throughput and latency at realistic scene sizes; test queue saturation and broker restart.
+5. Only then add the Rust client dependency and a transport adapter. Keep the compositor event loop isolated from broker I/O and keep the existing typed admission API as the sole native validation path.
+
+Until that gate passes, AMQP is a viable candidate boundary, not an integrated transport. The JSON decoder, producer epoch, service topology, Rust client, application-level outcomes and end-to-end publication/query path remain outstanding.
