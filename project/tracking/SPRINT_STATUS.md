@@ -10,7 +10,7 @@
 | M004 | 3 | S004-01 In progress; S004-02 in progress (view contract/evaluation); S004-03 in progress (navigation primitive) |
 | M005 | 3 | Planned |
 | M006 | 5 | Planned |
-| M007 | 3 | Planned |
+| M007 | 3 | In progress (spatial index and HyrxMQ integration) |
 | M008 | 6 | Planned |
 | M009 | 2 | Planned |
 | M010 | 3 | Planned |
@@ -819,3 +819,11 @@ The Python stage adapter now merges a Node domain projection into the existing `
 - Architecture and lifecycle constraints are documented in [Spatial Index Service](../../docs/architecture/SPATIAL_INDEX_SERVICE.md). The registry has no scene eviction/close operation and is not a production daemon; the eight-scene bound is a safety limit, not a complete lifecycle policy.
 - **Still outstanding:** explicit scene close/drain, session epochs, deterministic queue saturation and poison-message tests, broker restart/reconciliation, authentication/authorization and runtime metrics, full wire validation parity (malformed JSON, unknown fields, oversized payloads, invalid bounds and generation zero), persistent service operation, and production compositor query integration. M007 remains open.
 - The first registry compile attempt exposed an async worker completion result-shape mismatch; corrected in commit `aa3e4fc` and verified by run 23. Do not treat the earlier failed run 22 as a current failure.
+
+### M007 — expanded live spatial wire validation (2026-12-08)
+
+- Live HyrxMQ interop run [25](https://github.com/zharia/orrery-window-manager/actions/runs/48005291181) passed. The server binary's 38 unit tests passed, as did the live Node-to-Rust contract and Node `amqplib` broker interop.
+- The live spatial contract now verifies six cases: valid two-entity BVH build; duplicate entity rejection; inverted bounds rejection; generation-zero rejection; unsupported protocol rejection; and unknown-field rejection.
+- Ordinary CI run [780](https://github.com/zharia/orrery-window-manager/actions/runs/48005291233) passed all three jobs: TypeScript workspace, Rust compositor and Lapin runtime compatibility.
+- Remaining wire/lifecycle gaps: malformed raw JSON, missing AMQP properties, oversized payloads, stale-generation and regressed-revision publication outcomes, deterministic queue saturation, broker restart/reconciliation, scene close/drain, session epochs, authentication/authorization and production compositor query integration.
+- The live executable remains a six-request sequential probe with prefetch=1. The registry tests prove independent per-scene workers/publishers and bounded scene admission; they do not yet prove concurrent multi-scene service throughput or a persistent daemon.
