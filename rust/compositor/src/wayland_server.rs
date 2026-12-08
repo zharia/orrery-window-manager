@@ -8,12 +8,12 @@ use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
     error::Error,
+    process::Command,
     rc::Rc,
     sync::{
         atomic::{AtomicU64, Ordering},
         Arc,
     },
-    process::Command,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -88,8 +88,8 @@ fn intercept_shortcut_key(
     let super_shortcut_key = raw == 28;
     match key_state {
         KeyState::Pressed => {
-            let intercept = (alt_shortcut_key && alt_pressed)
-                || (super_shortcut_key && super_pressed);
+            let intercept =
+                (alt_shortcut_key && alt_pressed) || (super_shortcut_key && super_pressed);
             if intercept {
                 consumed.insert(keycode);
             }
@@ -1161,10 +1161,28 @@ mod tests {
     fn super_enter_consumes_both_edges_and_ordinary_enter_is_forwarded() {
         let mut consumed = HashSet::new();
         let enter = Keycode::new(28);
-        assert!(super::intercept_shortcut_key(&mut consumed, false, true, enter, KeyState::Pressed));
-        assert!(super::intercept_shortcut_key(&mut consumed, false, false, enter, KeyState::Released));
+        assert!(super::intercept_shortcut_key(
+            &mut consumed,
+            false,
+            true,
+            enter,
+            KeyState::Pressed
+        ));
+        assert!(super::intercept_shortcut_key(
+            &mut consumed,
+            false,
+            false,
+            enter,
+            KeyState::Released
+        ));
         assert!(consumed.is_empty());
-        assert!(!super::intercept_shortcut_key(&mut consumed, false, false, enter, KeyState::Pressed));
+        assert!(!super::intercept_shortcut_key(
+            &mut consumed,
+            false,
+            false,
+            enter,
+            KeyState::Pressed
+        ));
     }
 
     #[test]
