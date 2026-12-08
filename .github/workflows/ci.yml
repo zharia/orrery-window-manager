@@ -56,7 +56,7 @@ jobs:
             wayland-utils
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.86.0
+          toolchain: 1.89.0
           components: rustfmt, clippy
       - name: Verify pinned Rust toolchain and components
         run: bash scripts/check-toolchain.sh rust
