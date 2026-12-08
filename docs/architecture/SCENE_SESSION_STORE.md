@@ -13,7 +13,8 @@ The `orrery-session-store` workspace crate exposes:
 - `ReservationOutcome`: `Reserved`, `Duplicate`, `StaleEpoch`, `EpochConflict`, or `RetiredEpoch`;
 - `RetirementOutcome`: exact-epoch `Retired`, idempotent `AlreadyRetired`, `StaleEpoch`, or `EpochNotReserved`;
 - `SceneSessionStoreError`: invalid input, unavailable store, or corrupt state;
-- `InMemorySceneSessionEpochStore`: ephemeral test/development adapter.
+- `InMemorySceneSessionEpochStore`: ephemeral test/development adapter;
+- optional `test-support` feature: reusable `test_support::run_store_contract` checks for reservation, retirement, enumeration, conflicting-open races, and retire-versus-advance races.
 
 ## Required semantics
 
@@ -33,8 +34,8 @@ The same semantics are exercised across a simulated registry restart using a sha
 
 ## Next required work
 
-1. Add reusable store conformance tests covering atomic reservation/retirement, concurrent open/close races, crash/reopen, and fail-closed behaviour.
-2. Implement and fault-test a durable adapter only after the contract is complete; compare SQLite and other embedded transactional stores against actual concurrency, durability, backup and deployment requirements.
+1. Run the reusable conformance suite against each future adapter and extend it with adapter-specific crash/reopen and fail-closed fault injection.
+2. Implement and fault-test a durable adapter only after comparing SQLite and other embedded transactional stores against actual concurrency, durability, backup and deployment requirements.
 3. Add startup watermark validation and canonical scene-feed reconciliation before query readiness.
 
 The spatial build protocol remains v2; session-control protocol is v3. No database engine has been selected.
