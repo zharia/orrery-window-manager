@@ -12,5 +12,4 @@ wgpu = { version = "31.0.0", default-features = false, features = ["std", "gles"
 
 [dev-dependencies]
 pollster = "0.4"
-bytemuck = { version = "1", features = ["derive"] }
 tempfile = "3"
