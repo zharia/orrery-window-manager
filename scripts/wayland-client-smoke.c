@@ -15,9 +15,13 @@ struct state {
     struct wl_compositor *compositor;
     struct wl_shm *shm;
     struct wl_seat *seat;
+    struct wl_keyboard *keyboard;
     struct xdg_wm_base *wm_base;
     uint32_t seat_capabilities;
     int seat_capabilities_seen;
+    int keyboard_keymap_seen;
+    int keyboard_enter_seen;
+    int keyboard_leave_seen;
     struct wl_surface *surface;
     struct xdg_surface *xdg_surface;
     struct xdg_toplevel *toplevel;
@@ -69,6 +73,47 @@ static void seat_capabilities(void *data, struct wl_seat *seat, uint32_t capabil
     s->seat_capabilities = capabilities;
     s->seat_capabilities_seen = 1;
 }
+static void keyboard_keymap(void *data, struct wl_keyboard *keyboard,
+                            uint32_t format, int32_t fd, uint32_t size) {
+    (void)keyboard; (void)format; (void)size;
+    close(fd);
+    ((struct state *)data)->keyboard_keymap_seen = 1;
+}
+static void keyboard_enter(void *data, struct wl_keyboard *keyboard, uint32_t serial,
+                           struct wl_surface *surface, struct wl_array *keys) {
+    (void)keyboard; (void)serial; (void)keys;
+    struct state *s = data;
+    if (surface == s->surface) s->keyboard_enter_seen = 1;
+}
+static void keyboard_leave(void *data, struct wl_keyboard *keyboard, uint32_t serial,
+                           struct wl_surface *surface) {
+    (void)keyboard; (void)serial;
+    struct state *s = data;
+    if (surface == s->surface) s->keyboard_leave_seen = 1;
+}
+static void keyboard_key(void *data, struct wl_keyboard *keyboard, uint32_t serial,
+                         uint32_t time, uint32_t key, uint32_t state) {
+    (void)data; (void)keyboard; (void)serial; (void)time; (void)key; (void)state;
+}
+static void keyboard_modifiers(void *data, struct wl_keyboard *keyboard, uint32_t serial,
+                               uint32_t depressed, uint32_t latched,
+                               uint32_t locked, uint32_t group) {
+    (void)data; (void)keyboard; (void)serial;
+    (void)depressed; (void)latched; (void)locked; (void)group;
+}
+static void keyboard_repeat_info(void *data, struct wl_keyboard *keyboard,
+                                 int32_t rate, int32_t delay) {
+    (void)data; (void)keyboard; (void)rate; (void)delay;
+}
+static const struct wl_keyboard_listener keyboard_events = {
+    .keymap = keyboard_keymap,
+    .enter = keyboard_enter,
+    .leave = keyboard_leave,
+    .key = keyboard_key,
+    .modifiers = keyboard_modifiers,
+    .repeat_info = keyboard_repeat_info,
+};
+
 static void seat_name(void *data, struct wl_seat *seat, const char *name) {
     (void)data; (void)seat; (void)name;
 }
@@ -134,6 +179,16 @@ int main(void) {
                 "seat must advertise keyboard and pointer capabilities before client input\n");
         goto fail;
     }
+    s.keyboard = wl_seat_get_keyboard(s.seat);
+    if (!s.keyboard) {
+        fprintf(stderr, "wl_seat.get_keyboard did not create a keyboard resource\n");
+        goto fail;
+    }
+    wl_keyboard_add_listener(s.keyboard, &keyboard_events, &s);
+    if (wl_display_roundtrip(display) < 0 || !s.keyboard_keymap_seen) {
+        fprintf(stderr, "wl_keyboard keymap was not delivered to the client\n");
+        goto fail;
+    }
     xdg_wm_base_add_listener(s.wm_base, &wm_listener, &s);
 
     s.surface = wl_compositor_create_surface(s.compositor);
@@ -165,8 +220,9 @@ int main(void) {
     wl_surface_attach(s.surface, buffer, 0, 0);
     wl_surface_damage(s.surface, 0, 0, width, height);
     wl_surface_commit(s.surface);
-    if (wl_display_roundtrip(display) < 0 || s.closed) {
-        fprintf(stderr, "SHM buffer attachment/commit failed\n");
+    if (wl_display_roundtrip(display) < 0 || s.closed || !s.keyboard_enter_seen) {
+        fprintf(stderr,
+                "SHM commit failed or wl_keyboard.enter was not delivered for the mapped surface\n");
         goto fail;
     }
 
@@ -174,8 +230,9 @@ int main(void) {
     // observe the mapped -> unmapped scene transition before destruction.
     wl_surface_attach(s.surface, NULL, 0, 0);
     wl_surface_commit(s.surface);
-    if (wl_display_roundtrip(display) < 0) {
-        fprintf(stderr, "SHM buffer detach/unmap failed\n");
+    if (wl_display_roundtrip(display) < 0 || !s.keyboard_leave_seen) {
+        fprintf(stderr,
+                "SHM detach failed or wl_keyboard.leave was not delivered for the unmapped surface\n");
         goto fail;
     }
 
@@ -184,13 +241,14 @@ int main(void) {
     xdg_surface_destroy(s.xdg_surface);
     wl_surface_destroy(s.surface);
     xdg_wm_base_destroy(s.wm_base);
+    wl_keyboard_destroy(s.keyboard);
     wl_seat_destroy(s.seat);
     wl_shm_destroy(s.shm);
     wl_compositor_destroy(s.compositor);
     wl_registry_destroy(registry);
     if (wl_display_roundtrip(display) < 0) goto fail;
     wl_display_disconnect(display);
-    puts("Wayland client lifecycle passed: globals, keyboard/pointer seat capabilities, XDG configure/ack, SHM pool/buffer, attach/commit, teardown");
+    puts("Wayland client lifecycle passed: globals, seat capabilities, wl_keyboard keymap/enter/leave, XDG configure/ack, SHM attach/detach, teardown");
     return 0;
 
 fail:
