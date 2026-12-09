@@ -357,6 +357,8 @@ pub struct WaylandState {
     socket_name: String,
     outputs: Vec<Output>,
     scene_toplevels: Vec<SceneToplevel>,
+    /// X11 toplevel handles keyed through their associated Wayland root surface.
+    x11_toplevels: Vec<X11Surface>,
     surface_bindings: SurfaceBindingRegistry<WlSurface>,
     frame_callbacks: HashMap<u64, Vec<wl_callback::WlCallback>>,
     next_toplevel_index: usize,
@@ -819,6 +821,11 @@ impl XwmHandler for WaylandState {
     }
 
     fn new_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        if !window.is_override_redirect()
+            && !self.x11_toplevels.iter().any(|existing| existing.window_id() == window.window_id())
+        {
+            self.x11_toplevels.push(window.clone());
+        }
         println!(
             "X11 window created: {:?} title={:?} class={:?}",
             window.window_id(),
@@ -856,6 +863,8 @@ impl XwmHandler for WaylandState {
     }
 
     fn destroyed_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        self.x11_toplevels
+            .retain(|existing| existing.window_id() != window.window_id());
         let Some(surface) = window.wl_surface() else {
             return;
         };
@@ -1061,6 +1070,7 @@ impl WaylandState {
             shm,
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
+            x11_toplevels: Vec::new(),
             surface_bindings: SurfaceBindingRegistry::new(binding_generation),
             frame_callbacks: HashMap::new(),
             next_toplevel_index: 0,
@@ -1541,6 +1551,18 @@ impl WaylandState {
                     .find(|toplevel| toplevel.wl_surface() == surface)
                 {
                     toplevel.send_close();
+                    println!("Alt+F4 sent xdg_toplevel.close to focused surface");
+                } else if let Some(x11_window) = state
+                    .x11_toplevels
+                    .iter()
+                    .find(|window| window.wl_surface().as_ref() == Some(surface))
+                {
+                    match x11_window.close() {
+                        Ok(()) => println!("Alt+F4 sent WM_DELETE_WINDOW to focused X11 window"),
+                        Err(error) => eprintln!("Alt+F4 could not close focused X11 window: {error}"),
+                    }
+                } else {
+                    eprintln!("Alt+F4 ignored: focused surface has no supported toplevel close handle");
                 }
             }
         } else if (state.left_alt_pressed || state.right_alt_pressed)
