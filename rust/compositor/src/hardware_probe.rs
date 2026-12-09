@@ -1175,11 +1175,20 @@ fn run_internal<D: CompositorLoopData>(
             }
 
             if let Some(server) = loop_data.wayland_state() {
-                let available_crtcs = resources
-                    .borrow()
-                    .as_ref()
-                    .map(DrmResourceOwner::available_buffered_crtcs)
-                    .unwrap_or_default();
+                // Never touch DRM/GBM while libseat has paused the VT session.
+                // Leave the scene invalidation pending; activation reacquires a
+                // fresh resource generation before this loop can render again.
+                let session_active =
+                    event_state.borrow().lifecycle == BackendLifecycle::Active;
+                let available_crtcs = if session_active {
+                    resources
+                        .borrow()
+                        .as_ref()
+                        .map(DrmResourceOwner::available_buffered_crtcs)
+                        .unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
                 if !available_crtcs.is_empty() && server.take_render_request() {
                     for crtc in available_crtcs {
                         let surfaces = server.mapped_toplevels();
