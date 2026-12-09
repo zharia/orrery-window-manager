@@ -10,13 +10,17 @@ use std::{
 
 use smithay::{
     backend::{
-        allocator::{dmabuf::{Dmabuf, DmabufFlags}, Buffer},
+        allocator::{
+            dmabuf::{Dmabuf, DmabufFlags},
+            Buffer,
+        },
         drm::{DrmDevice, DrmNode},
     },
     reexports::drm::control::Device as DrmControlDevice,
 };
 
 use crate::drm_resources::DrmResourceOwner;
+
 
 /// Metadata used by the initial deterministic mode-selection heuristic.
 #[derive(Debug, Clone, PartialEq, Eq)]
