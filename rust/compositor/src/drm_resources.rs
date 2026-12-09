@@ -13,7 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::wayland_server::MappedToplevel;
+use crate::{matrix_rain::MatrixTransitionSample, wayland_server::MappedToplevel};
 
 use smithay::{
     backend::{
@@ -29,7 +29,7 @@ use smithay::{
                 surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
                 Kind,
             },
-            gles::{GlesRenderer, GlesTexture},
+            gles::{GlesPixelProgram, GlesRenderer, GlesTexture, Uniform, UniformName, UniformType, UniformValue},
             sync::SyncPoint,
             utils::draw_render_elements,
             Bind, Color32F, ExportMem, Frame, ImportDma, Offscreen, Renderer, TextureMapping,
@@ -658,6 +658,7 @@ pub struct DrmResourceOwner {
     // Drop output surfaces and renderer/context/display before GBM/DRM resources.
     outputs: Vec<ManagedDrmOutput>,
     renderer: Option<GlesRenderer>,
+    matrix_shader: Option<GlesPixelProgram>,
     startup_handover: Option<StartupHandoverImage>,
     gbm: GbmDevice<DrmDeviceFd>,
     drm: DrmDevice,
@@ -725,6 +726,7 @@ impl DrmResourceOwner {
             Self {
                 outputs: Vec::new(),
                 renderer: None,
+                matrix_shader: None,
                 startup_handover: None,
                 gbm,
                 drm,
@@ -765,6 +767,10 @@ impl DrmResourceOwner {
         let mut renderer = unsafe { GlesRenderer::new(context) }
             .map_err(|error| format!("Smithay GLES renderer initialisation failed: {error}"))?;
         let cursor_sprite = load_cursor_sprite(&mut renderer)?;
+        let matrix_shader = renderer.compile_custom_pixel_shader(
+            include_str!("../assets/shaders/matrix_rain.glsl"),
+            &[UniformName::new("u_transition", UniformType::_4f)],
+        )?;
         let dmabuf_format_count = renderer
             .egl_context()
             .dmabuf_render_formats()
@@ -800,6 +806,7 @@ impl DrmResourceOwner {
             ).into());
         }
         self.cursor_sprite = cursor_sprite;
+        self.matrix_shader = Some(matrix_shader);
         self.renderer = Some(renderer);
         Ok(())
     }
@@ -843,6 +850,7 @@ impl DrmResourceOwner {
         cursor_position: (f64, f64),
         input_at: Option<Instant>,
         fade_black_alpha: f32,
+        matrix_transition: Option<MatrixTransitionSample>,
     ) -> Result<Option<u64>, Box<dyn Error>> {
         let startup_image = self
             .startup_handover
@@ -1031,12 +1039,36 @@ impl DrmResourceOwner {
                 cursor_position,
                 self.cursor_sprite.as_ref(),
             )?;
-            // The transition veil is composed by the hardware GLES renderer
-            // after the scene and cursor, so the entire output fades uniformly.
-            // Color32F is premultiplied RGBA; black therefore remains (0,0,0,a).
+            // The transition is a single compositor-owned GLES pixel shader.
+            // It draws the rain and black transition field in one GPU pass.
             let fade_alpha = fade_black_alpha.clamp(0.0, 1.0);
             if startup_image.is_none() && fade_alpha > 0.0 {
                 frame.draw_solid(full, &[full], Color32F::new(0.0, 0.0, 0.0, fade_alpha))?;
+            }
+            if let Some(sample) = matrix_transition {
+                let shader = self
+                    .matrix_shader
+                    .as_ref()
+                    .ok_or("matrix transition shader was not compiled for this renderer generation")?;
+                let transition_uniform = Uniform::new(
+                    "u_transition",
+                    UniformValue::_4f(
+                        sample.elapsed_seconds,
+                        sample.progress,
+                        if sample.cover { 1.0 } else { 0.0 },
+                        sample.seed,
+                    ),
+                );
+                let buffer_size = Size::<i32, BufferCoord>::from((size.w, size.h));
+                frame.render_pixel_shader_to(
+                    shader,
+                    Rectangle::from_size(buffer_size).to_f64(),
+                    full,
+                    buffer_size,
+                    Some(&[full]),
+                    1.0,
+                    &[transition_uniform],
+                )?;
             }
             let cursor_draw_elapsed = cursor_started.elapsed();
             self.frame_timing.cursor_drawn_frames =
