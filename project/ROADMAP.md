@@ -1,6 +1,6 @@
 # ORRERY Delivery Roadmap
 
-- Revision: 2026-12-08
+- Revision: 2026-12-10
 - Governing strategy: Working Core MVP first; feature expansion is gated
 
 ## Delivery rule
@@ -30,6 +30,10 @@ A passing unit test, protocol smoke harness, architectural decision, renderer be
 | 5 | S001-05 | End-to-end Core MVP integration | Complete target-hardware acceptance journey |
 
 Only one sprint is the active implementation focus at a time. Reuse existing partial implementation; do not rewrite working infrastructure merely to match this table. The immediate work is missing behaviour, not another test framework or architecture layer.
+
+## Product design direction
+
+The approved visual direction is the **Living Computational Ecosystem**: an organic, forest-like, multi-scale interface with deterministic, user-adjustable colour. It is a post-M001 design specification, not active implementation scope. See [Art Direction](../docs/design/ART_DIRECTION.md). M004 owns spatial Workspace semantics and navigation; M006 owns the Chromatic Engine and first usable visual identity; M007 owns optional advanced geometry and bounded volumetric enrichment. Existing terminal-hosting and renderer ownership decisions remain authoritative.
 
 ## Deferred milestones
 
