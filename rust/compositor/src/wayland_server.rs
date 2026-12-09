@@ -78,9 +78,9 @@ fn kitty_command(socket_name: &str) -> Command {
         .env_remove("LIBGL_DRIVERS_PATH")
         .env_remove("GBM_BACKENDS_PATH")
         .env_remove("LD_LIBRARY_PATH")
-        // The Nix shell pins the compositor's host NVIDIA ICD explicitly.
-        // Kitty is a host executable: do not force it to consume the shell's
-        // vendor manifest; let host GLVND select from host default manifests.
+        // Kitty is a host executable and uses the host graphics stack.
+        // Let host GLVND select the vendor from the host default manifests;
+        // never inject a compositor-specific vendor manifest into the client.
         .env_remove("__EGL_VENDOR_LIBRARY_FILENAMES")
         .env_remove("ORRERY_NVIDIA_EGL_RUNTIME_DIR");
 
