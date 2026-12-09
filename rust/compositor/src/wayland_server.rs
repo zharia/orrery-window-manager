@@ -5,11 +5,11 @@
 //! dispatch and device/session events share one compositor-owned dispatch domain.
 
 use std::{
-    cell::RefCell,
     collections::{HashMap, HashSet},
     error::Error,
-    process::Command,
-    rc::Rc,
+    ffi::OsStr,
+    path::PathBuf,
+    process::{Command, Stdio},
     sync::{
         atomic::{AtomicU64, Ordering},
         Arc,
@@ -57,6 +57,11 @@ use smithay::{
         },
         shm::{ShmHandler, ShmState},
         socket::ListeningSocketSource,
+        xwayland_shell::{XWaylandShellHandler, XWaylandShellState},
+    },
+    xwayland::{
+        xwm::{Reorder, ResizeEdge, XwmId},
+        X11Surface, X11Wm, XWayland, XWaylandClientData, XWaylandEvent, XwmHandler,
     },
 };
 
@@ -66,7 +71,7 @@ use smithay::{
 /// Injecting even a filtered NVIDIA-only LD_LIBRARY_PATH can make GLVND load a
 /// mixed host/Nix EGL stack; the compositor's Nix runtime path is not suitable
 /// for this separate host process.
-fn kitty_command(socket_name: &str) -> Command {
+fn kitty_command(socket_name: &str, x_display: Option<u32>) -> Command {
     let mut command = Command::new("kitty");
     command
         // Capture the client's actual GL/EGL renderer and GLFW diagnostics in
@@ -87,7 +92,88 @@ fn kitty_command(socket_name: &str) -> Command {
         .env_remove("__EGL_VENDOR_LIBRARY_FILENAMES")
         .env_remove("ORRERY_NVIDIA_EGL_RUNTIME_DIR");
 
+    // Compositor-launched clients inherit the XWayland display selected by the
+    // compositor so legacy X11 tooling started alongside them resolves the same
+    // X server. Kitty itself prefers Wayland: WAYLAND_DISPLAY above wins and
+    // DISPLAY only matters for its X11 fallback paths.
+    if let Some(display) = x_display {
+        command.env("DISPLAY", format!(":{display}"));
+    } else {
+        command.env_remove("DISPLAY");
+    }
+
     command
+}
+
+/// How strongly the operator requires XWayland for this compositor run.
+///
+/// XWayland is optional by default: a host without the `Xwayland` binary must
+/// still start the native Wayland compositor. `ORRERY_XWAYLAND=required` turns
+/// the same absence into a startup failure with an actionable message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum XwaylandRequirement {
+    Optional,
+    Required,
+    Disabled,
+}
+
+impl XwaylandRequirement {
+    /// Parse `ORRERY_XWAYLAND`. An unset value means optional; an unknown value
+    /// is a configuration error rather than a silent default.
+    pub fn from_env_value(value: Option<&str>) -> Result<Self, String> {
+        match value.map(str::trim) {
+            None | Some("") | Some("optional") => Ok(Self::Optional),
+            Some("required") => Ok(Self::Required),
+            Some("disabled") => Ok(Self::Disabled),
+            Some(other) => Err(format!(
+                "invalid ORRERY_XWAYLAND value {other:?}; expected optional, required or disabled"
+            )),
+        }
+    }
+
+    pub fn from_environment() -> Result<Self, String> {
+        let value = std::env::var_os("ORRERY_XWAYLAND");
+        Self::from_env_value(value.as_deref().and_then(OsStr::to_str))
+    }
+}
+
+/// Locate the host `Xwayland` executable on a PATH value without executing it.
+///
+/// This exists so a missing binary is reported as a compatibility decision
+/// (optional warning versus required failure) instead of an opaque spawn error.
+pub fn find_xwayland_binary(path: Option<&OsStr>) -> Option<PathBuf> {
+    let path = path?;
+    std::env::split_paths(path).find_map(|directory| {
+        let candidate = directory.join("Xwayland");
+        candidate.is_file().then_some(candidate)
+    })
+}
+
+/// Runtime XWayland compatibility state, recorded for the run report.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum XwaylandStatus {
+    /// XWayland was explicitly disabled by configuration.
+    Disabled,
+    /// No usable host `Xwayland` binary; native Wayland remains available.
+    Unavailable { reason: String },
+    /// The XWayland process was started and is awaiting its readiness event.
+    Starting,
+    /// XWayland is ready and the X11 window manager owns the display.
+    Ready { display: u32 },
+    /// XWayland started but failed afterwards; see the reason.
+    Failed { reason: String },
+}
+
+impl XwaylandStatus {
+    pub fn describe(&self) -> String {
+        match self {
+            Self::Disabled => "disabled".to_owned(),
+            Self::Unavailable { reason } => format!("unavailable: {reason}"),
+            Self::Starting => "starting".to_owned(),
+            Self::Ready { display } => format!("ready DISPLAY=:{display}"),
+            Self::Failed { reason } => format!("failed: {reason}"),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -246,11 +332,22 @@ pub struct MappedToplevel {
     pub surface_revision: u64,
 }
 
-struct WaylandState {
+pub struct WaylandState {
     compositor: CompositorState,
     xdg_shell: XdgShellState,
     _xdg_decoration: XdgDecorationState,
     shm: ShmState,
+    /// The single XWayland shell state. The XWM resolves `WL_SURFACE_SERIAL`
+    /// through this same instance, so it must never be duplicated.
+    xwayland_shell: XWaylandShellState,
+    /// The active X11 window manager, installed once XWayland reports ready.
+    xwm: Option<X11Wm>,
+    /// Assigned XWayland display number; exported to compositor-launched
+    /// clients as `DISPLAY` once the XWM is running.
+    x_display_number: Option<u32>,
+    xwayland_status: XwaylandStatus,
+    display_handle: DisplayHandle,
+    socket_name: String,
     outputs: Vec<Output>,
     scene_toplevels: Vec<SceneToplevel>,
     surface_bindings: SurfaceBindingRegistry<WlSurface>,
@@ -281,6 +378,77 @@ struct WaylandState {
 }
 
 impl WaylandState {
+    /// Reserve the next deterministic scene position for a new root surface.
+    fn place_toplevel_location(&mut self) -> (i32, i32) {
+        let index = self.next_toplevel_index;
+        self.next_toplevel_index = self.next_toplevel_index.saturating_add(1);
+        let output_geometry = self.outputs.first().and_then(|output| {
+            let mode = output.current_mode()?;
+            let logical_size =
+                logical_output_size(mode, output.current_scale(), output.current_transform())?;
+            let suggested_size =
+                initial_toplevel_size(mode, output.current_scale(), output.current_transform())?;
+            Some((logical_size, suggested_size))
+        });
+        output_geometry.map_or_else(
+            || initial_toplevel_location(index),
+            |(output_size, window_size)| bounded_toplevel_location(index, output_size, window_size),
+        )
+    }
+
+    /// Register a root surface in the scene exactly once. Used by both XDG
+    /// toplevels and XWayland-associated X11 windows so the renderer, focus and
+    /// stacking policy treat them identically.
+    fn register_scene_toplevel(&mut self, wl_surface: WlSurface) -> Result<bool, String> {
+        if self
+            .scene_toplevels
+            .iter()
+            .any(|toplevel| toplevel.surface == wl_surface)
+        {
+            return Ok(false);
+        }
+        let location = self.place_toplevel_location();
+        let binding_id = self
+            .surface_bindings
+            .register(wl_surface.clone())
+            .ok_or_else(|| "surface binding sequence exhausted".to_owned())?;
+        self.scene_toplevels.push(SceneToplevel {
+            surface: wl_surface.clone(),
+            binding_id,
+            location,
+            mapped: false,
+            surface_revision: 0,
+        });
+        self.render_requested = true;
+        println!(
+            "Scene toplevel created: {:?} location={location:?}",
+            wl_surface.id()
+        );
+        Ok(true)
+    }
+
+    /// Record an XWayland lifecycle failure. A required XWayland configuration
+    /// stops the compositor with an actionable message; the optional default
+    /// keeps native Wayland running and only degrades compatibility.
+    fn fail_xwayland(&mut self, reason: String, requirement: XwaylandRequirement) {
+        if requirement == XwaylandRequirement::Required {
+            let message = format!(
+                "{reason}; ORRERY_XWAYLAND=required, so native Wayland startup is refused. \
+                 Install the host Xwayland binary so `Xwayland` resolves on PATH, \
+                 or unset ORRERY_XWAYLAND to run without X11 compatibility."
+            );
+            eprintln!("{message}");
+            self.xwayland_status = XwaylandStatus::Failed {
+                reason: reason.clone(),
+            };
+            self.dispatch_error = Some(message);
+            self.shutdown_requested = true;
+        } else {
+            println!("XWayland compatibility degraded: {reason}");
+            self.xwayland_status = XwaylandStatus::Failed { reason };
+        }
+    }
+
     /// Keep keyboard focus on a mapped toplevel after unmap or destruction.
     /// If the current focus is no longer eligible, fall back to the topmost
     /// mapped toplevel; an empty scene receives no keyboard focus.
@@ -320,10 +488,15 @@ impl CompositorHandler for WaylandState {
     }
 
     fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
+        // Compositor clients carry WaylandClientState; the XWayland server
+        // client is inserted by Smithay with XWaylandClientData instead.
+        if let Some(state) = client.get_data::<WaylandClientState>() {
+            return &state.compositor;
+        }
         &client
-            .get_data::<WaylandClientState>()
-            .expect("Wayland client data installed at insertion")
-            .compositor
+            .get_data::<XWaylandClientData>()
+            .expect("client carries compositor client state")
+            .compositor_state
     }
 
     fn commit(&mut self, surface: &WlSurface) {
@@ -447,35 +620,8 @@ impl XdgShellHandler for WaylandState {
         let wl_surface = surface.wl_surface().clone();
         // A temporary deterministic cascade keeps new roots distinguishable
         // until workspace layout and interactive placement are implemented.
-        let index = self.next_toplevel_index;
-        self.next_toplevel_index = self.next_toplevel_index.saturating_add(1);
-        let output_geometry = self.outputs.first().and_then(|output| {
-            let mode = output.current_mode()?;
-            let scale = output.current_scale();
-            let transform = output.current_transform();
-            let logical_size = logical_output_size(mode, scale, transform)?;
-            let suggested_size = initial_toplevel_size(mode, scale, transform)?;
-            Some((logical_size, suggested_size))
-        });
-        let location = output_geometry.map_or_else(
-            || initial_toplevel_location(index),
-            |(output_size, window_size)| bounded_toplevel_location(index, output_size, window_size),
-        );
-        let binding_id = self
-            .surface_bindings
-            .register(wl_surface.clone())
+        self.register_scene_toplevel(wl_surface)
             .expect("surface binding sequence exhausted");
-        self.scene_toplevels.push(SceneToplevel {
-            surface: wl_surface.clone(),
-            binding_id,
-            location,
-            mapped: false,
-            surface_revision: 0,
-        });
-        println!(
-            "Scene toplevel created: {:?} location={location:?}",
-            wl_surface.id()
-        );
 
         // Suggest a logical client size derived from the active output mode,
         // transform and scale. The client remains free to choose its actual
@@ -557,24 +703,295 @@ smithay::delegate_output!(WaylandState);
 delegate_shm!(WaylandState);
 delegate_xdg_shell!(WaylandState);
 smithay::delegate_xdg_decoration!(WaylandState);
+smithay::delegate_xwayland_shell!(WaylandState);
 
-/// A Wayland server whose socket and display sources are registered on a calloop
-/// event loop owned by the caller. This permits DRM, libseat, udev and Wayland
-/// events to share one dispatch loop without making Wayland own the loop.
-#[derive(Clone)]
-pub struct WaylandServer {
-    state: Rc<RefCell<WaylandState>>,
-    display_handle: DisplayHandle,
-    socket_name: String,
+impl WaylandState {
+    /// Apply an X11 map/unmap transition to the shared scene lifecycle.
+    ///
+    /// X11 windows and XDG toplevels are the same scene citizens: mapping only
+    /// changes the scene entry, focus and repaint, never the presentation path.
+    fn apply_x11_mapping(&mut self, window: &X11Surface, mapped: bool) {
+        let Some(surface) = window.wl_surface() else {
+            eprintln!(
+                "X11 window {:?} has no associated wl_surface",
+                window.window_id()
+            );
+            return;
+        };
+        let geometry = window.geometry();
+        let mut transitioned = false;
+        if let Some(entry) = self
+            .scene_toplevels
+            .iter_mut()
+            .find(|entry| entry.surface == surface)
+        {
+            if entry.mapped != mapped {
+                entry.mapped = mapped;
+                transitioned = true;
+            }
+            if mapped {
+                // XWayland owns the X11-side position; adopt it for hit testing.
+                entry.location = (geometry.loc.x, geometry.loc.y);
+                entry.surface_revision = entry.surface_revision.saturating_add(1);
+            }
+        } else {
+            eprintln!(
+                "X11 window {:?} mapped without a scene entry",
+                window.window_id()
+            );
+            return;
+        }
+
+        if transitioned {
+            self.render_requested = true;
+            println!(
+                "X11 window {}: {:?}",
+                if mapped { "mapped" } else { "unmapped" },
+                window.window_id()
+            );
+        }
+
+        if mapped {
+            if let Some(keyboard) = self.keyboard.clone() {
+                keyboard.set_focus(self, Some(surface), SERIAL_COUNTER.next_serial());
+            }
+        } else {
+            self.repair_keyboard_focus();
+        }
+    }
 }
 
-impl WaylandServer {
-    pub fn register(event_loop: &mut EventLoop<()>) -> Result<Self, Box<dyn Error>> {
+impl XWaylandShellHandler for WaylandState {
+    fn xwayland_shell_state(&mut self) -> &mut XWaylandShellState {
+        &mut self.xwayland_shell
+    }
+
+    /// An X11 window published its `WL_SURFACE_SERIAL`. Register the matching
+    /// wl_surface in the scene so X11 clients flow through the same map, focus,
+    /// stacking and repaint lifecycle as native XDG toplevels.
+    fn surface_associated(&mut self, _xwm: XwmId, surface: WlSurface, window: X11Surface) {
+        match self.register_scene_toplevel(surface.clone()) {
+            Ok(created) => println!(
+                "XWayland surface associated: {:?} window={:?} scene_entry={created}",
+                surface.id(),
+                window.window_id()
+            ),
+            Err(error) => eprintln!("XWayland surface association rejected: {error}"),
+        }
+    }
+}
+
+impl XwmHandler for WaylandState {
+    fn xwm_state(&mut self, _xwm: XwmId) -> &mut X11Wm {
+        self.xwm
+            .as_mut()
+            .expect("XWayland XWM requested before readiness")
+    }
+
+    fn new_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        println!(
+            "X11 window created: {:?} title={:?} class={:?}",
+            window.window_id(),
+            window.title(),
+            window.class()
+        );
+    }
+
+    fn new_override_redirect_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        // Override-redirect windows (menus, tooltips, drag icons) position
+        // themselves; ORRERY only reflects their geometry in the scene.
+        println!(
+            "X11 override-redirect window created: {:?}",
+            window.window_id()
+        );
+    }
+
+    fn map_window_request(&mut self, _xwm: XwmId, window: X11Surface) {
+        if let Err(error) = window.set_mapped(true) {
+            eprintln!("XWayland map request failed: {error}");
+            return;
+        }
+        self.apply_x11_mapping(&window, true);
+    }
+
+    fn mapped_override_redirect_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        self.apply_x11_mapping(&window, true);
+    }
+
+    fn unmapped_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        if !window.is_override_redirect() {
+            let _ = window.set_mapped(false);
+        }
+        self.apply_x11_mapping(&window, false);
+    }
+
+    fn destroyed_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        let Some(surface) = window.wl_surface() else {
+            return;
+        };
+        if let Some(index) = self
+            .scene_toplevels
+            .iter()
+            .position(|entry| entry.surface == surface)
+        {
+            let entry = self.scene_toplevels.remove(index);
+            let removed = self.surface_bindings.remove(entry.binding_id);
+            debug_assert!(removed.is_some());
+            if self
+                .move_drag
+                .as_ref()
+                .is_some_and(|(dragged, _)| dragged == &surface)
+            {
+                self.move_drag = None;
+            }
+            self.render_requested = true;
+            println!(
+                "X11 window destroyed: {:?} was_mapped={}",
+                window.window_id(),
+                entry.mapped
+            );
+            self.repair_keyboard_focus();
+        }
+    }
+
+    fn configure_request(
+        &mut self,
+        _xwm: XwmId,
+        window: X11Surface,
+        x: Option<i32>,
+        y: Option<i32>,
+        w: Option<u32>,
+        h: Option<u32>,
+        _reorder: Option<Reorder>,
+    ) {
+        if window.is_override_redirect() {
+            // Override-redirect windows set their own geometry.
+            return;
+        }
+        let mut geometry = window.geometry();
+        if let Some(x) = x {
+            geometry.loc.x = x;
+        }
+        if let Some(y) = y {
+            geometry.loc.y = y;
+        }
+        if let Some(w) = w {
+            geometry.size.w = i32::try_from(w).unwrap_or(i32::MAX).max(1);
+        }
+        if let Some(h) = h {
+            geometry.size.h = i32::try_from(h).unwrap_or(i32::MAX).max(1);
+        }
+        if let Err(error) = window.configure(geometry) {
+            eprintln!("XWayland configure request failed: {error}");
+        }
+    }
+
+    fn configure_notify(
+        &mut self,
+        _xwm: XwmId,
+        window: X11Surface,
+        geometry: smithay::utils::Rectangle<i32, Logical>,
+        _above: Option<smithay::xwayland::xwm::X11Window>,
+    ) {
+        let Some(surface) = window.wl_surface() else {
+            return;
+        };
+        if let Some(entry) = self
+            .scene_toplevels
+            .iter_mut()
+            .find(|entry| entry.surface == surface)
+        {
+            entry.location = (geometry.loc.x, geometry.loc.y);
+            entry.surface_revision = entry.surface_revision.saturating_add(1);
+            self.render_requested = true;
+        }
+    }
+
+    fn resize_request(
+        &mut self,
+        _xwm: XwmId,
+        window: X11Surface,
+        _button: u32,
+        _resize_edge: ResizeEdge,
+    ) {
+        // Interactive resize grabs are compositor-owned policy; not implemented
+        // for X11 clients yet. The configure path still honours client sizes.
+        let _ = window;
+    }
+
+    fn move_request(&mut self, _xwm: XwmId, window: X11Surface, _button: u32) {
+        // Compositor-side window movement (middle-drag) remains the MVP move
+        // interaction for both XDG and X11 clients.
+        let _ = window;
+    }
+
+    /// Clipboard/primary-selection interop is follow-up compatibility work for
+    /// issue #71; deny selection access until it is implemented.
+    fn allow_selection_access(
+        &mut self,
+        _xwm: XwmId,
+        _selection: smithay::wayland::selection::SelectionTarget,
+    ) -> bool {
+        false
+    }
+}
+
+/// Calloop userdata contract for the compositor's single dispatch domain.
+///
+/// The Wayland display dispatch state and the event-loop userdata must be the
+/// same value: Smithay's XWM resolves the X11-to-Wayland surface serial through
+/// `XWaylandShellHandler` on the loop userdata, while the shell protocol
+/// dispatches through `Display<D>`. Two instances would silently disagree on
+/// the serial handshake, so this trait is the only supported entry point.
+pub trait CompositorLoopData: Sized + 'static {
+    /// Build the userdata and register its event sources on `event_loop`.
+    fn create(event_loop: &mut EventLoop<'static, Self>) -> Result<Self, Box<dyn Error>>;
+
+    /// The live Wayland protocol state when this mode runs one.
+    fn wayland_state(&mut self) -> Option<&mut WaylandState>;
+}
+
+impl CompositorLoopData for () {
+    fn create(_event_loop: &mut EventLoop<'static, Self>) -> Result<Self, Box<dyn Error>> {
+        Ok(())
+    }
+
+    fn wayland_state(&mut self) -> Option<&mut WaylandState> {
+        None
+    }
+}
+
+impl CompositorLoopData for WaylandState {
+    fn create(event_loop: &mut EventLoop<'static, Self>) -> Result<Self, Box<dyn Error>> {
+        Self::register(event_loop)
+    }
+
+    fn wayland_state(&mut self) -> Option<&mut WaylandState> {
+        Some(self)
+    }
+}
+
+impl WaylandState {
+    /// Register the Wayland protocol sources plus the compositor-owned
+    /// XWayland service, subject to `ORRERY_XWAYLAND`.
+    pub fn register(
+        event_loop: &mut EventLoop<'static, WaylandState>,
+    ) -> Result<Self, Box<dyn Error>> {
+        Self::register_with_options(event_loop, true)
+    }
+
+    /// `spawn_xwayland` exists so protocol-only unit tests can register the
+    /// display sources without starting an X server.
+    fn register_with_options(
+        event_loop: &mut EventLoop<'static, WaylandState>,
+        spawn_xwayland: bool,
+    ) -> Result<Self, Box<dyn Error>> {
         let display = Display::<WaylandState>::new()?;
         let display_handle = display.handle();
 
         let compositor = CompositorState::new::<WaylandState>(&display_handle);
         let xdg_shell = XdgShellState::new::<WaylandState>(&display_handle);
+        let xwayland_shell = XWaylandShellState::new::<WaylandState>(&display_handle);
         let xdg_decoration = XdgDecorationState::new::<WaylandState>(&display_handle);
         let shm = ShmState::new::<WaylandState>(&display_handle, vec![]);
         let mut seat_state = SeatState::new();
@@ -596,10 +1013,21 @@ impl WaylandServer {
             .as_nanos();
         let binding_generation =
             clock_generation.wrapping_add(u128::from(generation_counter) << 64);
-        let state = Rc::new(RefCell::new(WaylandState {
+
+        let requirement = XwaylandRequirement::from_environment()?;
+        let socket = ListeningSocketSource::new_auto()?;
+        let socket_name = socket.socket_name().to_string_lossy().into_owned();
+
+        let mut state = Self {
             compositor,
             xdg_shell,
             _xdg_decoration: xdg_decoration,
+            xwayland_shell,
+            xwm: None,
+            x_display_number: None,
+            xwayland_status: XwaylandStatus::Disabled,
+            display_handle: display_handle.clone(),
+            socket_name: socket_name.clone(),
             shm,
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
@@ -624,14 +1052,12 @@ impl WaylandServer {
             diagnostic_forwarded_keys: 0,
             diagnostic_intercepted_keys: 0,
             diagnostic_unavailable_keys: 0,
-        }));
+        };
 
         // The wl_seat global and its stable keyboard/pointer capabilities are
         // published before the first client can bind. libinput supplies events,
         // not the lifetime of the compositor's advertised seat contract.
 
-        let socket = ListeningSocketSource::new_auto()?;
-        let socket_name = socket.socket_name().to_string_lossy().into_owned();
         let mut client_display = display_handle.clone();
         event_loop
             .handle()
@@ -645,18 +1071,17 @@ impl WaylandServer {
 
         // The Display's poll fd is the backend's readiness descriptor. Dispatch
         // protocol requests only when readable, then flush client replies. The
-        // Display remains owned by this registered Generic source.
+        // Display remains owned by this registered Generic source, and the
+        // callback receives the same WaylandState the rest of the loop dispatches.
         let display_source = Generic::new(display, Interest::READ, PollMode::Level);
-        let callback_state = Rc::clone(&state);
-        event_loop
-            .handle()
-            .insert_source(display_source, move |_, display, _| {
+        event_loop.handle().insert_source(
+            display_source,
+            move |_, display, state: &mut WaylandState| {
                 // SAFETY: the Display remains owned by this registered Generic
                 // source; this callback only dispatches/flushes it and never moves
                 // or drops it.
                 let display = unsafe { display.get_mut() };
-                let mut state = callback_state.borrow_mut();
-                if let Err(error) = display.dispatch_clients(&mut *state) {
+                if let Err(error) = display.dispatch_clients(state) {
                     state.dispatch_error = Some(format!("Wayland client dispatch failed: {error}"));
                     state.shutdown_requested = true;
                     return Ok(PostAction::Remove);
@@ -667,10 +1092,17 @@ impl WaylandServer {
                     return Ok(PostAction::Remove);
                 }
                 Ok(PostAction::Continue)
-            })?;
+            },
+        )?;
+
+        if spawn_xwayland {
+            state.start_xwayland(event_loop, requirement)?;
+        } else if requirement == XwaylandRequirement::Disabled {
+            state.xwayland_status = XwaylandStatus::Disabled;
+        }
 
         println!("Wayland core server registered: socket={socket_name}");
-        println!("Initial globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base, zxdg_decoration_manager_v1");
+        println!("Initial globals: wl_compositor, wl_subcompositor, wl_shm, xdg_wm_base, zxdg_decoration_manager_v1, xwayland_shell");
         println!(
             "KMS-backed wl_output globals are published only after initial DRM frame submission."
         );
@@ -679,17 +1111,117 @@ impl WaylandServer {
         );
         println!("Client presentation is supplied by the DRM compositor backend; this server owns protocol and input state.");
 
-        Ok(Self {
-            state,
-            display_handle,
-            socket_name,
-        })
+        Ok(state)
+    }
+
+    /// Spawn the compositor-owned XWayland server and install its X11 window
+    /// manager once it reports ready.
+    ///
+    /// XWayland is optional at runtime: a missing host binary keeps native
+    /// Wayland alive with a compatibility warning unless `ORRERY_XWAYLAND`
+    /// explicitly requires it.
+    fn start_xwayland(
+        &mut self,
+        event_loop: &mut EventLoop<'static, WaylandState>,
+        requirement: XwaylandRequirement,
+    ) -> Result<(), Box<dyn Error>> {
+        if requirement == XwaylandRequirement::Disabled {
+            self.xwayland_status = XwaylandStatus::Disabled;
+            println!("XWayland compatibility disabled by ORRERY_XWAYLAND=disabled");
+            return Ok(());
+        }
+
+        let binary = find_xwayland_binary(std::env::var_os("PATH").as_deref());
+        if binary.is_none() {
+            let reason = "host `Xwayland` binary not found on PATH".to_owned();
+            if requirement == XwaylandRequirement::Required {
+                return Err(format!(
+                    "{reason}; ORRERY_XWAYLAND=required, so native Wayland startup is refused. \
+                     Install the host Xwayland package so `Xwayland` resolves on PATH, \
+                     or unset ORRERY_XWAYLAND to run without X11 compatibility."
+                )
+                .into());
+            }
+            println!(
+                "XWayland compatibility unavailable: {reason}; native Wayland startup continues"
+            );
+            self.xwayland_status = XwaylandStatus::Unavailable { reason };
+            return Ok(());
+        }
+
+        let spawn_result = XWayland::spawn(
+            &self.display_handle,
+            None,
+            std::iter::empty::<(String, String)>(),
+            true,
+            Stdio::null(),
+            Stdio::null(),
+            |_| (),
+        );
+        match spawn_result {
+            Ok((source, client)) => {
+                let wm_handle = event_loop.handle().clone();
+                event_loop
+                    .handle()
+                    .insert_source(source, move |event, _, state: &mut WaylandState| {
+                        match event {
+                            XWaylandEvent::Ready {
+                                x11_socket,
+                                display_number,
+                            } => match X11Wm::start_wm(
+                                wm_handle.clone(),
+                                x11_socket,
+                                client.clone(),
+                            ) {
+                                Ok(wm) => {
+                                    state.xwm = Some(wm);
+                                    state.x_display_number = Some(display_number);
+                                    state.xwayland_status = XwaylandStatus::Ready {
+                                        display: display_number,
+                                    };
+                                    println!(
+                                        "XWayland ready: DISPLAY=:{display_number}; X11 window manager attached"
+                                    );
+                                }
+                                Err(error) => state.fail_xwayland(
+                                    format!("X11 window manager startup failed: {error}"),
+                                    requirement,
+                                ),
+                            },
+                            XWaylandEvent::Error => state.fail_xwayland(
+                                "XWayland exited during startup".to_owned(),
+                                requirement,
+                            ),
+                        }
+                    })?;
+                self.xwayland_status = XwaylandStatus::Starting;
+                println!(
+                    "XWayland compatibility service spawned: {}",
+                    binary.unwrap_or_default().display()
+                );
+            }
+            Err(error) => {
+                let reason = format!("host Xwayland could not be started: {error}");
+                if requirement == XwaylandRequirement::Required {
+                    return Err(format!(
+                        "{reason}; ORRERY_XWAYLAND=required, so native Wayland startup is refused. \
+                         Install the host Xwayland package or unset ORRERY_XWAYLAND."
+                    )
+                    .into());
+                }
+                println!(
+                    "XWayland compatibility unavailable: {reason}; native Wayland startup continues"
+                );
+                self.xwayland_status = XwaylandStatus::Unavailable { reason };
+            }
+        }
+        Ok(())
     }
 
     /// Publish KMS outputs after their initial buffered frame has been queued.
     /// The caller supplies only outputs from the active DRM generation.
-    pub fn publish_outputs(&self, descriptors: &[(String, Mode)]) -> Result<usize, String> {
-        let mut state = self.state.borrow_mut();
+    pub fn publish_outputs(&mut self, descriptors: &[(String, Mode)]) -> Result<usize, String> {
+        let state = self;
         if !state.outputs.is_empty() {
             return Err("Wayland output globals have already been published".to_owned());
         }
@@ -721,7 +1253,7 @@ impl WaylandServer {
                 Some(Scale::Integer(1)),
                 Some((position_x, 0).into()),
             );
-            let _global = output.create_global::<WaylandState>(&self.display_handle);
+            let _global = output.create_global::<WaylandState>(&state.display_handle);
             position_x = position_x
                 .checked_add(mode.size.w)
                 .ok_or_else(|| "Wayland output layout width overflowed".to_owned())?;
@@ -738,30 +1270,27 @@ impl WaylandServer {
     /// Associate callbacks accumulated on the rendered surface trees with a
     /// queued frame. They are completed only after that exact frame is retired.
     pub fn capture_frame_callbacks(
-        &self,
+        &mut self,
         frame_id: u64,
         surfaces: &[MappedToplevel],
     ) -> Result<usize, String> {
         // Reject snapshots that outlived their native toplevel. The opaque
         // binding token is the compositor-local authority for this lookup.
-        {
-            let state = self.state.borrow();
-            for toplevel in surfaces {
-                match state.surface_bindings.get(toplevel.binding_id) {
-                    Some(surface) if surface == &toplevel.surface => {}
-                    _ => {
-                        return Err(format!(
-                            "stale or mismatched surface binding: {}",
-                            toplevel.binding_id
-                        ));
-                    }
+        for toplevel in surfaces {
+            match self.surface_bindings.get(toplevel.binding_id) {
+                Some(surface) if surface == &toplevel.surface => {}
+                _ => {
+                    return Err(format!(
+                        "stale or mismatched surface binding: {}",
+                        toplevel.binding_id
+                    ));
                 }
             }
         }
 
         // Check before taking callbacks out of Smithay's committed surface
         // state. A duplicate frame ID must not consume callbacks and then fail.
-        if self.state.borrow().frame_callbacks.contains_key(&frame_id) {
+        if self.frame_callbacks.contains_key(&frame_id) {
             return Err(format!(
                 "frame callbacks already registered for frame {frame_id}"
             ));
@@ -781,22 +1310,14 @@ impl WaylandServer {
             );
         }
         let count = captured.len();
-        self.state
-            .borrow_mut()
-            .frame_callbacks
-            .insert(frame_id, captured);
+        self.frame_callbacks.insert(frame_id, captured);
         Ok(count)
     }
 
     /// Send wl_callback.done only for callbacks associated with a frame that
     /// has actually completed presentation.
-    pub fn complete_frame_callbacks(&self, frame_id: u64, time_ms: u32) -> usize {
-        let callbacks = self
-            .state
-            .borrow_mut()
-            .frame_callbacks
-            .remove(&frame_id)
-            .unwrap_or_default();
+    pub fn complete_frame_callbacks(&mut self, frame_id: u64, time_ms: u32) -> usize {
+        let callbacks = self.frame_callbacks.remove(&frame_id).unwrap_or_default();
         let count = callbacks.len();
         for callback in callbacks {
             callback.done(time_ms);
@@ -809,8 +1330,6 @@ impl WaylandServer {
     /// scene geometry and workspace assignment are intentionally not implied.
     pub fn mapped_toplevels(&self) -> Vec<MappedToplevel> {
         let mapped = self
-            .state
-            .borrow()
             .scene_toplevels
             .iter()
             .filter(|toplevel| toplevel.mapped)
@@ -854,11 +1373,11 @@ impl WaylandServer {
 
     /// Reflect the currently connected physical input capabilities in wl_seat.
     pub fn update_input_capabilities(
-        &self,
+        &mut self,
         has_keyboard: bool,
         has_pointer: bool,
     ) -> Result<(), String> {
-        let mut state = self.state.borrow_mut();
+        let state = self;
         if has_keyboard && state.keyboard.is_none() {
             let keyboard = state
                 .seat
@@ -887,8 +1406,8 @@ impl WaylandServer {
     }
 
     /// Deliver a keyboard event to the currently focused Wayland client.
-    pub fn keyboard_input(&self, keycode: Keycode, key_state: KeyState, time: u32) {
-        let mut state = self.state.borrow_mut();
+    pub fn keyboard_input(&mut self, keycode: Keycode, key_state: KeyState, time: u32) {
+        let state = self;
         // Recover focus before forwarding input. This covers the race where a
         // client maps before the physical keyboard capability is announced.
         state.repair_keyboard_focus();
@@ -946,7 +1465,7 @@ impl WaylandServer {
             && intercept_shortcut
             && launch_kitty
         {
-            match kitty_command(&self.socket_name).spawn() {
+            match kitty_command(&state.socket_name, state.x_display_number).spawn() {
                 Ok(child) => println!("Launched Kitty (pid={})", child.id()),
                 Err(error) => eprintln!("Could not launch Kitty: {error}"),
             }
@@ -1056,8 +1575,8 @@ impl WaylandServer {
     }
 
     /// Route pointer motion through Smithay's pointer state and current scene hit test.
-    pub fn pointer_motion(&self, location: Point<f64, Logical>, time: u32) {
-        let mut state = self.state.borrow_mut();
+    pub fn pointer_motion(&mut self, location: Point<f64, Logical>, time: u32) {
+        let state = self;
 
         // Middle-button drag is the deliberately small MVP move interaction.
         // It moves the compositor-owned toplevel, not the client's surface.
@@ -1077,7 +1596,7 @@ impl WaylandServer {
 
         state.pointer_location = location;
         state.render_requested = true;
-        let focus = Self::surface_under_pointer(&state, location);
+        let focus = Self::surface_under_pointer(state, location);
         if let Some(pointer) = state.pointer.clone() {
             pointer.motion(
                 &mut *state,
@@ -1093,8 +1612,8 @@ impl WaylandServer {
     }
 
     /// Focus and raise a toplevel on a primary-button press, then forward the button.
-    pub fn pointer_button(&self, button: u32, button_state: ButtonState, time: u32) {
-        let mut state = self.state.borrow_mut();
+    pub fn pointer_button(&mut self, button: u32, button_state: ButtonState, time: u32) {
+        let state = self;
         state.render_requested = true;
 
         // BTN_MIDDLE (0x112) starts/stops compositor-side window movement.
@@ -1102,7 +1621,7 @@ impl WaylandServer {
             match button_state {
                 ButtonState::Pressed => {
                     if let Some((surface, _)) =
-                        Self::surface_under_pointer(&state, state.pointer_location)
+                        Self::surface_under_pointer(state, state.pointer_location)
                     {
                         state.move_drag = Some((surface, state.pointer_location));
                     }
@@ -1113,7 +1632,7 @@ impl WaylandServer {
 
         if button == 0x110 && button_state == ButtonState::Pressed {
             let location = state.pointer_location;
-            if let Some((surface, _)) = Self::surface_under_pointer(&state, location) {
+            if let Some((surface, _)) = Self::surface_under_pointer(state, location) {
                 if let Some(index) = state
                     .scene_toplevels
                     .iter()
@@ -1129,7 +1648,7 @@ impl WaylandServer {
         }
 
         let button_focus =
-            Self::surface_under_pointer(&state, state.pointer_location).map(|(surface, _)| surface);
+            Self::surface_under_pointer(state, state.pointer_location).map(|(surface, _)| surface);
         eprintln!(
             "Wayland pointer button dispatch: button=0x{button:x} state={button_state:?} location=({:.1},{:.1}) focused_surface={:?} keyboard_focus={:?}",
             state.pointer_location.x,
@@ -1142,7 +1661,7 @@ impl WaylandServer {
             // Refresh pointer focus before dispatching the button. This matters
             // when a window was mapped beneath a stationary pointer.
             let location = state.pointer_location;
-            let focus = Self::surface_under_pointer(&state, location);
+            let focus = Self::surface_under_pointer(state, location);
             pointer.motion(
                 &mut *state,
                 focus,
@@ -1167,7 +1686,7 @@ impl WaylandServer {
 
     /// Return privacy-preserving aggregate keyboard delivery counters.
     pub fn keyboard_diagnostic_summary(&self) -> (u64, u64, u64, u64) {
-        let state = self.state.borrow();
+        let state = self;
         (
             state.diagnostic_key_events,
             state.diagnostic_forwarded_keys,
@@ -1185,28 +1704,32 @@ impl WaylandServer {
         println!(
             "Kitty host EGL environment: inherited LD_LIBRARY_PATH removed; using host loader defaults"
         );
-        let child = kitty_command(&self.socket_name)
+        let child = kitty_command(&self.socket_name, self.x_display_number)
             .spawn()
             .map_err(|error| format!("could not launch diagnostic Kitty client: {error}"))?;
         Ok(child.id())
     }
 
     pub fn shutdown_requested(&self) -> bool {
-        self.state.borrow().shutdown_requested
+        self.shutdown_requested
     }
 
-    pub fn request_shutdown(&self) {
-        self.state.borrow_mut().shutdown_requested = true;
+    pub fn request_shutdown(&mut self) {
+        self.shutdown_requested = true;
     }
 
     /// Consume the scene invalidation raised by input or a Wayland surface commit.
-    pub fn take_render_request(&self) -> bool {
-        let mut state = self.state.borrow_mut();
-        std::mem::take(&mut state.render_requested)
+    pub fn take_render_request(&mut self) -> bool {
+        std::mem::take(&mut self.render_requested)
     }
 
     pub fn dispatch_error(&self) -> Option<String> {
-        self.state.borrow().dispatch_error.clone()
+        self.dispatch_error.clone()
+    }
+
+    /// XWayland compatibility state for the runtime report.
+    pub fn xwayland_status(&self) -> &XwaylandStatus {
+        &self.xwayland_status
     }
 
     /// Push every queued compositor-to-client event onto the client sockets.
@@ -1228,21 +1751,24 @@ impl WaylandServer {
 }
 
 pub fn run() -> Result<(), Box<dyn Error>> {
-    let mut event_loop = EventLoop::<()>::try_new()?;
-    let server = WaylandServer::register(&mut event_loop)?;
+    let mut event_loop: EventLoop<'static, WaylandState> = EventLoop::try_new()?;
+    let mut server = WaylandState::register(&mut event_loop)?;
+    println!(
+        "XWayland compatibility status: {}",
+        server.xwayland_status().describe()
+    );
 
-    let signal_server = server.clone();
     event_loop.handle().insert_source(
         Signals::new(&[Signal::SIGINT, Signal::SIGTERM])?,
-        move |event, _, _| {
+        move |event, _, state: &mut WaylandState| {
             println!("Wayland server shutdown signal: {:?}", event.signal());
-            signal_server.request_shutdown();
+            state.request_shutdown();
         },
     )?;
 
     let mut diagnostic_key_sequence_sent = false;
     while !server.shutdown_requested() {
-        event_loop.dispatch(Some(Duration::from_millis(250)), &mut ())?;
+        event_loop.dispatch(Some(Duration::from_millis(250)), &mut server)?;
         // The protocol smoke loop has no client-driven flush trigger either:
         // deliver injected keys and focus changes before waiting again.
         if let Err(error) = server.flush_clients() {
@@ -1264,13 +1790,16 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         return Err(error.into());
     }
 
-    println!("Wayland core server stopped.");
+    println!(
+        "Wayland core server stopped; XWayland compatibility status: {}",
+        server.xwayland_status().describe()
+    );
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
+    use std::{collections::HashSet, ffi::OsStr};
 
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
@@ -1279,7 +1808,7 @@ mod tests {
 
     #[test]
     fn host_kitty_does_not_inherit_nix_graphics_overrides() {
-        let command = super::kitty_command("wayland-test");
+        let command = super::kitty_command("wayland-test", None);
         assert!(
             command.get_args().any(|arg| arg == "--debug-gl"),
             "diagnostic Kitty must emit its GL/EGL renderer diagnostics"
@@ -1297,6 +1826,115 @@ mod tests {
                 .map(|(_, value)| value);
             assert_eq!(value, Some(None), "{name} must be removed for host Kitty");
         }
+    }
+
+    /// Without a ready XWayland display the compositor must not export a stale
+    /// DISPLAY; once XWayland reports a display number, launched clients get it.
+    #[test]
+    fn client_display_follows_xwayland_readiness() {
+        let without_display = super::kitty_command("wayland-test", None);
+        let display = without_display
+            .get_envs()
+            .find(|(key, _)| *key == "DISPLAY")
+            .map(|(_, value)| value);
+        assert_eq!(
+            display,
+            Some(None),
+            "DISPLAY must be removed when XWayland is not ready"
+        );
+
+        let with_display = super::kitty_command("wayland-test", Some(7));
+        let display = with_display
+            .get_envs()
+            .find(|(key, _)| *key == "DISPLAY")
+            .map(|(_, value)| value);
+        assert_eq!(
+            display,
+            Some(Some(OsStr::new(":7"))),
+            "the assigned X11 display must be exported to launched clients"
+        );
+        let wayland_display = with_display
+            .get_envs()
+            .find(|(key, _)| *key == "WAYLAND_DISPLAY")
+            .map(|(_, value)| value);
+        assert_eq!(
+            wayland_display,
+            Some(Some(OsStr::new("wayland-test"))),
+            "clients keep the compositor's Wayland socket"
+        );
+    }
+
+    #[test]
+    fn xwayland_requirement_parsing_is_strict() {
+        use super::XwaylandRequirement;
+        use super::XwaylandRequirement::{Disabled, Optional, Required};
+
+        assert_eq!(XwaylandRequirement::from_env_value(None), Ok(Optional));
+        assert_eq!(XwaylandRequirement::from_env_value(Some("")), Ok(Optional));
+        assert_eq!(
+            XwaylandRequirement::from_env_value(Some("optional")),
+            Ok(Optional)
+        );
+        assert_eq!(
+            XwaylandRequirement::from_env_value(Some("required")),
+            Ok(Required)
+        );
+        assert_eq!(
+            XwaylandRequirement::from_env_value(Some("disabled")),
+            Ok(Disabled)
+        );
+        let error = XwaylandRequirement::from_env_value(Some("on"))
+            .expect_err("unknown values must be rejected");
+        assert!(
+            error.contains("ORRERY_XWAYLAND") && error.contains("optional"),
+            "the error must name the variable and the accepted values: {error}"
+        );
+    }
+
+    #[test]
+    fn xwayland_binary_lookup_uses_path_entries() {
+        let root =
+            std::env::temp_dir().join(format!("orrery-xwayland-test-{}", std::process::id()));
+        let bin = root.join("bin");
+        std::fs::create_dir_all(&bin).expect("create fake PATH entry");
+        std::fs::write(bin.join("Xwayland"), b"#! /bin/true\n").expect("fake Xwayland");
+
+        let found =
+            super::find_xwayland_binary(Some(bin.as_os_str())).expect("Xwayland on the fake PATH");
+        assert_eq!(found, bin.join("Xwayland"));
+
+        let missing = root.join("empty");
+        std::fs::create_dir_all(&missing).expect("create empty PATH entry");
+        assert_eq!(
+            super::find_xwayland_binary(Some(missing.as_os_str())),
+            None,
+            "an empty PATH entry must not resolve Xwayland"
+        );
+        assert_eq!(super::find_xwayland_binary(None), None);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn xwayland_status_describes_runtime_report_values() {
+        use super::XwaylandStatus;
+
+        assert_eq!(XwaylandStatus::Disabled.describe(), "disabled");
+        assert_eq!(
+            XwaylandStatus::Ready { display: 4 }.describe(),
+            "ready DISPLAY=:4"
+        );
+        assert!(XwaylandStatus::Starting.describe().contains("starting"));
+        assert!(XwaylandStatus::Unavailable {
+            reason: "host `Xwayland` binary not found on PATH".to_owned()
+        }
+        .describe()
+        .contains("unavailable"));
+        assert!(XwaylandStatus::Failed {
+            reason: "XWayland exited during startup".to_owned()
+        }
+        .describe()
+        .contains("failed"));
     }
 
     #[test]
@@ -1500,8 +2138,17 @@ mod tests {
             }
         }
 
-        let mut event_loop = calloop::EventLoop::<()>::try_new().expect("event loop");
-        let server = super::WaylandServer::register(&mut event_loop).expect("wayland server");
+        let mut event_loop =
+            calloop::EventLoop::<super::WaylandState>::try_new().expect("event loop");
+        let mut server = super::WaylandState::register_with_options(&mut event_loop, false)
+            .expect("wayland server");
+        assert!(
+            !matches!(
+                server.xwayland_status(),
+                super::XwaylandStatus::Ready { .. }
+            ),
+            "protocol-only registration must not start XWayland"
+        );
 
         // The socket name is relative to XDG_RUNTIME_DIR, exactly as clients
         // resolve WAYLAND_DISPLAY.
@@ -1516,7 +2163,7 @@ mod tests {
 
         // Accept the connection on the server's event loop.
         event_loop
-            .dispatch(Some(Duration::from_millis(100)), &mut ())
+            .dispatch(Some(Duration::from_millis(100)), &mut server)
             .expect("accept dispatch");
 
         // wl_display.get_registry(new id wl_registry#2): object=1, opcode=1,
@@ -1531,7 +2178,7 @@ mod tests {
         client.write_all(&request).expect("send get_registry");
 
         event_loop
-            .dispatch(Some(Duration::from_millis(100)), &mut ())
+            .dispatch(Some(Duration::from_millis(100)), &mut server)
             .expect("registry dispatch");
 
         // The client's own request woke the display source, which dispatches

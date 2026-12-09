@@ -1,6 +1,6 @@
 # XWayland state ownership in ORRERY
 
-Status: design constraint for issue #71; runtime integration is not yet implemented.
+Status: implemented for issue #71; the compositor spawns XWayland, installs the XWM on the shared typed calloop loop, and reports readiness and shutdown status. Clipboard/XDND remain follow-ups.
 
 ## Smithay 0.4.4 contract
 

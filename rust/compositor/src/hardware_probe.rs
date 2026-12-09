@@ -17,6 +17,7 @@ use calloop::{LoopHandle, RegistrationToken};
 use crate::{
     drm_resources::{DrmResourceOwner, SelectedDrmDevice},
     input::{DeviceCapabilities, InputDeviceRegistry},
+    wayland_server::CompositorLoopData,
 };
 
 const DRM_FRAME_COMPLETION_TIMEOUT: Duration = Duration::from_secs(3);
@@ -345,17 +346,16 @@ fn next_resource_generation(current: u64) -> Result<u64, String> {
         .ok_or_else(|| "DRM resource generation counter exhausted".to_owned())
 }
 
-fn register_drm_notifier(
-    handle: &LoopHandle<'_, ()>,
+fn register_drm_notifier<D: CompositorLoopData>(
+    handle: &LoopHandle<'static, D>,
     notifier: DrmDeviceNotifier,
     state: Rc<RefCell<ProbeEventState>>,
     resources: Rc<RefCell<Option<DrmResourceOwner>>>,
     generation: u64,
-    wayland_server: Option<crate::wayland_server::WaylandServer>,
     cursor_position: Rc<std::cell::Cell<(f64, f64)>>,
 ) -> Result<RegistrationToken, String> {
     handle
-        .insert_source(notifier, move |event, _metadata, _| {
+        .insert_source(notifier, move |event, _metadata, data: &mut D| {
             if !state.borrow().accepts_generation(generation) {
                 return;
             }
@@ -374,12 +374,12 @@ fn register_drm_notifier(
                                 state.drm_vblanks += 1;
                                 state.completed_frames += completed.len() as u64;
                             }
-                            if let Some(server) = wayland_server.as_ref() {
+                            if let Some(wayland) = data.wayland_state() {
                                 match monotonic_millis() {
                                     Ok(time_ms) => {
                                         for frame_id in &completed {
-                                            let _callbacks =
-                                                server.complete_frame_callbacks(*frame_id, time_ms);
+                                            let _callbacks = wayland
+                                                .complete_frame_callbacks(*frame_id, time_ms);
                                         }
                                     }
                                     Err(error) => {
@@ -394,7 +394,7 @@ fn register_drm_notifier(
                             // The diagnostic-only monitor retains its continuous test
                             // pattern. The interactive compositor is rendered below,
                             // after event dispatch, when its scene is dirty.
-                            if wayland_server.is_none() && !completed.is_empty() {
+                            if data.wayland_state().is_none() && !completed.is_empty() {
                                 let next = resources
                                     .borrow_mut()
                                     .as_mut()
@@ -463,12 +463,11 @@ fn execute_replacement_transaction<E>(
 ///
 /// Each fallible stage is sequenced by execute_replacement_transaction. The
 /// pending owner and notifier remain unpublished until registration succeeds.
-fn replace_drm_generation(
-    handle: &LoopHandle<'_, ()>,
+fn replace_drm_generation<D: CompositorLoopData>(
+    handle: &LoopHandle<'static, D>,
     resources: &Rc<RefCell<Option<DrmResourceOwner>>>,
     drm_registration: &Rc<RefCell<Option<RegistrationToken>>>,
     state: &Rc<RefCell<ProbeEventState>>,
-    wayland_server: Option<crate::wayland_server::WaylandServer>,
     cursor_position: Rc<std::cell::Cell<(f64, f64)>>,
 ) -> Result<(), String> {
     let (session, previous_identity) = {
@@ -533,7 +532,6 @@ fn replace_drm_generation(
                 Rc::clone(state),
                 Rc::clone(&pending_owner),
                 generation,
-                wayland_server.clone(),
                 Rc::clone(&cursor_position),
             )?;
             *pending_registration.borrow_mut() = Some(token);
@@ -566,45 +564,49 @@ fn replace_drm_generation(
 }
 
 pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
-    run_internal(persistent, false, false, false)
+    run_internal::<()>(persistent, false, false)
 }
 
 /// Allocate and export a real GBM buffer through ORRERY's selected DRM owner.
 pub fn run_gbm_export_probe() -> Result<(), Box<dyn Error>> {
-    run_internal(false, false, true, false)
+    run_internal::<()>(false, true, false)
 }
 
 /// Run the DRM diagnostic backend and Wayland protocol server on one calloop
 /// event loop. This is an integration smoke path, not yet client presentation.
 pub fn run_with_wayland() -> Result<(), Box<dyn Error>> {
-    run_internal(true, true, false, false)
+    run_internal::<crate::wayland_server::WaylandState>(true, false, false)
 }
 
 /// Validate the current connector/CRTC/primary-plane atomic state with
 /// DRM_MODE_ATOMIC_TEST_ONLY. This never applies a display-state change.
 pub fn run_kms_test_only_probe() -> Result<(), Box<dyn Error>> {
-    run_internal(false, false, false, true)
+    run_internal::<()>(false, false, true)
 }
 
-fn run_internal(
+/// `D` is the calloop userdata: diagnostic modes dispatch `()`, while the
+/// Wayland-enabled compositor dispatches the live `WaylandState` so display
+/// requests, XWM callbacks and device events share one state instance.
+fn run_internal<D: CompositorLoopData>(
     persistent: bool,
-    with_wayland: bool,
     gbm_export_probe: bool,
     kms_test_only_probe: bool,
 ) -> Result<(), Box<dyn Error>> {
     let diagnostic_started = Instant::now();
     println!("DIAGNOSTIC_PHASE phase=initialisation elapsed_ms=0");
-    let mut event_loop = EventLoop::<()>::try_new()?;
-    let wayland_server = if with_wayland {
-        let server = crate::wayland_server::WaylandServer::register(&mut event_loop)?;
+    let mut event_loop: EventLoop<'static, D> = EventLoop::try_new()?;
+    let mut loop_data = D::create(&mut event_loop)?;
+    let with_wayland = loop_data.wayland_state().is_some();
+    if let Some(state) = loop_data.wayland_state() {
         println!(
             "Wayland protocol server shares the DRM event loop: socket={}",
-            server.socket_name()
+            state.socket_name()
         );
-        Some(server)
-    } else {
-        None
-    };
+        println!(
+            "XWayland compatibility status: {}",
+            state.xwayland_status().describe()
+        );
+    }
 
     if persistent {
         println!("Starting persistent DRM event monitor; press Ctrl-C to stop.");
@@ -651,14 +653,13 @@ fn run_internal(
         let shutdown_requested = Rc::clone(&shutdown_key_requested);
         let pointer_position = Rc::clone(&cursor_position);
         let pointer_extent = Rc::clone(&cursor_extent);
-        let input_wayland_server = wayland_server.clone();
         let left_ctrl_pressed = Rc::new(std::cell::Cell::new(false));
         let right_ctrl_pressed = Rc::new(std::cell::Cell::new(false));
         let left_ctrl = Rc::clone(&left_ctrl_pressed);
         let right_ctrl = Rc::clone(&right_ctrl_pressed);
         event_loop.handle().insert_source(
             LibinputInputBackend::new(context.borrow().clone()),
-            move |event, _, _| {
+            move |event, _, data: &mut D| {
                 let callback_started = Instant::now();
                 match event {
                     InputEvent::DeviceAdded { device } => {
@@ -669,9 +670,9 @@ fn run_internal(
                             touch: InputDevice::has_capability(&device, DeviceCapability::Touch),
                         };
                         registry.borrow_mut().add(id.clone(), capabilities);
-                        if let Some(server) = input_wayland_server.as_ref() {
+                        if let Some(wayland) = data.wayland_state() {
                             let aggregate = registry.borrow().capabilities();
-                            if let Err(error) = server.update_input_capabilities(
+                            if let Err(error) = wayland.update_input_capabilities(
                                 aggregate.keyboards > 0,
                                 aggregate.pointers > 0,
                             ) {
@@ -690,9 +691,9 @@ fn run_internal(
                     InputEvent::DeviceRemoved { device } => {
                         let id = device.id();
                         let removed = registry.borrow_mut().remove(&id);
-                        if let Some(server) = input_wayland_server.as_ref() {
+                        if let Some(wayland) = data.wayland_state() {
                             let aggregate = registry.borrow().capabilities();
-                            if let Err(error) = server.update_input_capabilities(
+                            if let Err(error) = wayland.update_input_capabilities(
                                 aggregate.keyboards > 0,
                                 aggregate.pointers > 0,
                             ) {
@@ -716,12 +717,12 @@ fn run_internal(
                             (width, height),
                         );
                         pointer_position.set((next_x, next_y));
-                        if let Some(server) = input_wayland_server.as_ref() {
+                        if let Some(wayland) = data.wayland_state() {
                             let location = smithay::utils::Point::from((
                                 next_x * f64::from(width.max(1)),
                                 next_y * f64::from(height.max(1)),
                             ));
-                            server.pointer_motion(location, BackendInputEvent::time_msec(&event));
+                            wayland.pointer_motion(location, BackendInputEvent::time_msec(&event));
                         }
                         event_counter.set(event_counter.get().saturating_add(1));
                     }
@@ -739,12 +740,12 @@ fn run_internal(
                             (event.y_transformed(height) / f64::from(height)).clamp(0.0, 1.0),
                         );
                         pointer_position.set(position);
-                        if let Some(server) = input_wayland_server.as_ref() {
+                        if let Some(wayland) = data.wayland_state() {
                             let location = smithay::utils::Point::from((
                                 position.0 * f64::from(width),
                                 position.1 * f64::from(height),
                             ));
-                            server.pointer_motion(location, BackendInputEvent::time_msec(&event));
+                            wayland.pointer_motion(location, BackendInputEvent::time_msec(&event));
                         }
                         event_counter.set(event_counter.get().saturating_add(1));
                     }
@@ -774,8 +775,8 @@ fn run_internal(
                                 shutdown_requested.set(true);
                             }
                             _ => {
-                                if let Some(server) = input_wayland_server.as_ref() {
-                                    server.keyboard_input(
+                                if let Some(wayland) = data.wayland_state() {
+                                    wayland.keyboard_input(
                                         event.key_code(),
                                         event.state(),
                                         BackendInputEvent::time_msec(&event),
@@ -790,8 +791,8 @@ fn run_internal(
                             &dispatch_latency,
                             BackendInputEvent::time_msec(&event),
                         );
-                        if let Some(server) = input_wayland_server.as_ref() {
-                            server.pointer_button(
+                        if let Some(wayland) = data.wayland_state() {
+                            wayland.pointer_button(
                                 event.button_code(),
                                 event.state(),
                                 BackendInputEvent::time_msec(&event),
@@ -904,7 +905,6 @@ fn run_internal(
     }));
 
     let session_state = Rc::clone(&event_state);
-    let callback_wayland_server = wayland_server.clone();
     let session_resources = Rc::clone(&resources);
     let session_handle = event_loop.handle().clone();
     let drm_registration = Rc::new(RefCell::new(None));
@@ -959,7 +959,6 @@ fn run_internal(
                     &session_resources,
                     &callback_drm_registration,
                     &callback_state,
-                    callback_wayland_server.clone(),
                     Rc::clone(&callback_cursor_position),
                 ) {
                     Ok(()) => {
@@ -1045,7 +1044,6 @@ fn run_internal(
         Rc::clone(&event_state),
         Rc::clone(&resources),
         resource_generation,
-        wayland_server.clone(),
         Rc::clone(&cursor_position),
     )
     .map_err(std::io::Error::other)?;
@@ -1082,7 +1080,7 @@ fn run_internal(
                 // Advertise only outputs whose generation-owned GBM surfaces
                 // accepted their initial frame submission. A retained KMS
                 // surface or test-only validation alone is not an active output.
-                if let Some(server) = wayland_server.as_ref() {
+                if let Some(server) = loop_data.wayland_state() {
                     let descriptors = resources
                         .borrow()
                         .as_ref()
@@ -1132,7 +1130,7 @@ fn run_internal(
         // Start one real client automatically. This removes the need for the
         // operator to trigger Super+Enter merely to exercise client mapping.
         if !event_state.borrow().shutdown_requested {
-            if let Some(server) = wayland_server.as_ref() {
+            if let Some(server) = loop_data.wayland_state() {
                 match server.launch_diagnostic_client() {
                     Ok(pid) => {
                         println!("Diagnostic client launched automatically: kitty pid={pid}");
@@ -1151,7 +1149,7 @@ fn run_internal(
         let mut dispatch_error = None;
         // Publish the initial globals, wl_output state and any pre-loop events
         // before the loop blocks on the event sources.
-        if let Some(server) = wayland_server.as_ref() {
+        if let Some(server) = loop_data.wayland_state() {
             if let Err(error) = server.flush_clients() {
                 dispatch_error = Some(error);
             }
@@ -1159,11 +1157,12 @@ fn run_internal(
         while dispatch_error.is_none()
             && !event_state.borrow().shutdown_requested
             && !shutdown_key_requested.get()
-            && !wayland_server
-                .as_ref()
-                .is_some_and(crate::wayland_server::WaylandServer::shutdown_requested)
+            && !loop_data
+                .wayland_state()
+                .is_some_and(|wayland| wayland.shutdown_requested())
         {
-            if let Err(error) = event_loop.dispatch(Some(DRM_MONITOR_POLL_INTERVAL), &mut ()) {
+            if let Err(error) = event_loop.dispatch(Some(DRM_MONITOR_POLL_INTERVAL), &mut loop_data)
+            {
                 dispatch_error = Some(error.to_string());
                 break;
             }
@@ -1174,14 +1173,14 @@ fn run_internal(
             // flush. The display source is read-only, so it only wakes when a
             // client sends a request; an idle client waiting on a frame
             // callback would otherwise deadlock against the server.
-            if let Some(server) = wayland_server.as_ref() {
+            if let Some(server) = loop_data.wayland_state() {
                 if let Err(error) = server.flush_clients() {
                     dispatch_error = Some(error);
                     break;
                 }
             }
 
-            if let Some(server) = wayland_server.as_ref() {
+            if let Some(server) = loop_data.wayland_state() {
                 let available_crtcs = resources
                     .borrow()
                     .as_ref()
@@ -1272,14 +1271,14 @@ fn run_internal(
     } else {
         // Bounded source-registration smoke; not a persistent lifecycle test.
         event_loop
-            .dispatch(Some(Duration::from_millis(100)), &mut ())
+            .dispatch(Some(Duration::from_millis(100)), &mut loop_data)
             .err()
             .map(|error| error.to_string())
     };
 
-    let wayland_dispatch_error = wayland_server
-        .as_ref()
-        .and_then(crate::wayland_server::WaylandServer::dispatch_error);
+    let wayland_dispatch_error = loop_data
+        .wayland_state()
+        .and_then(|wayland| wayland.dispatch_error());
     if wayland_dispatch_error.is_some() {
         let mut state = event_state.borrow_mut();
         state.lifecycle.fail();
@@ -1299,11 +1298,15 @@ fn run_internal(
     );
     input_dispatch_latency.borrow().report();
     input_callback_stats.borrow().report();
-    if let Some(server) = wayland_server.as_ref() {
+    if let Some(server) = loop_data.wayland_state() {
         let (received, forwarded, intercepted, unavailable) = server.keyboard_diagnostic_summary();
         println!(
             "Keyboard aggregate: received={} forwarded={} compositor_shortcuts={} unavailable={}",
             received, forwarded, intercepted, unavailable
+        );
+        println!(
+            "XWayland compatibility status: {}",
+            server.xwayland_status().describe()
         );
     }
 
@@ -1342,9 +1345,10 @@ fn run_internal(
     // Stop dispatching before teardown. The owner releases GBM first; the DRM
     // notifier and libseat notifier remain in calloop until the event loop drops.
     // This matters because Smithay's LibSeatSession is a Weak handle while its
-    // notifier owns the strong session implementation. The Wayland state handle
-    // is released before the event loop drops its registered display/socket sources.
-    drop(wayland_server);
+    // notifier owns the strong session implementation. The Wayland/XWayland
+    // dispatch state is released before the event loop drops its registered
+    // display, socket and XWayland sources.
+    drop(loop_data);
     drop(resources);
     drop(event_loop);
 

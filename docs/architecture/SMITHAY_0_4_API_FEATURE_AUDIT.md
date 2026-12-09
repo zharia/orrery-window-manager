@@ -2,7 +2,7 @@
 
 **Status:** Source-level dependency audit complete; DRM/GBM/EGL/GLES diagnostic presentation is implemented; interactive Wayland compositor integration and target-hardware validation remain pending.  
 **Audited dependency:** `smithay = 0.4.4` (resolved by `rust/Cargo.lock`).  
-**Selected feature set:** `wayland_frontend`, `backend_drm`, `backend_egl`, `backend_gbm`, `backend_udev`, `backend_session_libseat`, `backend_libinput`, `renderer_gl` in `rust/compositor/Cargo.toml` (default features remain disabled).  
+**Selected feature set:** `wayland_frontend`, `backend_drm`, `backend_egl`, `backend_gbm`, `backend_udev`, `backend_session_libseat`, `backend_libinput`, `renderer_gl`, `xwayland` in `rust/compositor/Cargo.toml` (default features remain disabled).  
 **Source authority:** Smithay tag [v0.4.4](https://github.com/Smithay/smithay/tree/v0.4.4), especially its [Cargo feature declarations](https://github.com/Smithay/smithay/blob/v0.4.4/Cargo.toml), [Wayland modules](https://github.com/Smithay/smithay/tree/v0.4.4/src/wayland), and [backend modules](https://github.com/Smithay/smithay/tree/v0.4.4/src/backend).
 
 This audit answers two separate questions:
@@ -21,6 +21,7 @@ The current code has a persistent **diagnostic DRM presentation path**, not an i
 - It queues an initial diagnostic frame per output, then uses per-CRTC vblank events to retire the exact pending frame and queue one successor. Pending frames have monotonic three-second deadlines checked at 250 ms intervals; identity mismatch, timeout, render/submission failure, DRM notifier error, selected-device removal and failed session reacquisition are fatal.
 - Session resume drops the old notifier/resource graph, opens and master-verifies a fresh libseat-managed DRM descriptor, rebuilds renderer/output state, registers the replacement notifier and publishes the next generation only after the staged transaction succeeds.
 - The Wayland server is registered on the compositor's shared calloop event loop with DRM/libseat/udev and libinput sources. It exposes `wl_compositor`/`wl_subcompositor`, `wl_shm`, `xdg_wm_base`, KMS-derived `wl_output` globals and a capability-empty `wl_seat`. The live client smoke verifies globals, XDG configure/ack, SHM attach/detach and root lifecycle. Mapped XDG roots carry deterministic cascade positions and are rendered through Smithay surface-tree GLES elements into GBM output buffers; frame callbacks are keyed to exact queued frame IDs and completed only after matching page-flip retirement. Initial configure sizing derives a logical suggestion from mode, scale and transform (80% of the first output's logical extent); actual buffer dimensions remain client-controlled. This is an early compositor path, not a finished desktop: workspace/context assignment, interactive move/resize, focus/input routing, stacking policy, damage scheduling and hardware validation remain outstanding. The standalone `--wayland-smoke` has no output global; the combined `--compositor-smoke` is the integration target.
+- XWayland is an optional runtime service (issue #71): the compositor spawns the host `Xwayland` binary as a child of the shared calloop event loop, and `XWaylandEvent::Ready` installs the X11 window manager through `X11Wm::start_wm`. The loop userdata is `WaylandState` itself, which implements both `XwmHandler` and `XWaylandShellHandler`, and a single `XWaylandShellState` instance is shared between the shell protocol and the XWM. A missing `Xwayland` binary degrades to native Wayland with a warning; `ORRERY_XWAYLAND=required` fails startup with an actionable message, and `ORRERY_XWAYLAND=disabled` skips the service. The live smoke records the ready state and assigned `DISPLAY` number, and compositor shutdown terminates XWayland with the loop. Clipboard/XDND remain follow-ups (see `XWAYLAND_STATE_OWNERSHIP.md`).
 - CI verifies formatting, Clippy, Rust tests, TypeScript build/typecheck/tests. It does not prove that a physical GPU successfully modesets, page-flips continuously, survives VT switching or behaves correctly under driver failure. Those remain explicit hardware-validation gates.
 
 The following historical audit sections remain useful for exact Smithay 0.4.4 API semantics. Where their earlier implementation-status wording conflicts with this current-status section, this section is authoritative.
@@ -28,7 +29,7 @@ The following historical audit sections remain useful for exact Smithay 0.4.4 AP
 ## 1. Executive findings
 
 - The exact resolved version is **Smithay 0.4.4**, not an unspecified 0.4 release.
-- The initial feature selection is now explicitly **DRM/KMS + GBM + EGL/GLES + udev + libseat + libinput + Wayland frontend**. Winit, X11, Vulkan, Pixman, XWayland and multi-GPU rendering remain excluded.
+- The initial feature selection is now explicitly **DRM/KMS + GBM + EGL/GLES + udev + libseat + libinput + Wayland frontend**. Winit, X11, Vulkan, Pixman and multi-GPU rendering remain excluded; the `xwayland` feature was added later for issue #71 (see the current-status section).
 - Smithay 0.4.4 has first-party helpers for the principal M001 protocols: compositor surfaces, SHM, XDG Shell, WLR Layer Shell, seats, data-device/clipboard, outputs including XDG Output, linux-dmabuf, presentation-time, viewporter, fractional scaling, XDG decoration, XDG activation and primary selection.
 - Smithay's API is deliberately compositional. ORRERY must own a compositor state type, store each helper state, implement required handler traits, invoke the matching `delegate_*` macros, and supply policy callbacks. Helpers are not a turnkey desktop shell.
 - Smithay's DRM/GBM/libinput/udev/session/EGL/GLES modules are selected explicitly. ORRERY initialises a generation-owned EGL/GLES renderer and GBM buffered output path in the persistent diagnostic monitor; Wayland client and input integration remain unimplemented.
@@ -78,7 +79,7 @@ The manifest deliberately disables Smithay's default feature set. The selected n
 | `backend_vulkan` | Vulkan backend/allocator support | Not enabled |
 | `backend_winit` | Nested development backend | Not enabled |
 | `backend_x11` | Nested X11 development backend | Not enabled |
-| `xwayland` | XWayland integration helpers | Not enabled |
+| `xwayland` | XWayland integration helpers | **Selected** (issue #71) |
 
 The generic `backend::input`, `backend::allocator` and `backend::renderer` abstractions are present. Selected concrete modules are now compiled, but a generic trait or enabled feature is not equivalent to a configured and operational hardware path.
 
@@ -95,7 +96,7 @@ The initial native hardware target is now selected by [ADR-0013](../decisions/AD
 - `backend_udev`
 - `backend_session_libseat` (enables `backend_session`)
 
-This is the selected initial feature set. Initial target-machine diagnostics now confirm NVIDIA GBM EGL 1.5 and GLES 3.2 on a GTX 1650/TU116 using driver 615.71.09, with DRM KMS enabled and device nodes present. This is a graphics-stack preflight, not end-to-end DRM/KMS validation: libseat acquisition, GBM scanout allocation, framebuffer creation, modesetting, page-flip presentation and VT recovery remain untested. See ADR-0013 for the captured diagnostic results. Pixman, Winit, X11, Vulkan, XWayland and multi-GPU support remain deferred. SHM client-buffer support is not equivalent to a Pixman software compositor.
+This is the selected initial feature set. Initial target-machine diagnostics now confirm NVIDIA GBM EGL 1.5 and GLES 3.2 on a GTX 1650/TU116 using driver 615.71.09, with DRM KMS enabled and device nodes present. This is a graphics-stack preflight, not end-to-end DRM/KMS validation: libseat acquisition, GBM scanout allocation, framebuffer creation, modesetting, page-flip presentation and VT recovery remain untested. See ADR-0013 for the captured diagnostic results. Pixman, Winit, X11, Vulkan and multi-GPU support remain deferred; XWayland was enabled later as an optional runtime service for issue #71. SHM client-buffer support is not equivalent to a Pixman software compositor.
 
 ## 3. Protocol and helper coverage matrix
 
@@ -142,7 +143,7 @@ Legend:
 | DRM lease / DRM syncobj | `wayland::drm_lease`, `wayland::drm_syncobj` | APIs gated by `backend_drm`; not enabled | Defer; specialised hardware/VR and explicit synchronisation only |
 | FIFO / commit timing | `wayland::fifo`, `wayland::commit_timing` | Helpers present; not wired | Later frame-pacing integration; validate renderer scheduling semantics |
 | Content type / alpha modifier | `wayland::content_type`, `wayland::alpha_modifier` | Helpers present; not wired | Optional hints/modifiers; only advertise when renderer/compositor semantics are implemented |
-| XWayland shell / keyboard grab | `wayland::xwayland_shell`, `wayland::xwayland_keyboard_grab` | Modules gated by `xwayland`; feature not enabled | Separate XWayland feasibility/integration milestone; no current support claim |
+| XWayland shell / keyboard grab | `wayland::xwayland_shell`, `wayland::xwayland_keyboard_grab` | Feature enabled; `xwayland_shell` global published, XWM wired | Implemented for issue #71; keyboard grab and clipboard/XDND remain follow-ups |
 
 ### 3.1 Important interpretation
 
@@ -172,7 +173,7 @@ The exact required traits differ by module. The API is not simply a list of glob
 | libinput | `backend::libinput` | No | Candidate physical input backend; must integrate with session/device lifecycle |
 | Nested Winit | `backend::winit` | No | Useful development harness; not production display ownership |
 | Nested X11 | `backend::x11` | No | Alternative development harness; requires GBM/DRM/EGL dependency chain in this release |
-| XWayland | `xwayland` integration modules | No | Separate process, XWM, surfaces, input, clipboard and lifecycle work |
+| XWayland | `xwayland` integration modules | Yes (optional at runtime) | Spawn, ready reporting, XWM lifecycle and clean shutdown implemented for issue #71; input focus policy reused from the Wayland path, clipboard/XDND outstanding |
 
 ### 4.1 Hardware compositor minimum
 
