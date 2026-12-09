@@ -279,8 +279,7 @@ mod tests {
         assert!(frame
             .glyphs
             .iter()
-            .all(|glyph| glyph.character.is_ascii_digit()
-                || ('ァ'..='ン').contains(&glyph.character)));
+            .all(|glyph| CHARACTERS.contains(glyph.character)));
     }
 
     #[test]
