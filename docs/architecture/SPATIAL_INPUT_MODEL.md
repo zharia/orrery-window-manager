@@ -126,3 +126,8 @@ A conventional 2D desktop policy may coordinate these relationships, but the und
 Unit tests cover normalized ray construction, front-facing intersection, surface-local coordinate mapping, inclusive edges, rotated plane basis, parallel rays, behind-origin rays, out-of-bounds hits, invalid geometry, explicit frame-mapping calibration/owner validation and generation-scoped surface-binding lifecycle.
 
 These tests do not yet prove USD transform extraction, output calibration, production scene-snapshot ingestion, native 3D collider intersection, input device delivery, Wayland focus/capture semantics, physical hardware behaviour or Hyrx performance.
+
+
+## COSMIC review: device-to-client delivery
+
+The compositor input path is not complete when a device is enumerated or a capability is advertised. The required route is backend event → seat/device association → shortcut/grab arbitration → target/focus/capture resolution → ordered Wayland event delivery → release/removal cleanup. XWayland grabs and pointer constraints belong to this seat-level policy. Keep hover, keyboard focus, pointer capture and activation target independent. See [Lessons from COSMIC Comp](COSMIC_COMP_LESSONS.md).
