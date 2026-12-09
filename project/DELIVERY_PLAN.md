@@ -52,7 +52,7 @@ flowchart TD
 
 | ID | Milestone | Depends on | Sprints | Status |
 |---|---|---|---:|---|
-| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Only active milestone** — XDG/SHM presentation, input/focus and provisional window controls exist; CI/hardware verification and two-client acceptance remain open |
+| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Only active milestone** — XDG/SHM presentation, input/focus, window controls and compositor-owned XDG/XWayland transitions are implemented; CI passes; target-hardware and two-client acceptance remain open |
 | M002 | Runtime and Messaging Foundation | M001 accepted | 4 | Blocked — no expansion until Core MVP gate passes |
 | M003 | Ontology and Semantic Record Foundation | M002 | 3 | Parked — preserve completed groundwork; no active implementation |
 | M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Parked — blocked by core-first gate |
