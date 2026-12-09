@@ -959,12 +959,6 @@ fn run_internal<D: CompositorLoopData>(
     let session_state = Rc::clone(&event_state);
     let session_resources = Rc::clone(&resources);
     let session_handle = event_loop.handle().clone();
-    let drm_registration = Rc::new(RefCell::new(None));
-    let callback_drm_registration = Rc::clone(&drm_registration);
-    let callback_handle = session_handle.clone();
-    let callback_state = Rc::clone(&event_state);
-    let callback_cursor_position = Rc::clone(&cursor_position);
-    let callback_cursor_extent = Rc::clone(&cursor_extent);
     event_loop
         .handle()
         .insert_source(session_notifier, move |event, _, _| match event {
@@ -981,7 +975,7 @@ fn run_internal<D: CompositorLoopData>(
                 state.lifecycle.pause();
             }
             SessionEvent::ActivateSession => {
-                println!("libseat event: session activated; resuming input and rebuilding DRM/GBM resources");
+                println!("libseat event: session activated; resuming input and reactivating retained DRM resources");
                 if let Some(context) = input_context.as_ref() {
                     if context.borrow_mut().resume().is_err() {
                         let mut state = session_state.borrow_mut();
@@ -1006,37 +1000,44 @@ fn run_internal<D: CompositorLoopData>(
                     }
                 }
 
-                match replace_drm_generation(
-                    &callback_handle,
-                    &session_resources,
-                    &callback_drm_registration,
-                    &callback_state,
-                    Rc::clone(&callback_cursor_position),
-                ) {
+                let activation_result = session_resources
+                    .borrow_mut()
+                    .as_mut()
+                    .ok_or_else(|| "DRM resource owner absent during session activation".to_owned())
+                    .and_then(|owner| {
+                        owner.activate().map_err(|error| {
+                            format!("retained DRM device activation failed: {error}")
+                        })
+                    });
+
+                match activation_result {
                     Ok(()) => {
+                        {
+                            let mut state = session_state.borrow_mut();
+                            if !state.lifecycle.activate() {
+                                state.lifecycle.fail();
+                                state.session_callback_error = Some(
+                                    "backend lifecycle rejected activation of retained DRM resources"
+                                        .to_owned(),
+                                );
+                                state.shutdown_requested = true;
+                                return;
+                            }
+                        }
                         let generation = session_resources
                             .borrow()
                             .as_ref()
                             .map(|owner| owner.identity().generation())
                             .unwrap_or_default();
                         println!(
-                            "DRM/GBM resource generation {generation} reacquired successfully"
+                            "DRM resource generation {generation} reactivated successfully; retained FD, GBM, EGL and output surfaces"
                         );
-                        if let Some(owner) = session_resources.borrow().as_ref() {
-                            if let Some(extent) = selected_output_extent(owner) {
-                                callback_cursor_extent.set(extent);
-                                println!(
-                                    "Software cursor coordinate extent refreshed: {}x{}",
-                                    extent.0, extent.1
-                                );
-                            }
-                        }
                         let render_result = session_resources
                             .borrow_mut()
                             .as_mut()
-                            .ok_or_else(|| "replacement resource owner disappeared".to_owned())
+                            .ok_or_else(|| "DRM resource owner disappeared after activation".to_owned())
                             .and_then(|owner| {
-                                owner.render_diagnostic_frames(callback_cursor_position.get()).map_err(|error| {
+                                owner.render_diagnostic_frames(cursor_position.get()).map_err(|error| {
                                     format!("diagnostic frame submission failed: {error}")
                                 })
                             });
@@ -1054,7 +1055,7 @@ fn run_internal<D: CompositorLoopData>(
                         }
                     }
                     Err(error) => {
-                        eprintln!("DRM/GBM resource reacquisition failed: {error}");
+                        eprintln!("DRM device reactivation failed: {error}");
                         let mut state = session_state.borrow_mut();
                         state.session_callback_error = Some(error);
                         state.lifecycle.fail();
@@ -1099,7 +1100,7 @@ fn run_internal<D: CompositorLoopData>(
         Rc::clone(&cursor_position),
     )
     .map_err(std::io::Error::other)?;
-    *drm_registration.borrow_mut() = Some(initial_drm_token);
+    let _drm_registration = initial_drm_token;
 
     let dispatch_error = if persistent {
         use calloop::signals::{Signal, Signals};
