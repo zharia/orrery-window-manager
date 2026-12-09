@@ -266,7 +266,7 @@ fn record_input_dispatch_age(stats: &Rc<RefCell<InputLatencyStats>>, event_time_
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum BackendLifecycle {
     #[default]
-    Acquiring,
+    Activating,
     Active,
     Paused,
     Stopping,
@@ -280,7 +280,7 @@ impl BackendLifecycle {
         }
     }
 
-    fn begin_reacquire(&mut self) -> bool {
+    fn begin_activation(&mut self) -> bool {
         if matches!(self, Self::Paused) {
             *self = Self::Acquiring;
             true
@@ -850,7 +850,7 @@ fn run_internal<D: CompositorLoopData>(
                 {
                     let mut state = session_state.borrow_mut();
                     state.session_events += 1;
-                    if !state.lifecycle.begin_reacquire() {
+                    if !state.lifecycle.begin_activation() {
                         state.lifecycle.fail();
                         state.session_callback_error = Some(
                             "session activation arrived outside the Paused lifecycle state"
@@ -1358,20 +1358,20 @@ mod tests {
     }
 
     #[test]
-    fn reacquisition_is_only_permitted_from_paused() {
+    fn activation_is_only_permitted_from_paused() {
         for initial in [
-            BackendLifecycle::Acquiring,
+            BackendLifecycle::Activating,
             BackendLifecycle::Active,
             BackendLifecycle::Stopping,
             BackendLifecycle::Failed,
         ] {
             let mut lifecycle = initial;
-            assert!(!lifecycle.begin_reacquire());
+            assert!(!lifecycle.begin_activation());
             assert_eq!(lifecycle, initial);
         }
         let mut lifecycle = BackendLifecycle::Paused;
-        assert!(lifecycle.begin_reacquire());
-        assert_eq!(lifecycle, BackendLifecycle::Acquiring);
+        assert!(lifecycle.begin_activation());
+        assert_eq!(lifecycle, BackendLifecycle::Activating);
     }
 
     #[test]
@@ -1386,20 +1386,20 @@ mod tests {
             assert!(!lifecycle.activate());
             assert_eq!(lifecycle, initial);
         }
-        let mut lifecycle = BackendLifecycle::Acquiring;
+        let mut lifecycle = BackendLifecycle::Activating;
         assert!(lifecycle.activate());
         assert_eq!(lifecycle, BackendLifecycle::Active);
     }
 
     #[test]
-    fn session_resume_requires_resource_reacquisition() {
+    fn session_resume_reactivates_retained_resources() {
         let mut lifecycle = BackendLifecycle::Active;
         lifecycle.pause();
         assert_eq!(lifecycle, BackendLifecycle::Paused);
 
-        // A resumed seat triggers a new resource generation, never reuse of the old graph.
-        assert!(lifecycle.begin_reacquire());
-        assert_eq!(lifecycle, BackendLifecycle::Acquiring);
+        // Reactivation preserves the existing DRM/GBM/EGL resource generation.
+        assert!(lifecycle.begin_activation());
+        assert_eq!(lifecycle, BackendLifecycle::Activating);
         assert!(lifecycle.activate());
         assert_eq!(lifecycle, BackendLifecycle::Active);
     }
