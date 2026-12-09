@@ -39,7 +39,7 @@ if command -v perf >/dev/null 2>&1 && perf stat -e task-clock -- true >/dev/null
           sub(/>$/, "", duration)
           if ((duration + 0) >= 0.005) printf "%.6f %s\n", duration, line
         }
-      ' "$TRACE_PREFIX".* 2>/dev/null | sort -nr | head -n 100
+      ' "$TRACE_PREFIX".* 2>/dev/null | sort -nr | head -n 30
     } > "$SUMMARY"
     cat "$SUMMARY"
     echo "SYSCALL_TRACE=complete summary=$SUMMARY"
@@ -59,7 +59,8 @@ if command -v perf >/dev/null 2>&1 && perf stat -e task-clock -- true >/dev/null
       perf report --stdio --header --children --sort comm,dso,symbol \
         --percent-limit 0.5 --call-graph fractal,0.5,caller -i "$DATA"
     } > "$REPORT" 2>&1
-    cat "$REPORT"
+    sed -n '1,100p' "$REPORT"
+    echo "CPU_PROFILE_REPORT=first-100-lines full_report=$REPORT"
     echo "CPU_PROFILE=complete report=$REPORT data=$DATA"
   else
     echo "CPU_PROFILE=failed (perf produced no sample data); see $DATA"
