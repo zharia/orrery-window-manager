@@ -62,7 +62,7 @@ jobs:
           ORRERY_RAYMARCH_IMAGE: ${{ github.workspace }}/wgpu-raymarch.ppm
         run: cargo run --manifest-path ../wgpu-brick-atlas/Cargo.toml --release -- --fallback
       - name: Retain deterministic raymarch image
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: wgpu-raymarch-image-${{ github.sha }}
           path: wgpu-raymarch.ppm
@@ -74,7 +74,7 @@ jobs:
       - name: Generate wgpu brick-atlas Cargo lockfile
         run: cargo generate-lockfile --manifest-path ../wgpu-brick-atlas/Cargo.toml
       - name: Upload resolved Cargo lockfile
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: openusd-rust-cargo-lock
           path: |
