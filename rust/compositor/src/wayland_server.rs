@@ -1039,9 +1039,7 @@ impl XWaylandShellHandler for WaylandState {
         // received before association, but do not use X11Surface::is_mapped():
         // Smithay implements that as "has an associated wl_surface", not as
         // the X11 MapNotify lifecycle. Association alone must never map a window.
-        let already_mapped = self
-            .x11_window_map_state
-            .is_mapped(window.window_id());
+        let already_mapped = self.x11_window_map_state.is_mapped(window.window_id());
         match self.register_scene_toplevel(surface.clone()) {
             Ok(created) => {
                 println!(
@@ -1098,7 +1096,8 @@ impl XwmHandler for WaylandState {
             eprintln!("XWayland map request failed: {error}");
             return;
         }
-        self.x11_window_map_state.set_mapped(window.window_id(), true);
+        self.x11_window_map_state
+            .set_mapped(window.window_id(), true);
         self.apply_x11_mapping(&window, true);
     }
 
@@ -1108,7 +1107,8 @@ impl XwmHandler for WaylandState {
     }
 
     fn unmapped_window(&mut self, _xwm: XwmId, window: X11Surface) {
-        self.x11_window_map_state.set_mapped(window.window_id(), false);
+        self.x11_window_map_state
+            .set_mapped(window.window_id(), false);
         if !window.is_override_redirect() {
             let _ = window.set_mapped(false);
         }
