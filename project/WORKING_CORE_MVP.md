@@ -78,4 +78,4 @@ The compositor and its host clients run against CachyOS's native graphics stack.
 - set `LD_LIBRARY_PATH` to foreign graphics libraries or a filtered host NVIDIA library directory;
 - set `__EGL_VENDOR_LIBRARY_FILENAMES`, `GBM_BACKENDS_PATH`, `GBM_BACKEND` or `LIBGL_DRIVERS_PATH` to force vendor selection.
 
-The host driver and GLVND perform normal vendor discovery. The compositor's hardware-renderer gate remains mandatory and software rendering remains a hard failure. This avoids mixing userspace graphics loaders with CachyOS's NVIDIA driver ABI. Host Kitty must be launched without Nix graphics environment overrides and must create/map a real client frame before the session is considered successful.
+The host driver and GLVND perform normal vendor discovery. The compositor's hardware-renderer gate remains mandatory and software rendering remains a hard failure. This avoids mixing userspace graphics loaders with CachyOS's NVIDIA driver ABI. Host Kitty must be launched without inherited foreign graphics-library overrides and must create/map a real client frame before the session is considered successful.
