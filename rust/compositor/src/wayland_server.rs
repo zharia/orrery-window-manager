@@ -208,6 +208,7 @@ fn intercept_shortcut_key(
     consumed: &mut HashSet<Keycode>,
     alt_pressed: bool,
     super_pressed: bool,
+    shift_pressed: bool,
     keycode: Keycode,
     key_state: KeyState,
 ) -> bool {
@@ -2117,12 +2118,12 @@ mod tests {
             true,
             false,
             false,
-            false,
             f4,
             KeyState::Pressed,
         ));
         assert!(super::intercept_shortcut_key(
             &mut consumed,
+            false,
             false,
             false,
             f4,
@@ -2210,6 +2211,7 @@ mod tests {
         assert!(!super::intercept_shortcut_key(
             &mut consumed,
             true,
+            false,
             false,
             letter,
             KeyState::Released,
