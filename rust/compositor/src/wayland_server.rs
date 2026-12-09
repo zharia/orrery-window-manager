@@ -72,6 +72,9 @@ fn kitty_command(socket_name: &str) -> Command {
         // Capture the client's actual GL/EGL renderer and GLFW diagnostics in
         // the unified launch log. Mapping alone does not prove Kitty rendered.
         .arg("--debug-gl")
+        // Capture the actual wl_keyboard.enter/key protocol messages. A compositor-side
+        // call to KeyboardHandle::input is not proof that the client received them.
+        .env("WAYLAND_DEBUG", "client")
         .arg("--override")
         .arg("hide_window_decorations=yes")
         .env("WAYLAND_DISPLAY", socket_name)
