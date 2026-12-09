@@ -941,6 +941,21 @@ impl WaylandState {
         }
 
         if mapped && window.is_override_redirect() {
+            // Override-redirect windows are unmanaged X11 popups (menus,
+            // tooltips and similar transient UI). X11 maps them above the
+            // existing stack; mirror that contract in the scene projection.
+            // Surface association can precede the X11 map notification, so
+            // registration order alone is not a sufficient stacking policy.
+            if let Some(index) = self
+                .scene_toplevels
+                .iter()
+                .position(|entry| entry.surface == surface)
+            {
+                let popup = self.scene_toplevels.remove(index);
+                self.scene_toplevels.push(popup);
+            }
+            self.render_requested = true;
+
             let scene_index = self
                 .scene_toplevels
                 .iter()
@@ -948,7 +963,7 @@ impl WaylandState {
             let surface_size =
                 with_renderer_surface_state(&surface, |state| state.surface_size()).flatten();
             println!(
-                "XWayland override-redirect scene mapping: window={:?} surface={:?} geometry={:?} surface_size={:?} scene_index={scene_index:?}",
+                "XWayland override-redirect scene mapping: window={:?} surface={:?} geometry={:?} surface_size={:?} scene_index={scene_index:?} raised=true",
                 window.window_id(),
                 surface.id(),
                 geometry,
