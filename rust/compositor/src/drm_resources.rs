@@ -28,7 +28,7 @@ use smithay::{
                 surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
                 Kind,
             },
-            gles::{GlesRenderer, GlesTexture},
+            gles::GlesRenderer,
             utils::draw_render_elements,
             Bind, Color32F, ExportMem, Frame, ImportMem, Renderer, TextureMapping, Unbind,
         },
@@ -43,11 +43,24 @@ use smithay::{
     utils::{Buffer as BufferCoord, DeviceFd, Physical, Rectangle, Size, Transform},
 };
 
-/// A cursor image imported into the generation-owned GLES renderer.
+/// Opaque horizontal runs rasterised from the bundled SVG cursor.
+///
+/// Rendering these through the frame's scissored clear path avoids relying on
+/// GLES memory-texture import/compositing for the system pointer.
+#[derive(Debug, Clone, Copy)]
+struct CursorRun {
+    x: i32,
+    y: i32,
+    width: i32,
+    rgb: [f32; 3],
+}
+
 #[derive(Debug)]
 struct CursorSprite {
-    texture: GlesTexture,
+    width: i32,
+    height: i32,
     hotspot: (i32, i32),
+    runs: Vec<CursorRun>,
 }
 
 /// Cached render elements for a toplevel. Wayland buffer imports and surface
@@ -139,8 +152,13 @@ fn write_screenshot_bmp(
     Ok(())
 }
 
-/// Rasterise the bundled ORRERY SVG cursor into the generation-owned GLES renderer.
-fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite>, Box<dyn Error>> {
+/// Rasterise the bundled ORRERY SVG cursor into opaque scanline runs.
+///
+/// tiny-skia returns premultiplied RGBA. We unpremultiply visible pixels and
+/// draw them as small opaque rectangles. This deliberately bypasses
+/// GlesRenderer::import_memory: that texture path was accepted by Mesa but the
+/// cursor texture never appeared in the captured KMS framebuffer.
+fn load_cursor_sprite(_renderer: &mut GlesRenderer) -> Result<Option<CursorSprite>, Box<dyn Error>> {
     const SVG: &[u8] = include_bytes!("../assets/orrery-cursor.svg");
     let options = resvg::usvg::Options::default();
     let tree = resvg::usvg::Tree::from_data(SVG, &options)?;
@@ -154,118 +172,102 @@ fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite
         &mut pixmap.as_mut(),
     );
 
+    let mut runs = Vec::new();
+    for y in 0..height as usize {
+        let mut x = 0usize;
+        while x < width as usize {
+            let offset = (y * width as usize + x) * 4;
+            let alpha = pixmap.data()[offset + 3];
+            if alpha < 16 {
+                x += 1;
+                continue;
+            }
+            let unpremultiply = |channel: u8| {
+                ((u16::from(channel) * 255 / u16::from(alpha)).min(255)) as u8
+            };
+            let rgb = [
+                unpremultiply(pixmap.data()[offset]),
+                unpremultiply(pixmap.data()[offset + 1]),
+                unpremultiply(pixmap.data()[offset + 2]),
+            ];
+            let start_x = x;
+            x += 1;
+            while x < width as usize {
+                let next = (y * width as usize + x) * 4;
+                let next_alpha = pixmap.data()[next + 3];
+                if next_alpha < 16 {
+                    break;
+                }
+                let next_rgb = [
+                    ((u16::from(pixmap.data()[next]) * 255 / u16::from(next_alpha)).min(255)) as u8,
+                    ((u16::from(pixmap.data()[next + 1]) * 255 / u16::from(next_alpha)).min(255)) as u8,
+                    ((u16::from(pixmap.data()[next + 2]) * 255 / u16::from(next_alpha)).min(255)) as u8,
+                ];
+                if next_rgb != rgb {
+                    break;
+                }
+                x += 1;
+            }
+            runs.push(CursorRun {
+                x: start_x as i32,
+                y: y as i32,
+                width: (x - start_x) as i32,
+                rgb: [
+                    f32::from(rgb[0]) / 255.0,
+                    f32::from(rgb[1]) / 255.0,
+                    f32::from(rgb[2]) / 255.0,
+                ],
+            });
+        }
+    }
+
     let width = i32::try_from(width)?;
     let height = i32::try_from(height)?;
-    let texture = renderer.import_memory(
-        pixmap.data(),
-        Fourcc::Abgr8888,
-        Size::<i32, BufferCoord>::from((width, height)),
-        false,
-    )?;
-    println!("ORRERY SVG cursor loaded: {}x{} hotspot=5,4", width, height);
+    println!(
+        "ORRERY SVG cursor rasterised: {}x{} visible_runs={} hotspot=5,4",
+        width,
+        height,
+        runs.len()
+    );
     Ok(Some(CursorSprite {
-        texture,
+        width,
+        height,
         hotspot: (5, 4),
+        runs,
     }))
 }
 
-/// Draw the imported SVG cursor above the client scene. The raster texture is
-/// generation-owned and remains alive for the lifetime of the renderer.
-fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
+/// Draw the SVG-derived cursor as scanline rectangles after all client elements.
+/// This path uses the same GLES frame clear operation as the framebuffer
+/// background and does not depend on texture import or texture sampling.
+fn draw_mouse_cursor<F: Frame>(
     frame: &mut F,
     size: Size<i32, Physical>,
     position: (f64, f64),
     sprite: Option<&CursorSprite>,
 ) -> Result<(), F::Error> {
-    // Keep a tiny high-contrast pointer silhouette beneath the SVG. Some GLES
-    // drivers can accept an imported memory texture yet fail to composite it;
-    // the solid underlay keeps the pointer usable while the SVG remains the
-    // primary, topmost cursor whenever its texture is rendered correctly.
-    const SPANS: [(i32, i32); 32] = [
-        (0, 1),
-        (0, 3),
-        (0, 4),
-        (0, 6),
-        (0, 7),
-        (0, 9),
-        (0, 10),
-        (0, 12),
-        (0, 14),
-        (0, 15),
-        (0, 17),
-        (0, 18),
-        (0, 20),
-        (0, 22),
-        (0, 24),
-        (0, 24),
-        (0, 12),
-        (0, 12),
-        (0, 11),
-        (0, 10),
-        (0, 10),
-        (0, 9),
-        (0, 8),
-        (0, 8),
-        (7, 9),
-        (8, 10),
-        (9, 11),
-        (10, 12),
-        (11, 13),
-        (12, 14),
-        (13, 15),
-        (14, 16),
-    ];
-    let scale = (size.w / 1920).clamp(1, 4);
-    let cursor_width = 28 * scale;
-    let cursor_height = 36 * scale;
+    let Some(sprite) = sprite else {
+        return Ok(());
+    };
     let pointer_x = (position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32;
     let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
-    let x = (pointer_x - 2 * scale).clamp(0, (size.w - cursor_width).max(0));
-    let y = (pointer_y - 2 * scale).clamp(0, (size.h - cursor_height).max(0));
+    let origin_x = (pointer_x - sprite.hotspot.0).clamp(0, (size.w - sprite.width).max(0));
+    let origin_y = (pointer_y - sprite.hotspot.1).clamp(0, (size.h - sprite.height).max(0));
 
-    for (row, (first, last)) in SPANS.iter().copied().enumerate() {
-        let row_y = y + row as i32 * scale;
-        let left = x + first * scale;
-        let width = (last - first + 1) * scale;
-        frame.clear(
-            Color32F::new(0.0, 0.0, 0.0, 1.0),
-            &[Rectangle::new(
-                (left - scale, row_y - scale).into(),
-                (width + 2 * scale, 3 * scale).into(),
-            )],
-        )?;
-        frame.clear(
-            Color32F::new(0.96, 0.98, 1.0, 1.0),
-            &[Rectangle::new((left, row_y).into(), (width, scale).into())],
-        )?;
-        if (3..=18).contains(&row) {
-            frame.clear(
-                Color32F::new(0.0, 0.72, 1.0, 1.0),
-                &[Rectangle::new(
-                    (left + 3 * scale, row_y).into(),
-                    (scale, scale).into(),
-                )],
-            )?;
+    for run in &sprite.runs {
+        let x = origin_x + run.x;
+        let y = origin_y + run.y;
+        if x < 0 || y < 0 || x >= size.w || y >= size.h {
+            continue;
         }
-    }
-
-    if let Some(sprite) = sprite {
-        let cursor_width = 64;
-        let cursor_height = 64;
-        let pointer_x = (position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32;
-        let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
-        let x = (pointer_x - sprite.hotspot.0).clamp(0, (size.w - cursor_width).max(0));
-        let y = (pointer_y - sprite.hotspot.1).clamp(0, (size.h - cursor_height).max(0));
-        let bounds = Rectangle::new((x, y).into(), (cursor_width, cursor_height).into());
-        frame.render_texture_at(
-            &sprite.texture,
-            (x, y).into(),
-            1,
-            1.0,
-            Transform::Normal,
-            &[bounds],
-            &[],
-            1.0,
+        let width = run.width.min(size.w - x);
+        let height = 1.min(size.h - y);
+        if width <= 0 || height <= 0 {
+            continue;
+        }
+        frame.clear(
+            Color32F::new(run.rgb[0], run.rgb[1], run.rgb[2], 1.0),
+            &[Rectangle::new((x, y).into(), (width, height).into())],
         )?;
     }
     Ok(())
