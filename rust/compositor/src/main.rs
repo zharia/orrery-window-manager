@@ -12,6 +12,7 @@ fn main() {
         Some("--monitor-drm") => hardware_probe::run(true),
         Some("--probe-gbm-export") => hardware_probe::run_gbm_export_probe(),
         Some("--probe-current-scanout") => hardware_probe::run_current_scanout_probe(),
+        Some("--probe-scanout-import") => hardware_probe::run_scanout_import_probe(),
         Some("--probe-kms-test-only") => hardware_probe::run_kms_test_only_probe(),
         Some("--wayland-smoke") => wayland_server::run(),
         Some("--compositor-smoke") => hardware_probe::run_with_wayland(),
@@ -30,6 +31,9 @@ fn main() {
             );
             println!(
                 "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --probe-current-scanout"
+            );
+            println!(
+                "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --probe-scanout-import"
             );
             println!(
                 "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --probe-kms-test-only"
@@ -52,6 +56,8 @@ fn main() {
             println!(
                 "and attempts PRIME export before ORRERY creates output surfaces; it is read-only."
             );
+            println!("--probe-scanout-import imports the current scanout DMA-BUF into the selected-device");
+            println!("Smithay EGL/GLES renderer; it does not render or modeset.");
             println!(
                 "--wayland-smoke exposes compositor, SHM and XDG shell; it has no physical input backend."
             );
