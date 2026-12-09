@@ -152,7 +152,6 @@ fn write_screenshot_bmp(
     Ok(())
 }
 
-
 /// Reject captures containing only the compositor background and pointer.
 /// A structurally valid readback is not evidence that a client was captured.
 fn screenshot_contains_client_content(pixels: &[u8], width: u32, height: u32) -> bool {
