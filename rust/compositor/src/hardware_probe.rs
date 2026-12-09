@@ -581,6 +581,7 @@ fn run_internal<D: CompositorLoopData>(
         let vt_consumed_keys = Rc::clone(&consumed_vt_keys);
         let vt_session_for_input = session.clone();
         let input_fade_transition = Rc::clone(&fade_transition);
+        let input_fade_black_queued = Rc::clone(&fade_black_queued);
         let input_pending_vt = Rc::clone(&pending_vt);
         let pointer_position = Rc::clone(&cursor_position);
         let pointer_extent = Rc::clone(&cursor_extent);
@@ -729,7 +730,7 @@ fn run_internal<D: CompositorLoopData>(
                                 // has completed its page flip. The target is then
                                 // handed to libseat by the compositor loop.
                                 input_pending_vt.set(Some(vt));
-                                fade_black_queued.set(false);
+                                input_fade_black_queued.set(false);
                                 input_fade_transition.set(Some(FadeTransition::new(FadeDirection::Out)));
                                 if let Some(server) = data.wayland_state() {
                                     server.request_render();
@@ -880,6 +881,8 @@ fn run_internal<D: CompositorLoopData>(
 
     let session_state = Rc::clone(&event_state);
     let session_resources = Rc::clone(&resources);
+    let session_fade_transition = Rc::clone(&fade_transition);
+    let session_fade_black_queued = Rc::clone(&fade_black_queued);
     let session_handle = event_loop.handle().clone();
     event_loop
         .handle()
@@ -959,8 +962,8 @@ fn run_internal<D: CompositorLoopData>(
                         // are reserved for the standalone DRM monitor and must never
                         // be submitted on the Wayland compositor path.
                         if let Some(server) = data.wayland_state() {
-                            fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
-                            fade_black_queued.set(false);
+                            session_fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
+                            session_fade_black_queued.set(false);
                             server.request_render();
                         } else {
                             let render_result = session_resources
