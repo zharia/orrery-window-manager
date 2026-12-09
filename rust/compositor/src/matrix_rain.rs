@@ -103,10 +103,12 @@ impl MatrixRain {
             drift: DriftState::Stationary,
             drift_velocity: 0.0,
         });
-        for (index, column) in self.columns.iter_mut().enumerate() {
+        for index in 0..self.columns.len() {
+            let speed = self.random_range(MIN_SPEED, MAX_SPEED);
+            let column = &mut self.columns[index];
             column.x = index as f32 * CELL_SIZE;
             if column.speed == MIN_SPEED {
-                column.speed = self.random_range(MIN_SPEED, MAX_SPEED);
+                column.speed = speed;
             }
         }
     }
