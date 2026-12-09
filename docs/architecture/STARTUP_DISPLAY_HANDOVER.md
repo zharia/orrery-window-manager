@@ -1,6 +1,6 @@
 # Startup Display Handover
 
-**Status:** read-only scanout export, selected-device EGLImage import and GPU-only offscreen sampling probes implemented; retention across the first modeset, synchronization with the outgoing producer and presentation are not yet verified.
+**Status:** read-only scanout export, selected-device EGLImage import and GPU-only offscreen sampling are verified on the target GTX 1650. The persistent compositor now best-effort retains the imported DMA-BUF/EGL texture before creating output surfaces and draws it as the startup background while the existing 440ms Bézier transition fades it away. Survival of the source allocation across the first modeset and stability of its contents remain hardware-acceptance gates.
 
 ## Goal
 
@@ -44,7 +44,19 @@ The opt-in `--probe-scanout-import` path now:
 
 A successful result proves EGLImage import and GPU texture sampling on the selected device. The bounded fence proves completion of this diagnostic sampling operation; it does not establish synchronization with the terminal's producer, retention after the VT owner changes, survival across ORRERY's first modeset, or safe presentation. Those remain separate gates. Any unsupported plane count, format, import, render or fence operation fails closed; normal compositor startup remains unchanged.
 
-The convenience script `scripts/diagnostics/probe-current-scanout.sh` now runs this import probe and automatically reports both success and failure to issue #82. The lower-level `--probe-current-scanout` inspection command remains available.
+The convenience script `scripts/diagnostics/probe-current-scanout.sh` now runs the import-and-sampling probe and automatically reports both success and failure to issue #82. The target GTX 1650 hardware report confirms GPU sampling completed and its EGL fence retired successfully. The lower-level `--probe-current-scanout` inspection command remains available.
+
+## Experimental runtime handover path
+
+The persistent compositor now attempts the handover automatically after acquiring the libseat-owned DRM device and before creating output surfaces:
+
+1. Query and PRIME-export the currently attached CRTC framebuffer through the already-acquired DRM FD.
+2. Initialise the normal selected-device Smithay GLES renderer.
+3. Import the DMA-BUF as an EGLImage and retain both the DMA-BUF handle and `GlesTexture` in the DRM resource generation.
+4. Draw that texture behind the first compositor scene. The existing 440ms cubic Bézier transition alpha is applied to the terminal texture instead of the black veil.
+5. Release the retained source only after the final fade frame's GPU completion fence has retired and the independent compositor output buffer has been queued.
+
+This is deliberately best-effort. Missing scanout, export failure or import failure logs a warning and leaves the established black reveal intact. It does not invoke CPU readback or a second rendering device. The retained EGL texture is the original scanout allocation, not a private immutable copy; therefore the source allocation's survival and content stability across the first modeset are not yet established. The first target-hardware startup run must verify that the image remains coherent, does not flicker or tear, and fades cleanly. If the driver invalidates or mutates the source, the runtime path must be revised to create a private GPU-owned snapshot before modeset.
 
 ## Required capture/import contract
 
