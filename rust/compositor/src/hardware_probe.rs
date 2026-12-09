@@ -633,7 +633,6 @@ fn run_internal<D: CompositorLoopData>(
     let input_dispatch_latency = Rc::new(RefCell::new(InputLatencyStats::default()));
     let input_callback_stats = Rc::new(RefCell::new(InputCallbackStats::default()));
     let last_input_at = Rc::new(std::cell::Cell::new(None::<Instant>));
-    let shutdown_key_requested = Rc::new(std::cell::Cell::new(false));
     let cursor_position = Rc::new(std::cell::Cell::new((0.5_f64, 0.5_f64)));
     let cursor_extent = Rc::new(std::cell::Cell::new((1_i32, 1_i32)));
     let input_context = if with_wayland || persistent {
