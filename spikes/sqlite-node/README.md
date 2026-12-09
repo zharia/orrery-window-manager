@@ -25,7 +25,7 @@ These results establish prototype behaviour for the tested session-epoch workloa
 
 ## Remaining before production integration
 
-- Nix development-shell/native-addon packaging on supported architectures
+- Native Linux addon packaging on supported architectures
 - Representative persistence workload comparison (latency, memory, disk footprint and write/read mix)
 - Backup/restore isolation, retention and migration policy
 - Target filesystem and deployment validation
