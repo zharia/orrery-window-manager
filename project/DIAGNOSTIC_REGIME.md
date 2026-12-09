@@ -143,3 +143,12 @@ The compositor supports a one-shot output screenshot through `ORRERY_SCREENSHOT_
 - Rust unit tests verify BMP header/dimensions, RGBA-to-BGRA conversion, framebuffer row orientation and rejection of incomplete pixel buffers.
 
 This is a real framebuffer capture of the compositor's rendered scene. It does not prove that the physical monitor successfully displayed the captured frame; that remains a separate KMS/presentation question.
+
+
+## Cursor rendering and 4K frame-cost evidence
+
+The 2026-12-09 14:39 UTC target run (issue #74, commit `17852c4`) captured a 3840×2160 compositor framebuffer over a 117.7-second session. It completed 2,937 submitted/presented frames and recorded 70 keyboard events (68 forwarded, 2 compositor shortcuts, 0 unavailable). This establishes sustained compositor operation and software-side keyboard forwarding, not Chromium/XWayland acceptance or proof of physical display quality.
+
+The measured cursor-draw stage averaged 5.30 ms per frame (maximum 18.96 ms), dominating the measured draw stage's 5.51 ms average. The SVG cursor was being emitted as one GLES clear operation per horizontal scanline run. The renderer now coalesces identical runs across adjacent rows into larger rectangles, preserving the raster while reducing driver calls. Each startup reports `visible_rectangles`; the next target run must compare that count and the `cursor_draw` average against this baseline before claiming a performance improvement.
+
+The same diagnostic run combined `strace` and `perf` instrumentation. Its long-tail input event and frame-queue latency maxima are therefore not clean production measurements. Input callback work averaged 0.04 ms, but maxima and tail latency must be re-measured without syscall tracing before attributing them to compositor code.
