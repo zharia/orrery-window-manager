@@ -226,51 +226,59 @@ int main(void) {
     wl_surface_damage(s.surface, 0, 0, width, height);
     wl_surface_commit(s.surface);
 
-    // Mapping now deliberately starts a 220 ms compositor-owned fade. A
-    // protocol roundtrip immediately after commit only proves that the server
-    // processed the commit; it does not imply that the entering surface is
-    // already focusable. Keep dispatching until the animation completes and
-    // keyboard.enter arrives, with a bounded timeout.
-    int enter_roundtrips = 0;
-    while (!s.keyboard_enter_seen && !s.closed && enter_roundtrips < 40) {
-        // Let the server's 16 ms animation tick run between sync requests;
-        // otherwise rapid roundtrips can starve wall-clock animation progress.
-        usleep(16000);
-        if (wl_display_roundtrip(display) < 0) {
-            fprintf(stderr, "Wayland roundtrip failed while waiting for keyboard.enter\n");
+    const int passive_client = getenv("ORRERY_SMOKE_PASSIVE_CLIENT") != NULL;
+    if (passive_client) {
+        // Keep a second independent Wayland connection mapped while the
+        // primary client exercises focus and keyboard delivery.
+        for (int i = 0; i < 100; i++) {
+            usleep(16000);
+            if (wl_display_roundtrip(display) < 0) {
+                fprintf(stderr, "Wayland roundtrip failed while holding second client mapped\\n");
+                goto fail;
+            }
+        }
+    } else {
+        // Mapping deliberately starts a 220 ms compositor-owned fade. Wait
+        // until the entering surface becomes focusable before checking input.
+        int enter_roundtrips = 0;
+        while (!s.keyboard_enter_seen && !s.closed && enter_roundtrips < 40) {
+            usleep(16000);
+            if (wl_display_roundtrip(display) < 0) {
+                fprintf(stderr, "Wayland roundtrip failed while waiting for keyboard.enter\\n");
+                goto fail;
+            }
+            enter_roundtrips++;
+        }
+        if (s.closed || !s.keyboard_enter_seen) {
+            fprintf(stderr,
+                    "SHM commit failed or wl_keyboard.enter was not delivered after window fade-in\\n");
             goto fail;
         }
-        enter_roundtrips++;
-    }
-    if (s.closed || !s.keyboard_enter_seen) {
-        fprintf(stderr,
-                "SHM commit failed or wl_keyboard.enter was not delivered after window fade-in\n");
-        goto fail;
-    }
 
-    // The smoke server injects one test-only key sequence after mapping. Wait
-    // for both edges rather than assuming the key is in the same sync batch.
-    int key_roundtrips = 0;
-    while ((!s.keyboard_key_pressed_seen || !s.keyboard_key_released_seen) &&
-           key_roundtrips < 10) {
-        if (wl_display_roundtrip(display) < 0) {
-            fprintf(stderr, "Wayland roundtrip failed while waiting for keyboard keys\n");
+        // The smoke server injects a test-only key sequence after mapping.
+        int key_roundtrips = 0;
+        while ((!s.keyboard_key_pressed_seen || !s.keyboard_key_released_seen) &&
+               key_roundtrips < 10) {
+            if (wl_display_roundtrip(display) < 0) {
+                fprintf(stderr, "Wayland roundtrip failed while waiting for keyboard keys\\n");
+                goto fail;
+            }
+            key_roundtrips++;
+        }
+        if (!s.keyboard_key_pressed_seen || !s.keyboard_key_released_seen) {
+            fprintf(stderr, "focused client did not receive wl_keyboard.key press and release\\n");
             goto fail;
         }
-        key_roundtrips++;
-    }
-    if (!s.keyboard_key_pressed_seen || !s.keyboard_key_released_seen) {
-        fprintf(stderr, "focused client did not receive wl_keyboard.key press and release\n");
-        goto fail;
     }
 
-    // Explicitly detach the committed buffer so the compositor must
-    // observe the mapped -> unmapped scene transition before destruction.
+    // Explicitly detach the committed buffer so the compositor must observe
+    // the mapped -> unmapped scene transition before destruction.
     wl_surface_attach(s.surface, NULL, 0, 0);
     wl_surface_commit(s.surface);
-    if (wl_display_roundtrip(display) < 0 || !s.keyboard_leave_seen) {
+    if (wl_display_roundtrip(display) < 0 ||
+        (!passive_client && !s.keyboard_leave_seen)) {
         fprintf(stderr,
-                "SHM detach failed or wl_keyboard.leave was not delivered for the unmapped surface\n");
+                "SHM detach failed or wl_keyboard.leave was not delivered for the unmapped surface\\n");
         goto fail;
     }
 
@@ -286,7 +294,9 @@ int main(void) {
     wl_registry_destroy(registry);
     if (wl_display_roundtrip(display) < 0) goto fail;
     wl_display_disconnect(display);
-    puts("Wayland client lifecycle passed: globals, seat capabilities, wl_keyboard keymap/enter/key/leave, XDG configure/ack, SHM attach/detach, teardown");
+    puts(passive_client
+        ? "Second Wayland client passed: independent connection, XDG configure, SHM map/unmap, teardown"
+        : "Wayland client lifecycle passed: globals, seat capabilities, wl_keyboard keymap/enter/key/leave, XDG configure/ack, SHM attach/detach, teardown");
     return 0;
 
 fail:
