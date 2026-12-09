@@ -786,12 +786,24 @@ impl XWaylandShellHandler for WaylandState {
     /// wl_surface in the scene so X11 clients flow through the same map, focus,
     /// stacking and repaint lifecycle as native XDG toplevels.
     fn surface_associated(&mut self, _xwm: XwmId, surface: WlSurface, window: X11Surface) {
+        // X11 MapRequest and the XWayland-shell surface-serial association are
+        // delivered by separate protocol paths. Do not assume MapRequest
+        // always arrives second: if it was processed first, apply_x11_mapping
+        // had no scene entry to update and the new entry would otherwise stay
+        // permanently unmapped. Reconcile the X11 window's current state when
+        // the wl_surface becomes available.
+        let already_mapped = window.is_mapped();
         match self.register_scene_toplevel(surface.clone()) {
-            Ok(created) => println!(
-                "XWayland surface associated: {:?} window={:?} scene_entry={created}",
-                surface.id(),
-                window.window_id()
-            ),
+            Ok(created) => {
+                println!(
+                    "XWayland surface associated: {:?} window={:?} scene_entry={created} mapped_at_association={already_mapped}",
+                    surface.id(),
+                    window.window_id()
+                );
+                if already_mapped {
+                    self.apply_x11_mapping(&window, true);
+                }
+            }
             Err(error) => eprintln!("XWayland surface association rejected: {error}"),
         }
     }
