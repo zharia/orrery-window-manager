@@ -832,6 +832,7 @@ impl DrmResourceOwner {
         surfaces: &[MappedToplevel],
         cursor_position: (f64, f64),
         input_at: Option<Instant>,
+        fade_black_alpha: f32,
     ) -> Result<Option<u64>, Box<dyn Error>> {
         let renderer = self
             .renderer
@@ -1004,6 +1005,17 @@ impl DrmResourceOwner {
                 cursor_position,
                 self.cursor_sprite.as_ref(),
             )?;
+            // The transition veil is composed by the hardware GLES renderer
+            // after the scene and cursor, so the entire output fades uniformly.
+            // Color32F is premultiplied RGBA; black therefore remains (0,0,0,a).
+            let fade_alpha = fade_black_alpha.clamp(0.0, 1.0);
+            if fade_alpha > 0.0 {
+                frame.draw_solid(
+                    full,
+                    &[full],
+                    Color32F::new(0.0, 0.0, 0.0, fade_alpha),
+                )?;
+            }
             let cursor_draw_elapsed = cursor_started.elapsed();
             self.frame_timing.cursor_drawn_frames =
                 self.frame_timing.cursor_drawn_frames.saturating_add(1);
