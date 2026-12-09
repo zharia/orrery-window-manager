@@ -125,3 +125,28 @@ The evaluation adapter serializes all stage access through one owner and returns
 - The scene service projects opaque live surface bindings; it cannot create, destroy or grant access to native Wayland resources.
 - Renderers consume immutable snapshots or USD-native scene data; they do not become scene authorities.
 
+
+
+## 9. Workspace layout policy projection
+
+The Workspace prim's `orrery` custom-data dictionary projects the current canonical layout contract with these fields:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `layoutPolicy` | `"tiling" | "scrolling" | "floating"` | Active primary Workspace policy; new Workspaces default to `"tiling"` |
+| `layoutSchemaVersion` | integer | Version of the policy-specific arrangement payload |
+| `layoutStateRef` | string | Optional stable reference to the canonical versioned Workspace layout payload; not a USD prim path |
+
+Window prim custom data may additionally project:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `layoutRole` | `"managed" | "floating-override" | "transient" | "fullscreen"` | Current policy participation/presentation role |
+| `layoutOrder` | integer | Stable ordering within its tiling parent or scrolling column |
+| `layoutContainerId` | string | Stable logical container/column identity when applicable; never derived from a prim path |
+
+The policy-specific durable payload contains the tiling tree (stable logical node IDs, split orientation, child order, weights and container modes), scrolling columns (stable column IDs, order, width modes and per-column window order/weights), and floating geometry/stacking. It is versioned and validated independently of USD path addresses. The Node Workspace domain remains authoritative for this state; the Workspace layer may author its durable representation or reference the canonical payload.
+
+The runtime projection layer publishes computed Workspace-local transforms and geometry. It must not replace the durable tree/column relationships with a flat list of rectangles. Session-layer state may contain focused column, viewport offset, active selection and in-flight scroll transition. These transient values are never saved as durable Workspace arrangement.
+
+A policy change is a revisioned transaction: validate the target policy state, compute a complete arrangement, apply native geometry/configures, then publish the accepted policy revision. A stale or failed operation must not leave a partially published canonical layout. Smithay still owns native focus and surface lifecycle; OpenUSD remains a projection/composition mechanism. See [Window Layout Policies](WINDOW_LAYOUT_POLICIES.md).
