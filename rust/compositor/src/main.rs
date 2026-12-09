@@ -51,7 +51,7 @@ fn main() {
                 "--compositor-smoke combines the Wayland server, DRM client presentation and libinput routing on one calloop event loop."
             );
             println!(
-                "It publishes wl_output after initial DRM frame submission and adds wl_seat keyboard/pointer capabilities as devices appear."
+                "It publishes wl_output after initial DRM frame submission; wl_seat keyboard/pointer capabilities are available before clients bind."
             );
             println!(
                 "Keyboard events are delivered to the focused client; pointer motion/buttons use mapped XDG surface hit-testing and click-to-focus."
