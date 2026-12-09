@@ -773,10 +773,7 @@ impl XdgShellHandler for WaylandState {
             return;
         };
 
-        let Ok(mut grab) = self
-            .popup_manager
-            .grab_popup(root, popup, &seat, serial)
-        else {
+        let Ok(mut grab) = self.popup_manager.grab_popup(root, popup, &seat, serial) else {
             return;
         };
 
