@@ -18,7 +18,7 @@ use crate::wayland_server::MappedToplevel;
 use smithay::{
     backend::{
         allocator::{
-            dmabuf::AsDmabuf,
+            dmabuf::{AsDmabuf, Dmabuf},
             gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
             Buffer, Fourcc, Modifier,
         },
@@ -32,7 +32,7 @@ use smithay::{
             gles::GlesRenderer,
             sync::SyncPoint,
             utils::draw_render_elements,
-            Bind, Color32F, ExportMem, Frame, Renderer, TextureMapping, Unbind,
+            Bind, Color32F, ExportMem, Frame, ImportDma, Renderer, TextureMapping, Unbind,
         },
         session::{libseat::LibSeatSession, Session},
     },
@@ -1530,6 +1530,52 @@ impl DrmResourceOwner {
 
     pub fn gbm_device(&self) -> &GbmDevice<DrmDeviceFd> {
         &self.gbm
+    }
+
+    /// Import a retained outgoing scanout through this generation's own
+    /// Smithay EGL/GLES renderer. This is an import-only probe: it does not
+    /// render, modeset, or submit a KMS frame.
+    pub fn probe_scanout_import(&mut self, dmabuf: &Dmabuf) -> Result<(), Box<dyn Error>> {
+        let renderer = self
+            .renderer
+            .as_mut()
+            .ok_or("scanout import probe requires an initialised Smithay GLES renderer")?;
+        let format = dmabuf.format();
+
+        println!(
+            "Scanout import capability: generation={} renderer_device={} size={}x{} fourcc={:?} modifier={:?} planes={} supported={}",
+            self.identity.generation(),
+            self.identity.resolved_node_path().display(),
+            dmabuf.size().w,
+            dmabuf.size().h,
+            format.code,
+            format.modifier,
+            dmabuf.num_planes(),
+            renderer.has_dmabuf_format(format)
+        );
+
+        if !renderer.has_dmabuf_format(format) {
+            return Err(format!(
+                "Smithay EGL/GLES renderer does not advertise scanout DMA-BUF format {:?}",
+                format
+            )
+            .into());
+        }
+
+        println!("Importing outgoing scanout through the selected-device EGL display...");
+        let texture = renderer
+            .import_dmabuf(dmabuf, None)
+            .map_err(|error| format!("Smithay EGL DMA-BUF import failed: {error}"))?;
+        println!(
+            "Scanout EGLImage import succeeded: texture={}x{}; no sampling, render, readback or KMS presentation attempted",
+            texture.width(),
+            texture.height()
+        );
+
+        // Keep the texture alive through the success report. The caller retains
+        // the Dmabuf for this entire operation; drop the texture before its FD.
+        drop(texture);
+        Ok(())
     }
 
     /// Allocate and export a small GBM buffer from this exact resource generation.
