@@ -81,10 +81,7 @@ use smithay::{
     },
     reexports::{
         calloop::EventLoop,
-        input::{
-            event::keyboard::KeyboardEventTrait,
-            Libinput,
-        },
+        input::{event::keyboard::KeyboardEventTrait, Libinput},
     },
 };
 
@@ -1099,8 +1096,7 @@ fn run_internal<D: CompositorLoopData>(
                 // Never touch DRM/GBM while libseat has paused the VT session.
                 // Leave the scene invalidation pending; activation re-enables the
                 // retained DRM device before this loop can render again.
-                let session_active =
-                    event_state.borrow().lifecycle == BackendLifecycle::Active;
+                let session_active = event_state.borrow().lifecycle == BackendLifecycle::Active;
                 let available_crtcs = if session_active {
                     resources
                         .borrow()
