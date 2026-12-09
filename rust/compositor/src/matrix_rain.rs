@@ -6,6 +6,15 @@
 
 use std::time::{Duration, Instant};
 
+/// Uniform data passed to the compositor-owned matrix transition shader.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MatrixTransitionSample {
+    pub elapsed_seconds: f32,
+    pub progress: f32,
+    pub cover: bool,
+    pub seed: f32,
+}
+
 pub const CELL_SIZE: f32 = 16.0;
 pub const MIN_SPEED: f32 = 0.5;
 pub const MAX_SPEED: f32 = 1.5;
