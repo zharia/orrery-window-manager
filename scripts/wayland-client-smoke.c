@@ -233,6 +233,9 @@ int main(void) {
     // keyboard.enter arrives, with a bounded timeout.
     int enter_roundtrips = 0;
     while (!s.keyboard_enter_seen && !s.closed && enter_roundtrips < 40) {
+        // Let the server's 16 ms animation tick run between sync requests;
+        // otherwise rapid roundtrips can starve wall-clock animation progress.
+        usleep(16000);
         if (wl_display_roundtrip(display) < 0) {
             fprintf(stderr, "Wayland roundtrip failed while waiting for keyboard.enter\n");
             goto fail;
