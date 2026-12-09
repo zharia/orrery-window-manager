@@ -32,7 +32,7 @@ use smithay::{
             gles::GlesRenderer,
             sync::SyncPoint,
             utils::draw_render_elements,
-            Bind, Color32F, ExportMem, Frame, ImportDma, Renderer, TextureMapping, Unbind,
+            Bind, Color32F, ExportMem, Frame, ImportDma, Offscreen, Renderer, TextureMapping, Unbind,
         },
         session::{libseat::LibSeatSession, Session},
     },
@@ -1532,9 +1532,9 @@ impl DrmResourceOwner {
         &self.gbm
     }
 
-    /// Import a retained outgoing scanout through this generation's own
-    /// Smithay EGL/GLES renderer. This is an import-only probe: it does not
-    /// render, modeset, or submit a KMS frame.
+    /// Import and sample the outgoing scanout through this generation's own
+    /// Smithay EGL/GLES renderer. Sampling is validated by rendering a small
+    /// GPU-only offscreen frame; no CPU readback or KMS submission occurs.
     pub fn probe_scanout_import(&mut self, dmabuf: &Dmabuf) -> Result<(), Box<dyn Error>> {
         let renderer = self
             .renderer
@@ -1567,13 +1567,43 @@ impl DrmResourceOwner {
             .import_dmabuf(dmabuf, None)
             .map_err(|error| format!("Smithay EGL DMA-BUF import failed: {error}"))?;
         println!(
-            "Scanout EGLImage import succeeded: texture={}x{}; no sampling, render, readback or KMS presentation attempted",
+            "Scanout EGLImage import succeeded: texture={}x{}; beginning GPU-only sampling test",
             dmabuf.size().w,
             dmabuf.size().h
         );
 
-        // Keep the texture alive through the success report. The caller retains
-        // the Dmabuf for this entire operation; drop the texture before its FD.
+        // Sample the imported image into a small renderer-owned texture. This
+        // proves the imported EGLImage is usable by the compositor's shader
+        // path without reading pixels back to the CPU or touching KMS state.
+        let target_size = Size::<i32, BufferCoord>::from((64, 64));
+        let target = renderer.create_buffer(Fourcc::Argb8888, target_size)?;
+        renderer.bind(target)?;
+        let output_size = Size::<i32, Physical>::from((64, 64));
+        let destination = Rectangle::from_size(output_size);
+        let frame = renderer.render(output_size, Transform::Normal)?;
+        let mut frame = frame;
+        frame.render_texture_from_to(
+            &texture,
+            Rectangle::from_size(dmabuf.size()).to_f64(),
+            destination,
+            std::slice::from_ref(&destination),
+            &[],
+            Transform::Normal,
+            1.0,
+        )?;
+        let sync = frame.finish()?;
+        renderer.unbind()?;
+        wait_for_gpu_completion(&sync, 0, "scanout sampling")
+            .map_err(std::io::Error::other)?;
+
+        println!(
+            "Scanout GPU sampling succeeded: source={}x{} target=64x64; GPU completion fence retired; no CPU readback or KMS presentation attempted",
+            dmabuf.size().w,
+            dmabuf.size().h
+        );
+
+        // Keep the texture alive until the offscreen sample has completed.
+        // The caller retains the Dmabuf for this entire operation.
         drop(texture);
         Ok(())
     }
