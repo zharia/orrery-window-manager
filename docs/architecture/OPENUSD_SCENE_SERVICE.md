@@ -157,3 +157,12 @@ The Rust adapter must next be tested against the Python-generated `SceneSnapshot
 
 
 The first Rust-native API slice is now verified: OpenUSD CI [47845022990](https://github.com/zharia/orrery-window-manager/actions/runs/47845022990) passed formatting, Clippy and two tests covering in-memory stage authoring/traversal and stable-ID persistence through USDA save/reopen. Core CI [47845023104](https://github.com/zharia/orrery-window-manager/actions/runs/47845023104) passed the existing TypeScript and compositor Rust gates. This is deliberately a narrow smoke test; it does not yet validate composition, layer strength, edit targets, schema fallbacks, asset resolution, snapshot parity or production service integration.
+
+
+## Procedural scene contributions
+
+OpenUSD is the canonical composed scene description, but generated environments should not be represented by eagerly authoring one unique mesh prim per repeated object. The procedural source definition is a separate, versioned record containing generator identity/version, seed, parameters, coordinate convention, source revisions and explicit user overrides. It is the reproducibility contract for generated contributions; it does not replace the composed USD stage as the scene-description authority.
+
+A generator contributes reusable prototypes, instance transforms and bounded spatial regions. The scene service composes these contributions through owned layers and standard USD mechanisms (including references, variants, payloads and UsdGeomPointInstancer where appropriate). User-authored opinions remain separate and must survive regeneration. Generated layers are replaceable projections; generator provenance and parameters must remain inspectable.
+
+Generation and composition are asynchronous, cancellable and subject to explicit budgets for time, memory, prim count, payload bytes and dependency depth. They must not execute synchronously on compositor input or frame-critical paths. The Presentation Engine consumes immutable revisioned snapshots/chunks and derives GPU-oriented geometry batches, shared prototypes, instance buffers and material tables. GPU resources and scene pages are derived caches, not durable scene authority. See [Procedural Scene Generation](PROCEDURAL_SCENE_GENERATION.md) and [Scene Paging and Resource Management](SCENE_PAGING_AND_RESOURCES.md).
