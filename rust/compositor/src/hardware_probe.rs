@@ -1144,6 +1144,13 @@ fn run_internal<D: CompositorLoopData>(
             }
         }
 
+        // Begin the startup reveal only after the initial opaque-black KMS
+        // frame has been queued; renderer and DRM initialisation time must not
+        // consume the visible transition duration.
+        if with_wayland {
+            fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
+        }
+
         // Start one real client automatically. This removes the need for the
         // operator to trigger Super+Enter merely to exercise client mapping.
         if !event_state.borrow().shutdown_requested {
