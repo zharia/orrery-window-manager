@@ -85,3 +85,8 @@ The current DRM/GBM path uses demand-driven scene invalidation and permits only 
 A mapped XDG root's cached render elements are continuity state. A non-empty last-known-good tree MUST survive a transient empty result from render_elements_from_surface_tree. The renderer rejects that empty replacement and does not advance the cached surface revision, allowing a subsequent dirty frame to retry. A new mapped root with no render elements is not cached until its first usable tree arrives. Explicit root unmapping removes the toplevel from the scene and is not blocked by this continuity rule.
 
 This invariant prevents a temporary buffer-import/tree-construction gap from replacing visible client content with the compositor clear colour. It does not prove that all intermittent flicker has one cause; GPU fence, KMS page-flip and driver-level faults remain separate failure classes. Hardware acceptance must inspect actual client presentation and correlate any remaining flashes with frame submit/completion diagnostics.
+
+
+## COSMIC compositor review: implementation guardrails
+
+The COSMIC reference reinforces the distinction between frame invalidation, preparation, rendering, submission and actual presentation completion. ORRERY must keep these stages separately observable; a successful render/submit is not proof of a displayed frame. Preserve full-output repaint until buffer-age reconstruction, damage transforms, buffer lifetime and synchronization are correct. Input and render-critical callbacks must remain bounded and must not block on GPU, IPC, storage or asset work. See [Lessons from COSMIC Comp](COSMIC_COMP_LESSONS.md).
