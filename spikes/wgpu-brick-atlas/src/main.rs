@@ -725,8 +725,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let scenario = panel_y * 2 + panel_x;
                 for px in 0..RAYMARCH_IMAGE_SIZE {
                     let index = scenario * RAYMARCH_PIXELS + py * RAYMARCH_IMAGE_SIZE + px;
-                    for channel in 0..3 {
-                        let linear = gpu_raymarch[index][channel].clamp(0.0, 1.0);
+                    for value in gpu_raymarch[index].iter().take(3) {
+                        let linear = value.clamp(0.0, 1.0);
                         let srgb = if linear <= 0.003_130_8 {
                             linear * 12.92
                         } else {
@@ -762,7 +762,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // The first panel is deliberately occluded before the volume; the other
     // three depth cases must retain visible volume contribution.
-    if gpu_visible_pixels[0] != 0 || gpu_visible_pixels[1..].iter().any(|count| *count == 0) {
+    if gpu_visible_pixels[0] != 0 || gpu_visible_pixels[1..].contains(&0) {
         return Err(format!(
             "raymarch image panel visibility invariant failed: {gpu_visible_pixels:?}"
         )
