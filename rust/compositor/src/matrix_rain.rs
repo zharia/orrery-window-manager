@@ -255,9 +255,15 @@ mod tests {
         let mut rain = MatrixRain::new(320, 200, TransitionDirection::Reveal, 7);
         let frame = rain.frame();
         assert_eq!(frame.glyphs.len(), 40);
-        assert_eq!(frame.glyphs.iter().filter(|glyph| glyph.leader).count(), 20);
-        assert!(frame.glyphs.iter().all(|glyph| glyph.character.is_ascii_digit()
-            || ('ァ'..='ン').contains(&glyph.character)));
+        assert_eq!(
+            frame.glyphs.iter().filter(|glyph| glyph.leader).count(),
+            20
+        );
+        assert!(frame
+            .glyphs
+            .iter()
+            .all(|glyph| glyph.character.is_ascii_digit()
+                || ('ァ'..='ン').contains(&glyph.character)));
     }
 
     #[test]
