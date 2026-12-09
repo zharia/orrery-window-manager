@@ -573,7 +573,7 @@ impl WaylandServer {
         let xdg_decoration = XdgDecorationState::new::<WaylandState>(&display_handle);
         let shm = ShmState::new::<WaylandState>(&display_handle, vec![]);
         let mut seat_state = SeatState::new();
-        let seat = seat_state.new_wl_seat(&display_handle, "seat0");
+        let mut seat = seat_state.new_wl_seat(&display_handle, "seat0");
         // Advertise the compositor's stable input contract before any client can
         // bind wl_seat. Waiting for libinput DeviceAdded races client startup:
         // Kitty can bind a pointer-only seat and never acquire a keyboard object.
