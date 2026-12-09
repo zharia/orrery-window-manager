@@ -233,6 +233,17 @@ fi
 [[ -n "${ORRERY_DRM_DEVICE:-}" && -c "$ORRERY_DRM_DEVICE" ]] ||
   fail "No usable DRM device found under /dev/dri. Check that the GPU driver is loaded."
 
+if [[ -f flake.nix ]]; then
+  WORKTREE_FLAKE_HASH="$(sha256sum flake.nix | cut -d' ' -f1)"
+  TRACKED_FLAKE_HASH="$(git show HEAD:flake.nix 2>/dev/null | sha256sum | cut -d' ' -f1 || true)"
+  printf 'Nix flake SHA256 (working tree): %s\n' "$WORKTREE_FLAKE_HASH"
+  printf 'Nix flake SHA256 (HEAD): %s\n' "${TRACKED_FLAKE_HASH:-<unavailable>}"
+  if ! git diff --quiet -- flake.nix || ! git diff --cached --quiet -- flake.nix; then
+    printf 'WARNING: flake.nix has local modifications; Nix will evaluate that modified file, not the committed version.\n'
+    git status --short -- flake.nix
+  fi
+fi
+
 printf 'Repository: %s\nDisplay: %s\nTerminal: VT%s\n' "$ROOT" "$ORRERY_DRM_DEVICE" "$ACTIVE_VT"
 # Capture only graphics-selection overrides that can force a client onto
 # Mesa's software rasteriser. Kitty inherits this environment from ORRERY.
