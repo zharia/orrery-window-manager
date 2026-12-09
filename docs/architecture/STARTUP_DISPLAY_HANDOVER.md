@@ -14,6 +14,21 @@ The native compositor creates a libseat session and acquires the selected DRM de
 
 The outgoing terminal's final image is owned by the previous display client (typically the kernel VT console/fbcon path, depending on the driver and system configuration). ORRERY must not assume that its framebuffer remains available after the VT/DRM ownership transition.
 
+## Read-only scanout capability probe
+
+A first native probe now inspects the framebuffer reported by each CRTC immediately after libseat opens the selected DRM node and before ORRERY creates output surfaces or submits its first modeset. It uses the existing session-owned DRM FD; it does not open another DRM node, request a second master, alter KMS state, or capture pixels through CPU readback.
+
+The probe uses the DRM CRTC framebuffer query, then DRM framebuffer metadata (GETFB2) and PRIME handle-to-FD export where the kernel exposes GEM handles. Linux only populates the GETFB2 GEM handles for a DRM master or a process with CAP_SYS_ADMIN; metadata may be available without exportable handles. PRIME export can also fail for driver-specific reasons. Temporary GEM handles are closed after export, while exported DMA-BUF FDs are held until the diagnostic report exits.
+
+Run it from the normal VT launch context:
+
+```sh
+ORRERY_DRM_DEVICE=/dev/dri/by-path/<selected-card> \
+  cargo run --manifest-path rust/Cargo.toml -p orrery-compositor -- --probe-current-scanout
+```
+
+This probe establishes only whether the current CRTC framebuffer can be identified and exported at that point in the handover. It does not yet prove that the framebuffer is the terminal's final image, that its contents remain stable after the first ORRERY modeset, that EGL can import its format/modifier, or that it can be sampled and synchronized safely. It does not change normal startup behaviour.
+
 ## Required capture/import contract
 
 A terminal-image handover may be enabled only when all of the following are true:
