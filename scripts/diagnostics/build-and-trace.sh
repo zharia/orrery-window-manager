@@ -43,5 +43,4 @@ if printf '%s\\n' "$LDD_OUTPUT" | grep -q 'not found'; then
   exit 127
 fi
 
-exec bash scripts/diagnostics/run-profiled.sh "$TRACE_DIR" \\
-  rust/target/debug/orrery-compositor --compositor-smoke
+exec bash scripts/diagnostics/run-profiled.sh "$TRACE_DIR" rust/target/debug/orrery-compositor --compositor-smoke
