@@ -318,14 +318,22 @@ pub fn export_current_scanout_dmabuf(
             continue;
         };
         let info = drm.get_planar_framebuffer(framebuffer_handle)?;
-        let planes: Vec<_> = info
-            .buffers()
-            .into_iter()
+        let buffers = info.buffers();
+        let planes: Vec<_> = buffers
+            .iter()
             .enumerate()
             .filter_map(|(index, handle)| handle.map(|handle| (index, handle)))
             .collect();
 
         if planes.len() != 1 {
+            // GETFB2 returns fresh GEM handles even when this format cannot be
+            // imported. Close every unique handle before failing closed.
+            let mut closed = BTreeSet::new();
+            for handle in buffers.into_iter().flatten() {
+                if closed.insert(u32::from(handle)) {
+                    drm.close_buffer(handle)?;
+                }
+            }
             return Err(format!(
                 "current scanout framebuffer {} has {} GEM planes; import probe requires exactly one",
                 u32::from(framebuffer_handle),
