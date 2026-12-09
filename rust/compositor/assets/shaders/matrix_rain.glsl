@@ -79,7 +79,7 @@ void main() {
     glyph *= step(0.5, glyphPixel.x) * step(0.5, glyphPixel.y);
 
     float glyphAlpha = max(leader, trail) * glyph;
-    vec3 color = astraGradient(abs(fract(time * 60.0 * 0.0005) * 2.0 - 1.0));
+    vec3 color = astraGradient(1.0 - abs(fract(time * 60.0 * 0.0005) * 2.0 - 1.0));
     color = mix(color, vec3(106.0, 223.0, 255.0) / 255.0, leader);
     glyphAlpha *= mix(0.55, 1.0, leader);
 
