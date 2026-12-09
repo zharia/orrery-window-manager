@@ -29,6 +29,7 @@ use smithay::{
                 Kind,
             },
             gles::GlesRenderer,
+            sync::SyncPoint,
             utils::draw_render_elements,
             Bind, Color32F, ExportMem, Frame, Renderer, TextureMapping, Unbind,
         },
@@ -92,6 +93,34 @@ fn replace_cached_surface_elements<T>(current: &mut Vec<T>, next: Vec<T>) -> boo
 /// Identify Mesa and other common software rasterisers. ORRERY requires a
 /// hardware-backed GLES renderer; silently running on a CPU rasteriser is
 /// explicitly unsupported.
+const GPU_FENCE_WAIT_TIMEOUT: Duration = Duration::from_millis(16);
+
+/// Wait for GPU completion without allowing Smithay's DRM submission path to
+/// fall back to an unbounded SyncPoint::wait(). A missing fence is already
+/// complete; an unsupported fence type or timeout is a hard submission failure.
+fn wait_for_gpu_completion(sync: &SyncPoint, frame_id: u64, frame_kind: &str) -> Result<(), String> {
+    if let Some(fence) = sync.get::<EGLFence>() {
+        return match fence.client_wait(Some(GPU_FENCE_WAIT_TIMEOUT), true) {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(format!(
+                "GPU completion fence timed out after {} ms; refusing to submit {frame_kind} frame={frame_id}",
+                GPU_FENCE_WAIT_TIMEOUT.as_millis()
+            )),
+            Err(error) => Err(format!(
+                "GPU completion fence wait failed for {frame_kind} frame={frame_id}: {error}; refusing KMS submission"
+            )),
+        };
+    }
+
+    if sync.contains_fence() {
+        return Err(format!(
+            "unsupported GPU fence type for {frame_kind} frame={frame_id}; refusing KMS submission rather than performing an unbounded wait"
+        ));
+    }
+
+    Ok(())
+}
+
 fn is_software_renderer(renderer: &str) -> bool {
     let renderer = renderer.to_ascii_lowercase();
     [
@@ -464,6 +493,7 @@ struct FrameTimingStats {
     finish: DurationStats,
     unbind: DurationStats,
     fence_probe: DurationStats,
+    fence_wait_failures: u64,
     queue: DurationStats,
     queue_to_flip: DurationStats,
     input_to_page_flip: DurationStats,
@@ -471,10 +501,10 @@ struct FrameTimingStats {
 }
 impl FrameTimingStats {
     fn report(&self) {
-        println!("Frame timing aggregate: scene_build [{}] surface_import [{}] surface_tree_build [{}] draw [{}] render_target [{}] render_begin [{}] target_clear [{}] surface_draw [{}] cursor_draw [{}] finish [{}] unbind [{}] fence_probe [{}] gbm_queue [{}] queue_to_flip [{}]",
+        println!("Frame timing aggregate: scene_build [{}] surface_import [{}] surface_tree_build [{}] draw [{}] render_target [{}] render_begin [{}] target_clear [{}] surface_draw [{}] cursor_draw [{}] finish [{}] unbind [{}] fence_probe [{}] fence_wait_failures={} gbm_queue [{}] queue_to_flip [{}]",
             self.scene_build.report(), self.surface_import.report(), self.surface_tree_build.report(), self.draw.report(), self.render_target.report(),
             self.render_begin.report(), self.target_clear.report(), self.surface_draw.report(), self.cursor_draw.report(), self.finish.report(),
-            self.unbind.report(), self.fence_probe.report(), self.queue.report(), self.queue_to_flip.report());
+            self.unbind.report(), self.fence_probe.report(), self.fence_wait_failures, self.queue.report(), self.queue_to_flip.report());
         println!(
             "Input-to-page-flip aggregate: {}",
             self.input_to_page_flip.report()
@@ -1021,38 +1051,29 @@ impl DrmResourceOwner {
             let unbind_started = Instant::now();
             renderer.unbind()?;
             let unbind_elapsed = unbind_started.elapsed();
-            // Fence strategy: prefer native export so KMS waits through
-            // IN_FENCE_FD (async, no CPU stall) when explicit fencing is
-            // enabled. Otherwise, before KMS may scan this buffer, wait for
-            // GPU completion here in the render path: finish() only flushes
-            // (EGL fence), export stays disabled after the measured export
-            // stall (issue #32), and implicit dma-buf sync is not proven on
-            // this stack — a page flip landing while the GPU is still writing
-            // shows whole-screen noise. The wait is bounded to one refresh so
-            // a fence that never signals degrades to the previous behaviour
-            // instead of hanging the event loop, and fence_probe records its
-            // real cost for the run report. Per the COSMIC review guardrails
-            // this wait belongs to rendering only and must never move into
-            // input callbacks.
+            // Prefer KMS IN_FENCE_FD when native export is available. When it
+            // is not, require an affirmative bounded EGL fence completion
+            // before queueing. Never pass an unsignaled SyncPoint to Smithay's
+            // queue_buffer: its fallback calls SyncPoint::wait(), which is
+            // unbounded. A timeout/error therefore fails closed and leaves the
+            // currently scanned-out buffer untouched.
             let fence_probe_started = Instant::now();
-            // Do not call SyncPoint::is_reached() or is_exportable() on the
-            // compositor hot path: these status probes can synchronously wait
-            // for GPU completion without a bound. Export the native fence
-            // directly instead; if export fails, omit the SyncPoint so
-            // Smithay cannot fall back to its synchronous wait inside
-            // queue_buffer, and fall back to the bounded wait below.
             let native_fence_exported = *supports_explicit_fencing && sync.export().is_some();
-            if !native_fence_exported {
-                if let Some(egl_fence) = sync.get::<EGLFence>() {
-                    let _ = egl_fence.client_wait(Some(Duration::from_millis(16)), true);
-                } else {
-                    let _ = sync.wait();
-                }
-            }
+            let fence_wait = if native_fence_exported {
+                Ok(())
+            } else {
+                wait_for_gpu_completion(&sync, frame_id, "client")
+            };
             let fence_probe_elapsed = fence_probe_started.elapsed();
+            self.frame_timing.fence_probe.record(fence_probe_elapsed);
+            if let Err(error) = fence_wait {
+                self.frame_timing.fence_wait_failures =
+                    self.frame_timing.fence_wait_failures.saturating_add(1);
+                return Err(error.into());
+            }
             if *supports_explicit_fencing && !native_fence_exported {
                 eprintln!(
-                    "DRM native fence export failed; using bounded GPU wait for frame={frame_id}"
+                    "DRM native fence export unavailable; bounded GPU completion confirmed for frame={frame_id}"
                 );
             }
             let queue_started = Instant::now();
@@ -1229,20 +1250,22 @@ impl DrmResourceOwner {
             let sync = frame.finish()?;
             renderer.unbind()?;
 
+            let fence_probe_started = Instant::now();
             let native_fence_exported = *supports_explicit_fencing && sync.export().is_some();
-            if !native_fence_exported {
-                // Same bounded GPU-completion wait as the client frame path:
-                // the diagnostic output is scanned out by the same KMS and
-                // must not race the GPU either.
-                if let Some(egl_fence) = sync.get::<EGLFence>() {
-                    let _ = egl_fence.client_wait(Some(Duration::from_millis(16)), true);
-                } else {
-                    let _ = sync.wait();
-                }
+            let fence_wait = if native_fence_exported {
+                Ok(())
+            } else {
+                wait_for_gpu_completion(&sync, frame_id, "diagnostic")
+            };
+            self.frame_timing.fence_probe.record(fence_probe_started.elapsed());
+            if let Err(error) = fence_wait {
+                self.frame_timing.fence_wait_failures =
+                    self.frame_timing.fence_wait_failures.saturating_add(1);
+                return Err(error.into());
             }
             if *supports_explicit_fencing && !native_fence_exported {
                 eprintln!(
-                    "DRM native fence export failed; using bounded GPU wait for diagnostic frame={frame_id}"
+                    "DRM native fence export unavailable; bounded GPU completion confirmed for diagnostic frame={frame_id}"
                 );
             }
             let submit_sync = native_fence_exported.then_some(sync);
