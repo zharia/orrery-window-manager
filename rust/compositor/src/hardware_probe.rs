@@ -560,7 +560,7 @@ fn run_internal<D: CompositorLoopData>(
 
     // Keep a second libseat handle outside the input callback so the event
     // loop can issue a deferred VT request after the final black page flip.
-    let vt_session_for_loop = session.clone();
+    let mut vt_session_for_loop = session.clone();
     let input_context = if with_wayland || persistent {
         let mut context = Libinput::new_with_udev::<LibinputSessionInterface<LibSeatSession>>(
             session.clone().into(),
@@ -579,7 +579,7 @@ fn run_internal<D: CompositorLoopData>(
         let vt_ctrl_pressed = Rc::clone(&ctrl_pressed);
         let vt_alt_pressed = Rc::clone(&alt_pressed);
         let vt_consumed_keys = Rc::clone(&consumed_vt_keys);
-        let vt_session_for_input = session.clone();
+        let mut vt_session_for_input = session.clone();
         let input_fade_transition = Rc::clone(&fade_transition);
         let input_fade_black_queued = Rc::clone(&fade_black_queued);
         let input_pending_vt = Rc::clone(&pending_vt);
