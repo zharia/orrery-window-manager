@@ -319,6 +319,7 @@ struct SceneToplevel {
     /// Monotonic root-surface commit revision; scopes the captured logical size.
     surface_revision: u64,
     animation: WindowAnimation,
+    destroyed: bool,
 }
 
 /// Mapped XDG toplevel and its compositor-owned physical position.
@@ -439,6 +440,7 @@ impl WaylandState {
             mapped: false,
             surface_revision: 0,
             animation: WindowAnimation::visible(),
+            destroyed: false,
         });
         self.render_requested = true;
         println!(
@@ -561,7 +563,12 @@ impl CompositorHandler for WaylandState {
                         if toplevel.mapped != mapped {
                             toplevel.mapped = mapped;
                             if mapped {
-                                toplevel.animation = WindowAnimation::entering(Instant::now());
+                                let now = Instant::now();
+                                if toplevel.animation.is_exiting() {
+                                    toplevel.animation.transition_to(1.0, now);
+                                } else {
+                                    toplevel.animation = WindowAnimation::entering(now);
+                                }
                             } else {
                                 toplevel.animation.transition_to(0.0, Instant::now());
                             }
@@ -688,9 +695,12 @@ impl XdgShellHandler for WaylandState {
         if let Some(index) = index {
             let toplevel = &mut self.scene_toplevels[index];
             let was_mapped = toplevel.mapped;
+            toplevel.destroyed = true;
             if was_mapped || toplevel.animation.is_active() {
                 toplevel.mapped = false;
-                toplevel.animation.transition_to(0.0, Instant::now());
+                if !toplevel.animation.is_exiting() {
+                    toplevel.animation.transition_to(0.0, Instant::now());
+                }
             } else {
                 let entry = self.scene_toplevels.remove(index);
                 let removed = self.surface_bindings.remove(entry.binding_id);
@@ -768,10 +778,15 @@ impl WaylandState {
         {
             if entry.mapped != mapped {
                 entry.mapped = mapped;
+                let now = Instant::now();
                 if mapped {
-                    entry.animation = WindowAnimation::entering(Instant::now());
+                    if entry.animation.is_exiting() {
+                        entry.animation.transition_to(1.0, now);
+                    } else {
+                        entry.animation = WindowAnimation::entering(now);
+                    }
                 } else {
-                    entry.animation.transition_to(0.0, Instant::now());
+                    entry.animation.transition_to(0.0, now);
                 }
                 transitioned = true;
             }
@@ -902,9 +917,13 @@ impl XwmHandler for WaylandState {
             .position(|entry| entry.surface == surface);
         if let Some(index) = index {
             let entry = &mut self.scene_toplevels[index];
-            if entry.mapped || entry.animation.is_active() {
+            let was_mapped = entry.mapped;
+            entry.destroyed = true;
+            if was_mapped || entry.animation.is_active() {
                 entry.mapped = false;
-                entry.animation.transition_to(0.0, Instant::now());
+                if !entry.animation.is_exiting() {
+                    entry.animation.transition_to(0.0, Instant::now());
+                }
             } else {
                 let entry = self.scene_toplevels.remove(index);
                 let removed = self.surface_bindings.remove(entry.binding_id);
@@ -1437,12 +1456,12 @@ impl WaylandState {
         let expired_bindings = self
             .scene_toplevels
             .iter()
-            .filter(|toplevel| toplevel.animation.is_hidden())
+            .filter(|toplevel| toplevel.destroyed && toplevel.animation.is_hidden())
             .map(|toplevel| toplevel.binding_id)
             .collect::<Vec<_>>();
         if !expired_bindings.is_empty() {
             self.scene_toplevels
-                .retain(|toplevel| !toplevel.animation.is_hidden());
+                .retain(|toplevel| !(toplevel.destroyed && toplevel.animation.is_hidden()));
             for binding in expired_bindings {
                 let removed = self.surface_bindings.remove(binding);
                 debug_assert!(removed.is_some());
