@@ -1243,11 +1243,12 @@ fn run_internal<D: CompositorLoopData>(
                 dispatch_error = Some(error);
             }
         }
+        let mut shutdown_fade_started = false;
         while dispatch_error.is_none()
             && !event_state.borrow().shutdown_requested
             && !loop_data
                 .wayland_state()
-                .is_some_and(|wayland| wayland.shutdown_requested())
+                .is_some_and(|wayland| wayland.shutdown_complete())
         {
             let transition_active = fade_transition.get().is_some() || fade_reveal_pending.get();
             let dispatch_interval = if transition_active {
@@ -1274,6 +1275,20 @@ fn run_internal<D: CompositorLoopData>(
             }
 
             if let Some(server) = loop_data.wayland_state() {
+                // Super+Shift+Q is an orderly exit: fade the live scene to
+                // black before releasing the DRM/GBM/EGL resource generation.
+                // A pending VT transition owns its own fade and takes priority.
+                if server.shutdown_requested()
+                    && pending_vt.get().is_none()
+                    && !shutdown_fade_started
+                {
+                    shutdown_fade_started = true;
+                    fade_black_queued.set(false);
+                    fade_transition.set(Some(FadeTransition::new(FadeDirection::Out)));
+                    server.request_render();
+                    println!("Compositor exit fade started: duration=440ms; waiting for final page flip");
+                }
+
                 // Never touch DRM/GBM while libseat has paused the VT session.
                 // Leave the scene invalidation pending; activation re-enables the
                 // retained DRM device before this loop can render again.
@@ -1373,7 +1388,17 @@ fn run_internal<D: CompositorLoopData>(
                                 } else if fade_finished {
                                     match transition.map(|t| t.direction) {
                                         Some(FadeDirection::In) => fade_transition.set(None),
-                                        Some(FadeDirection::Out) => fade_black_queued.set(true),
+                                        Some(FadeDirection::Out) => {
+                                            fade_black_queued.set(true);
+                                            if server.shutdown_requested()
+                                                && pending_vt.get().is_none()
+                                            {
+                                                // The endpoint has been queued; stop
+                                                // requesting animation frames and wait
+                                                // for the page-flip retirement below.
+                                                fade_transition.set(None);
+                                            }
+                                        }
                                         None => {}
                                     }
                                 }
@@ -1404,6 +1429,17 @@ fn run_internal<D: CompositorLoopData>(
                                 break;
                             }
                         }
+                    }
+                }
+
+                if shutdown_fade_started && fade_black_queued.get() {
+                    let final_black_frame_retired = resources
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|owner| !owner.has_pending_frames());
+                    if final_black_frame_retired {
+                        println!("Compositor exit fade completed: final black frame page-flip retired");
+                        server.complete_shutdown();
                     }
                 }
             }
