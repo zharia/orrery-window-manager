@@ -74,7 +74,12 @@ fn kitty_command(socket_name: &str) -> Command {
         .env("WAYLAND_DISPLAY", socket_name)
         .env_remove("LIBGL_DRIVERS_PATH")
         .env_remove("GBM_BACKENDS_PATH")
-        .env_remove("LD_LIBRARY_PATH");
+        .env_remove("LD_LIBRARY_PATH")
+        // The Nix shell pins the compositor's host NVIDIA ICD explicitly.
+        // Kitty is a host executable: do not force it to consume the shell's
+        // vendor manifest; let host GLVND select from host default manifests.
+        .env_remove("__EGL_VENDOR_LIBRARY_FILENAMES")
+        .env_remove("ORRERY_NVIDIA_EGL_RUNTIME_DIR");
 
     command
 }
@@ -1209,13 +1214,21 @@ mod tests {
     };
 
     #[test]
-    fn host_kitty_does_not_inherit_nix_or_filtered_nvidia_library_path() {
+    fn host_kitty_does_not_inherit_nix_graphics_overrides() {
         let command = super::kitty_command("wayland-test");
-        let library_path = command
-            .get_envs()
-            .find(|(key, _)| *key == "LD_LIBRARY_PATH")
-            .map(|(_, value)| value);
-        assert_eq!(library_path, Some(None));
+        for name in [
+            "LD_LIBRARY_PATH",
+            "__EGL_VENDOR_LIBRARY_FILENAMES",
+            "ORRERY_NVIDIA_EGL_RUNTIME_DIR",
+            "LIBGL_DRIVERS_PATH",
+            "GBM_BACKENDS_PATH",
+        ] {
+            let value = command
+                .get_envs()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| value);
+            assert_eq!(value, Some(None), "{name} must be removed for host Kitty");
+        }
     }
 
     #[test]
