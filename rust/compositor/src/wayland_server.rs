@@ -621,8 +621,9 @@ impl WaylandServer {
             diagnostic_unavailable_keys: 0,
         }));
 
-        // The wl_seat global is present immediately; capabilities are added
-        // only when libinput reports a real keyboard or pointer device.
+        // The wl_seat global and its stable keyboard/pointer capabilities are
+        // published before the first client can bind. libinput supplies events,
+        // not the lifetime of the compositor's advertised seat contract.
 
         let socket = ListeningSocketSource::new_auto()?;
         let socket_name = socket.socket_name().to_string_lossy().into_owned();
@@ -669,7 +670,7 @@ impl WaylandServer {
             "KMS-backed wl_output globals are published only after initial DRM frame submission."
         );
         println!(
-            "wl_seat global published; keyboard and pointer capabilities follow libinput device discovery."
+            "wl_seat global published with keyboard and pointer capabilities; physical events follow libinput."
         );
         println!("Client presentation is supplied by the DRM compositor backend; this server owns protocol and input state.");
 
