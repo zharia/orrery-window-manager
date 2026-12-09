@@ -557,7 +557,10 @@ impl CompositorHandler for WaylandState {
                         surface.id()
                     );
                 } else {
-                    println!("Scene xdg_popup initial configure sent: surface={:?}", surface.id());
+                    println!(
+                        "Scene xdg_popup initial configure sent: surface={:?}",
+                        surface.id()
+                    );
                 }
             }
         }
