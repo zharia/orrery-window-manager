@@ -60,6 +60,29 @@ use smithay::{
     },
 };
 
+/// Build a host Kitty client environment without leaking Nix's full runtime
+/// library path. When the Nix shell discovered NVIDIA's host ICD, pass only
+/// its filtered vendor-library directory; normal host libraries resolve via
+/// the host loader's default paths.
+fn kitty_command(socket_name: &str) -> Command {
+    let mut command = Command::new("kitty");
+    command
+        .arg("--override")
+        .arg("hide_window_decorations=yes")
+        .env("WAYLAND_DISPLAY", socket_name)
+        .env_remove("LIBGL_DRIVERS_PATH")
+        .env_remove("GBM_BACKENDS_PATH")
+        .env_remove("LD_LIBRARY_PATH");
+
+    if let Ok(driver_path) = std::env::var("ORRERY_NVIDIA_EGL_RUNTIME_DIR") {
+        if !driver_path.is_empty() {
+            command.env("LD_LIBRARY_PATH", driver_path);
+        }
+    }
+
+    command
+}
+
 #[derive(Default)]
 struct WaylandClientState {
     compositor: CompositorClientState,
@@ -901,20 +924,7 @@ impl WaylandServer {
             && intercept_shortcut
             && launch_kitty
         {
-            match Command::new("kitty")
-                .arg("--override")
-                .arg("hide_window_decorations=yes")
-                .env("WAYLAND_DISPLAY", &self.socket_name)
-                // The compositor runs inside the Nix dev shell, whose
-                // LIBGL_DRIVERS_PATH points at Nix Mesa's DRI modules. Passing
-                // that override into a host Kitty forces its Wayland EGL client
-                // onto Mesa swrast/llvmpipe when the host vendor driver is
-                // available. Also drop the dev-shell LD_LIBRARY_PATH so the
-                // host Kitty resolves its native EGL/GLVND driver libraries.
-                .env_remove("LIBGL_DRIVERS_PATH")
-                .env_remove("GBM_BACKENDS_PATH")
-                .env_remove("LD_LIBRARY_PATH")
-                .spawn()
+            match kitty_command(&self.socket_name).spawn()
             {
                 Ok(child) => println!("Launched Kitty (pid={})", child.id()),
                 Err(error) => eprintln!("Could not launch Kitty: {error}"),
@@ -1141,15 +1151,7 @@ impl WaylandServer {
     /// Launch one diagnostic client without requiring a physical shortcut press.
     /// The child inherits the session environment and is directed to this server.
     pub fn launch_diagnostic_client(&self) -> Result<u32, Box<dyn Error>> {
-        let child = Command::new("kitty")
-            .arg("--override")
-            .arg("hide_window_decorations=yes")
-            .env("WAYLAND_DISPLAY", &self.socket_name)
-            // See the shortcut launcher above: do not leak Nix Mesa's DRI
-            // or runtime-library overrides into a host Wayland client.
-            .env_remove("LIBGL_DRIVERS_PATH")
-            .env_remove("GBM_BACKENDS_PATH")
-            .env_remove("LD_LIBRARY_PATH")
+        let child = kitty_command(&self.socket_name)
             .spawn()
             .map_err(|error| format!("could not launch diagnostic Kitty client: {error}"))?;
         Ok(child.id())
