@@ -98,3 +98,10 @@ The detailed executable acceptance protocol is now maintained in [wgpu → GBM �
 The protocol now has a first executable hardware increment: `--probe-gbm-export` allocates and exports a single-plane GBM BO through the existing generation-owned `DrmResourceOwner`, using ORRERY's selected DRM device and libseat session. It reports allocation metadata and retains the BO/DMA-BUF through the report; it does not modeset.
 
 CI run [47860538208](https://github.com/zharia/orrery-window-manager/actions/runs/47860538208) passed both Rust compositor and TypeScript jobs on code commit `77b65b4f2e11a0b6d7e3b77ee727ade60155a654`. The hardware command has not yet been run on a physical device. No wgpu import, render into the same BO, synchronization, Smithay hand-off, KMS presentation or zero-copy result is established. The next gate is to run the selected-device export probe on target hardware; after that, add verifiable EGL/DRM identity and import of this exact allocation, without creating a second DRM selection path.
+
+
+## Terminal scanout handover route selection
+
+For the terminal-image startup handover, ORRERY will first use the existing Smithay EGL/GLES renderer rather than wgpu's independent EGL initialisation. Smithay's renderer is constructed from the compositor's generation-owned GBM device, so its DMA-BUF import path is inherently tied to the selected DRM device. The new `--probe-scanout-import` experiment tests `GlesRenderer::import_dmabuf` against the actual outgoing CRTC framebuffer. This does not invalidate the separate wgpu ↔ GBM experiment for scene rendering; it avoids introducing an unnecessary second EGL device-selection boundary into the VT handover path.
+
+The current probe stops after EGLImage import. It does not claim that the texture has been sampled, that synchronization is correct, or that the buffer survives the VT transition and first ORRERY modeset.
