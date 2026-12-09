@@ -920,8 +920,7 @@ impl WaylandServer {
             && intercept_shortcut
             && launch_kitty
         {
-            match kitty_command(&self.socket_name).spawn()
-            {
+            match kitty_command(&self.socket_name).spawn() {
                 Ok(child) => println!("Launched Kitty (pid={})", child.id()),
                 Err(error) => eprintln!("Could not launch Kitty: {error}"),
             }
@@ -1147,6 +1146,9 @@ impl WaylandServer {
     /// Launch one diagnostic client without requiring a physical shortcut press.
     /// The child inherits the session environment and is directed to this server.
     pub fn launch_diagnostic_client(&self) -> Result<u32, Box<dyn Error>> {
+        println!(
+            "Kitty host EGL environment: inherited LD_LIBRARY_PATH removed; using host loader defaults"
+        );
         let child = kitty_command(&self.socket_name)
             .spawn()
             .map_err(|error| format!("could not launch diagnostic Kitty client: {error}"))?;
