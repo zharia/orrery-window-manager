@@ -17,8 +17,8 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
 use crate::window_animation::WindowAnimation;
+use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
 
 use calloop::{
     generic::Generic,
