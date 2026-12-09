@@ -66,8 +66,11 @@ document = {
 }
 Path(payload_path).write_text(json.dumps(document))
 PY
-  run_gh api --method PUT "repos/zharia/orrery-window-manager/contents/$repository_path" \
-    --input "$payload" > "$response"
+  if ! run_gh api --method PUT "repos/zharia/orrery-window-manager/contents/$repository_path" \
+    --input "$payload" > "$response"; then
+    printf 'GitHub Contents API rejected screenshot upload.\n' >&2
+    return 1
+  fi
   python3 - "$response" "$repository_path" <<'PY'
 import json
 import sys
