@@ -81,6 +81,8 @@ else
   status=$?
 fi
 printf '\nORRERY exited with status %s. Local launch log: %s\n' "$status" "$LOG"
+printf 'Transporting filtered runtime evidence to GitHub issue #90.\n'
+bash "$ROOT/scripts/diagnostics/report-session.sh" "$LOG" "$status" || true
 if (( status != 0 )); then
   echo "Runtime failure detected; uploading an error-only GitHub report."
   bash "$ROOT/scripts/diagnostics/report-error.sh" "$LOG" "$status" || true
