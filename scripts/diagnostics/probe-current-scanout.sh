@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Safely inspect the currently attached CRTC scanout through ORRERY's libseat DRM path.
+# Safely import the currently attached CRTC scanout through ORRERY's selected-device Smithay EGL/GLES path.
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -17,7 +17,7 @@ on_exit() {
   local status=$?
   trap - EXIT
   if (( status == 0 )); then
-    printf '\nScanout probe completed successfully. Full output: %s\n' "$LOG"
+    printf '\nScanout import probe completed successfully. Full output: %s\n' "$LOG"
   else
     printf '\nScanout probe failed (exit %s). Log: %s\n' "$status" "$LOG" >&2
   fi
@@ -29,7 +29,7 @@ trap on_exit EXIT
 
 fail() { printf 'ORRERY ERROR: %s\n' "$*" >&2; exit 1; }
 
-printf 'ORRERY current-scanout probe\n'
+printf 'ORRERY current-scanout import probe\n'
 printf 'Log: %s\n' "$LOG"
 
 command -v cargo >/dev/null 2>&1 || fail "Cargo/Rust toolchain is required."
@@ -71,7 +71,7 @@ printf 'Device: %s\nActive VT: %s\n' "$ORRERY_DRM_DEVICE" "$ACTIVE_VT"
 printf 'Building the native probe...\n'
 cargo build --manifest-path rust/Cargo.toml -p orrery-compositor
 
-printf '\nInspecting the current scanout. This probe must not modeset or replace it.\n'
-rust/target/debug/orrery-compositor --probe-current-scanout
+printf '\nImporting the current scanout through Smithay EGL/GLES. This probe must not modeset or replace it.\n'
+rust/target/debug/orrery-compositor --probe-scanout-import
 
 printf '\nScanout probe completed. Full output: %s\n' "$LOG"
