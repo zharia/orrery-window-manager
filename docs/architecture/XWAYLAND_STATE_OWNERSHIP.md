@@ -15,28 +15,37 @@ The two serial halves must meet in the same Smithay shell state. A second, indep
 
 ## Current ORRERY ownership
 
-The current server is `Display<WaylandState>`, while:
+The integration is now implemented at the compositor-service level:
 
-- calloop is `EventLoop<()>;`
-- the live `WaylandState` is stored in `Rc<RefCell<WaylandState>>`;
-- the display source dispatches clients by borrowing that `Rc` state;
-- renderer and input paths access server methods through a cloned `WaylandServer`.
+- The compositor uses `EventLoop<WaylandState>`; the live `WaylandState` is both calloop userdata and Smithay's `Display<WaylandState>` dispatch state.
+- `WaylandState` owns the single `XWaylandShellState` and the active `X11Wm`.
+- `XWayland::spawn` registers its source on the same event loop. `XWaylandEvent::Ready` installs `X11Wm::start_wm` using the shared loop handle and the XWayland client.
+- `ORRERY_XWAYLAND` accepts `optional` (default), `required`, or `disabled`. Optional mode preserves native Wayland startup when the host binary is absent or startup fails; required mode fails with an actionable error.
+- The reserved X display number is tracked and exported as `DISPLAY` to compositor-launched clients; `WAYLAND_DISPLAY` remains set to ORRERY's native socket. If XWayland fails, the display is withdrawn.
+- The XWM's `surface_associated` callback registers the associated `WlSurface` in the same scene-toplevel registry used by native XDG surfaces. X11 map/unmap/destroy and configure callbacks update that scene lifecycle, focus and render invalidation.
+- XWayland client protocol objects use `XWaylandClientData`; native clients retain their compositor client data. Client-state lookup handles both types.
 
-This arrangement is valid for the current native Wayland protocol set, but it cannot directly satisfy Smithay's XWM callback contract. A callback cannot return `&mut X11Wm` or `&mut XWaylandShellState` through a temporary `RefCell` borrow.
+This resolves the former `Rc<RefCell<WaylandState>>`/untyped-loop ownership blocker. It does not, by itself, prove that arbitrary X11 applications render and interact correctly on the target GPU.
 
-## Required refactor
+## Implementation status and remaining acceptance
 
-Do not insert an XWayland process into `EventLoop<()> ` and declare compatibility complete. Do not create an isolated second XWayland shell state.
+Implemented and CI-verified in the XWayland integration commit:
 
-The implementation must establish one typed compositor dispatch owner that:
+- Smithay 0.4.4 feature enablement and typed calloop userdata.
+- Optional XWayland spawn, readiness, XWM attachment, display tracking and shutdown.
+- Shared XWayland shell-state serial handshake.
+- Scene registration and lifecycle callbacks for associated X11 surfaces.
+- Configuration parsing, missing-binary behaviour and client DISPLAY environment tests.
 
-1. Is the calloop userdata passed to `X11Wm::start_wm`.
-2. Owns the active `X11Wm` and the single `XWaylandShellState`.
-3. Is also the state used to dispatch the Wayland display's XWayland-shell protocol, so serial association is coherent.
-4. Provides the existing ORRERY scene, input, focus and output state to XWM callbacks without returning references through a `RefCell` guard.
-5. Keeps renderer-facing scene snapshots and frame-callback completion tied to the same live surface identities.
+Still required before issue #71 is complete:
 
-The likely clean direction is to make the compositor's typed dispatch state the event-loop userdata and move the display's dispatch state into that owner, rather than adding another event loop or a disconnected XWM adapter. Existing `WaylandServer` accessors and event sources must then be adjusted to read or mutate that single owner.
+- Run a real X11 client under the live ORRERY session and verify visible content, keyboard, pointer, focus, configure/resize and close.
+- Launch Chromium explicitly through its X11 backend and verify it appears and remains interactive as an ORRERY-managed window.
+- Confirm native Kitty remains functional concurrently.
+- Verify physical hardware presentation and clean shutdown on the target CachyOS/NVIDIA machine.
+- Clipboard/primary-selection and advanced XDND remain explicitly deferred follow-up compatibility work.
+
+The implementation uses the host XWayland binary and host graphics stack. It does not introduce a standalone Xorg desktop or a software-rendering fallback.
 
 ## Runtime sequence and acceptance
 
