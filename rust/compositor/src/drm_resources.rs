@@ -38,7 +38,7 @@ use smithay::{
         drm::control::{connector, crtc, encoder, Device, Mode},
         drm::Device as DrmDeviceTrait,
         rustix::fs::OFlags,
-        wayland_server::protocol::wl_surface::WlSurface,
+        wayland_server::{protocol::wl_surface::WlSurface, Resource},
     },
     utils::{Buffer as BufferCoord, DeviceFd, Physical, Rectangle, Size, Transform},
 };
