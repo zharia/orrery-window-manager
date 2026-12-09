@@ -23,11 +23,11 @@ The [Implementation Plan](../DELIVERY_PLAN.md) is the canonical source for sprin
 | M004 | [Workspace and spatial navigation](m004-sprints.md) | 3 | Parked |
 | M005 | [Transformation engine](m005-sprints.md) | 3 | Parked |
 | M006 | [Strategic interface and desktop integration](m006-sprints.md) | 5 | Parked |
-| M007 | [Geometric engine](m007-sprints.md) | 5 | Parked |
+| M007 | [Geometric engine and procedural scene generation](m007-sprints.md) | 6 | Parked |
 | M008 | [Context execution and Dev Containers](m008-sprints.md) | 6 | Parked |
 | M009 | [Multidimensional representation](m009-sprints.md) | 2 | Parked |
 | M010 | [Temporal and dynamic information](m010-sprints.md) | 3 | Parked |
 | M011 | [Persistence and recovery](m011-sprints.md) | 4 | Parked |
 | M012 | [Production hardening and release](m012-sprints.md) | 4 | Parked |
 
-Total: 47 sprints. Counts and exit criteria are governed by the canonical plan.
+Total: 48 sprints. Counts and exit criteria are governed by the canonical plan.
