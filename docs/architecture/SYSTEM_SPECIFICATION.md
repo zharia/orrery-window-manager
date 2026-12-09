@@ -64,30 +64,40 @@ Moving a Window explicitly changes its Workspace assignment and spatial placemen
 
 The camera transition is transient presentation/session state and does not overwrite durable Workspace view definitions or Window placement. An interrupted transition continues from its current interpolated pose. An ApplicationInstance may own multiple windows, each assigned to one Workspace. No window cloning.
 
+## 9. Window layout policy contract
+
+Every Workspace MUST support three primary layout policies: `tiling`, `scrolling` and `floating`. New Workspaces default to `tiling`. Policy is Workspace-scoped; different Workspaces may select different policies concurrently. A window may carry an explicit floating-overlay override in a tiling or scrolling Workspace.
+
+Tiling MUST use an i3/Sway-style persistent container tree with horizontal/vertical splits, directional focus and movement, adjustable split weights, and preservation of the underlying tree across fullscreen. Scrolling MUST use a Niri-inspired ordered horizontal sequence of columns, vertically arranged windows within each column, configurable column-width modes, keyboard navigation and smooth focus-follow scrolling. Floating MUST support independent Workspace-local position/size, overlap, stacking, pointer/keyboard move and resize, and click-to-focus baseline behaviour.
+
+Policy and arrangement are durable Workspace presentation state. Node owns canonical policy and arrangement; Smithay applies native geometry and owns focus/surface/configure lifecycle; OpenUSD projects the result. Layout changes MUST NOT alter Workspace assignment, Context membership, process/container lifecycle or spatial Workspace navigation. Niri-style scrolling is intra-Workspace viewport movement, not Workspace switching. Transient dialogs/popups/subsurfaces retain protocol parent semantics and are not automatically inserted as independent layout leaves. Fullscreen and floating overrides MUST preserve the underlying tiling/column arrangement.
+
+The full normative policy, edge cases, persistence and acceptance contract is [Window Layout Policies](WINDOW_LAYOUT_POLICIES.md). These requirements belong to M004 and do not expand M001.
+
 ## 9. Launch contract
 
 Every invocation request creates a LaunchAttempt with outcomes: requested, handed_off, confirmed, delegated_unattributed, failed, timed_out or unknown. Only confirmed creates an ApplicationInstance. Confirmation requires process membership inside the selected Context container. App-specific single-instance and D-Bus activation semantics are not generalised.
 
-## 10. Desktop integration and component contract
+## 11. Desktop integration and component contract
 
 ORRERY MUST follow an integration-first strategy. Prefer existing Linux/Wayland applications and services, established Wayland protocols/APIs, and existing libraries/frameworks before implementing replacements. Ordinary compatible Wayland clients remain independent clients; they are not required to become React components, ORRERY plugins or new domain entities. Conventional launchers, panels, docks, notification daemons, status utilities and settings applications SHOULD be adopted where they meet requirements.
 
 Rust/Smithay provides the native compositor foundation. ORRERY owns native surface management and the additional spatial-desktop policy required to host, place, focus and coordinate clients. Established Wayland protocols SHOULD be preferred over bespoke ORRERY protocols. Smithay protocol availability and client compatibility MUST be verified for the selected version and implementation. React/TypeScript is an optional implementation framework for ORRERY-specific graphical interfaces, not a universal component renderer. Canonical domain state and operations remain runtime-owned and use explicit versioned contracts. Hyrx is used where asynchronous coordination or process decoupling justifies it, not as mandatory transport for every UI interaction. Component/client failure must not compromise compositor integrity or unrelated desktop operation. See [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [ADR-0011](../decisions/ADR-0011-compositor-owned-desktop-component-model.md) and [ADR-0012](../decisions/ADR-0012-integration-first-desktop-ecosystem.md).
 
-## 11. Terminal application and hosting contract
+## 12. Terminal application and hosting contract
 
 ORRERY MUST adopt an existing terminal emulator and MUST NOT implement its own terminal protocol parser, terminal screen-state engine, glyph renderer or terminal graphics implementation. OpenTUI is the preferred framework for ORRERY-authored terminal applications; it is not the compositor or Strategic Interface renderer. Terminal applications use ordinary PTY and terminal I/O and remain usable in external terminal emulators.
 
 ORRERY SHOULD provide a native terminal surface for embedding terminal sessions in Workspaces, desktop panels and configuration interfaces. The terminal emulator owns terminal emulation and rendering; the compositor/presentation system owns native surface placement and focus; Context owns process execution and lifecycle; the application owns its functionality. Terminal integration is replaceable and must not leak emulator-specific types into domain contracts. Ghostty/libghostty is an embedded-backend candidate pending feasibility validation; Kitty is an external-host compatibility target. Initial sessions have one interactive presentation attachment and one effective PTY geometry. See [Terminal Hosting Architecture](TERMINAL_HOSTING_ARCHITECTURE.md) and [ADR-0010](../decisions/ADR-0010-existing-terminal-emulator-and-native-terminal-surfaces.md).
 
-## 12. Protocol and recovery
+## 13. Protocol and recovery
 
 Compositor/runtime protocol is versioned, bounded and asynchronous outside latency-critical compositor paths. Runtime state is authoritative; compositor native facts are reconciled after restart. Container handles and process IDs are transient and must be reconciled against durable Context definitions. UI reconnect obtains a revisioned snapshot.
 
-## 13. Acceptance journey
+## 14. Acceptance journey
 
 Select or create a reusable Environment profile/source containing standard `devcontainer.json`; create a Context that references it and adds ORRERY Context metadata/policy; resolve the execution plan; build/start its isolated container; launch an application inside it; confirm process membership; assign its window to one spatial Workspace; switch to another Workspace through a continuous camera transition while the first Workspace remains in the scene and its applications continue running; then launch into a second Context and verify distinct container identities, process/filesystem isolation, explicit host integration and fail-closed behaviour.
 
-## 14. Non-goals
+## 15. Non-goals
 
 Virtual-machine equivalence; protection against kernel compromise; no mandatory Docker Engine/OCI runtime domain dependency (Docker Engine remains the initial candidate); general Resource ontology; application capabilities; Host Capability Broker; universal app-launch compatibility; per-app containers; automatic process migration; multi-Workspace window cloning.
