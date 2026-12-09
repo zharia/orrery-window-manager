@@ -11,6 +11,7 @@ fn main() {
         Some("--probe-drm") => hardware_probe::run(false),
         Some("--monitor-drm") => hardware_probe::run(true),
         Some("--probe-gbm-export") => hardware_probe::run_gbm_export_probe(),
+        Some("--probe-current-scanout") => hardware_probe::run_current_scanout_probe(),
         Some("--probe-kms-test-only") => hardware_probe::run_kms_test_only_probe(),
         Some("--wayland-smoke") => wayland_server::run(),
         Some("--compositor-smoke") => hardware_probe::run_with_wayland(),
@@ -26,6 +27,9 @@ fn main() {
             );
             println!(
                 "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --probe-gbm-export"
+            );
+            println!(
+                "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --probe-current-scanout"
             );
             println!(
                 "  ORRERY_DRM_DEVICE=/dev/dri/by-path/<pci>-card orrery-compositor --probe-kms-test-only"
@@ -44,6 +48,8 @@ fn main() {
             println!("with DRM_MODE_ATOMIC_TEST_ONLY; it does not apply display changes.");
             println!("--probe-gbm-export allocates and exports a real single-plane GBM BO");
             println!("from the selected device; it does not yet test wgpu or zero-copy.");
+            println!("--probe-current-scanout inspects the currently attached CRTC framebuffer");
+            println!("and attempts PRIME export before ORRERY creates output surfaces; it is read-only.");
             println!(
                 "--wayland-smoke exposes compositor, SHM and XDG shell; it has no physical input backend."
             );
