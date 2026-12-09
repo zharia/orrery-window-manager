@@ -137,35 +137,41 @@ impl MatrixRain {
 
         for index in 0..self.columns.len() {
             self.update_drift(index);
-            let column = &mut self.columns[index];
-            column.x += column.drift_velocity;
+            let x = {
+                let column = &mut self.columns[index];
+                column.x += column.drift_velocity;
+                column.x
+            };
+            let y = self.columns[index].y;
             let tail = random_character(&mut self.rng);
             let leader = random_character(&mut self.rng);
             glyphs.push(RainGlyph {
                 character: tail,
-                x: column.x,
-                y: (column.y - 1.0) * CELL_SIZE,
+                x,
+                y: (y - 1.0) * CELL_SIZE,
                 color: tail_color,
                 leader: false,
             });
             glyphs.push(RainGlyph {
                 character: leader,
-                x: column.x,
-                y: column.y * CELL_SIZE,
+                x,
+                y: y * CELL_SIZE,
                 color: lead_color,
                 leader: true,
             });
 
-            if column.y * CELL_SIZE > self.height as f32
-                && self.random_f32() > 1.0 - RESET_PROBABILITY
+            if y * CELL_SIZE > self.height as f32
+                && next_random(&mut self.rng) > 1.0 - RESET_PROBABILITY
             {
+                let speed = MIN_SPEED + next_random(&mut self.rng) * (MAX_SPEED - MIN_SPEED);
+                let column = &mut self.columns[index];
                 column.y = 0.0;
-                column.speed = self.random_range(MIN_SPEED, MAX_SPEED);
+                column.speed = speed;
                 column.x = index as f32 * CELL_SIZE;
                 column.drift = DriftState::Stationary;
                 column.drift_velocity = 0.0;
             }
-            column.y += column.speed;
+            self.columns[index].y += self.columns[index].speed;
         }
 
         RainFrame {
@@ -200,19 +206,23 @@ impl MatrixRain {
     }
 
     fn random_f32(&mut self) -> f32 {
-        // xorshift64*: deterministic per transition, no global/random dependency.
-        let mut x = self.rng;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        self.rng = x;
-        let value = x.wrapping_mul(0x2545_F491_4F6C_DD1D);
-        (value >> 40) as f32 / ((1u32 << 24) as f32)
+        next_random(&mut self.rng)
     }
 
     fn random_range(&mut self, min: f32, max: f32) -> f32 {
         min + self.random_f32() * (max - min)
     }
+}
+
+fn next_random(rng: &mut u64) -> f32 {
+    // xorshift64*: deterministic per transition, no global/random dependency.
+    let mut x = *rng;
+    x ^= x >> 12;
+    x ^= x << 25;
+    x ^= x >> 27;
+    *rng = x;
+    let value = x.wrapping_mul(0x2545_F491_4F6C_DD1D);
+    (value >> 40) as f32 / ((1u32 << 24) as f32)
 }
 
 fn random_character(rng: &mut u64) -> char {
