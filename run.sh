@@ -236,6 +236,7 @@ for variable in LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE DRI_PRIME \
     printf '  %s=<unset>\n' "$variable"
   fi
 done
+printf 'Native build/runtime: host Cargo + host graphics libraries\n'
 printf 'Starting compositor. Press Ctrl+C to stop.\n\n'
 
 export ORRERY_DRM_DEVICE
