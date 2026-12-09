@@ -84,7 +84,7 @@
               NVIDIA_EGL_LIBRARY=""
               NVIDIA_EGL_LIBRARY_DIR=""
               if [[ -n "''${__EGL_VENDOR_LIBRARY_FILENAMES:-}" && -f "''${__EGL_VENDOR_LIBRARY_FILENAMES}" ]]; then
-                NVIDIA_EGL_LIBRARY="$(sed -n 's/.*"library_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\\1/p' "''${__EGL_VENDOR_LIBRARY_FILENAMES}" | head -n 1)"
+                NVIDIA_EGL_LIBRARY="$(sed -n 's/.*"library_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "''${__EGL_VENDOR_LIBRARY_FILENAMES}" | head -n 1)"
                 if [[ -n "$NVIDIA_EGL_LIBRARY" && "$NVIDIA_EGL_LIBRARY" == /* && -f "$NVIDIA_EGL_LIBRARY" ]]; then
                   NVIDIA_EGL_LIBRARY_DIR="$(dirname "$NVIDIA_EGL_LIBRARY")"
                 elif [[ -n "$NVIDIA_EGL_LIBRARY" ]]; then
