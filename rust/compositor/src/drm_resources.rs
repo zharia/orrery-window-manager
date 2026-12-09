@@ -658,18 +658,19 @@ fn output_surface_conflict(
 /// libseat notifier retains the strong session implementation and must outlive
 /// this owner during orderly teardown.
 pub struct DrmResourceOwner {
-    // Drop output surfaces and renderer/context/display before GBM/DRM resources.
+    // Renderer-owned textures/elements/programs must drop before the GLES
+    // context; output surfaces retire before their allocator/DRM generation.
     outputs: Vec<ManagedDrmOutput>,
     matrix_shader: Option<GlesPixelProgram>,
-    renderer: Option<GlesRenderer>,
     startup_handover: Option<StartupHandoverImage>,
+    cursor_sprite: Option<CursorSprite>,
+    surface_element_cache: Vec<CachedSurfaceElements>,
+    renderer: Option<GlesRenderer>,
     gbm: GbmDevice<DrmDeviceFd>,
     drm: DrmDevice,
     session: LibSeatSession,
     identity: SelectedDrmDevice,
     next_frame_id: u64,
-    cursor_sprite: Option<CursorSprite>,
-    surface_element_cache: Vec<CachedSurfaceElements>,
     frame_timing: FrameTimingStats,
     /// One-shot screenshot destination requested by the diagnostic/test launcher.
     screenshot_path: Option<PathBuf>,
@@ -729,15 +730,15 @@ impl DrmResourceOwner {
             Self {
                 outputs: Vec::new(),
                 matrix_shader: None,
-                renderer: None,
                 startup_handover: None,
+                cursor_sprite: None,
+                surface_element_cache: Vec::new(),
+                renderer: None,
                 gbm,
                 drm,
                 session,
                 identity,
                 next_frame_id: 1,
-                cursor_sprite: None,
-                surface_element_cache: Vec::new(),
                 frame_timing: FrameTimingStats::default(),
                 screenshot_path: std::env::var_os("ORRERY_SCREENSHOT_PATH").map(PathBuf::from),
                 screenshot_ready_since: None,
