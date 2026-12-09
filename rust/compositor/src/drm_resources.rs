@@ -64,9 +64,15 @@ struct CachedSurfaceElements {
 /// explicitly unsupported.
 fn is_software_renderer(renderer: &str) -> bool {
     let renderer = renderer.to_ascii_lowercase();
-    ["llvmpipe", "softpipe", "swrast", "software rasterizer", "software renderer"]
-        .iter()
-        .any(|needle| renderer.contains(needle))
+    [
+        "llvmpipe",
+        "softpipe",
+        "swrast",
+        "software rasterizer",
+        "software renderer",
+    ]
+    .iter()
+    .any(|needle| renderer.contains(needle))
 }
 
 /// Write a tightly-packed RGBA framebuffer as a top-down 32-bit BMP.
@@ -770,7 +776,7 @@ impl DrmResourceOwner {
                     .iter()
                     .any(|toplevel| toplevel.surface == cached.surface)
             });
-            let mut surface_import_elapsed = Duration::ZERO;
+            let surface_import_elapsed = Duration::ZERO;
             let mut surface_tree_build_elapsed = Duration::ZERO;
             for toplevel in surfaces {
                 let cached = self
@@ -1525,10 +1531,19 @@ mod screenshot_tests {
 
     #[test]
     fn rejects_software_renderers_and_accepts_hardware_renderers() {
-        for renderer in ["llvmpipe (LLVM 18)", "softpipe", "swrast", "Mesa Software Rasterizer"] {
+        for renderer in [
+            "llvmpipe (LLVM 18)",
+            "softpipe",
+            "swrast",
+            "Mesa Software Rasterizer",
+        ] {
             assert!(is_software_renderer(renderer), "must reject {renderer}");
         }
-        for renderer in ["AMD Radeon RX 6800", "NVIDIA GeForce RTX 4070", "Intel UHD Graphics"] {
+        for renderer in [
+            "AMD Radeon RX 6800",
+            "NVIDIA GeForce RTX 4070",
+            "Intel UHD Graphics",
+        ] {
             assert!(!is_software_renderer(renderer), "must accept {renderer}");
         }
     }
