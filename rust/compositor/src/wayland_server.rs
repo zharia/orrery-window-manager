@@ -217,8 +217,10 @@ fn intercept_shortcut_key(
     let super_shortcut_key = raw == 36;
     match key_state {
         KeyState::Pressed => {
-            let intercept =
-                (alt_shortcut_key && alt_pressed) || (super_shortcut_key && super_pressed);
+            let shutdown_shortcut_key = raw == 24 && super_pressed && shift_pressed;
+            let intercept = (alt_shortcut_key && alt_pressed)
+                || (super_shortcut_key && super_pressed)
+                || shutdown_shortcut_key;
             if intercept {
                 consumed.insert(keycode);
             }
@@ -367,9 +369,12 @@ pub struct WaylandState {
     /// Tracks physical Alt state for the minimal Alt+F4/window-resize bindings.
     left_alt_pressed: bool,
     right_alt_pressed: bool,
-    /// Tracks both Super keys for the Super+Enter terminal binding.
+    /// Tracks both Super keys for compositor-owned bindings.
     left_super_pressed: bool,
     right_super_pressed: bool,
+    /// Tracks both Shift keys for the Super+Shift+Q compositor exit binding.
+    left_shift_pressed: bool,
+    right_shift_pressed: bool,
     /// A Super+left press was consumed as a compositor-side move; the matching
     /// release must be consumed too instead of reaching the client.
     super_move_active: bool,
@@ -1054,6 +1059,8 @@ impl WaylandState {
             right_alt_pressed: false,
             left_super_pressed: false,
             right_super_pressed: false,
+            left_shift_pressed: false,
+            right_shift_pressed: false,
             super_move_active: false,
             consumed_shortcut_keys: HashSet::new(),
             shutdown_requested: false,
@@ -1459,6 +1466,8 @@ impl WaylandState {
             108 => state.right_alt_pressed = key_state == KeyState::Pressed,
             133 => state.left_super_pressed = key_state == KeyState::Pressed,
             134 => state.right_super_pressed = key_state == KeyState::Pressed,
+            50 => state.left_shift_pressed = key_state == KeyState::Pressed,
+            62 => state.right_shift_pressed = key_state == KeyState::Pressed,
             _ => {}
         }
 
@@ -1474,9 +1483,23 @@ impl WaylandState {
             &mut state.consumed_shortcut_keys,
             alt_pressed,
             super_pressed,
+            state.left_shift_pressed || state.right_shift_pressed,
             keycode,
             key_state,
         );
+
+        // Super+Shift+Q is the explicit compositor exit command. It is
+        // intentionally distinct from Ctrl+C, which remains a client key.
+        if keycode.raw() == 24
+            && key_state == KeyState::Pressed
+            && super_pressed
+            && (state.left_shift_pressed || state.right_shift_pressed)
+            && intercept_shortcut
+            && launch_kitty
+        {
+            println!("Compositor shutdown requested by Super+Shift+Q");
+            state.request_shutdown();
+        }
 
         if keycode.raw() == 36
             && key_state == KeyState::Pressed
@@ -2093,6 +2116,8 @@ mod tests {
             &mut consumed,
             true,
             false,
+            false,
+            false,
             f4,
             KeyState::Pressed,
         ));
@@ -2119,6 +2144,7 @@ mod tests {
             &mut consumed,
             false,
             true,
+            false,
             enter,
             KeyState::Pressed
         ));
@@ -2139,6 +2165,7 @@ mod tests {
             &mut consumed,
             false,
             false,
+            false,
             enter,
             KeyState::Released
         ));
@@ -2153,12 +2180,29 @@ mod tests {
     }
 
     #[test]
+    fn super_shift_q_consumes_both_edges_for_compositor_shutdown() {
+        let mut consumed = HashSet::new();
+        let q = Keycode::new(24);
+        assert!(super::intercept_shortcut_key(
+            &mut consumed, false, true, true, q, KeyState::Pressed
+        ));
+        assert!(!super::is_first_shortcut_press(
+            &consumed, q, KeyState::Pressed
+        ));
+        assert!(super::intercept_shortcut_key(
+            &mut consumed, false, false, false, q, KeyState::Released
+        ));
+        assert!(consumed.is_empty());
+    }
+
+    #[test]
     fn ordinary_key_events_are_not_consumed_as_shortcuts() {
         let mut consumed = HashSet::new();
         let letter = Keycode::new(38);
         assert!(!super::intercept_shortcut_key(
             &mut consumed,
             true,
+            false,
             false,
             letter,
             KeyState::Pressed,
