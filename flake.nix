@@ -67,7 +67,7 @@
               # Nix's libEGL/GLVND does not necessarily search the host
               # vendor-manifest directory on non-NixOS. GBM can succeed while
               # EGL fails to resolve the host NVIDIA implementation.
-              if [[ "''${GBM_BACKEND:-}''" == "nvidia-drm" && -z "''${__EGL_VENDOR_LIBRARY_FILENAMES:-}''" ]]; then
+              if [[ "''${GBM_BACKEND:-}" == "nvidia-drm" && -z "''${__EGL_VENDOR_LIBRARY_FILENAMES:-}" ]]; then
                 for vendor_dir in /usr/share/glvnd/egl_vendor.d /etc/glvnd/egl_vendor.d; do
                   for vendor_json in "$vendor_dir"/*.json; do
                     [[ -f "$vendor_json" ]] || continue
