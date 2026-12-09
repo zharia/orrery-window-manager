@@ -1115,7 +1115,8 @@ fn run_internal<D: CompositorLoopData>(
                 let crtcs = owner.available_buffered_crtcs();
                 let mut submitted = 0usize;
                 for crtc in crtcs {
-                    if owner.render_client_frame_for_crtc(
+                    if owner
+                        .render_client_frame_for_crtc(
                             crtc,
                             &[],
                             cursor_position.get(),
