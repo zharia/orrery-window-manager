@@ -660,8 +660,8 @@ fn output_surface_conflict(
 pub struct DrmResourceOwner {
     // Drop output surfaces and renderer/context/display before GBM/DRM resources.
     outputs: Vec<ManagedDrmOutput>,
-    renderer: Option<GlesRenderer>,
     matrix_shader: Option<GlesPixelProgram>,
+    renderer: Option<GlesRenderer>,
     startup_handover: Option<StartupHandoverImage>,
     gbm: GbmDevice<DrmDeviceFd>,
     drm: DrmDevice,
@@ -728,8 +728,8 @@ impl DrmResourceOwner {
         Ok((
             Self {
                 outputs: Vec::new(),
-                renderer: None,
                 matrix_shader: None,
+                renderer: None,
                 startup_handover: None,
                 gbm,
                 drm,
@@ -1410,7 +1410,9 @@ impl DrmResourceOwner {
     /// Graceful compositor shutdown must keep the DRM owner alive until the final
     /// fade-to-black buffer has become the current scanout.
     pub fn has_pending_frames(&self) -> bool {
-        self.outputs.iter().any(|output| output.pending_frame.is_some())
+        self.outputs
+            .iter()
+            .any(|output| output.pending_frame.is_some())
     }
 
     /// Returns the frame identifiers that transitioned from pending to current.
