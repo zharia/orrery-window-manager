@@ -1581,7 +1581,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     #[test]
-    fn cover_and_reveal_use_the_same_transition_progress {
+    fn cover_and_reveal_use_the_same_transition_progress() {
         let started_at = Instant::now();
         let fade_in = FadeTransition {
             started_at,
