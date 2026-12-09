@@ -142,3 +142,12 @@ This enables optional clouds, smoke, fog, dust and mist as scene content. The in
 
 
 [Lessons from COSMIC Comp](COSMIC_COMP_LESSONS.md) records the external compositor review and the resulting input, rendering, event-loop and XWayland guardrails.
+
+
+## Window layout policies
+
+Each Workspace supports three first-class window-layout policies: tiling, scrolling and floating. Tiling is the default and follows the i3/Sway container-tree model; scrolling follows Niri's horizontally navigable columns; floating provides independently positioned, overlapping windows. A Workspace selects one primary policy, while individual windows may opt into a floating overlay without changing the Workspace policy. Different Workspaces may use different policies simultaneously.
+
+Node owns canonical durable Workspace policy and arrangement state; Smithay owns native surface geometry, focus, configure sequencing and presentation; OpenUSD projects the arrangement and spatial transforms without becoming the policy authority. Layout is Workspace-local and independent of Workspace membership, Context/process lifecycle and camera navigation. Niri-style column scrolling within a Workspace is distinct from ORRERY's camera transition between Workspaces. Layout computation and policy changes must be deterministic, revisioned and kept off frame/input-critical paths.
+
+The normative behaviour, conversion rules, persistence contract and acceptance criteria are defined in [Window Layout Policies](WINDOW_LAYOUT_POLICIES.md). The requirements are scheduled under M004 and do not expand the active M001 Working Core scope.
