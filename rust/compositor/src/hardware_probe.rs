@@ -848,7 +848,7 @@ fn run_internal<D: CompositorLoopData>(
         resources.initialize_renderer()?;
         resources.probe_scanout_import(&dmabuf)?;
         println!(
-            "Scanout import probe complete: EGLImage creation succeeded; no KMS state was changed."
+            "Scanout import probe complete: EGLImage import and GPU sampling succeeded; no CPU readback or KMS state change occurred."
         );
         return Ok(());
     }
