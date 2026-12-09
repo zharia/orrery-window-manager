@@ -1502,6 +1502,17 @@ impl DrmResourceOwner {
         self.drm.pause();
     }
 
+    /// Reactivate the existing DRM device after libseat restores this session.
+    ///
+    /// Keep the libseat-opened FD, GBM device, EGL context and output surfaces
+    /// alive across a VT switch. Reopening the same node during activation is
+    /// unnecessary and can fail in seat backends that invalidate/revoke the
+    /// previous device handle as part of the disable handshake.
+    pub fn activate(&mut self) -> Result<(), Box<dyn Error>> {
+        self.drm.activate(false)?;
+        Ok(())
+    }
+
     pub fn session_is_active(&self) -> bool {
         self.session.is_active()
     }
