@@ -295,6 +295,103 @@ pub fn probe_atomic_test_only(owner: &DrmResourceOwner) -> Result<(), Box<dyn Er
     Ok(())
 }
 
+
+/// Inspect and attempt to export the framebuffer currently attached to each
+/// CRTC. This runs immediately after libseat DRM acquisition and before
+/// ORRERY creates output surfaces or submits its first modeset. It performs
+/// read-only KMS queries; it never changes the active display state.
+pub fn probe_current_scanout(owner: &DrmResourceOwner) -> Result<(), Box<dyn Error>> {
+    use std::collections::HashSet;
+
+    let drm = owner.drm();
+    let resources = drm.resource_handles()?;
+    let mut exported_fds = Vec::new();
+    let mut active_crtcs = 0usize;
+    let mut exported_planes = 0usize;
+
+    println!(
+        "Current scanout probe: selected_drm={} generation={} (read-only; no modeset)",
+        owner.identity().resolved_node_path().display(),
+        owner.identity().generation()
+    );
+
+    for crtc_handle in resources.crtcs() {
+        let crtc = drm.get_crtc(*crtc_handle)?;
+        let Some(framebuffer_handle) = crtc.framebuffer() else {
+            println!("  crtc={} has no legacy-reported framebuffer", u32::from(*crtc_handle));
+            continue;
+        };
+
+        active_crtcs += 1;
+        println!(
+            "  crtc={} framebuffer={}",
+            u32::from(*crtc_handle),
+            u32::from(framebuffer_handle)
+        );
+
+        let info = match drm.get_planar_framebuffer(framebuffer_handle) {
+            Ok(info) => info,
+            Err(error) => {
+                println!(
+                    "    framebuffer metadata/export handles unavailable: {error}; likely no DRM-master handle access or unsupported GETFB2"
+                );
+                continue;
+            }
+        };
+
+        println!(
+            "    framebuffer size={:?} fourcc={:?} modifier={:?} flags={:?} pitches={:?} offsets={:?}",
+            info.size(),
+            info.pixel_format(),
+            info.modifier(),
+            info.flags(),
+            info.pitches(),
+            info.offsets()
+        );
+
+        // GETFB2 returns fresh GEM handles. Export each unique underlying
+        // object, then close those temporary handles exactly once. Keep the
+        // DMA-BUF FDs alive until the probe report has completed.
+        let mut closed_handles = HashSet::new();
+        for (plane, handle) in info.buffers().into_iter().enumerate() {
+            let Some(handle) = handle else {
+                continue;
+            };
+            let raw_handle = u32::from(handle);
+            if !closed_handles.insert(raw_handle) {
+                continue;
+            }
+
+            match drm.buffer_to_prime_fd(handle, 0) {
+                Ok(fd) => {
+                    println!(
+                        "    plane={} gem_handle={} dma_buf_export=success",
+                        plane, raw_handle
+                    );
+                    exported_fds.push(fd);
+                    exported_planes += 1;
+                }
+                Err(error) => {
+                    println!(
+                        "    plane={} gem_handle={} dma_buf_export=unavailable error={error}",
+                        plane, raw_handle
+                    );
+                }
+            }
+
+            drm.close_buffer(handle)?;
+        }
+    }
+
+    println!(
+        "Current scanout probe result: active_crtcs={} exported_dma_buf_objects={} retained_fds={} (FDs retained only until probe exit; no import or rendering attempted)",
+        active_crtcs,
+        exported_planes,
+        exported_fds.len()
+    );
+    Ok(())
+}
+
 /// Report connector inventory and a proposed independent-output assignment.
 ///
 /// Connector queries use force_probe=false. This is a read-only snapshot and
