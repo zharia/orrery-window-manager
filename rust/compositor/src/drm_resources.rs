@@ -160,7 +160,7 @@ fn load_cursor_sprite(renderer: &mut GlesRenderer) -> Result<Option<CursorSprite
         pixmap.data(),
         Fourcc::Abgr8888,
         Size::<i32, BufferCoord>::from((width, height)),
-        true,
+        false,
     )?;
     println!("ORRERY SVG cursor loaded: {}x{} hotspot=5,4", width, height);
     Ok(Some(CursorSprite {
