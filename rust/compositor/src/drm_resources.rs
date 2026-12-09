@@ -1097,10 +1097,7 @@ impl DrmResourceOwner {
                 // A single missed GPU deadline is a dropped frame, not a
                 // compositor-fatal DRM failure. The existing scanout buffer
                 // remains untouched; the caller schedules a bounded retry.
-                eprintln!(
-                    "DRM frame deferred: CRTC output retained; frame={frame_id} reason={error}"
-                );
-                return Ok(None);
+                return Err(error.into());
             }
             if *supports_explicit_fencing && !native_fence_exported {
                 eprintln!(
