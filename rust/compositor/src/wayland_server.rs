@@ -688,10 +688,10 @@ impl XdgShellHandler for WaylandState {
         if let Some(index) = index {
             let toplevel = &mut self.scene_toplevels[index];
             let was_mapped = toplevel.mapped;
-            if was_mapped {
+            if was_mapped || toplevel.animation.is_active() {
                 toplevel.mapped = false;
                 toplevel.animation.transition_to(0.0, Instant::now());
-            } else if !toplevel.animation.is_active() {
+            } else {
                 let entry = self.scene_toplevels.remove(index);
                 let removed = self.surface_bindings.remove(entry.binding_id);
                 debug_assert!(removed.is_some());
@@ -902,10 +902,10 @@ impl XwmHandler for WaylandState {
             .position(|entry| entry.surface == surface);
         if let Some(index) = index {
             let entry = &mut self.scene_toplevels[index];
-            if entry.mapped {
+            if entry.mapped || entry.animation.is_active() {
                 entry.mapped = false;
                 entry.animation.transition_to(0.0, Instant::now());
-            } else if !entry.animation.is_active() {
+            } else {
                 let entry = self.scene_toplevels.remove(index);
                 let removed = self.surface_bindings.remove(entry.binding_id);
                 debug_assert!(removed.is_some());
@@ -1424,11 +1424,14 @@ impl WaylandState {
     /// from hit testing and focus as soon as they unmap.
     pub fn advance_window_animations(&mut self, now: Instant) -> bool {
         let mut active = false;
+        let mut transition_completed = false;
         for toplevel in &mut self.scene_toplevels {
             let was_active = toplevel.animation.is_active();
-            active |= toplevel.animation.advance(now);
+            let remains_active = toplevel.animation.advance(now);
+            active |= remains_active;
             if was_active {
                 self.render_requested = true;
+                transition_completed |= !remains_active;
             }
         }
         let expired_bindings = self
@@ -1448,6 +1451,9 @@ impl WaylandState {
         }
         if active {
             self.render_requested = true;
+        }
+        if transition_completed {
+            self.repair_keyboard_focus();
         }
         active
     }
