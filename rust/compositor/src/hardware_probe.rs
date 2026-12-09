@@ -1178,8 +1178,7 @@ fn run_internal<D: CompositorLoopData>(
         // frame has been queued; renderer and DRM initialisation time must not
         // consume the visible transition duration.
         if with_wayland {
-            fade_transition
-                                        .set(Some(FadeTransition::new(FadeDirection::In)));
+            fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
         }
 
         // Start one real client automatically. This removes the need for the
@@ -1334,7 +1333,8 @@ fn run_internal<D: CompositorLoopData>(
                                 event_state.borrow_mut().submitted_frames += 1;
                                 if reveal_pending {
                                     fade_reveal_pending.set(false);
-                                    fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
+                                    fade_transition
+                                        .set(Some(FadeTransition::new(FadeDirection::In)));
                                 } else if fade_finished {
                                     match transition.map(|t| t.direction) {
                                         Some(FadeDirection::In) => fade_transition.set(None),
