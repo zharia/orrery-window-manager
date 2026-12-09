@@ -184,10 +184,7 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
         let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
         let x = (pointer_x - sprite.hotspot.0).clamp(0, (size.w - cursor_width).max(0));
         let y = (pointer_y - sprite.hotspot.1).clamp(0, (size.h - cursor_height).max(0));
-        let bounds = Rectangle::new(
-            (x, y).into(),
-            (cursor_width, cursor_height).into(),
-        );
+        let bounds = Rectangle::new((x, y).into(), (cursor_width, cursor_height).into());
         frame.render_texture_at(
             &sprite.texture,
             (x, y).into(),
