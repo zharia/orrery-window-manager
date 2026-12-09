@@ -387,7 +387,12 @@ impl SeatHandler for WaylandState {
         &mut self.seat_state
     }
 
-    fn focus_changed(&mut self, _seat: &Seat<Self>, _focused: Option<&WlSurface>) {}
+    fn focus_changed(&mut self, _seat: &Seat<Self>, focused: Option<&WlSurface>) {
+        println!(
+            "Wayland keyboard focus changed: surface={:?}",
+            focused.map(Resource::id)
+        );
+    }
 
     fn cursor_image(&mut self, _seat: &Seat<Self>, _image: CursorImageStatus) {}
 }
@@ -1122,6 +1127,16 @@ impl WaylandServer {
                 }
             }
         }
+
+        let button_focus = Self::surface_under_pointer(&state, state.pointer_location)
+            .map(|(surface, _)| surface);
+        eprintln!(
+            "Wayland pointer button dispatch: button=0x{button:x} state={button_state:?} location=({:.1},{:.1}) focused_surface={:?} keyboard_focus={:?}",
+            state.pointer_location.x,
+            state.pointer_location.y,
+            button_focus.as_ref().map(Resource::id),
+            state.keyboard.as_ref().and_then(|keyboard| keyboard.current_focus()).map(|surface| surface.id())
+        );
 
         if let Some(pointer) = state.pointer.clone() {
             // Refresh pointer focus before dispatching the button. This matters
