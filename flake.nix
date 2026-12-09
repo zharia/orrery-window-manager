@@ -63,6 +63,22 @@
                   fi
                 done
               fi
+
+              # Nix's libEGL/GLVND does not necessarily search the host
+              # vendor-manifest directory on non-NixOS. GBM can succeed while
+              # EGL fails to resolve the host NVIDIA implementation.
+              if [[ "'''${GBM_BACKEND:-}''" == "nvidia-drm" && -z "'''${__EGL_VENDOR_LIBRARY_FILENAMES:-}''" ]]; then
+                for vendor_dir in /usr/share/glvnd/egl_vendor.d /etc/glvnd/egl_vendor.d; do
+                  for vendor_json in "$vendor_dir"/*.json; do
+                    [[ -f "$vendor_json" ]] || continue
+                    if grep -qi nvidia "$vendor_json"; then
+                      export __EGL_VENDOR_LIBRARY_FILENAMES="$vendor_json"
+                      break 2
+                    fi
+                  done
+                done
+              fi
+
               echo "ORRERY development shell"
               echo "GBM backend path: ''${GBM_BACKENDS_PATH:-<host backend not found>}"
               echo "GBM backend selector: ''${GBM_BACKEND:-<default>}"
