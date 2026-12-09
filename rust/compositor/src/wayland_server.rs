@@ -902,6 +902,8 @@ impl WaylandServer {
             && launch_kitty
         {
             match Command::new("kitty")
+                .arg("--override")
+                .arg("hide_window_decorations=yes")
                 .env("WAYLAND_DISPLAY", &self.socket_name)
                 // The compositor runs inside the Nix dev shell, whose
                 // LIBGL_DRIVERS_PATH points at Nix Mesa's DRI modules. Passing
@@ -1140,6 +1142,8 @@ impl WaylandServer {
     /// The child inherits the session environment and is directed to this server.
     pub fn launch_diagnostic_client(&self) -> Result<u32, Box<dyn Error>> {
         let child = Command::new("kitty")
+            .arg("--override")
+            .arg("hide_window_decorations=yes")
             .env("WAYLAND_DISPLAY", &self.socket_name)
             // See the shortcut launcher above: do not leak Nix Mesa's DRI
             // or runtime-library overrides into a host Wayland client.
