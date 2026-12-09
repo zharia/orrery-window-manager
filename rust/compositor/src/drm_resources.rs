@@ -5,6 +5,7 @@
 //! ensures outputs and renderer are dropped before GBM and DRM resources.
 
 use std::{
+    collections::HashMap,
     error::Error,
     fs::File,
     io::{BufWriter, Write},
@@ -53,7 +54,8 @@ struct CursorRun {
     x: i32,
     y: i32,
     width: i32,
-    rgb: [f32; 3],
+    height: i32,
+    rgb: [u8; 3],
 }
 
 #[derive(Debug)]
@@ -242,8 +244,14 @@ fn load_cursor_sprite(
         &mut pixmap.as_mut(),
     );
 
-    let mut runs = Vec::new();
+    // Merge identical horizontal runs across adjacent scanlines. The old
+    // representation issued one GLES clear call per scanline run; these
+    // rectangles preserve the exact opaque raster while sharply reducing
+    // per-frame driver calls for flat-colour SVG regions.
+    let mut runs: Vec<CursorRun> = Vec::new();
+    let mut previous_row: HashMap<(usize, usize, [u8; 3]), usize> = HashMap::new();
     for y in 0..height as usize {
+        let mut current_row = HashMap::new();
         let mut x = 0usize;
         while x < width as usize {
             let offset = (y * width as usize + x) * 4;
@@ -279,23 +287,31 @@ fn load_cursor_sprite(
                 }
                 x += 1;
             }
-            runs.push(CursorRun {
-                x: start_x as i32,
-                y: y as i32,
-                width: (x - start_x) as i32,
-                rgb: [
-                    f32::from(rgb[0]) / 255.0,
-                    f32::from(rgb[1]) / 255.0,
-                    f32::from(rgb[2]) / 255.0,
-                ],
-            });
+            let run_width = x - start_x;
+            let key = (start_x, run_width, rgb);
+            let index = if let Some(index) = previous_row.remove(&key) {
+                runs[index].height += 1;
+                index
+            } else {
+                let index = runs.len();
+                runs.push(CursorRun {
+                    x: start_x as i32,
+                    y: y as i32,
+                    width: run_width as i32,
+                    height: 1,
+                    rgb,
+                });
+                index
+            };
+            current_row.insert(key, index);
         }
+        previous_row = current_row;
     }
 
     let width = i32::try_from(width)?;
     let height = i32::try_from(height)?;
     println!(
-        "ORRERY SVG cursor rasterised: {}x{} visible_runs={} hotspot=5,4",
+        "ORRERY SVG cursor rasterised: {}x{} visible_rectangles={} hotspot=5,4",
         width,
         height,
         runs.len()
@@ -332,12 +348,17 @@ fn draw_mouse_cursor<F: Frame>(
             continue;
         }
         let width = run.width.min(size.w - x);
-        let height = 1.min(size.h - y);
+        let height = run.height.min(size.h - y);
         if width <= 0 || height <= 0 {
             continue;
         }
         frame.clear(
-            Color32F::new(run.rgb[0], run.rgb[1], run.rgb[2], 1.0),
+            Color32F::new(
+                f32::from(run.rgb[0]) / 255.0,
+                f32::from(run.rgb[1]) / 255.0,
+                f32::from(run.rgb[2]) / 255.0,
+                1.0,
+            ),
             &[Rectangle::new((x, y).into(), (width, height).into())],
         )?;
     }
