@@ -1,6 +1,6 @@
 # AstraSwitch Matrix Rain Transition
 
-**Status:** Source algorithm extracted; native renderer integration tracked in [Issue #85](https://github.com/zharia/orrery-window-manager/issues/85).
+**Status:** Native GLES transition wired; target-hardware acceptance and glyph/drift fidelity remain tracked in [Issue #85](https://github.com/zharia/orrery-window-manager/issues/85).
 
 ## Source separation
 
@@ -55,6 +55,12 @@ Drift velocity is -0.15, 0, or +0.15 pixels per frame. The high diagonal probabi
 
 ## ORRERY rendering contract
 
-The native implementation is to use ORRERY's selected-device GLES renderer and GPU composition. The source's canvas drawing is not copied literally into a browser, and the transition must not introduce CPU full-frame readback or software framebuffer presentation.
+The native implementation uses ORRERY's selected-device GLES renderer and GPU composition. A compositor-owned pixel shader covers the output in one GPU pass; it does not issue per-glyph draw calls, allocate a software framebuffer, or perform CPU full-frame readback. The shader is compiled with the renderer and its program/texture resources are dropped before the GLES context.
 
-Startup matrix rain is composited over the retained terminal scanout while the compositor scene becomes visible. Shutdown matrix rain is composited over the last valid scene and reaches black before the final pageflip is retired. This is an animation replacement for the plain fade, not a change to DRM/VT ownership or the terminal handover contract.
+Startup matrix rain is composited over the retained terminal scanout while the compositor scene becomes visible. Shutdown and VT departure matrix rain cover the last valid scene and reach opaque black before the final pageflip is retired. VT return begins from an opaque frame and reveals the scene through the same effect. The transition duration is 1.6 seconds. This changes the animation, not DRM/VT ownership or terminal handover semantics.
+
+### Current implementation fidelity
+
+The native CPU simulation in `rust/compositor/src/matrix_rain.rs` preserves the source's glyph repertoire, per-column speed, exact three-state Markov transition probabilities, 0.15px/frame drift, reset probability, gradient stops and 0.0005/frame reflection. It is covered by unit tests.
+
+The current GLES shader is a GPU-side visual approximation: it uses procedural angular glyphs rather than the source's rasterised monospace Katakana, and its horizontal drift is correlated but not the exact Markov trajectory. It also models the source's 0.1 canvas trail persistence with a finite shader trail. These differences are explicit fidelity work, not a claim of pixel-identical source rendering. Target GTX 1650 acceptance remains outstanding.
