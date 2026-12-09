@@ -59,6 +59,16 @@ struct CachedSurfaceElements {
     elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>>,
 }
 
+/// Identify Mesa and other common software rasterisers. ORRERY requires a
+/// hardware-backed GLES renderer; silently running on a CPU rasteriser is
+/// explicitly unsupported.
+fn is_software_renderer(renderer: &str) -> bool {
+    let renderer = renderer.to_ascii_lowercase();
+    ["llvmpipe", "softpipe", "swrast", "software rasterizer", "software renderer"]
+        .iter()
+        .any(|needle| renderer.contains(needle))
+}
+
 /// Write a tightly-packed RGBA framebuffer as a top-down 32-bit BMP.
 ///
 /// BMP stores pixels as BGRA. A negative height marks the image top-down.
@@ -669,6 +679,12 @@ impl DrmResourceOwner {
             gl_info.2,
             dmabuf_format_count
         );
+        if is_software_renderer(&gl_info.1) {
+            return Err(format!(
+                "HARDWARE RENDERING REQUIRED: refusing software GLES renderer '{}'.                  ORRERY will not start with llvmpipe, softpipe, or swrast;                  verify the DRM device, EGL/GBM setup, and host GPU driver.",
+                gl_info.1
+            ).into());
+        }
         self.cursor_sprite = cursor_sprite;
         self.renderer = Some(renderer);
         Ok(())
@@ -1505,7 +1521,17 @@ mod tests {
 
 #[cfg(test)]
 mod screenshot_tests {
-    use super::write_screenshot_bmp;
+    use super::{is_software_renderer, write_screenshot_bmp};
+
+    #[test]
+    fn rejects_software_renderers_and_accepts_hardware_renderers() {
+        for renderer in ["llvmpipe (LLVM 18)", "softpipe", "swrast", "Mesa Software Rasterizer"] {
+            assert!(is_software_renderer(renderer), "must reject {renderer}");
+        }
+        for renderer in ["AMD Radeon RX 6800", "NVIDIA GeForce RTX 4070", "Intel UHD Graphics"] {
+            assert!(!is_software_renderer(renderer), "must accept {renderer}");
+        }
+    }
     use std::{fs, path::PathBuf};
 
     #[test]
