@@ -556,6 +556,15 @@ impl CompositorHandler for WaylandState {
 
         // Popup commits invalidate the owning toplevel's cached scene revision.
         if let Some(popup) = self.popup_manager.find_popup(surface) {
+            if buffer_update == Some(true) {
+                println!(
+                    "Scene xdg_popup committed: surface={:?} popup_size={:?}",
+                    surface.id(),
+                    with_renderer_surface_state(surface, |state| state.surface_size())
+                        .flatten()
+                        .map(|size| (size.w, size.h))
+                );
+            }
             if let Ok(root) = find_popup_root_surface(&popup) {
                 if let Some(toplevel) = self
                     .scene_toplevels
