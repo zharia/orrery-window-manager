@@ -26,12 +26,12 @@ use calloop::{
     EventLoop, Interest, Mode as PollMode, PostAction,
 };
 use smithay::{
-    desktop::{find_popup_root_surface, PopupManager},
     backend::{
         input::{ButtonState, KeyState, Keycode},
         renderer::utils::{on_commit_buffer_handler, with_renderer_surface_state},
     },
     delegate_compositor, delegate_seat, delegate_shm, delegate_xdg_shell,
+    desktop::{find_popup_root_surface, PopupManager},
     input::{
         keyboard::{FilterResult, KeyboardHandle, XkbConfig},
         pointer::{ButtonEvent, CursorImageStatus, MotionEvent, PointerHandle},
