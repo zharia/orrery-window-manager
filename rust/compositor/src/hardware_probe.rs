@@ -1384,7 +1384,8 @@ fn run_internal<D: CompositorLoopData>(
                                     }
                                     if launch_client_pending
                                         && fade_finished
-                                        && transition.map(|t| t.direction) == Some(FadeDirection::In)
+                                        && transition.map(|t| t.direction)
+                                            == Some(FadeDirection::In)
                                     {
                                         launch_client_pending = false;
                                         match server.launch_diagnostic_client() {
