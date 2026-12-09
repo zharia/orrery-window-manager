@@ -759,6 +759,12 @@ fn run_internal(
                         // rather than the tty line discipline's SIGINT generation.
                         let key = event.key();
                         let pressed = event.key_state() == KeyState::Pressed;
+                        eprintln!(
+                            "libinput keyboard event: evdev_key={} xkb_keycode={} state={:?}",
+                            key,
+                            event.key_code().raw(),
+                            event.key_state()
+                        );
                         event_counter.set(event_counter.get().saturating_add(1));
                         match key {
                             29 => left_ctrl.set(pressed),
