@@ -803,15 +803,11 @@ fn run_internal<D: CompositorLoopData>(
                         } else {
                             vt_consumed_keys.borrow_mut().remove(&evdev_key)
                         };
-                        if already_consumed {
-                            event_counter.set(event_counter.get().saturating_add(1));
-                            continue;
-                        }
-                        if pressed
+                        let switch_requested = pressed
                             && vt_ctrl_pressed.get()
                             && vt_alt_pressed.get()
-                            && vt_number.is_some()
-                        {
+                            && vt_number.is_some();
+                        if switch_requested {
                             let vt = vt_number.expect("checked above");
                             vt_consumed_keys.borrow_mut().insert(evdev_key);
                             match vt_session.change_vt(vt) {
@@ -822,11 +818,11 @@ fn run_internal<D: CompositorLoopData>(
                                     "VT switch request failed through libseat: target=tty{vt} error={error}"
                                 ),
                             }
-                            event_counter.set(event_counter.get().saturating_add(1));
-                            continue;
                         }
-
-                        // Keyboard shortcuts belong to the focused client unless
+                        if already_consumed || switch_requested {
+                            event_counter.set(event_counter.get().saturating_add(1));
+                        } else {
+                            // Keyboard shortcuts belong to the focused client unless
                         // explicitly reserved by ORRERY's window-manager policy.
                         // In particular Ctrl+C must reach terminal applications as
                         // the normal key sequence; it is never a compositor exit key.
@@ -843,6 +839,7 @@ fn run_internal<D: CompositorLoopData>(
                                 event.state(),
                                 BackendInputEvent::time_msec(&event),
                             );
+                        }
                         }
                     }
                     InputEvent::PointerButton { event } => {
