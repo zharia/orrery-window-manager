@@ -30,9 +30,9 @@ Frame scheduling is damage-driven at the scene-invalidation level. DRM page-flip
 
 **Client-surface continuity:** a mapped XDG toplevel must not disappear merely because one render-tree reconstruction yields zero elements during a buffer transition/import. When a previously visible tree exists, an empty replacement is rejected and the last-known-good elements remain in the scene; the cache revision is not advanced, so the next dirty frame retries the import. A genuinely unmapped root is removed through the Wayland mapping lifecycle and is not kept alive by this fallback. This prevents a transient empty import from being presented as a full-screen compositor-background flash. It does not conceal a permanent import failure: the rejected replacement is logged, and successful client content must still be verified on target hardware.
 
-The compositor currently draws a high-contrast software pointer directly with GLES rectangle primitives after the client scene. This deliberately bypasses the SVG texture path, because successful SVG import did not establish visible output. The SVG asset remains in the repository but is not the active cursor renderer. The pointer is positioned at the compositor's normalised physical-output coordinates; the target-machine run must confirm that it is visible and tracks the device.
+The compositor currently draws a high-contrast pointer directly with GLES rectangle primitives after the client scene. The SVG cursor asset is not the active renderer until its visible output is verified. The pointer is positioned at the compositor's normalised physical-output coordinates; the target-machine run must confirm that it is visible and tracks the device.
 
-The first required client-buffer path is SHM. DMA-BUF optimisation, XWayland and shell-specific protocols are deliberately outside this MVP gate.
+The first required client-buffer path is SHM. DMA-BUF optimisation and shell-specific protocols remain outside this MVP gate. XWayland compatibility is now a separately tracked requirement in [issue #71](https://github.com/zharia/orrery-window-manager/issues/71): legacy X11 applications must run through a compositor-owned XWayland server, not a separate Xorg desktop.
 
 ## Current MVP interactions
 
@@ -66,7 +66,7 @@ Record the machine, GPU/driver, DRM node, client applications, commit SHA, obser
 - One output and a provisional 2D surface placement policy.
 - No title bars, decorations, panels, graphical launcher, notification service or settings UI. Super+Enter is a single-purpose Kitty launch binding, not a general application launcher.
 - No Workspace navigation, Context runtime, Node dependency, Hyrx dependency or OpenUSD scene projection.
-- No XWayland, layer-shell, clipboard or advanced GPU/DMA-BUF optimisation.
+- XWayland compatibility is tracked separately in [issue #71](https://github.com/zharia/orrery-window-manager/issues/71); layer-shell, clipboard and advanced GPU/DMA-BUF optimisation remain deferred.
 - Physical output, keyboard, pointer, multi-client behaviour and clean shutdown still require target-machine acceptance.
 
 The critical path ends when the ordinary-client journey above works reliably. Only then may feature expansion resume.
