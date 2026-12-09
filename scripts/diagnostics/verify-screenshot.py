@@ -18,7 +18,7 @@ def main() -> int:
     if len(data) < 54:
         raise SystemExit(f"screenshot is truncated: {len(data)} bytes")
 
-    signature, file_size, _reserved, pixel_offset = struct.unpack_from("<2sI4xI", data)
+    signature, file_size, pixel_offset = struct.unpack_from("<2sI4xI", data)
     dib_size, width, signed_height, planes, bits_per_pixel, compression = struct.unpack_from(
         "<IiiHHI", data, 14
     )
