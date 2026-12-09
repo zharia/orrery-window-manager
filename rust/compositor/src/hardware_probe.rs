@@ -474,7 +474,13 @@ fn register_drm_notifier<D: CompositorLoopData>(
         .map_err(|error| format!("could not register DRM notifier: {error:?}"))
 }
 pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
-    run_internal::<()>(persistent, false, false)
+    run_internal::<()>(persistent, false, false, false)
+}
+
+/// Probe the currently attached KMS scanout framebuffer through the existing
+/// libseat-owned DRM FD, before ORRERY creates output surfaces or modesets.
+pub fn run_current_scanout_probe() -> Result<(), Box<dyn Error>> {
+    run_internal::<()>(false, false, false, true)
 }
 
 /// Allocate and export a real GBM buffer through ORRERY's selected DRM owner.
@@ -501,6 +507,7 @@ fn run_internal<D: CompositorLoopData>(
     persistent: bool,
     gbm_export_probe: bool,
     kms_test_only_probe: bool,
+    current_scanout_probe: bool,
 ) -> Result<(), Box<dyn Error>> {
     let diagnostic_started = Instant::now();
     println!("DIAGNOSTIC_PHASE phase=initialisation elapsed_ms=0");
@@ -824,6 +831,11 @@ fn run_internal<D: CompositorLoopData>(
         session,
         SelectedDrmDevice::new(configured_path, device_path, selected_device, 1),
     )?;
+    if current_scanout_probe {
+        crate::kms_discovery::probe_current_scanout(&resources)?;
+        println!("Current scanout probe complete: no KMS state was changed.");
+        return Ok(());
+    }
     if persistent {
         resources.initialize_renderer()?;
     }
