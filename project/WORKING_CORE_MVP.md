@@ -39,7 +39,7 @@ The first required client-buffer path is SHM. DMA-BUF optimisation and shell-spe
 | Interaction | Operation |
 |---|---|
 | Focus and raise | Primary-button click on a mapped window |
-| Move | Hold the middle mouse button over a window and drag |
+| Move | Hold Super and drag with the primary mouse button over a window; the press and release are consumed by the compositor, so the client sees no click. Middle-button drag also still moves the topmost window |
 | Resize | Hold Alt and press an arrow key; each press changes the corresponding dimension by 40 logical pixels |
 | Launch terminal | Press Super+Enter; ORRERY spawns Kitty against its own Wayland socket; key repeat is ignored |\n| Close | Hold Alt and press F4; ORRERY sends the XDG toplevel close request |
 
@@ -55,7 +55,7 @@ Hardware troubleshooting is governed by [`DIAGNOSTIC_REGIME.md`](DIAGNOSTIC_REGI
 2. Launch one ordinary Wayland client and confirm its actual contents—not a diagnostic test pattern—are visible.
 3. Type into the client and verify keyboard focus.
 4. Move the pointer, click the client, and verify pointer delivery and focus.
-5. Press Super+Enter and confirm Kitty opens as an ordinary Wayland client. Middle-drag the window, resize it with Alt+Arrow, and close it with Alt+F4.
+5. Press Super+Enter and confirm Kitty opens as an ordinary Wayland client. Move the window with Super+primary-button drag (and with middle-drag), resize it with Alt+Arrow, and close it with Alt+F4.
 6. Launch a second client and repeat focus, stacking, move, resize and close operations.
 7. Stop ORRERY with Ctrl+C and confirm the VT, DRM and input resources are released.
 

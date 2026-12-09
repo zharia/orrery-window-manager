@@ -370,6 +370,9 @@ pub struct WaylandState {
     /// Tracks both Super keys for the Super+Enter terminal binding.
     left_super_pressed: bool,
     right_super_pressed: bool,
+    /// A Super+left press was consumed as a compositor-side move; the matching
+    /// release must be consumed too instead of reaching the client.
+    super_move_active: bool,
     /// Shortcut key presses consumed by the compositor; retain until matching release.
     consumed_shortcut_keys: HashSet<Keycode>,
     shutdown_requested: bool,
@@ -1051,6 +1054,7 @@ impl WaylandState {
             right_alt_pressed: false,
             left_super_pressed: false,
             right_super_pressed: false,
+            super_move_active: false,
             consumed_shortcut_keys: HashSet::new(),
             shutdown_requested: false,
             dispatch_error: None,
@@ -1657,9 +1661,61 @@ impl WaylandState {
                     state.scene_toplevels.push(toplevel);
                 }
                 if let Some(keyboard) = state.keyboard.clone() {
-                    keyboard.set_focus(&mut *state, Some(surface), SERIAL_COUNTER.next_serial());
+                    keyboard.set_focus(
+                        &mut *state,
+                        Some(surface.clone()),
+                        SERIAL_COUNTER.next_serial(),
+                    );
+                }
+
+                // Super held: turn the press into a compositor-side move
+                // (Super+drag) and swallow it, so the client never starts its
+                // own selection or drag while the operator drags the window.
+                if state.left_super_pressed || state.right_super_pressed {
+                    state.move_drag = Some((surface, location));
+                    state.super_move_active = true;
+                    eprintln!(
+                        "Super+left press consumed as window move at=({:.1},{:.1})",
+                        location.x, location.y
+                    );
+                    if let Some(pointer) = state.pointer.clone() {
+                        let focus = Self::surface_under_pointer(state, location);
+                        pointer.motion(
+                            &mut *state,
+                            focus,
+                            &MotionEvent {
+                                location,
+                                serial: SERIAL_COUNTER.next_serial(),
+                                time,
+                            },
+                        );
+                        pointer.frame(&mut *state);
+                    }
+                    return;
                 }
             }
+        }
+
+        // Consume the release matching a swallowed Super+left press: the client
+        // never saw the press, so it must not receive an unmatched release.
+        if button == 0x110 && button_state == ButtonState::Released && state.super_move_active {
+            state.move_drag = None;
+            state.super_move_active = false;
+            let location = state.pointer_location;
+            if let Some(pointer) = state.pointer.clone() {
+                let focus = Self::surface_under_pointer(state, location);
+                pointer.motion(
+                    &mut *state,
+                    focus,
+                    &MotionEvent {
+                        location,
+                        serial: SERIAL_COUNTER.next_serial(),
+                        time,
+                    },
+                );
+                pointer.frame(&mut *state);
+            }
+            return;
         }
 
         let button_focus =
@@ -1904,6 +1960,51 @@ mod tests {
             server.xwayland_status(),
             super::XwaylandStatus::Failed { .. }
         ));
+    }
+
+    /// A swallowed Super+left press consumes its matching release; other
+    /// buttons and unmatched releases must not clear an active move.
+    #[test]
+    fn super_move_release_consumes_only_its_matching_press() {
+        use smithay::backend::input::ButtonState;
+
+        let mut event_loop =
+            calloop::EventLoop::<super::WaylandState>::try_new().expect("event loop");
+        let mut server = super::WaylandState::register_with_options(&mut event_loop, false)
+            .expect("wayland server");
+        assert!(
+            !server.super_move_active,
+            "no move may start without a Super+left press"
+        );
+
+        // A release without a swallowed press must not touch drag state.
+        server.move_drag = None;
+        server.pointer_button(0x110, ButtonState::Released, 0);
+        assert!(
+            !server.super_move_active,
+            "an unmatched left release must not claim a swallowed press"
+        );
+
+        // While a Super+left move is active, other buttons keep their own
+        // semantics and must not end it.
+        server.super_move_active = true;
+        server.pointer_button(0x112, ButtonState::Released, 0);
+        assert!(
+            server.super_move_active,
+            "a middle-button release must not end the Super+left move"
+        );
+
+        // The matching left release ends the move exactly once.
+        server.pointer_button(0x110, ButtonState::Released, 0);
+        assert!(
+            !server.super_move_active && server.move_drag.is_none(),
+            "the matching left release must end the Super+left move"
+        );
+        server.pointer_button(0x110, ButtonState::Released, 0);
+        assert!(
+            !server.super_move_active,
+            "a repeated release must remain harmless"
+        );
     }
 
     #[test]
