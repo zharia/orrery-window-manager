@@ -635,6 +635,15 @@ fn run_internal<D: CompositorLoopData>(
     let last_input_at = Rc::new(std::cell::Cell::new(None::<Instant>));
     let cursor_position = Rc::new(std::cell::Cell::new((0.5_f64, 0.5_f64)));
     let cursor_extent = Rc::new(std::cell::Cell::new((1_i32, 1_i32)));
+
+    // Shared event state must exist before input callbacks are registered:
+    // those callbacks capture it to report fatal seat-capability failures.
+    let event_state = Rc::new(RefCell::new(ProbeEventState {
+        lifecycle: BackendLifecycle::Active,
+        resource_generation,
+        ..ProbeEventState::default()
+    }));
+
     let input_context = if with_wayland || persistent {
         let mut context = Libinput::new_with_udev::<LibinputSessionInterface<LibSeatSession>>(
             session.clone().into(),
@@ -886,15 +895,6 @@ fn run_internal<D: CompositorLoopData>(
         "DIAGNOSTIC_PHASE phase=compositor_ready elapsed_ms={}",
         diagnostic_started.elapsed().as_millis()
     );
-
-    // Event-source callbacks outlive the insertion call. Shared, narrowly scoped
-    // state makes their observations available after dispatch without moving the
-    // device out of the monitor's ownership.
-    let event_state = Rc::new(RefCell::new(ProbeEventState {
-        lifecycle: BackendLifecycle::Active,
-        resource_generation,
-        ..ProbeEventState::default()
-    }));
 
     let session_state = Rc::clone(&event_state);
     let session_resources = Rc::clone(&resources);
