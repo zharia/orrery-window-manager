@@ -642,8 +642,10 @@ impl DrmResourceOwner {
             .map_err(|error| format!("Smithay GLES renderer initialisation failed: {error}"))?;
         let cursor_sprite = load_cursor_sprite(&mut renderer)?;
         let formats = renderer.egl_context().dmabuf_render_formats();
+        let software_renderer = renderer.is_software();
         println!(
-            "EGL/GLES renderer initialised: dmabuf_render_formats={}",
+            "EGL/GLES renderer initialised: software={} dmabuf_render_formats={}",
+            software_renderer,
             formats.iter().count()
         );
         self.cursor_sprite = cursor_sprite;
