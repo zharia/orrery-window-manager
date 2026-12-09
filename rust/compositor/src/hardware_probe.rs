@@ -1439,7 +1439,7 @@ fn run_internal<D: CompositorLoopData>(
                         .is_some_and(|owner| !owner.has_pending_frames());
                     if final_black_frame_retired {
                         println!(
-                            "Compositor exit fade completed: final black frame page-flip retired"
+                            "Compositor matrix cover completed: final black frame page-flip retired"
                         );
                         server.complete_shutdown();
                     }
