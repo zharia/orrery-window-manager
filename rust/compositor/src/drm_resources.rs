@@ -29,7 +29,7 @@ use smithay::{
                 Kind,
             },
             gles::{GlesRenderer, GlesTexture},
-            utils::{draw_render_elements, import_surface_tree},
+            utils::draw_render_elements,
             Bind, Color32F, ExportMem, Frame, ImportMem, Renderer, TextureMapping, Unbind,
         },
         session::{libseat::LibSeatSession, Session},
@@ -765,9 +765,10 @@ impl DrmResourceOwner {
                     if cached.surface_revision != toplevel.surface_revision
                         || cached.location != toplevel.location
                     {
-                        let import_started = Instant::now();
-                        import_surface_tree(renderer, &toplevel.surface)?;
-                        surface_import_elapsed += import_started.elapsed();
+                        // WaylandSurfaceRenderElement::from_surface imports the
+                        // committed buffer itself. Do not eagerly import the whole
+                        // surface tree as well: that duplicates buffer traversal
+                        // and can block the compositor event loop on SHM uploads.
                         let tree_started = Instant::now();
                         cached.elements = render_elements_from_surface_tree(
                             renderer,
@@ -782,9 +783,9 @@ impl DrmResourceOwner {
                         cached.location = toplevel.location;
                     }
                 } else {
-                    let import_started = Instant::now();
-                    import_surface_tree(renderer, &toplevel.surface)?;
-                    surface_import_elapsed += import_started.elapsed();
+                    // The render-element constructor performs the required
+                    // per-surface import; an eager import_surface_tree here was
+                    // redundant and could stall the event loop before rendering.
                     let tree_started = Instant::now();
                     let elements = render_elements_from_surface_tree(
                         renderer,
