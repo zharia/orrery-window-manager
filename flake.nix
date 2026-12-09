@@ -97,9 +97,21 @@
                   done
                 fi
                 if [[ -n "$NVIDIA_EGL_LIBRARY_DIR" && -d "$NVIDIA_EGL_LIBRARY_DIR" ]]; then
+                  # NEVER add the host's complete /usr/lib directory to
+                  # LD_LIBRARY_PATH inside a Nix shell. That exposes host
+                  # libc.so.6 and can break Nix executables with GLIBC_PRIVATE
+                  # symbol mismatches. Expose only NVIDIA driver objects in a
+                  # private, filtered directory; generic dependencies remain
+                  # resolved from the Nix runtime path.
+                  NVIDIA_EGL_RUNTIME_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/orrery/nvidia-egl-libs"
+                  mkdir -p "$NVIDIA_EGL_RUNTIME_DIR"
+                  for nvidia_lib in "$NVIDIA_EGL_LIBRARY_DIR"/libnvidia-*.so* "$NVIDIA_EGL_LIBRARY_DIR"/libEGL_nvidia.so* "$NVIDIA_EGL_LIBRARY_DIR"/libGLX_nvidia.so*; do
+                    [[ -e "$nvidia_lib" ]] || continue
+                    ln -sf "$nvidia_lib" "$NVIDIA_EGL_RUNTIME_DIR/$(basename "$nvidia_lib")"
+                  done
                   case ":$LD_LIBRARY_PATH:" in
-                    *":$NVIDIA_EGL_LIBRARY_DIR:"*) ;;
-                    *) export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$NVIDIA_EGL_LIBRARY_DIR" ;;
+                    *":$NVIDIA_EGL_RUNTIME_DIR:"*) ;;
+                    *) export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$NVIDIA_EGL_RUNTIME_DIR" ;;
                   esac
                 fi
               fi
@@ -110,6 +122,7 @@
               echo "EGL vendor manifest: ''${__EGL_VENDOR_LIBRARY_FILENAMES:-<host manifest not found>}"
               echo "NVIDIA EGL vendor library: ''${NVIDIA_EGL_LIBRARY:-<not resolved>}"
               echo "NVIDIA EGL library directory: ''${NVIDIA_EGL_LIBRARY_DIR:-<not resolved>}"
+              echo "NVIDIA EGL filtered runtime directory: ''${NVIDIA_EGL_RUNTIME_DIR:-<not created>}"
               echo "Node: $(node --version) (Nixpkgs nodejs_22; CI patch pin: $(cat .node-version))"
               echo "Rust: toolchain selected by rust/rust-toolchain.toml"
               echo "pnpm: run 'corepack prepare pnpm@9.15.9 --activate' once if Corepack has not prepared it"
