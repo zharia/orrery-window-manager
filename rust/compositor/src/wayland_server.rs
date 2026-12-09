@@ -485,7 +485,7 @@ impl WaylandState {
             .is_some_and(|focused| {
                 self.scene_toplevels
                     .iter()
-                    .any(|window| window.mapped && window.surface == focused)
+                    .any(|window| window.mapped && !window.animation.is_active() && window.surface == focused)
             });
         if focused_is_mapped {
             return;
@@ -495,7 +495,7 @@ impl WaylandState {
             .scene_toplevels
             .iter()
             .rev()
-            .find(|window| window.mapped)
+            .find(|window| window.mapped && !window.animation.is_active())
             .map(|window| window.surface.clone());
         if let Some(keyboard) = self.keyboard.clone() {
             println!(
@@ -681,15 +681,20 @@ impl XdgShellHandler for WaylandState {
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         self.render_requested = true;
         let wl_surface = surface.wl_surface().clone();
-        if let Some(toplevel) = self
+        let index = self
             .scene_toplevels
-            .iter_mut()
-            .find(|toplevel| toplevel.surface == wl_surface)
-        {
+            .iter()
+            .position(|toplevel| toplevel.surface == wl_surface);
+        if let Some(index) = index {
+            let toplevel = &mut self.scene_toplevels[index];
             let was_mapped = toplevel.mapped;
             if was_mapped {
                 toplevel.mapped = false;
                 toplevel.animation.transition_to(0.0, Instant::now());
+            } else if !toplevel.animation.is_active() {
+                let entry = self.scene_toplevels.remove(index);
+                let removed = self.surface_bindings.remove(entry.binding_id);
+                debug_assert!(removed.is_some());
             }
             if self
                 .move_drag
@@ -700,7 +705,7 @@ impl XdgShellHandler for WaylandState {
             }
             self.render_requested = true;
             println!(
-                "Scene toplevel destroyed: {:?}, was_mapped={was_mapped}; retaining last GPU presentation for exit transition",
+                "Scene toplevel destroyed: {:?}, was_mapped={was_mapped}; retaining last GPU presentation for exit transition when available",
                 wl_surface.id()
             );
             self.repair_keyboard_focus();
@@ -793,9 +798,8 @@ impl WaylandState {
         }
 
         if mapped {
-            if let Some(keyboard) = self.keyboard.clone() {
-                keyboard.set_focus(self, Some(surface), SERIAL_COUNTER.next_serial());
-            }
+            // The entering window becomes focusable only after its visual
+            // transition completes; advance_window_animations repairs focus.
         } else {
             self.repair_keyboard_focus();
         }
@@ -892,14 +896,19 @@ impl XwmHandler for WaylandState {
         let Some(surface) = window.wl_surface() else {
             return;
         };
-        if let Some(entry) = self
+        let index = self
             .scene_toplevels
-            .iter_mut()
-            .find(|entry| entry.surface == surface)
-        {
+            .iter()
+            .position(|entry| entry.surface == surface);
+        if let Some(index) = index {
+            let entry = &mut self.scene_toplevels[index];
             if entry.mapped {
                 entry.mapped = false;
                 entry.animation.transition_to(0.0, Instant::now());
+            } else if !entry.animation.is_active() {
+                let entry = self.scene_toplevels.remove(index);
+                let removed = self.surface_bindings.remove(entry.binding_id);
+                debug_assert!(removed.is_some());
             }
             if self
                 .move_drag
@@ -910,7 +919,7 @@ impl XwmHandler for WaylandState {
             }
             self.render_requested = true;
             println!(
-                "X11 window destroyed: {:?}; retaining last GPU presentation for exit transition",
+                "X11 window destroyed: {:?}; retaining last GPU presentation for exit transition when available",
                 window.window_id()
             );
             self.repair_keyboard_focus();
@@ -1422,12 +1431,20 @@ impl WaylandState {
                 self.render_requested = true;
             }
         }
-        let before = self.scene_toplevels.len();
-        self.scene_toplevels
-            .retain(|toplevel| !toplevel.animation.is_hidden());
-        if self.scene_toplevels.len() != before {
+        let expired_bindings = self
+            .scene_toplevels
+            .iter()
+            .filter(|toplevel| toplevel.animation.is_hidden())
+            .map(|toplevel| toplevel.binding_id)
+            .collect::<Vec<_>>();
+        if !expired_bindings.is_empty() {
+            self.scene_toplevels
+                .retain(|toplevel| !toplevel.animation.is_hidden());
+            for binding in expired_bindings {
+                let removed = self.surface_bindings.remove(binding);
+                debug_assert!(removed.is_some());
+            }
             self.render_requested = true;
-            active = true;
         }
         if active {
             self.render_requested = true;
@@ -1513,7 +1530,7 @@ impl WaylandState {
                 state
                     .scene_toplevels
                     .iter()
-                    .any(|window| window.mapped && window.surface == *surface)
+                    .any(|window| window.mapped && !window.animation.is_active() && window.surface == *surface)
             });
         state.diagnostic_key_events = state.diagnostic_key_events.saturating_add(1);
         eprintln!(
@@ -1678,7 +1695,7 @@ impl WaylandState {
         location: Point<f64, Logical>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
         state.scene_toplevels.iter().rev().find_map(|toplevel| {
-            if !toplevel.mapped {
+            if !toplevel.mapped || toplevel.animation.is_active() {
                 return None;
             }
             let size = with_renderer_surface_state(&toplevel.surface, |surface_state| {
