@@ -103,7 +103,7 @@
                   # symbol mismatches. Expose only NVIDIA driver objects in a
                   # private, filtered directory; generic dependencies remain
                   # resolved from the Nix runtime path.
-                  NVIDIA_EGL_RUNTIME_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/orrery/nvidia-egl-libs"
+                  NVIDIA_EGL_RUNTIME_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/orrery/nvidia-egl-libs"
                   mkdir -p "$NVIDIA_EGL_RUNTIME_DIR"
                   for nvidia_lib in "$NVIDIA_EGL_LIBRARY_DIR"/libnvidia-*.so* "$NVIDIA_EGL_LIBRARY_DIR"/libEGL_nvidia.so* "$NVIDIA_EGL_LIBRARY_DIR"/libGLX_nvidia.so*; do
                     [[ -e "$nvidia_lib" ]] || continue
