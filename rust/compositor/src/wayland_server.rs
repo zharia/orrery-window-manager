@@ -1208,8 +1208,19 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         },
     )?;
 
+    let mut diagnostic_key_sequence_sent = false;
     while !server.shutdown_requested() {
         event_loop.dispatch(Some(Duration::from_millis(250)), &mut ())?;
+
+        // The protocol smoke mode has no physical input backend. Inject one
+        // harmless A-key press/release after a client surface maps so the
+        // integration client can verify actual wl_keyboard.key delivery.
+        if !diagnostic_key_sequence_sent && !server.mapped_toplevels().is_empty() {
+            server.keyboard_input(Keycode::new(38), KeyState::Pressed, 1);
+            server.keyboard_input(Keycode::new(38), KeyState::Released, 2);
+            diagnostic_key_sequence_sent = true;
+            println!("Wayland smoke injected one focused-client key press/release");
+        }
     }
 
     if let Some(error) = server.dispatch_error() {
