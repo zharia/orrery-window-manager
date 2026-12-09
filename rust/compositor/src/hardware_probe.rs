@@ -1149,7 +1149,15 @@ fn run_internal(
         }
 
         let mut dispatch_error = None;
-        while !event_state.borrow().shutdown_requested
+        // Publish the initial globals, wl_output state and any pre-loop events
+        // before the loop blocks on the event sources.
+        if let Some(server) = wayland_server.as_ref() {
+            if let Err(error) = server.flush_clients() {
+                dispatch_error = Some(error);
+            }
+        }
+        while dispatch_error.is_none()
+            && !event_state.borrow().shutdown_requested
             && !shutdown_key_requested.get()
             && !wayland_server
                 .as_ref()
@@ -1158,6 +1166,19 @@ fn run_internal(
             if let Err(error) = event_loop.dispatch(Some(DRM_MONITOR_POLL_INTERVAL), &mut ()) {
                 dispatch_error = Some(error.to_string());
                 break;
+            }
+
+            // Drain every event queued during that dispatch: key presses, focus
+            // changes, pointer events and completed wl_callback.done all sit in
+            // wayland-backend's per-client write buffer until an explicit
+            // flush. The display source is read-only, so it only wakes when a
+            // client sends a request; an idle client waiting on a frame
+            // callback would otherwise deadlock against the server.
+            if let Some(server) = wayland_server.as_ref() {
+                if let Err(error) = server.flush_clients() {
+                    dispatch_error = Some(error);
+                    break;
+                }
             }
 
             if let Some(server) = wayland_server.as_ref() {

@@ -1208,6 +1208,23 @@ impl WaylandServer {
     pub fn dispatch_error(&self) -> Option<String> {
         self.state.borrow().dispatch_error.clone()
     }
+
+    /// Push every queued compositor-to-client event onto the client sockets.
+    ///
+    /// wayland-backend buffers outbound events per client (4 KiB by default) and
+    /// only writes them out from an explicit flush. The registered display
+    /// source is polled for readability, so it wakes up solely when a client
+    /// sends a request. An idle client that is waiting for a wl_callback.done, a
+    /// wl_keyboard.key or a pointer event therefore never wakes the server, and
+    /// the server never wakes it: keystrokes and frame callbacks would sit in
+    /// the server write buffer indefinitely. Flush after every event-loop
+    /// iteration so delivery never depends on the client talking first.
+    pub fn flush_clients(&self) -> Result<(), String> {
+        let mut handle = self.display_handle.clone();
+        handle
+            .flush_clients()
+            .map_err(|error| format!("Wayland client flush failed: {error}"))
+    }
 }
 
 pub fn run() -> Result<(), Box<dyn Error>> {
@@ -1226,6 +1243,11 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let mut diagnostic_key_sequence_sent = false;
     while !server.shutdown_requested() {
         event_loop.dispatch(Some(Duration::from_millis(250)), &mut ())?;
+        // The protocol smoke loop has no client-driven flush trigger either:
+        // deliver injected keys and focus changes before waiting again.
+        if let Err(error) = server.flush_clients() {
+            return Err(error.into());
+        }
 
         // The protocol smoke mode has no physical input backend. Inject one
         // harmless A-key press/release after a client surface maps so the
@@ -1445,5 +1467,108 @@ mod tests {
     #[test]
     fn cascade_row_saturates_instead_of_overflowing() {
         assert_eq!(initial_toplevel_location(usize::MAX).1, i32::MAX);
+    }
+
+    /// The display source only wakes when a client sends a request, and it is
+    /// the only place the server used to flush. Compositor-generated events -
+    /// wl_callback.done after a page flip, wl_keyboard.key, focus changes,
+    /// wl_output publication - therefore sat in wayland-backend's per-client
+    /// 4 KiB write buffer until the client happened to talk first. An idle
+    /// client waiting for a frame callback or a keystroke deadlocked against
+    /// the server. This pins the compositor-driven flush.
+    #[test]
+    fn compositor_generated_events_are_held_until_the_server_flushes() {
+        use std::{
+            io::{ErrorKind, Read, Write},
+            os::unix::net::UnixStream,
+            time::Duration,
+        };
+
+        fn drain(client: &mut UnixStream) {
+            let mut scratch = [0u8; 4096];
+            loop {
+                match client.read(&mut scratch) {
+                    Ok(0) => panic!("client socket closed while draining"),
+                    Ok(_) => {}
+                    Err(error)
+                        if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
+                    {
+                        return;
+                    }
+                    Err(error) => panic!("unexpected read error while draining: {error}"),
+                }
+            }
+        }
+
+        let mut event_loop = calloop::EventLoop::<()>::try_new().expect("event loop");
+        let server = super::WaylandServer::register(&mut event_loop).expect("wayland server");
+
+        // The socket name is relative to XDG_RUNTIME_DIR, exactly as clients
+        // resolve WAYLAND_DISPLAY.
+        let socket_path = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(std::path::PathBuf::from)
+            .expect("XDG_RUNTIME_DIR must be set")
+            .join(server.socket_name());
+        let mut client = UnixStream::connect(&socket_path).expect("connect to the ORRERY socket");
+        client
+            .set_read_timeout(Some(Duration::from_millis(250)))
+            .expect("client read timeout");
+
+        // Accept the connection on the server's event loop.
+        event_loop
+            .dispatch(Some(Duration::from_millis(100)), &mut ())
+            .expect("accept dispatch");
+
+        // wl_display.get_registry(new id wl_registry#2): object=1, opcode=1,
+        // size=12, argument=2. wl_display request opcodes are sync=0,
+        // get_registry=1, so opcode 0 would only allocate a wl_callback and
+        // leave the client with no registry to announce globals to.
+        let mut request = Vec::new();
+        request.extend_from_slice(&1u32.to_ne_bytes());
+        request.extend_from_slice(&1u16.to_ne_bytes());
+        request.extend_from_slice(&12u16.to_ne_bytes());
+        request.extend_from_slice(&2u32.to_ne_bytes());
+        client.write_all(&request).expect("send get_registry");
+
+        event_loop
+            .dispatch(Some(Duration::from_millis(100)), &mut ())
+            .expect("registry dispatch");
+
+        // The client's own request woke the display source, which dispatches
+        // and flushes; the initial globals must already have arrived.
+        let mut buffer = [0u8; 4096];
+        let initial = client.read(&mut buffer).expect("initial registry globals");
+        assert!(
+            initial >= 8,
+            "expected wl_registry globals, got {initial} bytes"
+        );
+        drain(&mut client);
+
+        // Publishing an output is purely compositor-generated: no client
+        // request arrives to wake the display source.
+        server
+            .publish_outputs(&[(
+                "ORRERY-TEST".to_owned(),
+                Mode {
+                    size: (1920, 1080).into(),
+                    refresh: 60_000,
+                },
+            )])
+            .expect("publish output");
+
+        match client.read(&mut buffer) {
+            Ok(0) => panic!("client socket closed before the flush"),
+            Ok(_) => panic!("output globals reached the client without an explicit flush"),
+            Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+            Err(error) => panic!("unexpected read error before the flush: {error}"),
+        }
+
+        server.flush_clients().expect("flush queued events");
+
+        let received = client.read(&mut buffer).expect("flushed events");
+        assert!(
+            received >= 8,
+            "expected the wl_output global after the flush, received {received} bytes"
+        );
     }
 }
