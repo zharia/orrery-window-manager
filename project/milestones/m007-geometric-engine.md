@@ -26,6 +26,6 @@ The planned pipeline is:
 4. The Presentation Engine converts those chunks into shared GPU geometry, instance buffers and material tables for the wgpu renderer.
 5. Cache and persistence retain the generator definition, version, seed, parameters, provenance and explicit edits; derived GPU resources and transient page caches are rebuildable.
 
-Generation, USD composition and asset resolution must be asynchronous, cancellable and budgeted. They must never block Wayland input, focus or frame scheduling. Determinism is version-scoped: changing a generator version may change output, but must not silently rewrite previously persisted user-authored content. The detailed contract and unresolved design choices are recorded in [Procedural Scene Generation](../../docs/architecture/PROCEDURAL_SCENE_GENERATION.md).
+Generation, USD composition and asset resolution must be asynchronous, cancellable and budgeted. They must never block Wayland input, focus or frame scheduling. Determinism is version-scoped: changing a generator version may change output, but must not silently rewrite previously persisted user-authored content. The detailed contract and unresolved design choices are recorded in [Procedural Scene Generation](../../docs/architecture/PROCEDURAL_SCENE_GENERATION.md). The dedicated implementation and hardware-acceptance work is S007-06 in the [canonical delivery plan](../DELIVERY_PLAN.md#m007--geometric-engine).
 
 This is roadmap scope only. No production procedural generator or 3D environment renderer is claimed to exist.
