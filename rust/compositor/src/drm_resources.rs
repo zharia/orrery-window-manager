@@ -29,7 +29,7 @@ use smithay::{
                 surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
                 Kind,
             },
-            gles::GlesRenderer,
+            gles::{GlesRenderer, GlesTexture},
             sync::SyncPoint,
             utils::draw_render_elements,
             Bind, Color32F, ExportMem, Frame, ImportDma, Offscreen, Renderer, TextureMapping,
@@ -1577,7 +1577,7 @@ impl DrmResourceOwner {
         // proves the imported EGLImage is usable by the compositor's shader
         // path without reading pixels back to the CPU or touching KMS state.
         let target_size = Size::<i32, BufferCoord>::from((64, 64));
-        let target = renderer.create_buffer(Fourcc::Argb8888, target_size)?;
+        let target: GlesTexture = renderer.create_buffer(Fourcc::Argb8888, target_size)?;
         renderer.bind(target)?;
         let output_size = Size::<i32, Physical>::from((64, 64));
         let destination = Rectangle::from_size(output_size);
