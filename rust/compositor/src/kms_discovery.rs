@@ -295,7 +295,6 @@ pub fn probe_atomic_test_only(owner: &DrmResourceOwner) -> Result<(), Box<dyn Er
     Ok(())
 }
 
-
 /// Inspect and attempt to export the framebuffer currently attached to each
 /// CRTC. This runs immediately after libseat DRM acquisition and before
 /// ORRERY creates output surfaces or submits its first modeset. It performs
@@ -318,7 +317,10 @@ pub fn probe_current_scanout(owner: &DrmResourceOwner) -> Result<(), Box<dyn Err
     for crtc_handle in resources.crtcs() {
         let crtc = drm.get_crtc(*crtc_handle)?;
         let Some(framebuffer_handle) = crtc.framebuffer() else {
-            println!("  crtc={} has no legacy-reported framebuffer", u32::from(*crtc_handle));
+            println!(
+                "  crtc={} has no legacy-reported framebuffer",
+                u32::from(*crtc_handle)
+            );
             continue;
         };
 
