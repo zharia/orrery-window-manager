@@ -1836,7 +1836,8 @@ impl WaylandState {
             // Popup surfaces are above their parent and must receive pointer
             // focus before the root surface. PopupManager supplies accumulated
             // root-relative offsets, including nested popup ancestry.
-            let popup_hit = PopupManager::popups_for_surface(&toplevel.surface)
+            let popups: Vec<_> = PopupManager::popups_for_surface(&toplevel.surface).collect();
+            let popup_hit = popups
                 .into_iter()
                 .rev()
                 .find_map(|(popup, relative_location)| {
