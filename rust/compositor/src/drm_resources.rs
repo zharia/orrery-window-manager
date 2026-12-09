@@ -69,6 +69,13 @@ struct CursorSprite {
 
 /// Cached render elements for a toplevel. Wayland buffer imports and surface
 /// tree traversal are repeated only when that surface tree commits or moves.
+struct StartupHandoverImage {
+    // Keep the DMA-BUF alive for as long as the imported EGLImage is used.
+    _dmabuf: Dmabuf,
+    texture: GlesTexture,
+    size: Size<i32, BufferCoord>,
+}
+
 struct CachedSurfaceElements {
     surface: WlSurface,
     surface_revision: u64,
@@ -651,6 +658,7 @@ pub struct DrmResourceOwner {
     // Drop output surfaces and renderer/context/display before GBM/DRM resources.
     outputs: Vec<ManagedDrmOutput>,
     renderer: Option<GlesRenderer>,
+    startup_handover: Option<StartupHandoverImage>,
     gbm: GbmDevice<DrmDeviceFd>,
     drm: DrmDevice,
     session: LibSeatSession,
@@ -717,6 +725,7 @@ impl DrmResourceOwner {
             Self {
                 outputs: Vec::new(),
                 renderer: None,
+                startup_handover: None,
                 gbm,
                 drm,
                 session,
@@ -835,6 +844,10 @@ impl DrmResourceOwner {
         input_at: Option<Instant>,
         fade_black_alpha: f32,
     ) -> Result<Option<u64>, Box<dyn Error>> {
+        let startup_image = self
+            .startup_handover
+            .as_ref()
+            .map(|image| (image.texture.clone(), image.size));
         let renderer = self
             .renderer
             .as_mut()
@@ -980,6 +993,18 @@ impl DrmResourceOwner {
             let full = Rectangle::from_size(size);
             let target_clear_started = Instant::now();
             frame.clear(Color32F::new(0.025, 0.055, 0.10, 1.0), &[full])?;
+            if let Some((texture, texture_size)) = startup_image.as_ref() {
+                <_ as Frame>::render_texture_from_to(
+                    &mut frame,
+                    texture,
+                    Rectangle::from_size(*texture_size).to_f64(),
+                    full,
+                    &[full],
+                    &[],
+                    Transform::Normal,
+                    fade_black_alpha.clamp(0.0, 1.0),
+                )?;
+            }
             let target_clear_elapsed = target_clear_started.elapsed();
             let render_target_elapsed = target_started.elapsed();
             let surfaces_started = Instant::now();
@@ -1010,7 +1035,7 @@ impl DrmResourceOwner {
             // after the scene and cursor, so the entire output fades uniformly.
             // Color32F is premultiplied RGBA; black therefore remains (0,0,0,a).
             let fade_alpha = fade_black_alpha.clamp(0.0, 1.0);
-            if fade_alpha > 0.0 {
+            if startup_image.is_none() && fade_alpha > 0.0 {
                 frame.draw_solid(full, &[full], Color32F::new(0.0, 0.0, 0.0, fade_alpha))?;
             }
             let cursor_draw_elapsed = cursor_started.elapsed();
@@ -1116,6 +1141,12 @@ impl DrmResourceOwner {
             let queue_started = Instant::now();
             let submit_sync = native_fence_exported.then_some(sync);
             buffered.queue_buffer(submit_sync, None, frame_id)?;
+            // The source texture is no longer needed once the final fade frame's
+            // GPU work has completed; the queued output buffer is independent.
+            if startup_image.is_some() && fade_black_alpha <= 0.0 {
+                self.startup_handover = None;
+                println!("Startup terminal handover retired after final fade frame GPU completion");
+            }
             let queue_elapsed = queue_started.elapsed();
             self.frame_timing.scene_build.record(scene_build_elapsed);
             self.frame_timing
@@ -1531,6 +1562,38 @@ impl DrmResourceOwner {
 
     pub fn gbm_device(&self) -> &GbmDevice<DrmDeviceFd> {
         &self.gbm
+    }
+
+    /// Retain the outgoing VT scanout as a renderer texture for the startup fade.
+    /// The caller invokes this before creating output surfaces or submitting a modeset.
+    /// Failure is deliberately non-fatal; normal startup then uses the black reveal.
+    pub fn retain_startup_handover(&mut self, dmabuf: Dmabuf) -> Result<(), Box<dyn Error>> {
+        let renderer = self
+            .renderer
+            .as_mut()
+            .ok_or("startup handover requires an initialised GLES renderer")?;
+        let format = dmabuf.format();
+        if !renderer.has_dmabuf_format(format) {
+            return Err(format!(
+                "startup scanout format {:?} is not importable by the selected GLES renderer",
+                format
+            )
+            .into());
+        }
+        let size = dmabuf.size();
+        let texture = renderer
+            .import_dmabuf(&dmabuf, None)
+            .map_err(|error| format!("startup scanout EGLImage import failed: {error}"))?;
+        self.startup_handover = Some(StartupHandoverImage {
+            _dmabuf: dmabuf,
+            texture,
+            size,
+        });
+        println!(
+            "Startup terminal handover retained: size={}x{}; hardware GLES texture ready; fade begins on first compositor frame",
+            size.w, size.h
+        );
+        Ok(())
     }
 
     /// Import and sample the outgoing scanout through this generation's own
