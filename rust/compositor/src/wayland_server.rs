@@ -396,6 +396,8 @@ pub struct WaylandState {
     scene_toplevels: Vec<SceneToplevel>,
     /// X11 toplevel handles keyed through their associated Wayland root surface.
     x11_toplevels: Vec<X11Surface>,
+    /// Override-redirect X11 popups, retained for geometry-based input before first buffer.
+    x11_override_redirect_surfaces: Vec<X11Surface>,
     /// Actual XWM map notifications, independent of wl_surface association order.
     x11_window_map_state: X11WindowMapState,
     surface_bindings: SurfaceBindingRegistry<WlSurface>,
@@ -1089,6 +1091,13 @@ impl XwmHandler for WaylandState {
             "X11 override-redirect window created: {:?}",
             window.window_id()
         );
+        if !self
+            .x11_override_redirect_surfaces
+            .iter()
+            .any(|existing| existing.window_id() == window.window_id())
+        {
+            self.x11_override_redirect_surfaces.push(window);
+        }
     }
 
     fn map_window_request(&mut self, _xwm: XwmId, window: X11Surface) {
@@ -1118,6 +1127,8 @@ impl XwmHandler for WaylandState {
     fn destroyed_window(&mut self, _xwm: XwmId, window: X11Surface) {
         self.x11_window_map_state.remove(window.window_id());
         self.x11_toplevels
+            .retain(|existing| existing.window_id() != window.window_id());
+        self.x11_override_redirect_surfaces
             .retain(|existing| existing.window_id() != window.window_id());
         let Some(surface) = window.wl_surface() else {
             return;
@@ -1341,6 +1352,7 @@ impl WaylandState {
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
             x11_toplevels: Vec::new(),
+            x11_override_redirect_surfaces: Vec::new(),
             x11_window_map_state: X11WindowMapState::default(),
             surface_bindings: SurfaceBindingRegistry::new(binding_generation),
             frame_callbacks: HashMap::new(),
@@ -1971,6 +1983,34 @@ impl WaylandState {
         state: &WaylandState,
         location: Point<f64, Logical>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
+        // X11 override-redirect popups can be mapped before XWayland has
+        // committed their first buffer. Their X11 geometry is nevertheless
+        // authoritative for input routing: otherwise the initiating button
+        // release is sent to the parent window, which commonly dismisses the
+        // popup before XWayland paints its first frame.
+        if let Some((surface, origin)) = state
+            .x11_override_redirect_surfaces
+            .iter()
+            .rev()
+            .filter(|window| state.x11_window_map_state.is_mapped(window.window_id()))
+            .filter_map(|window| {
+                let surface = window.wl_surface()?;
+                let geometry = window.geometry();
+                let left = f64::from(geometry.loc.x);
+                let top = f64::from(geometry.loc.y);
+                let right = left + f64::from(geometry.size.w);
+                let bottom = top + f64::from(geometry.size.h);
+                (location.x >= left
+                    && location.x < right
+                    && location.y >= top
+                    && location.y < bottom)
+                    .then(|| (surface, Point::from((left, top))))
+            })
+            .next()
+        {
+            return Some((surface, origin));
+        }
+
         state.scene_toplevels.iter().rev().find_map(|toplevel| {
             if !toplevel.mapped || toplevel.animation.is_active() {
                 return None;
