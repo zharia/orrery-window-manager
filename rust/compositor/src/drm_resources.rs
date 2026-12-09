@@ -1038,7 +1038,12 @@ impl DrmResourceOwner {
                         GlesRenderer,
                         f64,
                         WaylandSurfaceRenderElement<GlesRenderer>,
-                    >(&mut frame, f64::from(toplevel.opacity), &cached.elements, &[full])?;
+                    >(
+                        &mut frame,
+                        f64::from(toplevel.opacity),
+                        &cached.elements,
+                        &[full],
+                    )?;
                 }
             }
             let surface_draw_elapsed = surfaces_started.elapsed();
