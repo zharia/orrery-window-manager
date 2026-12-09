@@ -753,7 +753,20 @@ impl XdgShellHandler for WaylandState {
         }
     }
 
-    fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {
+    fn new_popup(&mut self, surface: PopupSurface, positioner: PositionerState) {
+        // A popup remains unconfigured until the compositor sends its initial
+        // xdg_surface.configure. Apply the client's positioner geometry before
+        // acknowledging creation, otherwise clients such as Chromium wait
+        // indefinitely and never attach the menu buffer.
+        surface.with_pending_state(|state| {
+            state.geometry = positioner.get_geometry();
+            state.positioner = positioner;
+        });
+        if let Err(error) = surface.send_configure() {
+            eprintln!("Could not configure new xdg_popup: {error}");
+            return;
+        }
+
         // Smithay owns popup parentage, nested offsets, dismissal and cleanup.
         // The renderer consumes that tree through mapped_toplevels(); no
         // duplicate compositor-side popup hierarchy is maintained.
