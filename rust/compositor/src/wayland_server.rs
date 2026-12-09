@@ -894,6 +894,13 @@ impl WaylandServer {
                     .any(|window| window.mapped && window.surface == *surface)
             });
         state.diagnostic_key_events = state.diagnostic_key_events.saturating_add(1);
+        eprintln!(
+            "Wayland keyboard dispatch: keycode={} state={:?} focused_surface={} keyboard_available={}",
+            keycode.raw(),
+            key_state,
+            focused_surface.is_some(),
+            state.keyboard.is_some()
+        );
 
         // XKB keycodes (evdev + 8): Alt=64/108, Super=133/134, Enter=36, F4=70.
         // Track left/right modifiers independently so releasing one does not
