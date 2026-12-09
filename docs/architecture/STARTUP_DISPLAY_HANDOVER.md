@@ -1,0 +1,54 @@
+# Startup Display Handover
+
+**Status:** design constraint documented; terminal-image capture is not implemented.
+
+## Goal
+
+When ORRERY is launched from a Linux virtual-terminal shell, prefer a visual handover in which the existing terminal image remains behind the newly rendered desktop and is then faded away. The ordinary black-to-desktop reveal remains the reliable fallback.
+
+This is a best-effort enhancement, not a startup prerequisite.
+
+## Current ownership sequence
+
+The native compositor creates a libseat session and acquires the selected DRM device through that session. The compositor then creates its DRM/GBM resources and output surfaces. The current startup transition begins with an opaque black veil and reveals the first compositor-owned scene.
+
+The outgoing terminal's final image is owned by the previous display client (typically the kernel VT console/fbcon path, depending on the driver and system configuration). ORRERY must not assume that its framebuffer remains available after the VT/DRM ownership transition.
+
+## Required capture/import contract
+
+A terminal-image handover may be enabled only when all of the following are true:
+
+1. The outgoing scanout image can be identified while the previous display owner is still active, without bypassing seat ownership or opening a competing DRM master.
+2. The image's backing storage can be retained beyond the VT handover.
+3. The storage can be imported by ORRERY's hardware renderer using a supported path (preferably DMA-BUF/PRIME), with format, modifier, plane layout, dimensions and synchronization all validated.
+4. The imported image remains valid until the first ORRERY scene frame has been presented and the handover animation has completed.
+5. Failure at any stage abandons the image and uses the existing black reveal. No startup failure, software-rendering fallback, blocking GPU readback, or display-mode manipulation is permitted.
+
+A DRM framebuffer ID alone is not sufficient: identifying a framebuffer does not establish that its storage can be exported, imported by EGL, or retained after the previous owner relinquishes the device. A framebuffer readback path would also introduce a GPU synchronization/readback cost and is not the preferred implementation.
+
+## Proposed transition
+
+When a supported retained image is available:
+
+1. Acquire the seat and initialise ORRERY's normal hardware rendering path.
+2. Import and validate the retained terminal image.
+3. Present the terminal image as the initial output background.
+4. Composite the first ORRERY scene above it.
+5. Fade the terminal image away using the existing compositor transition curve.
+6. Release the retained image only after its final presentation has retired.
+
+When capture or import is unavailable, start with the current opaque-black initial frame and reveal the desktop. The fallback must be visually deterministic and must not delay startup while probing unsupported paths.
+
+## Driver and platform constraints
+
+The handover is driver-dependent. The existence of /dev/fb0, a DRM framebuffer object, or an active KMS CRTC does not prove that its backing storage is exportable or importable. Proprietary and open drivers may expose different console scanout arrangements. The feature must be capability-detected, not inferred from the GPU vendor or a device-node name.
+
+ORRERY's current NVIDIA target must be treated as unsupported until an end-to-end hardware probe proves the complete retention and import contract. Do not add a driver-specific assumption based solely on the presence of nvidia-drm.
+
+## Acceptance
+
+- The existing black-to-desktop startup reveal continues to work when no retained terminal image is available.
+- A supported terminal image is shown without a black flash, tearing, stale buffer reuse or software rendering.
+- Import failure falls back cleanly without delaying compositor startup.
+- The retained image is released only after its last use has completed.
+- VT switching, orderly shutdown and error reporting remain unchanged.
