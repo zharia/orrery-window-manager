@@ -189,6 +189,32 @@ struct WaylandClientState {
     compositor: CompositorClientState,
 }
 
+/// X11 map notifications and xwayland-shell surface association are delivered
+/// independently. Keep the XWM's actual map lifecycle rather than treating
+/// the presence of an associated wl_surface as proof that the X11 window mapped.
+#[derive(Default)]
+struct X11WindowMapState {
+    mapped_windows: HashSet<u32>,
+}
+
+impl X11WindowMapState {
+    fn set_mapped(&mut self, window_id: u32, mapped: bool) {
+        if mapped {
+            self.mapped_windows.insert(window_id);
+        } else {
+            self.mapped_windows.remove(&window_id);
+        }
+    }
+
+    fn is_mapped(&self, window_id: u32) -> bool {
+        self.mapped_windows.contains(&window_id)
+    }
+
+    fn remove(&mut self, window_id: u32) {
+        self.mapped_windows.remove(&window_id);
+    }
+}
+
 impl ClientData for WaylandClientState {
     fn initialized(&self, client_id: ClientId) {
         println!("Wayland client initialised: {client_id:?}");
@@ -370,6 +396,8 @@ pub struct WaylandState {
     scene_toplevels: Vec<SceneToplevel>,
     /// X11 toplevel handles keyed through their associated Wayland root surface.
     x11_toplevels: Vec<X11Surface>,
+    /// Actual XWM map notifications, independent of wl_surface association order.
+    x11_window_map_state: X11WindowMapState,
     surface_bindings: SurfaceBindingRegistry<WlSurface>,
     frame_callbacks: HashMap<u64, Vec<wl_callback::WlCallback>>,
     next_toplevel_index: usize,
@@ -1006,13 +1034,14 @@ impl XWaylandShellHandler for WaylandState {
     /// wl_surface in the scene so X11 clients flow through the same map, focus,
     /// stacking and repaint lifecycle as native XDG toplevels.
     fn surface_associated(&mut self, _xwm: XwmId, surface: WlSurface, window: X11Surface) {
-        // X11 MapRequest and the XWayland-shell surface-serial association are
-        // delivered by separate protocol paths. Do not assume MapRequest
-        // always arrives second: if it was processed first, apply_x11_mapping
-        // had no scene entry to update and the new entry would otherwise stay
-        // permanently unmapped. Reconcile the X11 window's current state when
-        // the wl_surface becomes available.
-        let already_mapped = window.is_mapped();
+        // X11 map notifications and XWayland-shell surface association are
+        // delivered by separate protocol paths. Preserve map notifications
+        // received before association, but do not use X11Surface::is_mapped():
+        // Smithay implements that as "has an associated wl_surface", not as
+        // the X11 MapNotify lifecycle. Association alone must never map a window.
+        let already_mapped = self
+            .x11_window_map_state
+            .is_mapped(window.window_id());
         match self.register_scene_toplevel(surface.clone()) {
             Ok(created) => {
                 println!(
@@ -1069,14 +1098,17 @@ impl XwmHandler for WaylandState {
             eprintln!("XWayland map request failed: {error}");
             return;
         }
+        self.x11_window_map_state.set_mapped(window.window_id(), true);
         self.apply_x11_mapping(&window, true);
     }
 
     fn mapped_override_redirect_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        self.x11_window_map_state.set_mapped(window.window_id(), true);
         self.apply_x11_mapping(&window, true);
     }
 
     fn unmapped_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        self.x11_window_map_state.set_mapped(window.window_id(), false);
         if !window.is_override_redirect() {
             let _ = window.set_mapped(false);
         }
@@ -1084,6 +1116,7 @@ impl XwmHandler for WaylandState {
     }
 
     fn destroyed_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        self.x11_window_map_state.remove(window.window_id());
         self.x11_toplevels
             .retain(|existing| existing.window_id() != window.window_id());
         let Some(surface) = window.wl_surface() else {
@@ -1308,6 +1341,7 @@ impl WaylandState {
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
             x11_toplevels: Vec::new(),
+            x11_window_map_state: X11WindowMapState::default(),
             surface_bindings: SurfaceBindingRegistry::new(binding_generation),
             frame_callbacks: HashMap::new(),
             next_toplevel_index: 0,
@@ -2297,8 +2331,31 @@ mod tests {
 
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
-        logical_output_size, KeyState, Keycode, Mode, Scale, Transform,
+        logical_output_size, KeyState, Keycode, Mode, Scale, Transform, X11WindowMapState,
     };
+
+    #[test]
+    fn x11_map_state_survives_surface_association_order_without_false_mapping() {
+        let mut state = X11WindowMapState::default();
+        let window_id = 0x400001;
+
+        // A surface association by itself does not establish an X11 map.
+        assert!(!state.is_mapped(window_id));
+
+        // MapNotify may arrive before xwayland-shell surface association.
+        state.set_mapped(window_id, true);
+        assert!(state.is_mapped(window_id));
+
+        // An UnmapNotify before association must override the earlier map.
+        state.set_mapped(window_id, false);
+        assert!(!state.is_mapped(window_id));
+
+        // A later MapNotify is authoritative, regardless of association order.
+        state.set_mapped(window_id, true);
+        assert!(state.is_mapped(window_id));
+        state.remove(window_id);
+        assert!(!state.is_mapped(window_id));
+    }
 
     #[test]
     fn host_kitty_does_not_inherit_nix_graphics_overrides() {
