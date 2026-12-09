@@ -21,7 +21,6 @@ use smithay::{
 
 use crate::drm_resources::DrmResourceOwner;
 
-
 /// Metadata used by the initial deterministic mode-selection heuristic.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModeCandidate {
