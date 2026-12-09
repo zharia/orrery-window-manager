@@ -241,7 +241,7 @@ The source audit establishes:
 
 **Implementation:** `DrmResourceOwner::acquire` now invokes `drm.acquire_master_lock()` after constructing the Smithay device and before creating GBM. Failure is surfaced as a permission/readiness error and aborts resource acquisition; a generation cannot be reported as ready merely because `DrmDevice::new` returned successfully. This uses the pinned public API and avoids libdrm FFI, private-field access, raw ioctl encoding and the ambiguous `drmIsMaster` boolean wrapper.
 
-This is an acquisition gate, not a perpetual guarantee: master can subsequently be revoked or handed to another session. The event-driven lifecycle transitions away from Active on pause and either reacquires a fresh generation on session activation or fails closed. Device removal remains fatal. Real-device VT/session-resume and hotplug validation remain outstanding.
+This is an acquisition gate, not a perpetual guarantee: master can subsequently be revoked or handed to another session. The event-driven lifecycle transitions away from Active on pause and calls `DrmDevice::activate(false)` on the retained device when the session returns. The libseat-opened FD, GBM/EGL objects and output surfaces remain alive across the VT switch; reopening the DRM node is deliberately avoided. Activation or rendering failure still fails closed. Device removal remains fatal. Real-device VT/session-resume and hotplug validation remain outstanding.
 
 ### 4.5 Read-only KMS connector discovery
 
