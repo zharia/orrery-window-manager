@@ -1583,7 +1583,8 @@ impl DrmResourceOwner {
         let destination = Rectangle::from_size(output_size);
         let frame = renderer.render(output_size, Transform::Normal)?;
         let mut frame = frame;
-        frame.render_texture_from_to(
+        <_ as Frame>::render_texture_from_to(
+            &mut frame,
             &texture,
             Rectangle::from_size(dmabuf.size()).to_f64(),
             destination,
