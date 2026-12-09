@@ -1201,24 +1201,8 @@ fn run_internal<D: CompositorLoopData>(
             fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
         }
 
-        // Start one real client automatically. This removes the need for the
-        // operator to trigger Super+Enter merely to exercise client mapping.
-        if !event_state.borrow().shutdown_requested {
-            if let Some(server) = loop_data.wayland_state() {
-                match server.launch_diagnostic_client() {
-                    Ok(pid) => {
-                        println!("Diagnostic client launched automatically: kitty pid={pid}");
-                        println!(
-                            "DIAGNOSTIC_PHASE phase=client_launched elapsed_ms={}",
-                            diagnostic_started.elapsed().as_millis()
-                        );
-                    }
-                    Err(error) => eprintln!(
-                        "Diagnostic client unavailable; continuing hardware collection: {error}"
-                    ),
-                }
-            }
-        }
+        // Launch Kitty only after the matrix reveal has been presented.
+        let mut launch_client_pending = with_wayland;
 
         let mut dispatch_error = None;
         // Publish the initial globals, wl_output state and any pre-loop events
@@ -1339,7 +1323,6 @@ fn run_internal<D: CompositorLoopData>(
                 if !switched_vt_this_iteration
                     && !available_crtcs.is_empty()
                     && server.take_render_request()
-                    && pending_vt.get().is_none()
                 {
                     for crtc in available_crtcs {
                         let surfaces = server.mapped_toplevels();
@@ -1399,7 +1382,16 @@ fn run_internal<D: CompositorLoopData>(
                                         }
                                         None => {}
                                     }
-                                }
+                                    if launch_client_pending
+                                        && fade_finished
+                                        && transition.map(|t| t.direction) == Some(FadeDirection::In)
+                                    {
+                                        launch_client_pending = false;
+                                        match server.launch_diagnostic_client() {
+                                            Ok(pid) => println!("Startup matrix reveal completed; Kitty launched: pid={pid}"),
+                                            Err(error) => eprintln!("Startup matrix reveal completed; Kitty launch failed: {error}"),
+                                        }
+                                    }
                             }
                             Ok(None) => {}
                             Err(error)
