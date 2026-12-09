@@ -551,7 +551,8 @@ impl CompositorHandler for WaylandState {
                 // Once a client unmaps or is destroyed, freeze the last imported
                 // render tree. The renderer-owned textures remain valid for the
                 // short exit transition; never re-import a detached client buffer.
-                if !toplevel.animation.is_exiting() {
+                let begins_exit = root == *surface && buffer_update == Some(false);
+                if !toplevel.animation.is_exiting() && !begins_exit {
                     toplevel.surface_revision = toplevel.surface_revision.saturating_add(1);
                 }
                 // Mapping lifecycle is owned only by the XDG root surface.
@@ -1415,7 +1416,11 @@ impl WaylandState {
     pub fn advance_window_animations(&mut self, now: Instant) -> bool {
         let mut active = false;
         for toplevel in &mut self.scene_toplevels {
+            let was_active = toplevel.animation.is_active();
             active |= toplevel.animation.advance(now);
+            if was_active {
+                self.render_requested = true;
+            }
         }
         let before = self.scene_toplevels.len();
         self.scene_toplevels
