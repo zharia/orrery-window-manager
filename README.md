@@ -21,7 +21,7 @@ The Dev Container specification and devcontainer.json are the definitive base sp
 
 ### Run ORRERY
 
-From a Linux virtual terminal (TTY), log in, enter this repository and run `bash run.sh`. The script checks the active VT and graphics device, enters the Nix development environment when available, builds the compositor and starts the interactive Wayland session. It deliberately refuses to run from a terminal inside another graphical desktop. Every launch attempt is saved under `~/.local/state/orrery/logs/`; on failure, the script offers to submit the log as a GitHub issue (with your confirmation). See the [Working Core MVP operator guide](project/WORKING_CORE_MVP.md) for controls and limitations.
+From a Linux virtual terminal (TTY), log in, enter this repository and run `bash run.sh`. The script checks the active VT and graphics device, builds with the native host Rust toolchain and starts the interactive Wayland session. It deliberately refuses to run from a terminal inside another graphical desktop. Every launch attempt is saved under `~/.local/state/orrery/logs/`; on failure, the script offers to submit the log as a GitHub issue (with your confirmation). See the [Working Core MVP operator guide](project/WORKING_CORE_MVP.md) for controls and limitations.
 
 The first delivery target is a usable native Wayland compositor, not the complete spatial desktop. Only after the end-to-end client journey passes on target hardware will feature expansion resume.
 
@@ -56,7 +56,7 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - SQLite via the maintained Node binding (`better-sqlite3`): preferred persistence core, owned by Node and still gated for production integration. SQLite supplies its own WAL/transaction machinery; ORRERY does not implement a WAL. SurrealKV remains an isolated comparison spike, not the runtime default.
 - HyrxCore/HyrxMQ: the sole ORRERY-owned messaging and service-contract substrate, including compositor/runtime communication and Context gateways. Node/amqplib and Rust/Lapin broker-level interoperability against HyrxMQ is verified; Context broker isolation/topology and ORRERY-specific application request/reply remain integration gates. Hyrx may carry application payload data where workload measurements and transport limits justify it; out-of-band transfer is an option, not a mandate. Standard Wayland protocols remain the client-facing interface for Wayland applications.
 - OpenUSD-backed spatial presentation and modality-independent 3D interaction are foundational. Conventional Wayland surfaces are 2D content planes in the shared 3D scene; native 3D objects use the same target-resolution and semantic-action model.
-- Nix, Cargo and pnpm for development and dependency management.
+- Native Rust/Cargo, Node.js and pnpm toolchains for development.
 
 ### Why OpenUSD is a strategic advantage
 
@@ -189,10 +189,10 @@ Future messaging integration may use HyrxCore/HyrxMQ only; Hyrx++ is not part of
 
 ### Development
 
-The root flake.nix defines the Linux development shell. See [Development Bootstrap](docs/development/BOOTSTRAP.md) for toolchain verification, lockfile generation and the full test commands.
+See [Development Bootstrap](docs/development/BOOTSTRAP.md) for native host toolchain installation, verification and test commands.
 
 ```sh
-nix develop
+Install the native host toolchains listed in [Development Bootstrap](docs/development/BOOTSTRAP.md)
 corepack prepare pnpm@9.15.9 --activate
 pnpm install
 pnpm build
