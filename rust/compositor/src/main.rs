@@ -4,6 +4,7 @@ mod drm_resources;
 mod hardware_probe;
 mod input;
 mod kms_discovery;
+mod matrix_rain;
 mod wayland_server;
 
 fn main() {
