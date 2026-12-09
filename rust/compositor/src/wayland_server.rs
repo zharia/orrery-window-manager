@@ -60,10 +60,12 @@ use smithay::{
     },
 };
 
-/// Build a host Kitty client environment without leaking Nix's full runtime
-/// library path. When the Nix shell discovered NVIDIA's host ICD, pass only
-/// its filtered vendor-library directory; normal host libraries resolve via
-/// the host loader's default paths.
+/// Build a host Kitty client environment without leaking Nix's runtime
+/// library path. Kitty is a host executable: it must resolve libEGL, GLVND,
+/// NVIDIA's EGL ICD and all driver dependencies from the host loader paths.
+/// Injecting even a filtered NVIDIA-only LD_LIBRARY_PATH can make GLVND load a
+/// mixed host/Nix EGL stack; the compositor's Nix runtime path is not suitable
+/// for this separate host process.
 fn kitty_command(socket_name: &str) -> Command {
     let mut command = Command::new("kitty");
     command
@@ -73,12 +75,6 @@ fn kitty_command(socket_name: &str) -> Command {
         .env_remove("LIBGL_DRIVERS_PATH")
         .env_remove("GBM_BACKENDS_PATH")
         .env_remove("LD_LIBRARY_PATH");
-
-    if let Ok(driver_path) = std::env::var("ORRERY_NVIDIA_EGL_RUNTIME_DIR") {
-        if !driver_path.is_empty() {
-            command.env("LD_LIBRARY_PATH", driver_path);
-        }
-    }
 
     command
 }
