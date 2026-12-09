@@ -895,6 +895,10 @@ fn run_internal<D: CompositorLoopData>(
                 if let Some(owner) = session_resources.borrow_mut().as_mut() {
                     owner.pause();
                 }
+                // The outgoing VT now owns the display. Keep no active animation
+                // timer while paused; activation begins a fresh reveal.
+                session_fade_transition.set(None);
+                session_fade_black_queued.set(false);
                 let mut state = session_state.borrow_mut();
                 state.session_events += 1;
                 state.lifecycle.pause();
