@@ -13,14 +13,18 @@ LOG="$LOG_DIR/scanout-probe-$STAMP.log"
 : > "$LOG"
 exec > >(tee -a "$LOG") 2>&1
 
-on_error() {
+on_exit() {
   local status=$?
-  trap - ERR
-  printf '\nScanout probe failed (exit %s). Log: %s\n' "$status" "$LOG" >&2
-  bash "$ROOT/scripts/diagnostics/report-error.sh" "$LOG" "$status" || true
+  trap - EXIT
+  if (( status == 0 )); then
+      else
+    printf '\nScanout probe failed (exit %s). Log: %s\n' "$status" "$LOG" >&2
+  fi
+  bash "$ROOT/scripts/diagnostics/report-scanout-probe.sh" "$LOG" "$status" ||
+    printf 'Automatic GitHub reporting failed; the complete log remains at: %s\n' "$LOG" >&2
   exit "$status"
 }
-trap on_error ERR
+trap on_exit EXIT
 
 fail() { printf 'ORRERY ERROR: %s\n' "$*" >&2; exit 1; }
 
