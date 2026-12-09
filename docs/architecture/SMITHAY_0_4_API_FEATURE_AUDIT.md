@@ -494,3 +494,8 @@ Initial cascade placement software verification: [CI run 47806282965](https://gi
 
 
 Cascade placement and callback traversal CI: [run 47806812109](https://github.com/zharia/orrery-window-manager/actions/runs/47806812109) **passed** on `4b4a7d35a05da7bb954016a5479eb7d891d4330b`. The cascade index is now monotonic across toplevel destruction (it is not derived from the current vector length), and the location helper saturates rather than overflowing for extreme indices. Unit tests cover deterministic column wrapping and saturation. The live Wayland smoke asserts the initial root is assigned `(48, 48)`. The preceding CI run `47806602585` failed only rustfmt; corrected in `4b4a7d3`. This verifies software behavior, not physical GPU placement.
+
+
+## Client presentation continuity guard (2026-12-09)
+
+The DRM surface-element cache now treats a non-empty render tree as last-known-good presentation state. When a mapped XDG root is rebuilt and Smithay returns an empty element list, ORRERY rejects that replacement, retains the prior visible elements, and leaves the cached surface revision unchanged so the import is retried on a subsequent dirty frame. A newly mapped root is not cached until it yields a non-empty tree. The root-unmap lifecycle still removes unmapped surfaces normally. This guards against a transient empty surface-tree reconstruction clearing a visible client to the compositor background. Unit tests cover empty replacement retention, successful replacement, and initial empty state. This is a targeted continuity fix, not proof that all physical flicker is resolved; KMS page-flip, GPU synchronization and driver-level faults remain separate acceptance concerns. CI and target-hardware verification are pending.
