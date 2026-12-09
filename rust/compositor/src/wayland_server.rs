@@ -92,9 +92,12 @@ fn kitty_command(socket_name: &str, x_display: Option<u32>) -> Command {
         .env_remove("__EGL_VENDOR_LIBRARY_FILENAMES")
         .env_remove("ORRERY_NVIDIA_EGL_RUNTIME_DIR");
 
-    // Compositor-launched clients inherit the XWayland display selected by the
+    // Compositor-launched clients inherit the XWayland display reserved by the
     // compositor so legacy X11 tooling started alongside them resolves the same
-    // X server. Kitty itself prefers Wayland: WAYLAND_DISPLAY above wins and
+    // X server. The number is published as soon as XWayland spawns (the X11
+    // lock is already held) and withdrawn again if the service fails, so a
+    // missing DISPLAY only ever means XWayland is disabled or unavailable.
+    // Kitty itself prefers Wayland: WAYLAND_DISPLAY above wins and
     // DISPLAY only matters for its X11 fallback paths.
     if let Some(display) = x_display {
         command.env("DISPLAY", format!(":{display}"));
@@ -342,8 +345,9 @@ pub struct WaylandState {
     xwayland_shell: XWaylandShellState,
     /// The active X11 window manager, installed once XWayland reports ready.
     xwm: Option<X11Wm>,
-    /// Assigned XWayland display number; exported to compositor-launched
-    /// clients as `DISPLAY` once the XWM is running.
+    /// XWayland display number, reserved at spawn and exported to
+    /// compositor-launched clients as `DISPLAY`; withdrawn when the service
+    /// fails, is disabled or is unavailable.
     x_display_number: Option<u32>,
     xwayland_status: XwaylandStatus,
     display_handle: DisplayHandle,
@@ -431,6 +435,9 @@ impl WaylandState {
     /// stops the compositor with an actionable message; the optional default
     /// keeps native Wayland running and only degrades compatibility.
     fn fail_xwayland(&mut self, reason: String, requirement: XwaylandRequirement) {
+        // The X display is no longer usable; stop exporting it so clients
+        // launched after a failure never inherit a dead DISPLAY.
+        self.x_display_number = None;
         if requirement == XwaylandRequirement::Required {
             let message = format!(
                 "{reason}; ORRERY_XWAYLAND=required, so native Wayland startup is refused. \
@@ -1160,6 +1167,13 @@ impl WaylandState {
         );
         match spawn_result {
             Ok((source, client)) => {
+                // The X11 display lock is reserved by spawn, so the display
+                // number is known before XWayland reports ready. Publish it
+                // immediately: clients launched during the short startup window
+                // (auto diagnostic Kitty, early Super+Enter) must receive a
+                // DISPLAY that becomes valid within milliseconds, not a missing
+                // one that breaks legacy X11 clients such as Chromium.
+                let display_number = source.display_number();
                 let wm_handle = event_loop.handle().clone();
                 event_loop
                     .handle()
@@ -1194,9 +1208,10 @@ impl WaylandState {
                             ),
                         }
                     })?;
+                self.x_display_number = Some(display_number);
                 self.xwayland_status = XwaylandStatus::Starting;
                 println!(
-                    "XWayland compatibility service spawned: {}",
+                    "XWayland compatibility service spawned: {}; DISPLAY=:{display_number} reserved",
                     binary.unwrap_or_default().display()
                 );
             }
@@ -1828,8 +1843,9 @@ mod tests {
         }
     }
 
-    /// Without a ready XWayland display the compositor must not export a stale
-    /// DISPLAY; once XWayland reports a display number, launched clients get it.
+    /// Without a reserved XWayland display the compositor must not export a
+    /// DISPLAY; once spawn reserves the display number (and until a failure
+    /// withdraws it), launched clients receive it.
     #[test]
     fn client_display_follows_xwayland_readiness() {
         let without_display = super::kitty_command("wayland-test", None);
@@ -1840,7 +1856,7 @@ mod tests {
         assert_eq!(
             display,
             Some(None),
-            "DISPLAY must be removed when XWayland is not ready"
+            "DISPLAY must be removed when XWayland is disabled or unavailable"
         );
 
         let with_display = super::kitty_command("wayland-test", Some(7));
@@ -1862,6 +1878,32 @@ mod tests {
             Some(Some(OsStr::new("wayland-test"))),
             "clients keep the compositor's Wayland socket"
         );
+    }
+
+    /// A failed XWayland service must withdraw the reserved display so later
+    /// clients never inherit a dead DISPLAY.
+    #[test]
+    fn xwayland_failure_withdraws_display() {
+        let mut event_loop =
+            calloop::EventLoop::<super::WaylandState>::try_new().expect("event loop");
+        let mut server = super::WaylandState::register_with_options(&mut event_loop, false)
+            .expect("wayland server");
+
+        // Simulate the display number published when spawn reserves the X11
+        // lock, before XWayland reports ready.
+        server.x_display_number = Some(3);
+        server.fail_xwayland(
+            "XWayland exited during startup".to_owned(),
+            super::XwaylandRequirement::Optional,
+        );
+        assert_eq!(
+            server.x_display_number, None,
+            "a failed XWayland must withdraw DISPLAY for later clients"
+        );
+        assert!(matches!(
+            server.xwayland_status(),
+            super::XwaylandStatus::Failed { .. }
+        ));
     }
 
     #[test]
