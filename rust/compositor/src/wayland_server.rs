@@ -485,9 +485,9 @@ impl WaylandState {
             .as_ref()
             .and_then(|keyboard| keyboard.current_focus())
             .is_some_and(|focused| {
-                self.scene_toplevels
-                    .iter()
-                    .any(|window| window.mapped && !window.animation.is_active() && window.surface == focused)
+                self.scene_toplevels.iter().any(|window| {
+                    window.mapped && !window.animation.is_active() && window.surface == focused
+                })
             });
         if focused_is_mapped {
             return;
@@ -1552,10 +1552,9 @@ impl WaylandState {
             .as_ref()
             .and_then(|keyboard| keyboard.current_focus())
             .filter(|surface| {
-                state
-                    .scene_toplevels
-                    .iter()
-                    .any(|window| window.mapped && !window.animation.is_active() && window.surface == *surface)
+                state.scene_toplevels.iter().any(|window| {
+                    window.mapped && !window.animation.is_active() && window.surface == *surface
+                })
             });
         state.diagnostic_key_events = state.diagnostic_key_events.saturating_add(1);
         eprintln!(
