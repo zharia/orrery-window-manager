@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build outside profiling, then profile only the compositor runtime and its clients.
+# Build with Nix tools if available, but execute the compositor from the host
+# environment. Never inject host libc paths into a Nix-shell process.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -12,28 +13,34 @@ if ! pkg-config --exists libseat; then
   exit 1
 fi
 
-cargo build --manifest-path rust/Cargo.toml -p orrery-compositor
+if command -v nix >/dev/null 2>&1 && [[ -f flake.nix ]]; then
+  echo "Build environment: Nix development shell (toolchain only)"
+  nix develop --command cargo build --manifest-path rust/Cargo.toml -p orrery-compositor
+else
+  echo "Build environment: host Rust toolchain"
+  cargo build --manifest-path rust/Cargo.toml -p orrery-compositor
+fi
 
-# Nix's development shell is intentionally tool-only and does not populate the
-# host dynamic-loader search path. ORRERY is a native CachyOS compositor:
-# expose the host's standard library directories only to its runtime process
-# tree (compositor + clients), keeping Nix libraries as fallback for tools.
-HOST_RUNTIME_LIB_DIRS="/usr/lib:/usr/lib64:/lib:/lib64"
-export LD_LIBRARY_PATH="${HOST_RUNTIME_LIB_DIRS}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-printf 'ORRERY host runtime LD_LIBRARY_PATH=%s\n' "$LD_LIBRARY_PATH"
+# Important: this script is invoked by the host run.sh, not from inside
+# 'nix develop'. The compositor and all diagnostic tools therefore use the
+# host CachyOS loader, libc, GBM/EGL/DRM and NVIDIA driver as intended.
+if [[ -z "${LD_LIBRARY_PATH:-}" ]]; then
+  echo "Host LD_LIBRARY_PATH: unset (standard host loader paths)"
+else
+  echo "Host LD_LIBRARY_PATH inherited: $LD_LIBRARY_PATH"
+  echo "Do not add Nix or mismatched libc directories to this variable."
+fi
 
-# Catch missing host runtime dependencies before perf/strace starts. This gives
-# a direct diagnostic (e.g. libgbm.so.1) instead of an empty profile and 127.
 LDD_OUTPUT="$(ldd rust/target/debug/orrery-compositor 2>&1)" || {
   printf '%s\n' "$LDD_OUTPUT" >&2
-  echo "ORRERY ERROR: ldd could not inspect the compositor executable." >&2
+  echo "ORRERY ERROR: host ldd could not inspect the compositor executable." >&2
   exit 1
 }
 printf '%s\n' "$LDD_OUTPUT" | grep -E 'lib(gbm|EGL|GL|drm|input|seat|udev|wayland|xkbcommon)' || true
 if printf '%s\n' "$LDD_OUTPUT" | grep -q 'not found'; then
   printf '%s\n' "$LDD_OUTPUT" >&2
-  echo "ORRERY ERROR: one or more compositor shared libraries are missing from the host runtime." >&2
-  echo "Install the corresponding CachyOS runtime packages; do not substitute software rendering." >&2
+  echo "ORRERY ERROR: missing compositor shared library in the host runtime." >&2
+  echo "Install the corresponding CachyOS runtime package. Software rendering is not a fallback." >&2
   exit 127
 fi
 
