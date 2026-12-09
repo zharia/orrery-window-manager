@@ -14,10 +14,11 @@ use std::{
         atomic::{AtomicU64, Ordering},
         Arc,
     },
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
+use crate::window_animation::WindowAnimation;
 
 use calloop::{
     generic::Generic,
@@ -317,6 +318,7 @@ struct SceneToplevel {
     mapped: bool,
     /// Monotonic root-surface commit revision; scopes the captured logical size.
     surface_revision: u64,
+    animation: WindowAnimation,
 }
 
 /// Mapped XDG toplevel and its compositor-owned physical position.
@@ -336,6 +338,8 @@ pub struct MappedToplevel {
     /// Root and descendant commit revision; pair with captured geometry fields.
     #[allow(dead_code)]
     pub surface_revision: u64,
+    pub opacity: f32,
+    pub closing: bool,
 }
 
 pub struct WaylandState {
@@ -434,6 +438,7 @@ impl WaylandState {
             location,
             mapped: false,
             surface_revision: 0,
+            animation: WindowAnimation::visible(),
         });
         self.render_requested = true;
         println!(
@@ -543,14 +548,22 @@ impl CompositorHandler for WaylandState {
                 .iter_mut()
                 .find(|toplevel| toplevel.surface == root)
             {
-                // A descendant commit can alter the aggregate surface-tree
-                // extent. Advance the owning root revision for every commit.
-                toplevel.surface_revision = toplevel.surface_revision.saturating_add(1);
+                // Once a client unmaps or is destroyed, freeze the last imported
+                // render tree. The renderer-owned textures remain valid for the
+                // short exit transition; never re-import a detached client buffer.
+                if !toplevel.animation.is_exiting() {
+                    toplevel.surface_revision = toplevel.surface_revision.saturating_add(1);
+                }
                 // Mapping lifecycle is owned only by the XDG root surface.
                 if root == *surface {
                     if let Some(mapped) = buffer_update {
                         if toplevel.mapped != mapped {
                             toplevel.mapped = mapped;
+                            if mapped {
+                                toplevel.animation = WindowAnimation::entering(Instant::now());
+                            } else {
+                                toplevel.animation.transition_to(0.0, Instant::now());
+                            }
                             println!(
                                 "Scene toplevel {}: {:?}",
                                 if mapped { "mapped" } else { "unmapped" },
@@ -667,12 +680,16 @@ impl XdgShellHandler for WaylandState {
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         self.render_requested = true;
         let wl_surface = surface.wl_surface().clone();
-        if let Some(index) = self
+        if let Some(toplevel) = self
             .scene_toplevels
-            .iter()
-            .position(|toplevel| toplevel.surface == wl_surface)
+            .iter_mut()
+            .find(|toplevel| toplevel.surface == wl_surface)
         {
-            let toplevel = self.scene_toplevels.remove(index);
+            let was_mapped = toplevel.mapped;
+            if was_mapped {
+                toplevel.mapped = false;
+                toplevel.animation.transition_to(0.0, Instant::now());
+            }
             if self
                 .move_drag
                 .as_ref()
@@ -680,12 +697,10 @@ impl XdgShellHandler for WaylandState {
             {
                 self.move_drag = None;
             }
-            let removed_binding = self.surface_bindings.remove(toplevel.binding_id);
-            debug_assert!(removed_binding.is_some());
+            self.render_requested = true;
             println!(
-                "Scene toplevel destroyed: {:?}, was_mapped={}",
-                wl_surface.id(),
-                toplevel.mapped
+                "Scene toplevel destroyed: {:?}, was_mapped={was_mapped}; retaining last GPU presentation for exit transition",
+                wl_surface.id()
             );
             self.repair_keyboard_focus();
         }
@@ -747,6 +762,11 @@ impl WaylandState {
         {
             if entry.mapped != mapped {
                 entry.mapped = mapped;
+                if mapped {
+                    entry.animation = WindowAnimation::entering(Instant::now());
+                } else {
+                    entry.animation.transition_to(0.0, Instant::now());
+                }
                 transitioned = true;
             }
             if mapped {
@@ -871,14 +891,15 @@ impl XwmHandler for WaylandState {
         let Some(surface) = window.wl_surface() else {
             return;
         };
-        if let Some(index) = self
+        if let Some(entry) = self
             .scene_toplevels
-            .iter()
-            .position(|entry| entry.surface == surface)
+            .iter_mut()
+            .find(|entry| entry.surface == surface)
         {
-            let entry = self.scene_toplevels.remove(index);
-            let removed = self.surface_bindings.remove(entry.binding_id);
-            debug_assert!(removed.is_some());
+            if entry.mapped {
+                entry.mapped = false;
+                entry.animation.transition_to(0.0, Instant::now());
+            }
             if self
                 .move_drag
                 .as_ref()
@@ -888,9 +909,8 @@ impl XwmHandler for WaylandState {
             }
             self.render_requested = true;
             println!(
-                "X11 window destroyed: {:?} was_mapped={}",
-                window.window_id(),
-                entry.mapped
+                "X11 window destroyed: {:?}; retaining last GPU presentation for exit transition",
+                window.window_id()
             );
             self.repair_keyboard_focus();
         }
@@ -1383,44 +1403,56 @@ impl WaylandState {
     /// Snapshot mapped XDG toplevel roots for the compositor renderer.
     /// The returned protocol objects keep surfaces alive while a frame is built;
     /// scene geometry and workspace assignment are intentionally not implied.
-    pub fn mapped_toplevels(&self) -> Vec<MappedToplevel> {
-        let mapped = self
-            .scene_toplevels
+    pub fn window_animations_active(&self) -> bool {
+        self.scene_toplevels
             .iter()
-            .filter(|toplevel| toplevel.mapped)
-            .map(|toplevel| {
-                (
-                    toplevel.surface.clone(),
-                    toplevel.binding_id,
-                    toplevel.location,
-                    toplevel.surface_revision,
-                )
-            })
-            .collect::<Vec<_>>();
+            .any(|toplevel| toplevel.animation.is_active())
+    }
 
-        mapped
-            .into_iter()
-            .map(|(surface, binding_id, location, surface_revision)| {
-                // RendererSurfaceState exposes the current logical surface
-                // extent after Smithay has processed the committed buffer and
-                // viewporter state. Never derive it from output DPI or buffer
-                // pixels. None means no valid current geometry is available.
-                let surface_size =
-                    with_renderer_surface_state(&surface, |state| state.surface_size())
+    /// Advance compositor-owned map/unmap transitions and retire fully faded
+    /// windows. Closing windows remain in the render snapshot but are excluded
+    /// from hit testing and focus as soon as they unmap.
+    pub fn advance_window_animations(&mut self, now: Instant) -> bool {
+        let mut active = false;
+        for toplevel in &mut self.scene_toplevels {
+            active |= toplevel.animation.advance(now);
+        }
+        let before = self.scene_toplevels.len();
+        self.scene_toplevels
+            .retain(|toplevel| !toplevel.animation.is_hidden());
+        if self.scene_toplevels.len() != before {
+            self.render_requested = true;
+            active = true;
+        }
+        if active {
+            self.render_requested = true;
+        }
+        active
+    }
+
+    /// Snapshot visible and exiting toplevels. Exiting entries retain their
+    /// last compositor-imported render elements until opacity reaches zero.
+    pub fn mapped_toplevels(&self) -> Vec<MappedToplevel> {
+        self.scene_toplevels
+            .iter()
+            .filter(|toplevel| toplevel.mapped || toplevel.animation.is_active())
+            .map(|toplevel| {
+                let surface_size = if toplevel.mapped {
+                    with_renderer_surface_state(&toplevel.surface, |state| state.surface_size())
                         .flatten()
-                        .map(|size| (size.w, size.h));
-                // Geometry is not consumed by the renderer or current scene
-                // policy. Computing aggregate bounds here walked every subsurface
-                // tree on every frame, duplicating Smithay's own render-tree walk
-                // and making client commits (notably terminal redraws) expensive.
-                // Keep the snapshot fields inert until a layout consumer exists.
+                        .map(|size| (size.w, size.h))
+                } else {
+                    None
+                };
                 MappedToplevel {
-                    surface,
-                    binding_id,
-                    location,
+                    surface: toplevel.surface.clone(),
+                    binding_id: toplevel.binding_id,
+                    location: toplevel.location,
                     surface_size,
                     surface_tree_bounds: None,
-                    surface_revision,
+                    surface_revision: toplevel.surface_revision,
+                    opacity: toplevel.animation.opacity(),
+                    closing: !toplevel.mapped,
                 }
             })
             .collect()
