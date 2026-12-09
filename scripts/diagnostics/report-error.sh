@@ -35,8 +35,8 @@ trap 'rm -f "$BODY_FILE"' EXIT
   echo
   echo "- **Timestamp (UTC):** $STAMP"
   echo "- **Exit status:** $EXIT_STATUS"
-  echo "- **Commit:** `$COMMIT`"
-  echo "- **Host log:** `$LOG_FILE` (local copy retained)"
+  printf -- '- **Commit:** `%s`\n' "$COMMIT"
+  printf -- '- **Host log:** `%s` (local copy retained)\n' "$LOG_FILE"
   echo
   echo "### Recent log output"
   echo
