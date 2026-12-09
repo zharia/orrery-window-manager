@@ -474,30 +474,35 @@ fn register_drm_notifier<D: CompositorLoopData>(
         .map_err(|error| format!("could not register DRM notifier: {error:?}"))
 }
 pub fn run(persistent: bool) -> Result<(), Box<dyn Error>> {
-    run_internal::<()>(persistent, false, false, false)
+    run_internal::<()>(persistent, false, false, false, false)
 }
 
 /// Probe the currently attached KMS scanout framebuffer through the existing
 /// libseat-owned DRM FD, before ORRERY creates output surfaces or modesets.
 pub fn run_current_scanout_probe() -> Result<(), Box<dyn Error>> {
-    run_internal::<()>(false, false, false, true)
+    run_internal::<()>(false, false, false, true, false)
+}
+
+/// Import the current CRTC scanout into ORRERY's selected-device Smithay EGL/GLES renderer.
+pub fn run_scanout_import_probe() -> Result<(), Box<dyn Error>> {
+    run_internal::<()>(false, false, false, false, true)
 }
 
 /// Allocate and export a real GBM buffer through ORRERY's selected DRM owner.
 pub fn run_gbm_export_probe() -> Result<(), Box<dyn Error>> {
-    run_internal::<()>(false, true, false, false)
+    run_internal::<()>(false, true, false, false, false)
 }
 
 /// Run the DRM diagnostic backend and Wayland protocol server on one calloop
 /// event loop. This is an integration smoke path, not yet client presentation.
 pub fn run_with_wayland() -> Result<(), Box<dyn Error>> {
-    run_internal::<crate::wayland_server::WaylandState>(true, false, false, false)
+    run_internal::<crate::wayland_server::WaylandState>(true, false, false, false, false)
 }
 
 /// Validate the current connector/CRTC/primary-plane atomic state with
 /// DRM_MODE_ATOMIC_TEST_ONLY. This never applies a display-state change.
 pub fn run_kms_test_only_probe() -> Result<(), Box<dyn Error>> {
-    run_internal::<()>(false, false, true, false)
+    run_internal::<()>(false, false, true, false, false)
 }
 
 /// `D` is the calloop userdata: diagnostic modes dispatch `()`, while the
@@ -508,6 +513,7 @@ fn run_internal<D: CompositorLoopData>(
     gbm_export_probe: bool,
     kms_test_only_probe: bool,
     current_scanout_probe: bool,
+    scanout_import_probe: bool,
 ) -> Result<(), Box<dyn Error>> {
     let diagnostic_started = Instant::now();
     println!("DIAGNOSTIC_PHASE phase=initialisation elapsed_ms=0");
@@ -834,6 +840,14 @@ fn run_internal<D: CompositorLoopData>(
     if current_scanout_probe {
         crate::kms_discovery::probe_current_scanout(&resources)?;
         println!("Current scanout probe complete: no KMS state was changed.");
+        return Ok(());
+    }
+    if scanout_import_probe {
+        let dmabuf = crate::kms_discovery::export_current_scanout_dmabuf(&resources)?
+            .ok_or("no active CRTC scanout framebuffer was available for DMA-BUF import")?;
+        resources.initialize_renderer()?;
+        resources.probe_scanout_import(&dmabuf)?;
+        println!("Scanout import probe complete: EGLImage creation succeeded; no KMS state was changed.");
         return Ok(());
     }
     if persistent {
