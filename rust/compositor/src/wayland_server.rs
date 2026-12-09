@@ -574,6 +574,15 @@ impl WaylandServer {
         let shm = ShmState::new::<WaylandState>(&display_handle, vec![]);
         let mut seat_state = SeatState::new();
         let seat = seat_state.new_wl_seat(&display_handle, "seat0");
+        // Advertise the compositor's stable input contract before any client can
+        // bind wl_seat. Waiting for libinput DeviceAdded races client startup:
+        // Kitty can bind a pointer-only seat and never acquire a keyboard object.
+        // The seat is a compositor capability, not a live hardware inventory;
+        // physical events are still sourced exclusively from libinput.
+        let keyboard = seat
+            .add_keyboard(XkbConfig::default(), 600, 25)
+            .map_err(|error| format!("could not initialise XKB keyboard: {error}"))?;
+        let pointer = seat.add_pointer();
         static NEXT_SERVER_GENERATION: AtomicU64 = AtomicU64::new(1);
         let generation_counter = NEXT_SERVER_GENERATION.fetch_add(1, Ordering::Relaxed);
         let clock_generation = SystemTime::now()
@@ -594,8 +603,8 @@ impl WaylandServer {
             next_toplevel_index: 0,
             seat_state,
             seat,
-            keyboard: None,
-            pointer: None,
+            keyboard: Some(keyboard),
+            pointer: Some(pointer),
             pointer_location: Point::from((0.0, 0.0)),
             move_drag: None,
             left_alt_pressed: false,
@@ -855,26 +864,19 @@ impl WaylandServer {
             // focus, so establish focus as soon as the seat gains a keyboard.
             state.repair_keyboard_focus();
             println!("Wayland seat: keyboard capability enabled");
-        } else if !has_keyboard && state.keyboard.is_some() {
-            state.left_alt_pressed = false;
-            state.right_alt_pressed = false;
-            state.left_super_pressed = false;
-            state.right_super_pressed = false;
-            state.consumed_shortcut_keys.clear();
-            state.seat.remove_keyboard();
-            state.keyboard = None;
-            println!("Wayland seat: keyboard capability removed");
         }
 
         if has_pointer && state.pointer.is_none() {
             let pointer = state.seat.add_pointer();
             state.pointer = Some(pointer);
             println!("Wayland seat: pointer capability enabled");
-        } else if !has_pointer && state.pointer.is_some() {
-            state.seat.remove_pointer();
-            state.pointer = None;
-            println!("Wayland seat: pointer capability removed");
         }
+
+        // Do not retract capabilities on individual DeviceAdded/DeviceRemoved
+        // notifications. The wl_seat represents ORRERY's stable virtual input
+        // contract; the aggregate device inventory can transiently be empty
+        // while libinput enumerates or replaces devices. Input dispatch itself
+        // remains gated by real libinput events.
         Ok(())
     }
 
