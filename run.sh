@@ -23,8 +23,15 @@ run_gh() {
     gh "$@"
     return
   fi
-  printf 'GitHub CLI (gh) is unavailable; automatic upload cannot run.\n' >&2
-  return 127
+  command -v nix-shell >/dev/null 2>&1 || {
+    printf 'GitHub CLI (gh) and nix-shell are unavailable; automatic upload cannot run.\n' >&2
+    return 127
+  }
+  # Nix is intentionally NOT used for ORRERY build/runtime. It remains an
+  # isolated fallback for the report uploader when the host has no gh client.
+  local quoted=''
+  printf -v quoted '%q ' "$@"
+  nix-shell -p gh --run "gh $quoted"
 }
 
 convert_screenshot_to_png() {
