@@ -23,13 +23,8 @@ run_gh() {
     gh "$@"
     return
   fi
-  command -v nix-shell >/dev/null 2>&1 || {
-    printf 'GitHub CLI (gh) and Nix are unavailable.\n' >&2
-    return 127
-  }
-  local quoted=''
-  printf -v quoted '%q ' "$@"
-  nix-shell -p gh --run "gh $quoted"
+  printf 'GitHub CLI (gh) is unavailable; automatic upload cannot run.\n' >&2
+  return 127
 }
 
 convert_screenshot_to_png() {
@@ -38,11 +33,6 @@ convert_screenshot_to_png() {
     magick "$source" -strip -define png:compression-level=9 "$destination"
   elif command -v convert >/dev/null 2>&1; then
     convert "$source" -strip -define png:compression-level=9 "$destination"
-  elif command -v nix-shell >/dev/null 2>&1; then
-    local quoted_source quoted_destination
-    printf -v quoted_source '%q' "$source"
-    printf -v quoted_destination '%q' "$destination"
-    nix-shell -p imagemagick --run "magick $quoted_source -strip -define png:compression-level=9 $quoted_destination"
   else
     printf 'ImageMagick is unavailable; cannot encode screenshot as PNG.\n' >&2
     return 127
@@ -200,8 +190,8 @@ fail() { printf '\nORRERY ERROR: %s\n' "$*" >&2; exit 1; }
 printf 'ORRERY Working Core\n'
 printf 'Launch log: %s\n' "$LOG"
 
-command -v cargo >/dev/null 2>&1 || command -v nix >/dev/null 2>&1 ||
-  fail "Rust/Cargo or Nix is required."
+command -v cargo >/dev/null 2>&1 ||
+  fail "Cargo is required. Install the native Rust toolchain (rustup/cargo)."
 
 command -v fgconsole >/dev/null 2>&1 ||
   fail "fgconsole is missing. Install the Linux kbd utilities package."
@@ -233,17 +223,6 @@ fi
 [[ -n "${ORRERY_DRM_DEVICE:-}" && -c "$ORRERY_DRM_DEVICE" ]] ||
   fail "No usable DRM device found under /dev/dri. Check that the GPU driver is loaded."
 
-if [[ -f flake.nix ]]; then
-  WORKTREE_FLAKE_HASH="$(sha256sum flake.nix | cut -d' ' -f1)"
-  TRACKED_FLAKE_HASH="$(git show HEAD:flake.nix 2>/dev/null | sha256sum | cut -d' ' -f1 || true)"
-  printf 'Nix flake SHA256 (working tree): %s\n' "$WORKTREE_FLAKE_HASH"
-  printf 'Nix flake SHA256 (HEAD): %s\n' "${TRACKED_FLAKE_HASH:-<unavailable>}"
-  if ! git diff --quiet -- flake.nix || ! git diff --cached --quiet -- flake.nix; then
-    printf 'WARNING: flake.nix has local modifications; Nix will evaluate that modified file, not the committed version.\n'
-    git status --short -- flake.nix
-  fi
-fi
-
 printf 'Repository: %s\nDisplay: %s\nTerminal: VT%s\n' "$ROOT" "$ORRERY_DRM_DEVICE" "$ACTIVE_VT"
 # Capture only graphics-selection overrides that can force a client onto
 # Mesa's software rasteriser. Kitty inherits this environment from ORRERY.
@@ -262,8 +241,4 @@ printf 'Starting compositor. Press Ctrl+C to stop.\n\n'
 export ORRERY_DRM_DEVICE
 export RUST_BACKTRACE="${RUST_BACKTRACE:-full}"
 
-if command -v nix >/dev/null 2>&1 && [[ -f flake.nix ]]; then
-  nix develop --command bash scripts/diagnostics/build-and-trace.sh "$TRACE_DIR"
-else
-  bash scripts/diagnostics/build-and-trace.sh "$TRACE_DIR"
-fi
+bash scripts/diagnostics/build-and-trace.sh "$TRACE_DIR"
