@@ -75,7 +75,10 @@ printf 'Starting compositor. Press Ctrl+C to stop.\n\n'
 
 export ORRERY_DRM_DEVICE
 export RUST_BACKTRACE="${RUST_BACKTRACE:-full}"
-bash scripts/diagnostics/build-and-trace.sh
-status=$?
+if bash scripts/diagnostics/build-and-trace.sh; then
+  status=0
+else
+  status=$?
+fi
 printf '\nORRERY exited with status %s. Local launch log: %s\n' "$status" "$LOG"
 exit "$status"
