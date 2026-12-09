@@ -79,10 +79,37 @@
                 done
               fi
 
+              # Add the host NVIDIA EGL ICD directory; Nix's library path
+              # does not necessarily include the host driver or sibling libs.
+              NVIDIA_EGL_LIBRARY=""
+              NVIDIA_EGL_LIBRARY_DIR=""
+              if [[ -n "''${__EGL_VENDOR_LIBRARY_FILENAMES:-}" && -f "''${__EGL_VENDOR_LIBRARY_FILENAMES}" ]]; then
+                NVIDIA_EGL_LIBRARY="$(sed -n 's/.*"library_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\\1/p' "''${__EGL_VENDOR_LIBRARY_FILENAMES}" | head -n 1)"
+                if [[ -n "$NVIDIA_EGL_LIBRARY" && "$NVIDIA_EGL_LIBRARY" == /* && -f "$NVIDIA_EGL_LIBRARY" ]]; then
+                  NVIDIA_EGL_LIBRARY_DIR="$(dirname "$NVIDIA_EGL_LIBRARY")"
+                elif [[ -n "$NVIDIA_EGL_LIBRARY" ]]; then
+                  for driver_dir in /usr/lib /usr/lib64 /usr/lib/x86_64-linux-gnu /usr/lib/aarch64-linux-gnu /usr/lib/nvidia; do
+                    if [[ -f "$driver_dir/$NVIDIA_EGL_LIBRARY" ]]; then
+                      NVIDIA_EGL_LIBRARY="$driver_dir/$NVIDIA_EGL_LIBRARY"
+                      NVIDIA_EGL_LIBRARY_DIR="$driver_dir"
+                      break
+                    fi
+                  done
+                fi
+                if [[ -n "$NVIDIA_EGL_LIBRARY_DIR" && -d "$NVIDIA_EGL_LIBRARY_DIR" ]]; then
+                  case ":$LD_LIBRARY_PATH:" in
+                    *":$NVIDIA_EGL_LIBRARY_DIR:"*) ;;
+                    *) export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$NVIDIA_EGL_LIBRARY_DIR" ;;
+                  esac
+                fi
+              fi
+
               echo "ORRERY development shell"
               echo "GBM backend path: ''${GBM_BACKENDS_PATH:-<host backend not found>}"
               echo "GBM backend selector: ''${GBM_BACKEND:-<default>}"
               echo "EGL vendor manifest: ''${__EGL_VENDOR_LIBRARY_FILENAMES:-<host manifest not found>}"
+              echo "NVIDIA EGL vendor library: ''${NVIDIA_EGL_LIBRARY:-<not resolved>}"
+              echo "NVIDIA EGL library directory: ''${NVIDIA_EGL_LIBRARY_DIR:-<not resolved>}"
               echo "Node: $(node --version) (Nixpkgs nodejs_22; CI patch pin: $(cat .node-version))"
               echo "Rust: toolchain selected by rust/rust-toolchain.toml"
               echo "pnpm: run 'corepack prepare pnpm@9.15.9 --activate' once if Corepack has not prepared it"
