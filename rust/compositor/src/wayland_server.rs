@@ -2159,6 +2159,7 @@ mod tests {
             &mut consumed,
             false,
             true,
+            false,
             enter,
             KeyState::Pressed
         ));
@@ -2173,6 +2174,7 @@ mod tests {
         assert!(consumed.is_empty());
         assert!(!super::intercept_shortcut_key(
             &mut consumed,
+            false,
             false,
             false,
             enter,
