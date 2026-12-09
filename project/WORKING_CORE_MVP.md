@@ -14,7 +14,7 @@ The launcher checks the active VT and DRM device, enters the Nix development she
 
 The lower-level Cargo invocation remains available for development and debugging, but is not the normal operator path.
 
-Nix supplies the development tools (Node, Rust tooling, compiler/build utilities and diagnostics), not the compositor's graphics runtime. ORRERY is a native CachyOS application: graphics and desktop libraries are resolved from the host, including NVIDIA's driver, GLVND/EGL, GBM, DRM, Wayland, libinput and libseat. Keep host development packages installed so `pkg-config` and the linker resolve those native dependencies.
+Nix supplies the development tools (Node, Rust tooling, compiler/build utilities and diagnostics), not the compositor's graphics runtime. ORRERY is a native CachyOS application: graphics and desktop libraries are resolved from the host, including NVIDIA's driver, GLVND/EGL, GBM, DRM, Wayland, libinput and libseat. Keep host development packages installed so `pkg-config` and the linker resolve those native dependencies. The Nix shell prepends CachyOS's native pkg-config directories to `PKG_CONFIG_PATH` while retaining Nix metadata for tool-only packages; it checks for host `libseat.pc` before compiling, because Smithay's `libseat-sys` build requires the native development package.
 
 **Hardware rendering is mandatory.** Nix must not inject graphics libraries or override host EGL/GBM/DRI vendor discovery. The compositor must load CachyOS's native NVIDIA GLVND/EGL/GBM stack. The compositor verifies `GL_RENDERER` at startup and exits if it detects a software rasteriser. A successful build is not evidence that the host hardware renderer is active.
 
