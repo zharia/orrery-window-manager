@@ -48,8 +48,8 @@ impl WindowAnimation {
             return false;
         };
         let elapsed = now.saturating_duration_since(started_at);
-        let linear = (elapsed.as_secs_f32() / WINDOW_TRANSITION_DURATION.as_secs_f32())
-            .clamp(0.0, 1.0);
+        let linear =
+            (elapsed.as_secs_f32() / WINDOW_TRANSITION_DURATION.as_secs_f32()).clamp(0.0, 1.0);
         // Smoothstep has zero velocity at both endpoints and avoids a visual pop.
         let eased = linear * linear * (3.0 - 2.0 * linear);
         self.opacity = self.from_opacity + (self.target_opacity - self.from_opacity) * eased;
