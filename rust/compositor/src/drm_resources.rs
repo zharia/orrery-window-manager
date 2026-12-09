@@ -133,10 +133,14 @@ fn write_screenshot_bmp(
 
     let mut bgra = vec![0_u8; image_bytes];
     for output_y in 0..height as usize {
+        // A flipped mapping is already top-down relative to the
+        // framebuffer's lower-left origin. The BMP is also written top-down
+        // (negative height), so preserve its row order. Only reverse mappings
+        // that are not marked flipped.
         let source_y = if framebuffer_flipped {
-            height as usize - 1 - output_y
-        } else {
             output_y
+        } else {
+            height as usize - 1 - output_y
         };
         for x in 0..width as usize {
             let source = source_y * row_bytes + x * 4;
