@@ -924,21 +924,29 @@ fn run_internal<D: CompositorLoopData>(
         .handle()
         .insert_source(session_notifier, move |event, _, data| match event {
             SessionEvent::PauseSession => {
-                println!("libseat event: session paused; suspending input and DRM operations while retaining device resources");
-                if let Some(context) = input_context.as_ref() {
-                    context.borrow_mut().suspend();
-                }
-                if let Some(owner) = session_resources.borrow_mut().as_mut() {
-                    owner.pause();
+                let was_active = {
+                    let mut state = session_state.borrow_mut();
+                    state.session_events += 1;
+                    let was_active = state.lifecycle == BackendLifecycle::Active;
+                    state.lifecycle.pause();
+                    was_active
+                };
+                if was_active {
+                    println!("libseat event: session paused; suspending input and DRM operations while retaining device resources");
+                    if let Some(context) = input_context.as_ref() {
+                        context.borrow_mut().suspend();
+                    }
+                    if let Some(owner) = session_resources.borrow_mut().as_mut() {
+                        owner.pause();
+                    }
+                } else {
+                    println!("libseat pause acknowledged; DRM/input were already suspended after the VT handoff request");
                 }
                 // The outgoing VT now owns the display. Keep no active animation
                 // timer while paused; activation begins a fresh reveal.
                 session_fade_transition.set(None);
                 session_fade_black_queued.set(false);
                 session_fade_reveal_pending.set(false);
-                let mut state = session_state.borrow_mut();
-                state.session_events += 1;
-                state.lifecycle.pause();
             }
             SessionEvent::ActivateSession => {
                 println!("libseat event: session activated; resuming input and reactivating retained DRM resources");
@@ -1308,7 +1316,15 @@ fn run_internal<D: CompositorLoopData>(
                         match vt_session_for_loop.change_vt(vt) {
                             Ok(()) => {
                                 switched_vt_this_iteration = true;
-                                println!("VT switch requested after completed matrix-cover presentation: target=tty{vt}");
+                                // libseat's VT request is asynchronous. Suspend KMS
+                                // immediately after the black frame has retired so
+                                // the next event-loop tick cannot race the kernel's
+                                // VT ownership change with another page-flip commit.
+                                if let Some(owner) = resources.borrow_mut().as_mut() {
+                                    owner.pause();
+                                }
+                                event_state.borrow_mut().lifecycle.pause();
+                                println!("VT switch requested after completed matrix-cover presentation; DRM paused pending libseat acknowledgement: target=tty{vt}");
                             }
                             Err(error) => {
                                 eprintln!("VT switch request failed after fade-out: target=tty{vt} error={error}");
