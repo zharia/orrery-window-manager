@@ -1,6 +1,6 @@
 # ORRERY Implementation Plan
 
-- Plan revision: 2026-12-08
+- Plan revision: 2026-12-10
 - Execution directive: working compositor core before all feature expansion
 - Status: Approved planning baseline; implementation status remains tracked separately
 - Normative architecture: `docs/architecture/`, `docs/decisions/` and `docs/ontology/`
@@ -47,6 +47,10 @@ flowchart TD
 **Immediate critical path:** finish M001 and prove the Working Core MVP on the target machine. M002–M012 are gated until that acceptance. Once M001 is accepted, resume M002 → M003 → M008/M004 → M006. M005, M007, M009 and M010 remain deferred enhancements and must not displace the core or first usable desktop.
 
 **Accepted graphical application direction (post-M001):** ORRERY-authored graphical applications use TypeScript + React DOM with standard HTML/CSS/browser APIs, hosted as ordinary Wayland clients through the system browser runtime. No WebView framework, React Native renderer, browser host, launcher or strategic UI is introduced during M001. After S001-05 target-hardware acceptance, M006 may begin with a bounded React DOM client-host proof; the acceptance evidence and authority boundaries are specified in [ADR-0023](../docs/decisions/ADR-0023-react-dom-desktop-application-stack.md) and [Desktop Component Model](../docs/architecture/DESKTOP_COMPONENT_MODEL.md).
+
+## Product design direction
+
+The approved post-M001 visual direction is documented in [Living Computational Ecosystem Art Direction](../docs/design/ART_DIRECTION.md). It establishes an organic, forest-like, multi-scale design grammar and a deterministic, user-adjustable Chromatic Engine. It does not change milestone sequencing or authorise implementation before the core-first gate. M004 owns spatial semantics/navigation, M006 owns the first visual identity and design system, and M007 owns optional advanced geometry/volumetrics.
 
 ## 2. Milestone register
 
@@ -224,7 +228,7 @@ The following sequence overrides any broader feature inventory in this plan. His
 
 **Objective:** Deliver the first usable ORRERY desktop interface: strategic spatial view, safe commands/launcher and native terminal surface.
 
-**Scope:** React-based ORRERY client UI where useful; runtime client; OpenUSD scene service and revisioned stage snapshots; 2D-first/optional 3D renderer adapters (including measured Three.js/Hydra candidates); command engine; launcher/gesture adapters; adopted terminal emulator and PTY integration.
+**Scope:** React DOM client UI; runtime client; OpenUSD scene service and revisioned stage snapshots; 2D-first/optional 3D renderer adapters; Chromatic Engine and shared design tokens; organic multi-scale visual language; command engine; launcher/gesture adapters; adopted terminal emulator and PTY integration. See [Art Direction](../docs/design/ART_DIRECTION.md).
 
 **Non-goals:** React as compositor component model; in-house terminal emulator; replacement of conventional desktop utilities where integration suffices.
 
@@ -249,11 +253,23 @@ The following sequence overrides any broader feature inventory in this plan. His
 - **Work:** libghostty API/licence/packaging/render/input/focus/resize/clipboard/accessibility feasibility; embedded adapter or external-host fallback; PTY/session coordination; compositor-managed terminal surface; session independent of placement; one interactive attachment/geometry; OpenTUI authored apps; external terminal compatibility.
 - **Exit:** No in-house parser/glyph renderer; emulator owns VT/rendering; Context owns process lifecycle; compositor owns surface/focus/geometry; external terminal works; moving surface does not restart process; unsupported embedding degrades cleanly.
 
+
+
+**Visual-system architecture:** S006-02 is the principal visual delivery sprint. Introduce a small pure TypeScript design-system package with deterministic OKLCH palette generation, user-adjustable seed hue/temperature/chroma/lightness/contrast/accent parameters, semantic tokens, material/surface roles and a serialisable theme format. Keep environmental, interface and semantic colour domains distinct; semantic status/focus colours cannot be remapped by ambient theme changes. The package has no compositor, OpenUSD, renderer or Hyrx dependency. Renderer adapters consume tokens without leaking backend objects into canonical contracts. Advanced effects are optional and the interface remains usable with them disabled.
+
+**Sprint visual responsibilities (retain the five existing IDs):**
+- S006-01: prove the React DOM host and accelerated rendering/resource isolation; consume shared tokens without owning native surface lifecycle.
+- S006-02: Chromatic Engine, visual tokens, organic composition, material/surface roles, multi-scale hierarchy, spatial landmarks, LOD-aware presentation, contrast and reduced-effects mode.
+- S006-03: tokenised focus/selection/command states; explicit keyboard-first interaction that remains legible without animation.
+- S006-04: branching/radial/clustered launcher presentation and theme-derived iconography, with complete keyboard/search and accessibility paths.
+- S006-05: terminal palette/typography integration, Kitty config export for the current external-host path, and evidence-based libghostty feasibility evaluation.
+
+**M006 acceptance additions:** theme generation is deterministic and user-adjustable; semantic colours and focus survive environmental changes; visual identity is coherent across interface/launcher/terminal surfaces; 2D is a complete fallback; low-effects mode preserves all functionality; performance, accessibility and hardware acceleration are demonstrated. The terminal remains emulator-rendered and text remains crisp and rectangular.
 ## M007 — Geometric Engine
 
 **Objective:** Provide efficient spatial queries and optional advanced geometric/volumetric capabilities that improve spatial comprehension and enable rich 3D environments without burdening the first usable desktop.
 
-**Scope:** Metric interfaces; Euclidean baseline; spatial acceleration structures; OpenUSD-derived index snapshots; point/landmark indexing; sparse volumetric fields and assets; clouds/smoke/fog playback; Poincaré/hyperbolic prototype; conformal scale fields; numerical stability and landmarks.
+**Scope:** Metric interfaces; Euclidean baseline; spatial acceleration structures; OpenUSD-derived index snapshots; point/landmark indexing; deterministic procedural organic geometry; multi-scale/adaptive detail; sparse volumetric fields and assets; bounded precomputed clouds/smoke/fog playback; Poincaré/hyperbolic prototype; conformal scale fields; numerical stability and landmarks.
 
 **Non-goals:** Advanced geometry or volumetrics as a prerequisite for desktop; projection mislabelled as intrinsic geometry; visual transforms as canonical entity movement; OpenVDB as the universal object index; real-time fluid/weather simulation as a first-release requirement.
 
@@ -278,6 +294,9 @@ The following sequence overrides any broader feature inventory in this plan. His
 ### S007-05 — Sparse Volumes and Volumetric Presentation
 - **Work:** Validate OpenUSD volume-schema and OpenVDB asset/plugin interoperability; define volume asset/grid/material/transform contracts; prototype bounded precomputed cloud, smoke and fog assets; implement a wgpu volume-sampling/compositing prototype; compare CPU, GPU texture/brick and NanoVDB paths; add LOD, streaming, eviction, voxel/byte limits and graceful 2D fallback.
 - **Exit:** USDA/USD composition and asset round-trip are verified on supported builds; at least one precomputed volume renders correctly with depth-aware compositing during camera movement; coordinate transforms and bounds are validated; memory/upload/frame-time budgets and hardware limitations are documented; volume failure cannot impair desktop/input/navigation. Real-time simulation is explicitly not required.
+
+
+**Organic geometry responsibility:** M007 may evaluate bounded L-systems/recursive branching, phyllotaxis, fractal motifs, reaction-diffusion and mycelial fields where they improve spatial comprehension. S007-03 is the natural home for conformal/adaptive multi-scale detail; S007-04 supplies spatial queries, culling and landmark lookup; S007-05 may supply bounded precomputed atmospheric volumes. These are optional techniques, not a required checklist. Generated geometry must be deterministic where it affects layout/navigation, cancellable, LOD-aware and budgeted. Transient decorative detail remains renderer-owned; it does not become canonical ontology. OpenVDB remains specialised for sparse fields/volumes. Real-time weather, fluid and particle simulation is not required. M007 remains deferred and cannot be a prerequisite for M006 acceptance. See [Art Direction](../docs/design/ART_DIRECTION.md).
 
 ## M008 — Context Execution and Dev Container Integration
 
