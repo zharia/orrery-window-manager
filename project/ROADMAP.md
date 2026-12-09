@@ -38,7 +38,7 @@ Only one sprint is the active implementation focus at a time. Reuse existing par
 | M002 | Runtime and messaging | M001 accepted |
 | M003 | Ontology and semantic validation | M002 accepted |
 | M008 | Context execution and Dev Containers | M002 and M003 accepted |
-| M004 | Workspace and spatial navigation | M001–M003 contracts stable; must not delay M008/M006 |
+| M004 | Workspace, spatial navigation and window layout policies (i3/Sway tiling default, Niri-style scrolling, floating) | M001–M003 contracts stable; must not delay M008/M006 |
 | M006 | Strategic interface and desktop integration | M004 and M008 accepted |
 | M005 | Transformation engine | First usable desktop delivered |
 | M007 | Geometric engine, spatial indexing and volumetric fields | First usable desktop delivered |
