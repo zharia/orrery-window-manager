@@ -1202,7 +1202,7 @@ fn run_internal<D: CompositorLoopData>(
                 .wayland_state()
                 .is_some_and(|wayland| wayland.shutdown_requested())
         {
-            let transition_active = fade_transition.get().is_some();
+            let transition_active = fade_transition.get().is_some() || fade_reveal_pending.get();
             let dispatch_interval = if transition_active {
                 Duration::from_millis(16)
             } else {
