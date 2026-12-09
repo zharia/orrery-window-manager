@@ -642,10 +642,27 @@ impl DrmResourceOwner {
             .map_err(|error| format!("Smithay GLES renderer initialisation failed: {error}"))?;
         let cursor_sprite = load_cursor_sprite(&mut renderer)?;
         let formats = renderer.egl_context().dmabuf_render_formats();
-        let software_renderer = renderer.is_software();
+        let gl_info = renderer.with_context(|gl| unsafe {
+            let read = |value: *const u8| {
+                if value.is_null() {
+                    "unknown".to_owned()
+                } else {
+                    std::ffi::CStr::from_ptr(value.cast())
+                        .to_string_lossy()
+                        .into_owned()
+                }
+            };
+            (
+                read(gl.GetString(smithay::backend::renderer::gles::ffi::VENDOR)),
+                read(gl.GetString(smithay::backend::renderer::gles::ffi::RENDERER)),
+                read(gl.GetString(smithay::backend::renderer::gles::ffi::VERSION)),
+            )
+        })?;
         println!(
-            "EGL/GLES renderer initialised: software={} dmabuf_render_formats={}",
-            software_renderer,
+            "EGL/GLES renderer initialised: vendor={} renderer={} version={} dmabuf_render_formats={}",
+            gl_info.0,
+            gl_info.1,
+            gl_info.2,
             formats.iter().count()
         );
         self.cursor_sprite = cursor_sprite;
