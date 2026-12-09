@@ -18,13 +18,14 @@ use calloop::{LoopHandle, RegistrationToken};
 use crate::{
     drm_resources::{DrmResourceOwner, SelectedDrmDevice},
     input::{DeviceCapabilities, InputDeviceRegistry},
+    matrix_rain::MatrixTransitionSample,
     wayland_server::CompositorLoopData,
 };
 
 const DRM_FRAME_COMPLETION_TIMEOUT: Duration = Duration::from_secs(3);
 const DRM_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
-const TRANSITION_DURATION: Duration = Duration::from_millis(440);
+const TRANSITION_DURATION: Duration = Duration::from_millis(1_600);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FadeDirection {
@@ -49,29 +50,8 @@ impl FadeTransition {
     fn frame(self, now: Instant) -> (f32, bool) {
         let progress = (now.saturating_duration_since(self.started_at).as_secs_f64()
             / TRANSITION_DURATION.as_secs_f64())
-        .clamp(0.0, 1.0);
-        // Symmetric cubic Bézier ease-in-out: cubic-bezier(.65, 0, .35, 1).
-        // Solve x(t)=progress with bounded bisection, then evaluate y(t).
-        let (x1, y1, x2, y2) = (0.65_f64, 0.0_f64, 0.35_f64, 1.0_f64);
-        let cubic = |t: f64, p1: f64, p2: f64| {
-            3.0 * (1.0 - t).powi(2) * t * p1 + 3.0 * (1.0 - t) * t.powi(2) * p2 + t.powi(3)
-        };
-        let mut low = 0.0;
-        let mut high = 1.0;
-        for _ in 0..18 {
-            let t = (low + high) * 0.5;
-            if cubic(t, x1, x2) < progress {
-                low = t;
-            } else {
-                high = t;
-            }
-        }
-        let eased = cubic((low + high) * 0.5, y1, y2) as f32;
-        let alpha = match self.direction {
-            FadeDirection::In => 1.0 - eased,
-            FadeDirection::Out => eased,
-        };
-        (alpha.clamp(0.0, 1.0), progress >= 1.0)
+        .clamp(0.0, 1.0) as f32;
+        (progress, progress >= 1.0)
     }
 }
 
@@ -757,7 +737,7 @@ fn run_internal<D: CompositorLoopData>(
                                 if let Some(server) = data.wayland_state() {
                                     server.request_render();
                                 }
-                                println!("VT switch fade-out started: target=tty{vt}");
+                                println!("VT matrix cover started: target=tty{vt}");
                             } else {
                                 match vt_session_for_input.change_vt(vt) {
                                     Ok(()) => println!("VT switch requested through libseat: target=tty{vt}"),
@@ -1135,8 +1115,14 @@ fn run_internal<D: CompositorLoopData>(
                 let crtcs = owner.available_buffered_crtcs();
                 let mut submitted = 0usize;
                 for crtc in crtcs {
-                    if owner
-                        .render_client_frame_for_crtc(crtc, &[], cursor_position.get(), None, 1.0)?
+                    if owner.render_client_frame_for_crtc(
+                            crtc,
+                            &[],
+                            cursor_position.get(),
+                            None,
+                            1.0,
+                            None,
+                        )?
                         .is_some()
                     {
                         submitted += 1;
@@ -1286,7 +1272,7 @@ fn run_internal<D: CompositorLoopData>(
                     fade_black_queued.set(false);
                     fade_transition.set(Some(FadeTransition::new(FadeDirection::Out)));
                     server.request_render();
-                    println!("Compositor exit fade started: duration=440ms; waiting for final page flip");
+                    println!("Compositor matrix cover started: duration=1600ms; waiting for final black page flip");
                 }
 
                 // Never touch DRM/GBM while libseat has paused the VT session.
@@ -1295,14 +1281,26 @@ fn run_internal<D: CompositorLoopData>(
                 let session_active = event_state.borrow().lifecycle == BackendLifecycle::Active;
                 let transition = fade_transition.get();
                 let reveal_pending = fade_reveal_pending.get();
-                let (transition_alpha, fade_finished) = transition
-                    .map(|transition| transition.frame(Instant::now()))
+                let now = Instant::now();
+                let (transition_progress, fade_finished) = transition
+                    .map(|transition| transition.frame(now))
                     .unwrap_or((0.0, false));
                 let fade_alpha = if reveal_pending {
                     1.0
                 } else {
-                    transition_alpha
+                    match transition.map(|transition| transition.direction) {
+                        Some(FadeDirection::In) => 1.0 - transition_progress,
+                        Some(FadeDirection::Out) | None => 0.0,
+                    }
                 };
+                let matrix_transition = transition.map(|transition| MatrixTransitionSample {
+                    elapsed_seconds: now
+                        .saturating_duration_since(transition.started_at)
+                        .as_secs_f32(),
+                    progress: transition_progress,
+                    cover: matches!(transition.direction, FadeDirection::Out),
+                    seed: 23.0,
+                });
                 if transition.is_some() || reveal_pending {
                     // A final endpoint frame is required even when the easing
                     // curve has reached 1.0 between two event-loop iterations.
@@ -1327,7 +1325,7 @@ fn run_internal<D: CompositorLoopData>(
                         match vt_session_for_loop.change_vt(vt) {
                             Ok(()) => {
                                 switched_vt_this_iteration = true;
-                                println!("VT switch requested after completed black-frame presentation: target=tty{vt}");
+                                println!("VT switch requested after completed matrix-cover presentation: target=tty{vt}");
                             }
                             Err(error) => {
                                 eprintln!("VT switch request failed after fade-out: target=tty{vt} error={error}");
@@ -1361,6 +1359,7 @@ fn run_internal<D: CompositorLoopData>(
                                         cursor_position.get(),
                                         input_at,
                                         fade_alpha,
+                                        matrix_transition,
                                     )
                                     .map_err(|error| error.to_string())
                             });
