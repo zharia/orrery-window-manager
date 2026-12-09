@@ -1438,7 +1438,9 @@ fn run_internal<D: CompositorLoopData>(
                         .as_ref()
                         .is_some_and(|owner| !owner.has_pending_frames());
                     if final_black_frame_retired {
-                        println!("Compositor exit fade completed: final black frame page-flip retired");
+                        println!(
+                            "Compositor exit fade completed: final black frame page-flip retired"
+                        );
                         server.complete_shutdown();
                     }
                 }
@@ -1579,7 +1581,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     #[test]
-    fn fade_out_is_the_complement_of_fade_in() {
+    fn cover_and_reveal_use_the_same_transition_progress {
         let started_at = Instant::now();
         let fade_in = FadeTransition {
             started_at,
@@ -1590,15 +1592,11 @@ mod tests {
             direction: FadeDirection::Out,
         };
 
-        for elapsed in [
-            Duration::ZERO,
-            TRANSITION_DURATION / 2,
-            TRANSITION_DURATION,
-        ] {
+        for elapsed in [Duration::ZERO, TRANSITION_DURATION / 2, TRANSITION_DURATION] {
             let now = started_at + elapsed;
-            let (in_alpha, in_finished) = fade_in.frame(now);
-            let (out_alpha, out_finished) = fade_out.frame(now);
-            assert!((in_alpha + out_alpha - 1.0).abs() < 0.00001);
+            let (in_progress, in_finished) = fade_in.frame(now);
+            let (out_progress, out_finished) = fade_out.frame(now);
+            assert!((in_progress - out_progress).abs() < 0.00001);
             assert_eq!(in_finished, out_finished);
         }
     }
