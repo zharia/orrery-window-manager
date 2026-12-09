@@ -1,6 +1,6 @@
 # Startup Display Handover
 
-**Status:** design constraint documented; terminal-image capture is not implemented.
+**Status:** read-only scanout export and selected-device EGLImage import probes implemented; sampling, retention across the first modeset and presentation are not yet verified.
 
 ## Goal
 
@@ -28,6 +28,22 @@ ORRERY_DRM_DEVICE=/dev/dri/by-path/<selected-card> \
 ```
 
 This probe establishes only whether the current CRTC framebuffer can be identified and exported at that point in the handover. It does not yet prove that the framebuffer is the terminal's final image, that its contents remain stable after the first ORRERY modeset, that EGL can import its format/modifier, or that it can be sampled and synchronized safely. It does not change normal startup behaviour.
+
+## Selected-device EGL import probe
+
+The successful PRIME export on the target NVIDIA system established that the active 3840×2160 XR24/linear scanout can be exported through the libseat-owned DRM FD. The next increment uses the existing Smithay EGL/GLES renderer rather than creating a second wgpu EGL display: this renderer is created from the same GBM device owned by the selected DRM resource generation.
+
+The opt-in `--probe-scanout-import` path now:
+
+1. Queries the current CRTC framebuffer before output surfaces are created.
+2. Exports its single DMA-BUF plane and preserves the kernel-reported dimensions, fourcc, modifier, stride and offset in a Smithay `Dmabuf`.
+3. Initializes the normal selected-device Smithay EGL/GLES renderer.
+4. Checks that the renderer advertises the exact DMA-BUF format/modifier and attempts EGLImage import through `GlesRenderer::import_dmabuf`.
+5. Retains the DMA-BUF while the imported texture exists, then exits without rendering, readback, KMS commit or modeset.
+
+A successful result proves EGLImage creation/import only. It does not yet prove texture sampling, producer/consumer synchronization, buffer survival after the VT owner changes, or safe presentation. Those remain separate gates. Any unsupported plane count, format or import error fails closed; normal compositor startup remains unchanged.
+
+The convenience script `scripts/diagnostics/probe-current-scanout.sh` now runs this import probe and automatically reports both success and failure to issue #82. The lower-level `--probe-current-scanout` inspection command remains available.
 
 ## Required capture/import contract
 
