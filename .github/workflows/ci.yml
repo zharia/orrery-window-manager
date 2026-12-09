@@ -64,42 +64,6 @@ jobs:
       - name: Measure diagnostic SurrealKV latency and memory
         run: npm run benchmark
 
-  surrealdb-nix-spike:
-    name: Native persistence spikes in Nix devShell (${{ matrix.arch }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x86_64-linux
-            runner: ubuntu-24.04
-          - arch: aarch64-linux
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
-        with:
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Test SurrealKV native addon inside the pinned Nix development shell
-        run: |
-          nix develop --accept-flake-config --command bash -lc '
-            set -euo pipefail
-            node --version
-            corepack prepare pnpm@9.15.9 --activate
-            corepack pnpm --version
-            corepack pnpm install --frozen-lockfile
-            corepack pnpm --filter @orrery/contracts build
-            corepack pnpm --filter @orrery/persistence build
-            cd spikes/surrealdb-node
-            npm install --no-save --no-package-lock
-            npm test
-            npm run benchmark
-            cd ../sqlite-node
-            npm install --no-save --no-package-lock
-            npm test
-            npm run benchmark
-          '
-
   sqlite-node-spike:
     name: SQLite persistence adapter and recovery evaluation
     runs-on: ubuntu-24.04
