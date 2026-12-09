@@ -1307,24 +1307,32 @@ fn run_internal<D: CompositorLoopData>(
                     Vec::new()
                 };
                 let mut switched_vt_this_iteration = false;
+                let black_frame_retired = resources
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|owner| !owner.has_pending_frames());
                 if pending_vt.get().is_some()
                     && fade_finished
                     && fade_black_queued.get()
+                    && black_frame_retired
                     && !available_crtcs.is_empty()
                 {
                     if let Some(vt) = pending_vt.take() {
                         match vt_session_for_loop.change_vt(vt) {
                             Ok(()) => {
                                 switched_vt_this_iteration = true;
-                                // libseat's VT request is asynchronous. Suspend KMS
-                                // immediately after the black frame has retired so
-                                // the next event-loop tick cannot race the kernel's
+                                // libseat's VT request is asynchronous. Suspend input
+                                // and KMS only after every submitted frame has retired,
+                                // so the next event-loop tick cannot race the kernel's
                                 // VT ownership change with another page-flip commit.
+                                if let Some(context) = input_context.as_ref() {
+                                    context.borrow_mut().suspend();
+                                }
                                 if let Some(owner) = resources.borrow_mut().as_mut() {
                                     owner.pause();
                                 }
                                 event_state.borrow_mut().lifecycle.pause();
-                                println!("VT switch requested after completed matrix-cover presentation; DRM paused pending libseat acknowledgement: target=tty{vt}");
+                                println!("VT switch requested after all matrix-cover page flips retired; input and DRM paused pending libseat acknowledgement: target=tty{vt}");
                             }
                             Err(error) => {
                                 eprintln!("VT switch request failed after fade-out: target=tty{vt} error={error}");
