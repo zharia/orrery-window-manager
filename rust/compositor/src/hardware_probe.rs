@@ -951,7 +951,7 @@ fn run_internal<D: CompositorLoopData>(
             }
             SessionEvent::ActivateSession => {
                 println!("libseat event: session activated; resuming input and reactivating retained DRM resources");
-                if let Some(context) = input_context.as_ref() {
+                if let Some(context) = session_input_context.as_ref() {
                     if context.borrow_mut().resume().is_err() {
                         let mut state = session_state.borrow_mut();
                         state.lifecycle.fail();
