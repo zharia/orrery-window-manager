@@ -23,7 +23,7 @@ The Dev Container specification and devcontainer.json are the definitive base sp
 
 From a Linux virtual terminal (TTY), log in, enter this repository and run `bash run.sh`. The script checks the active VT and graphics device, builds with the native host Rust toolchain and starts the interactive Wayland session. It deliberately refuses to run from a terminal inside another graphical desktop. Every launch attempt is saved under `~/.local/state/orrery/logs/`; on failure, the script offers to submit the log as a GitHub issue (with your confirmation). See the [Working Core MVP operator guide](project/WORKING_CORE_MVP.md) for controls and limitations.
 
-**Core controls:** Super+Enter launches Kitty; Super+Shift+Q exits ORRERY cleanly; Ctrl+Alt+F1–F12 switches virtual terminals; Alt+F4 closes the focused window. Ctrl+C is forwarded normally to the focused application.
+**Core controls:** Super+Enter launches Kitty; Super+Shift+Q fades ORRERY to black over 440 ms and exits only after the final page flip retires; Ctrl+Alt+F1–F12 switches virtual terminals; Alt+F4 closes the focused window. Ctrl+C is forwarded normally to the focused application.
 
 The first delivery target is a usable native Wayland compositor, not the complete spatial desktop. Only after the end-to-end client journey passes on target hardware will feature expansion resume.
 
