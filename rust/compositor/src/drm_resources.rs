@@ -1094,7 +1094,13 @@ impl DrmResourceOwner {
             if let Err(error) = fence_wait {
                 self.frame_timing.fence_wait_failures =
                     self.frame_timing.fence_wait_failures.saturating_add(1);
-                return Err(error.into());
+                // A single missed GPU deadline is a dropped frame, not a
+                // compositor-fatal DRM failure. The existing scanout buffer
+                // remains untouched; the caller schedules a bounded retry.
+                eprintln!(
+                    "DRM frame deferred: CRTC output retained; frame={frame_id} reason={error}"
+                );
+                return Ok(None);
             }
             if *supports_explicit_fencing && !native_fence_exported {
                 eprintln!(
