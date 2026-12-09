@@ -121,6 +121,12 @@ if (( mapped_clients < 2 )); then
   exit 1
 fi
 
+if ! grep -Fq "Scene xdg_popup committed:" "$server_log"; then
+  cat "$server_log" >&2
+  echo "Wayland server did not map and commit the xdg_popup surface" >&2
+  exit 1
+fi
+
 # The clients have closed their display connections. Give calloop time to observe
 # the peer hangup and require ClientData::disconnected to run before shutdown.
 disconnects_after=$disconnects_before
