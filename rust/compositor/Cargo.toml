@@ -11,6 +11,7 @@ resvg = { version = "0.45.1", default-features = false }
 rustix = { version = "0.38.44", features = ["pipe", "process"] }
 smithay = { version = "0.4", default-features = false, features = [
   "wayland_frontend",
+  "desktop",
   "backend_drm",
   "backend_egl",
   "backend_gbm",
