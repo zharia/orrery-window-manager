@@ -32,8 +32,8 @@ fi
   echo
   echo "- **Result:** $RESULT"
   echo "- **Timestamp (UTC):** $STAMP"
-  echo "- **Commit:** `$COMMIT`"
-  echo "- **Host log:** `$LOG_FILE` (retained locally)"
+  printf -- '- **Commit:** `%s`\n' "$COMMIT"
+  printf -- '- **Host log:** `%s` (retained locally)\n' "$LOG_FILE"
   echo
   echo "### Probe output (last 24 KiB)"
   echo
