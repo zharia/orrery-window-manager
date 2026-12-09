@@ -753,23 +753,10 @@ impl XdgShellHandler for WaylandState {
         }
     }
 
-    fn new_popup(&mut self, surface: PopupSurface, positioner: PositionerState) {
-        // A popup remains unconfigured until the compositor sends its initial
-        // xdg_surface.configure. Apply the client's positioner geometry before
-        // acknowledging creation, otherwise clients such as Chromium wait
-        // indefinitely and never attach the menu buffer.
-        surface.with_pending_state(|state| {
-            state.geometry = positioner.get_geometry();
-            state.positioner = positioner;
-        });
-        if let Err(error) = surface.send_configure() {
-            eprintln!("Could not configure new xdg_popup: {error}");
-            return;
-        }
-
-        // Smithay owns popup parentage, nested offsets, dismissal and cleanup.
-        // The renderer consumes that tree through mapped_toplevels(); no
-        // duplicate compositor-side popup hierarchy is maintained.
+    fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {
+        // Smithay sends the initial xdg_surface.configure from its surface
+        // commit path. Match the 0.4.4 reference compositor: track the popup
+        // here, but do not send an early configure from this callback.
         if let Err(error) = self.popup_manager.track_popup(surface.into()) {
             eprintln!("Could not track xdg_popup: {error}");
             return;
@@ -1614,21 +1601,12 @@ impl WaylandState {
                     mapped.push(MappedToplevel {
                         surface: popup_surface,
                         binding_id: toplevel.binding_id,
-                        // PopupManager reports the popup's position relative
-                        // to the toplevel surface. The popup geometry origin is
-                        // surface-local and must be subtracted, matching Smithay's
-                        // Window render-element positioning convention.
+                        // PopupManager's accumulated position already
+                        // includes each popup's geometry origin. Use it directly
+                        // as the popup surface-tree origin.
                         location: (
-                            toplevel
-                                .location
-                                .0
-                                .saturating_add(relative_location.x)
-                                .saturating_sub(popup.geometry().loc.x),
-                            toplevel
-                                .location
-                                .1
-                                .saturating_add(relative_location.y)
-                                .saturating_sub(popup.geometry().loc.y),
+                            toplevel.location.0.saturating_add(relative_location.x),
+                            toplevel.location.1.saturating_add(relative_location.y),
                         ),
                         surface_size: popup_size,
                         surface_tree_bounds: None,
@@ -1873,22 +1851,11 @@ impl WaylandState {
                         surface_state.surface_size()
                     })
                     .flatten()?;
-                    // Use the same geometry-origin correction as popup
-                    // rendering so pointer focus and visible placement coincide.
-                    let left = f64::from(
-                        toplevel
-                            .location
-                            .0
-                            .saturating_add(relative_location.x)
-                            .saturating_sub(popup.geometry().loc.x),
-                    );
-                    let top = f64::from(
-                        toplevel
-                            .location
-                            .1
-                            .saturating_add(relative_location.y)
-                            .saturating_sub(popup.geometry().loc.y),
-                    );
+                    // PopupManager's accumulated position includes the
+                    // popup geometry origin; hit-test the same surface origin
+                    // used by the renderer.
+                    let left = f64::from(toplevel.location.0 + relative_location.x);
+                    let top = f64::from(toplevel.location.1 + relative_location.y);
                     let right = left + f64::from(size.w);
                     let bottom = top + f64::from(size.h);
                     (location.x >= left
