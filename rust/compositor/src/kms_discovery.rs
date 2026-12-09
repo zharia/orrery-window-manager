@@ -357,7 +357,9 @@ pub fn export_current_scanout_dmabuf(
         let (width, height) = info.size();
         let stride = info.pitches()[plane_index];
         let offset = info.offsets()[plane_index];
-        let modifier = info.modifier().unwrap_or(smithay::backend::allocator::Modifier::Invalid);
+        let modifier = info
+            .modifier()
+            .unwrap_or(smithay::backend::allocator::Modifier::Invalid);
         let mut builder = Dmabuf::builder(
             (i32::try_from(width)?, i32::try_from(height)?),
             info.pixel_format(),
