@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the compositor's one-shot 32-bit BMP framebuffer capture."""
+"""Validate the compositor's top-down 32-bit BMP capture and visible content."""
 
 from __future__ import annotations
 
@@ -29,15 +29,29 @@ def main() -> int:
     if width <= 0 or signed_height >= 0:
         raise SystemExit("screenshot dimensions must be positive width and top-down height")
     height = -signed_height
-    expected_pixels = width * height * 4
-    if pixel_offset != 54 or len(data) < pixel_offset + expected_pixels:
-        raise SystemExit("screenshot pixel payload is truncated")
+    pixel_count = width * height
+    expected_pixels = pixel_count * 4
+    if pixel_offset != 54 or len(data) != pixel_offset + expected_pixels:
+        raise SystemExit("screenshot pixel payload is truncated or has unexpected trailing data")
     if file_size != len(data):
         raise SystemExit(f"BMP header size {file_size} differs from file size {len(data)}")
 
+    pixels = memoryview(data)[pixel_offset:]
+    visible_pixels = sum(
+        1
+        for offset in range(0, expected_pixels, 4)
+        if max(pixels[offset], pixels[offset + 1], pixels[offset + 2]) >= 160
+    )
+    minimum_visible_pixels = max(256, pixel_count // 500)
+    if visible_pixels < minimum_visible_pixels:
+        raise SystemExit(
+            "screenshot contains insufficient visible client content: "
+            f"{visible_pixels} bright pixels; expected at least {minimum_visible_pixels}"
+        )
+
     print(
         f"Framebuffer screenshot verified: {path} "
-        f"{width}x{height} RGBA-derived BGRA32, {len(data)} bytes"
+        f"{width}x{height} BGRA32, {visible_pixels} visible pixels, {len(data)} bytes"
     )
     return 0
 
