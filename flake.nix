@@ -48,7 +48,24 @@
             # NVIDIA EGL/GBM), and its startup gate rejects software GL.
             # Driver plugin discovery is deliberately left to the host.
             shellHook = ''
+              # Nix's libgbm defaults to the NixOS-only /run/opengl-driver
+              # path. Discover the host GPU plugin on non-NixOS systems.
+              if [[ -z "''${GBM_BACKENDS_PATH:-}" ]]; then
+                for gbm_dir in /usr/lib/gbm /usr/lib64/gbm /usr/lib/x86_64-linux-gnu/gbm /usr/lib/aarch64-linux-gnu/gbm /run/opengl-driver/lib/gbm; do
+                  if [[ -f "$gbm_dir/nvidia-drm_gbm.so" ]]; then
+                    export GBM_BACKENDS_PATH="$gbm_dir"
+                    export GBM_BACKEND=nvidia-drm
+                    break
+                  elif [[ -f "$gbm_dir/dri_gbm.so" ]]; then
+                    export GBM_BACKENDS_PATH="$gbm_dir"
+                    export GBM_BACKEND=dri
+                    break
+                  fi
+                done
+              fi
               echo "ORRERY development shell"
+              echo "GBM backend path: ''${GBM_BACKENDS_PATH:-<host backend not found>}"
+              echo "GBM backend selector: ''${GBM_BACKEND:-<default>}"
               echo "Node: $(node --version) (Nixpkgs nodejs_22; CI patch pin: $(cat .node-version))"
               echo "Rust: toolchain selected by rust/rust-toolchain.toml"
               echo "pnpm: run 'corepack prepare pnpm@9.15.9 --activate' once if Corepack has not prepared it"
