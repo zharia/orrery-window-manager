@@ -101,12 +101,12 @@ fi
 disconnects_after=$disconnects_before
 for _ in $(seq 1 40); do
   disconnects_after=$(grep -cF "Wayland client disconnected" "$server_log" || true)
-  if (( disconnects_after > disconnects_before )); then break; fi
+  if (( disconnects_after >= disconnects_before + 2 )); then break; fi
   sleep 0.05
 done
-if (( disconnects_after <= disconnects_before )); then
+if (( disconnects_after < disconnects_before + 2 )); then
   cat "$server_log" >&2
-  echo "Wayland server did not observe client disconnect" >&2
+  echo "Wayland server did not observe both independent client disconnects" >&2
   exit 1
 fi
 
