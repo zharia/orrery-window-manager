@@ -1128,8 +1128,8 @@ impl WaylandServer {
             }
         }
 
-        let button_focus = Self::surface_under_pointer(&state, state.pointer_location)
-            .map(|(surface, _)| surface);
+        let button_focus =
+            Self::surface_under_pointer(&state, state.pointer_location).map(|(surface, _)| surface);
         eprintln!(
             "Wayland pointer button dispatch: button=0x{button:x} state={button_state:?} location=({:.1},{:.1}) focused_surface={:?} keyboard_focus={:?}",
             state.pointer_location.x,
