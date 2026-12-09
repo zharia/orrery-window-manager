@@ -282,7 +282,7 @@ impl BackendLifecycle {
 
     fn begin_activation(&mut self) -> bool {
         if matches!(self, Self::Paused) {
-            *self = Self::Acquiring;
+            *self = Self::Activating;
             true
         } else {
             false
@@ -290,7 +290,7 @@ impl BackendLifecycle {
     }
 
     fn activate(&mut self) -> bool {
-        if matches!(self, Self::Acquiring) {
+        if matches!(self, Self::Activating) {
             *self = Self::Active;
             true
         } else {
@@ -824,7 +824,7 @@ fn run_internal<D: CompositorLoopData>(
         .handle()
         .insert_source(session_notifier, move |event, _, _| match event {
             SessionEvent::PauseSession => {
-                println!("libseat event: session paused; suspending input and DRM device access");
+                println!("libseat event: session paused; suspending input and DRM operations while retaining device resources");
                 if let Some(context) = input_context.as_ref() {
                     context.borrow_mut().suspend();
                 }
@@ -950,8 +950,8 @@ fn run_internal<D: CompositorLoopData>(
             }
         })?;
 
-    // Keep the active DRM source token so replacement can remove it before
-    // releasing the old DRM FD and its master reference.
+    // Retain the DRM notifier registration across VT switches; the same DRM
+    // FD and device remain alive and resume through DrmDevice::activate(false).
     let initial_drm_token = register_drm_notifier(
         &session_handle,
         drm_notifier,
@@ -980,7 +980,8 @@ fn run_internal<D: CompositorLoopData>(
         )?;
 
         // The DRM notifier is registered before the first commit so page-flip
-        // completion cannot race an absent event source.
+        // completion cannot race an absent event source. It remains registered
+        // across VT switches alongside the retained DRM device.
         let initial_render = resources
             .borrow_mut()
             .as_mut()
