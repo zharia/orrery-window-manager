@@ -117,16 +117,19 @@ submit_diagnostics() {
   fi
 
   local screenshot_url=''
+  local screenshot_error="$TRACE_DIR/screenshot-$STAMP-upload-error.txt"
   if [[ -s "$SCREENSHOT_PATH" ]] && python3 "$ROOT/scripts/diagnostics/verify-screenshot.py" "$SCREENSHOT_PATH"; then
     local screenshot_png="$TRACE_DIR/screenshot-$STAMP.png"
     local screenshot_payload="$TRACE_DIR/screenshot-$STAMP-upload.json"
     local screenshot_response="$TRACE_DIR/screenshot-$STAMP-response.json"
-    if convert_screenshot_to_png "$SCREENSHOT_PATH" "$screenshot_png" &&
-      upload_screenshot_to_github "$screenshot_png" "$STAMP" "$screenshot_payload" "$screenshot_response" > "$TRACE_DIR/screenshot-$STAMP-url.txt"; then
+    if convert_screenshot_to_png "$SCREENSHOT_PATH" "$screenshot_png" 2>"$screenshot_error" &&
+      upload_screenshot_to_github "$screenshot_png" "$STAMP" "$screenshot_payload" "$screenshot_response" > "$TRACE_DIR/screenshot-$STAMP-url.txt" 2>>"$screenshot_error"; then
       screenshot_url="$(cat "$TRACE_DIR/screenshot-$STAMP-url.txt")"
       printf 'Screenshot uploaded to GitHub: %s\n' "$screenshot_url"
     else
-      printf 'Screenshot upload failed; screenshot retained locally: %s\n' "$SCREENSHOT_PATH"
+      printf 'Screenshot upload failed; details: %s\n' "$screenshot_error"
+      cat "$screenshot_error"
+      printf 'Screenshot retained locally: %s\n' "$SCREENSHOT_PATH"
     fi
   else
     printf 'No valid compositor screenshot was available for GitHub upload.\n'
@@ -143,6 +146,11 @@ submit_diagnostics() {
       printf '![ORRERY compositor framebuffer](%s)\n\n' "$screenshot_url"
     elif [[ -s "$SCREENSHOT_PATH" ]]; then
       printf -- '- Compositor framebuffer screenshot: captured locally but GitHub upload FAILED (%s)\n' "$SCREENSHOT_PATH"
+      if [[ -s "$screenshot_error" ]]; then
+        printf -- '- Screenshot upload error: '
+        tr '\n' ' ' < "$screenshot_error"
+        printf '\n'
+      fi
     else
       printf -- '- Compositor framebuffer screenshot: NOT CAPTURED (no successful client frame or readback failure)\n'
     fi
