@@ -693,15 +693,21 @@ impl XdgShellHandler for WaylandState {
             .iter()
             .position(|toplevel| toplevel.surface == wl_surface);
         if let Some(index) = index {
-            let toplevel = &mut self.scene_toplevels[index];
-            let was_mapped = toplevel.mapped;
-            toplevel.destroyed = true;
-            if was_mapped || toplevel.animation.is_active() {
-                toplevel.mapped = false;
-                if !toplevel.animation.is_exiting() {
-                    toplevel.animation.transition_to(0.0, Instant::now());
+            let (was_mapped, remove_now) = {
+                let toplevel = &mut self.scene_toplevels[index];
+                let was_mapped = toplevel.mapped;
+                toplevel.destroyed = true;
+                if was_mapped || toplevel.animation.is_active() {
+                    toplevel.mapped = false;
+                    if !toplevel.animation.is_exiting() {
+                        toplevel.animation.transition_to(0.0, Instant::now());
+                    }
+                    (was_mapped, false)
+                } else {
+                    (was_mapped, true)
                 }
-            } else {
+            };
+            if remove_now {
                 let entry = self.scene_toplevels.remove(index);
                 let removed = self.surface_bindings.remove(entry.binding_id);
                 debug_assert!(removed.is_some());
@@ -915,15 +921,21 @@ impl XwmHandler for WaylandState {
             .iter()
             .position(|entry| entry.surface == surface);
         if let Some(index) = index {
-            let entry = &mut self.scene_toplevels[index];
-            let was_mapped = entry.mapped;
-            entry.destroyed = true;
-            if was_mapped || entry.animation.is_active() {
-                entry.mapped = false;
-                if !entry.animation.is_exiting() {
-                    entry.animation.transition_to(0.0, Instant::now());
+            let (was_mapped, remove_now) = {
+                let entry = &mut self.scene_toplevels[index];
+                let was_mapped = entry.mapped;
+                entry.destroyed = true;
+                if was_mapped || entry.animation.is_active() {
+                    entry.mapped = false;
+                    if !entry.animation.is_exiting() {
+                        entry.animation.transition_to(0.0, Instant::now());
+                    }
+                    (was_mapped, false)
+                } else {
+                    (was_mapped, true)
                 }
-            } else {
+            };
+            if remove_now {
                 let entry = self.scene_toplevels.remove(index);
                 let removed = self.surface_bindings.remove(entry.binding_id);
                 debug_assert!(removed.is_some());
@@ -937,7 +949,7 @@ impl XwmHandler for WaylandState {
             }
             self.render_requested = true;
             println!(
-                "X11 window destroyed: {:?}; retaining last GPU presentation for exit transition when available",
+                "X11 window destroyed: {:?} was_mapped={was_mapped}; retaining last GPU presentation for exit transition when available",
                 window.window_id()
             );
             self.repair_keyboard_focus();
