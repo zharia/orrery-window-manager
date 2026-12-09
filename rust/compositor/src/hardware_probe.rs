@@ -40,25 +40,31 @@ struct FadeTransition {
 
 impl FadeTransition {
     fn new(direction: FadeDirection) -> Self {
-        Self { started_at: Instant::now(), direction }
+        Self {
+            started_at: Instant::now(),
+            direction,
+        }
     }
 
     fn frame(self, now: Instant) -> (f32, bool) {
         let progress = (now.saturating_duration_since(self.started_at).as_secs_f64()
-            / TRANSITION_DURATION.as_secs_f64()).clamp(0.0, 1.0);
+            / TRANSITION_DURATION.as_secs_f64())
+        .clamp(0.0, 1.0);
         // Symmetric cubic Bézier ease-in-out: cubic-bezier(.65, 0, .35, 1).
         // Solve x(t)=progress with bounded bisection, then evaluate y(t).
         let (x1, y1, x2, y2) = (0.65_f64, 0.0_f64, 0.35_f64, 1.0_f64);
         let cubic = |t: f64, p1: f64, p2: f64| {
-            3.0 * (1.0 - t).powi(2) * t * p1
-                + 3.0 * (1.0 - t) * t.powi(2) * p2
-                + t.powi(3)
+            3.0 * (1.0 - t).powi(2) * t * p1 + 3.0 * (1.0 - t) * t.powi(2) * p2 + t.powi(3)
         };
         let mut low = 0.0;
         let mut high = 1.0;
         for _ in 0..18 {
             let t = (low + high) * 0.5;
-            if cubic(t, x1, x2) < progress { low = t; } else { high = t; }
+            if cubic(t, x1, x2) < progress {
+                low = t;
+            } else {
+                high = t;
+            }
         }
         let eased = cubic((low + high) * 0.5, y1, y2) as f32;
         let alpha = match self.direction {
@@ -1074,13 +1080,7 @@ fn run_internal<D: CompositorLoopData>(
                 let mut submitted = 0usize;
                 for crtc in crtcs {
                     if owner
-                        .render_client_frame_for_crtc(
-                            crtc,
-                            &[],
-                            cursor_position.get(),
-                            None,
-                            1.0,
-                        )?
+                        .render_client_frame_for_crtc(crtc, &[], cursor_position.get(), None, 1.0)?
                         .is_some()
                     {
                         submitted += 1;
@@ -1096,7 +1096,11 @@ fn run_internal<D: CompositorLoopData>(
                 event_state.borrow_mut().submitted_frames += submitted as u64;
                 println!(
                     "Initial {} frames queued: {submitted}",
-                    if with_wayland { "compositor" } else { "diagnostic" }
+                    if with_wayland {
+                        "compositor"
+                    } else {
+                        "diagnostic"
+                    }
                 );
 
                 // Advertise only outputs whose generation-owned GBM surfaces
@@ -1195,8 +1199,7 @@ fn run_internal<D: CompositorLoopData>(
             } else {
                 DRM_MONITOR_POLL_INTERVAL
             };
-            if let Err(error) = event_loop.dispatch(Some(dispatch_interval), &mut loop_data)
-            {
+            if let Err(error) = event_loop.dispatch(Some(dispatch_interval), &mut loop_data) {
                 dispatch_error = Some(error.to_string());
                 break;
             }
@@ -1259,7 +1262,11 @@ fn run_internal<D: CompositorLoopData>(
                         }
                     }
                 }
-                if !switched_vt_this_iteration && !available_crtcs.is_empty() && server.take_render_request() && pending_vt.get().is_none() {
+                if !switched_vt_this_iteration
+                    && !available_crtcs.is_empty()
+                    && server.take_render_request()
+                    && pending_vt.get().is_none()
+                {
                     for crtc in available_crtcs {
                         let surfaces = server.mapped_toplevels();
                         let input_at = last_input_at.take();
