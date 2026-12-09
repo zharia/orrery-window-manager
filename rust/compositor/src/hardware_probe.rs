@@ -1234,8 +1234,8 @@ fn run_internal<D: CompositorLoopData>(
 
             if let Some(server) = loop_data.wayland_state() {
                 // Never touch DRM/GBM while libseat has paused the VT session.
-                // Leave the scene invalidation pending; activation reacquires a
-                // fresh resource generation before this loop can render again.
+                // Leave the scene invalidation pending; activation re-enables the
+                // retained DRM device before this loop can render again.
                 let session_active =
                     event_state.borrow().lifecycle == BackendLifecycle::Active;
                 let available_crtcs = if session_active {
