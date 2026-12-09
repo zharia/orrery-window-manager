@@ -485,19 +485,19 @@ pub fn run_current_scanout_probe() -> Result<(), Box<dyn Error>> {
 
 /// Allocate and export a real GBM buffer through ORRERY's selected DRM owner.
 pub fn run_gbm_export_probe() -> Result<(), Box<dyn Error>> {
-    run_internal::<()>(false, true, false)
+    run_internal::<()>(false, true, false, false)
 }
 
 /// Run the DRM diagnostic backend and Wayland protocol server on one calloop
 /// event loop. This is an integration smoke path, not yet client presentation.
 pub fn run_with_wayland() -> Result<(), Box<dyn Error>> {
-    run_internal::<crate::wayland_server::WaylandState>(true, false, false)
+    run_internal::<crate::wayland_server::WaylandState>(true, false, false, false)
 }
 
 /// Validate the current connector/CRTC/primary-plane atomic state with
 /// DRM_MODE_ATOMIC_TEST_ONLY. This never applies a display-state change.
 pub fn run_kms_test_only_probe() -> Result<(), Box<dyn Error>> {
-    run_internal::<()>(false, false, true)
+    run_internal::<()>(false, false, true, false)
 }
 
 /// `D` is the calloop userdata: diagnostic modes dispatch `()`, while the
