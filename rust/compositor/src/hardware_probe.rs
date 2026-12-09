@@ -853,7 +853,25 @@ fn run_internal<D: CompositorLoopData>(
         return Ok(());
     }
     if persistent {
+        // Capture and import the outgoing VT scanout before output surfaces are
+        // created. Every failure is best-effort and preserves the black reveal.
+        let outgoing_scanout = match crate::kms_discovery::export_current_scanout_dmabuf(&resources) {
+            Ok(Some(dmabuf)) => Some(dmabuf),
+            Ok(None) => {
+                eprintln!("Startup terminal handover unavailable: no exportable active CRTC framebuffer; using black reveal");
+                None
+            }
+            Err(error) => {
+                eprintln!("Startup terminal handover capture failed; using black reveal: {error}");
+                None
+            }
+        };
         resources.initialize_renderer()?;
+        if let Some(dmabuf) = outgoing_scanout {
+            if let Err(error) = resources.retain_startup_handover(dmabuf) {
+                eprintln!("Startup terminal handover import failed; using black reveal: {error}");
+            }
+        }
     }
     println!(
         "Smithay DRM device initialised: atomic_modesetting={}, crtcs={}, generation={}, selector={}, resolved_node={}, dev_t={}",
