@@ -822,7 +822,10 @@ impl XwmHandler for WaylandState {
 
     fn new_window(&mut self, _xwm: XwmId, window: X11Surface) {
         if !window.is_override_redirect()
-            && !self.x11_toplevels.iter().any(|existing| existing.window_id() == window.window_id())
+            && !self
+                .x11_toplevels
+                .iter()
+                .any(|existing| existing.window_id() == window.window_id())
         {
             self.x11_toplevels.push(window.clone());
         }
@@ -1559,10 +1562,14 @@ impl WaylandState {
                 {
                     match x11_window.close() {
                         Ok(()) => println!("Alt+F4 sent WM_DELETE_WINDOW to focused X11 window"),
-                        Err(error) => eprintln!("Alt+F4 could not close focused X11 window: {error}"),
+                        Err(error) => {
+                            eprintln!("Alt+F4 could not close focused X11 window: {error}")
+                        }
                     }
                 } else {
-                    eprintln!("Alt+F4 ignored: focused surface has no supported toplevel close handle");
+                    eprintln!(
+                        "Alt+F4 ignored: focused surface has no supported toplevel close handle"
+                    );
                 }
             }
         } else if (state.left_alt_pressed || state.right_alt_pressed)
