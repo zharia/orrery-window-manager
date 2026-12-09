@@ -1228,7 +1228,12 @@ fn run_internal<D: CompositorLoopData>(
                 .wayland_state()
                 .is_some_and(|wayland| wayland.shutdown_complete())
         {
-            let transition_active = fade_transition.get().is_some() || fade_reveal_pending.get();
+            let window_animation_active = loop_data
+                .wayland_state()
+                .is_some_and(|server| server.window_animations_active());
+            let transition_active = fade_transition.get().is_some()
+                || fade_reveal_pending.get()
+                || window_animation_active;
             let dispatch_interval = if transition_active {
                 Duration::from_millis(16)
             } else {
@@ -1253,6 +1258,7 @@ fn run_internal<D: CompositorLoopData>(
             }
 
             if let Some(server) = loop_data.wayland_state() {
+                server.advance_window_animations(Instant::now());
                 // Super+Shift+Q is an orderly exit: fade the live scene to
                 // black before releasing the DRM/GBM/EGL resource generation.
                 // A pending VT transition owns its own fade and takes priority.
