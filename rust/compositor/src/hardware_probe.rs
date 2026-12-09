@@ -920,6 +920,7 @@ fn run_internal<D: CompositorLoopData>(
     let session_fade_reveal_pending = Rc::clone(&fade_reveal_pending);
     let session_handle = event_loop.handle().clone();
     let session_cursor_position = Rc::clone(&cursor_position);
+    let session_input_context = input_context.clone();
     event_loop
         .handle()
         .insert_source(session_notifier, move |event, _, data| match event {
@@ -933,7 +934,7 @@ fn run_internal<D: CompositorLoopData>(
                 };
                 if was_active {
                     println!("libseat event: session paused; suspending input and DRM operations while retaining device resources");
-                    if let Some(context) = input_context.as_ref() {
+                    if let Some(context) = session_input_context.as_ref() {
                         context.borrow_mut().suspend();
                     }
                     if let Some(owner) = session_resources.borrow_mut().as_mut() {
