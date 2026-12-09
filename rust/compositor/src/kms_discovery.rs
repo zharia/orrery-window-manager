@@ -10,7 +10,7 @@ use std::{
 
 use smithay::{
     backend::{
-        allocator::dmabuf::{Dmabuf, DmabufFlags},
+        allocator::{dmabuf::{Dmabuf, DmabufFlags}, Buffer},
         drm::{DrmDevice, DrmNode},
     },
     reexports::drm::control::Device as DrmControlDevice,
