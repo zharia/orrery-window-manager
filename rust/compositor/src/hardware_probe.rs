@@ -1219,6 +1219,20 @@ fn run_internal<D: CompositorLoopData>(
                                 event_state.borrow_mut().submitted_frames += 1;
                             }
                             Ok(None) => {}
+                            Err(error)
+                                if error.contains("GPU completion fence timed out")
+                                    || error.contains("GPU completion fence wait failed")
+                                    || error.contains("unsupported GPU fence type") =>
+                            {
+                                // A transient GPU completion miss is a dropped
+                                // frame, not a reason to terminate the Wayland
+                                // session. KMS keeps scanning out the last good
+                                // buffer; retry on the next event-loop interval.
+                                eprintln!(
+                                    "DRM frame deferred for CRTC {crtc:?}; retaining last scanout and retrying: {error}"
+                                );
+                                server.request_render();
+                            }
                             Err(error) => {
                                 eprintln!(
                                     "DRM client-scene rendering failed for CRTC {crtc:?}: {error}"
