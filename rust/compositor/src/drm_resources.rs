@@ -152,6 +152,25 @@ fn write_screenshot_bmp(
     Ok(())
 }
 
+
+/// Reject captures containing only the compositor background and pointer.
+/// A structurally valid readback is not evidence that a client was captured.
+fn screenshot_contains_client_content(pixels: &[u8], width: u32, height: u32) -> bool {
+    let pixel_count = (width as usize).saturating_mul(height as usize);
+    if pixel_count == 0 || pixels.len() != pixel_count.saturating_mul(4) {
+        return false;
+    }
+
+    // Kitty's rendered glyphs and normal terminal UI contain high-luminance
+    // pixels. The threshold is deliberately much larger than a pointer sprite,
+    // so a cursor-only capture cannot pass as a desktop screenshot.
+    let visible_pixels = pixels
+        .chunks_exact(4)
+        .filter(|pixel| pixel[0].max(pixel[1]).max(pixel[2]) >= 160)
+        .count();
+    visible_pixels >= 256.max(pixel_count / 500)
+}
+
 /// Rasterise the bundled ORRERY SVG cursor into opaque scanline runs.
 ///
 /// tiny-skia returns premultiplied RGBA. We unpremultiply visible pixels and
@@ -566,6 +585,9 @@ pub struct DrmResourceOwner {
     frame_timing: FrameTimingStats,
     /// One-shot screenshot destination requested by the diagnostic/test launcher.
     screenshot_path: Option<PathBuf>,
+    /// Do not capture the first buffer-bearing frame: terminals commonly commit
+    /// an initial empty/configure buffer before painting their first visible frame.
+    screenshot_ready_since: Option<Instant>,
 }
 
 impl DrmResourceOwner {
@@ -628,6 +650,7 @@ impl DrmResourceOwner {
                 surface_element_cache: Vec::new(),
                 frame_timing: FrameTimingStats::default(),
                 screenshot_path: std::env::var_os("ORRERY_SCREENSHOT_PATH").map(PathBuf::from),
+                screenshot_ready_since: None,
             },
             notifier,
         ))
@@ -898,39 +921,57 @@ impl DrmResourceOwner {
             // element has been drawn; otherwise the uploaded image would merely
             // show the compositor's initial background.
             if element_count > 0 {
-                if let Some(path) = self.screenshot_path.clone() {
-                    let capture = (|| -> Result<(), Box<dyn Error>> {
-                        let capture_size = Size::<i32, BufferCoord>::from((size.w, size.h));
-                        let mapping = renderer.copy_framebuffer(
-                            Rectangle::from_size(capture_size),
-                            Fourcc::Abgr8888,
-                        )?;
-                        let pixels = renderer.map_texture(&mapping)?.to_vec();
-                        write_screenshot_bmp(
-                            &path,
-                            size.w as u32,
-                            size.h as u32,
-                            &pixels,
-                            mapping.flipped(),
-                        )?;
-                        Ok(())
-                    })();
-                    match capture {
-                        Ok(()) => {
-                            self.screenshot_path = None;
-                            println!(
-                                "Compositor screenshot captured: path={} size={}x{} format=BMP32",
-                                path.display(),
-                                size.w,
-                                size.h
-                            );
+                let ready_since = self.screenshot_ready_since.get_or_insert_with(Instant::now);
+                // Allow the client to progress beyond its initial configure/empty
+                // buffer. Capturing the first frame with a render element was too
+                // early: it could contain only the background and pointer.
+                if ready_since.elapsed() >= Duration::from_secs(2) {
+                    if let Some(path) = self.screenshot_path.clone() {
+                        let capture = (|| -> Result<(), Box<dyn Error>> {
+                            let capture_size = Size::<i32, BufferCoord>::from((size.w, size.h));
+                            let mapping = renderer.copy_framebuffer(
+                                Rectangle::from_size(capture_size),
+                                Fourcc::Abgr8888,
+                            )?;
+                            let pixels = renderer.map_texture(&mapping)?.to_vec();
+                            if !screenshot_contains_client_content(
+                                &pixels,
+                                size.w as u32,
+                                size.h as u32,
+                            ) {
+                                return Err(
+                                    "framebuffer readback contains no substantial client content"
+                                        .into(),
+                                );
+                            }
+                            write_screenshot_bmp(
+                                &path,
+                                size.w as u32,
+                                size.h as u32,
+                                &pixels,
+                                mapping.flipped(),
+                            )?;
+                            Ok(())
+                        })();
+                        match capture {
+                            Ok(()) => {
+                                self.screenshot_path = None;
+                                println!(
+                                    "Compositor screenshot captured: path={} size={}x{} format=BMP32 client-content=verified",
+                                    path.display(),
+                                    size.w,
+                                    size.h
+                                );
+                            }
+                            Err(error) => eprintln!(
+                                "Compositor screenshot capture deferred; will retry: path={} error={error}",
+                                path.display()
+                            ),
                         }
-                        Err(error) => eprintln!(
-                            "Compositor screenshot capture failed; will retry: path={} error={error}",
-                            path.display()
-                        ),
                     }
                 }
+            } else {
+                self.screenshot_ready_since = None;
             }
 
             let unbind_started = Instant::now();
