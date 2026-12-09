@@ -358,6 +358,22 @@ int main(void) {
         }
     }
 
+    // Destroy the popup role and its xdg_surface before the parent
+    // xdg_wm_base. xdg-shell requires child roles to be destroyed first.
+    if (!passive_client && s.popup) {
+        wl_surface_attach(s.popup_surface, NULL, 0, 0);
+        wl_surface_commit(s.popup_surface);
+        if (wl_display_roundtrip(display) < 0) goto fail;
+        xdg_popup_destroy(s.popup);
+        xdg_surface_destroy(s.popup_xdg_surface);
+        wl_surface_destroy(s.popup_surface);
+        xdg_positioner_destroy(s.popup_positioner);
+        s.popup = NULL;
+        s.popup_xdg_surface = NULL;
+        s.popup_surface = NULL;
+        s.popup_positioner = NULL;
+    }
+
     // Explicitly detach the committed buffer so the compositor must observe
     // the mapped -> unmapped scene transition before destruction.
     wl_surface_attach(s.surface, NULL, 0, 0);
