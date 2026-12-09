@@ -84,7 +84,7 @@ void main() {
     glyphAlpha *= mix(0.55, 1.0, leader);
 
     float blackAlpha = cover > 0.5 ? progress : 1.0 - progress;
-    float rainAlpha = cover > 0.5 ? 0.82 * (1.0 - progress * 0.45) : 0.92 * (1.0 - progress);
+    float rainAlpha = cover > 0.5 ? 0.82 * (1.0 - progress) : 0.92 * (1.0 - progress);
     glyphAlpha *= rainAlpha;
 
     // Premultiplied output: the transition's base is black, with rain
