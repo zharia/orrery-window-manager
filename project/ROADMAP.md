@@ -1,6 +1,6 @@
 # ORRERY Delivery Roadmap
 
-- Revision: 2026-12-08
+- Revision: 2026-12-09
 - Governing strategy: Working Core MVP first; feature expansion is gated
 
 ## Delivery rule
@@ -41,11 +41,13 @@ Only one sprint is the active implementation focus at a time. Reuse existing par
 | M004 | Workspace, spatial navigation and window layout policies (i3/Sway tiling default, Niri-style scrolling, floating) | M001–M003 contracts stable; must not delay M008/M006 |
 | M006 | Strategic interface and desktop integration | M004 and M008 accepted |
 | M005 | Transformation engine | First usable desktop delivered |
-| M007 | Geometric engine, spatial indexing and volumetric fields | First usable desktop delivered |
+| M007 | Geometric engine, procedural scene generation, spatial indexing and volumetric fields | First usable desktop delivered; M004–M006 foundations stable |
 | M009 | Multidimensional representation | First usable desktop delivered |
 | M010 | Temporal and dynamic information | First usable desktop delivered |
 | M011 | Persistence and recovery | Context/runtime integration is real |
 | M012 | Production hardening and release | Required product milestones integrated |
+
+Future 3D scene direction: generated environments will be authored from compact, deterministic procedural definitions (generator/version, seed, parameters and explicit user overrides), composed through OpenUSD, and materialised into bounded GPU-oriented scene data. Repeated content must use shared prototypes/instancing; large environments must use spatial chunks, progressive detail and explicit CPU/GPU budgets. USD remains the canonical composed scene description, not a mandate to store every repeated generated object as unique geometry. See [Procedural Scene Generation](../docs/architecture/PROCEDURAL_SCENE_GENERATION.md). This is planning only; it does not change the active M001 scope or authorise implementation before the existing gates.
 
 Deferred means parked, not cancelled. Existing code and decisions remain available, but no new scope is added while M001 is open. Future messaging may use HyrxCore/HyrxMQ only; Hyrx++ is not part of ORRERY.
 
