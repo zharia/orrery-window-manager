@@ -1504,6 +1504,15 @@ impl DrmResourceOwner {
     /// previous device handle as part of the disable handshake.
     pub fn activate(&mut self) -> Result<(), Box<dyn Error>> {
         self.drm.activate(false)?;
+        // A VT switch invalidates the assumptions behind queued page-flip
+        // bookkeeping and GBM buffer-age history. Keep the same device and
+        // surfaces, but force every swapchain to repaint from a clean age.
+        for output in &mut self.outputs {
+            output.pending_frame = None;
+            if let ManagedOutputSurface::Buffered { surface, .. } = &mut output.surface {
+                surface.reset_buffers();
+            }
+        }
         Ok(())
     }
 
