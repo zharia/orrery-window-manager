@@ -1598,10 +1598,15 @@ impl DrmResourceOwner {
     /// unnecessary and can fail in seat backends that invalidate/revoke the
     /// previous device handle as part of the disable handshake.
     pub fn activate(&mut self) -> Result<(), Box<dyn Error>> {
-        self.drm.activate(false)?;
-        // A VT switch invalidates the assumptions behind queued page-flip
-        // bookkeeping and GBM buffer-age history. Keep the same device and
-        // surfaces, but force every swapchain to repaint from a clean age.
+        // The foreground VT may have changed connector/CRTC/plane state or
+        // modeset the output while ORRERY was suspended. Smithay's
+        // activate(true) reacquires DRM master and resets the device state,
+        // refreshing every retained DrmSurface before our next GBM commit.
+        // The pending surface configuration (mode/connectors) is retained,
+        // so the first compositor frame re-establishes ORRERY's scanout.
+        self.drm.activate(true)?;
+        // A VT switch invalidates queued page-flip bookkeeping and GBM
+        // buffer-age history. Force every swapchain to repaint from a clean age.
         for output in &mut self.outputs {
             output.pending_frame = None;
             if let ManagedOutputSurface::Buffered { surface, .. } = &mut output.surface {
