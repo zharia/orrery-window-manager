@@ -844,10 +844,8 @@ impl DrmResourceOwner {
                             Kind::Unspecified,
                         );
                         let replacement_count = replacement.len();
-                        let replaced = replace_cached_surface_elements(
-                            &mut cached.elements,
-                            replacement,
-                        );
+                        let replaced =
+                            replace_cached_surface_elements(&mut cached.elements, replacement);
                         if replaced {
                             cached.surface_revision = toplevel.surface_revision;
                             cached.location = toplevel.location;
@@ -1694,8 +1692,10 @@ mod screenshot_tests {
 
     #[test]
     fn screenshot_bmp_reverses_non_flipped_mapping_rows() {
-        let path: PathBuf = std::env::temp_dir()
-            .join(format!("orrery-screenshot-unflipped-{}.bmp", std::process::id()));
+        let path: PathBuf = std::env::temp_dir().join(format!(
+            "orrery-screenshot-unflipped-{}.bmp",
+            std::process::id()
+        ));
         let rgba = [
             255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
         ];
