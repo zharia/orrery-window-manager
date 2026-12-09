@@ -641,7 +641,11 @@ impl DrmResourceOwner {
         let mut renderer = unsafe { GlesRenderer::new(context) }
             .map_err(|error| format!("Smithay GLES renderer initialisation failed: {error}"))?;
         let cursor_sprite = load_cursor_sprite(&mut renderer)?;
-        let dmabuf_format_count = renderer.egl_context().dmabuf_render_formats().iter().count();
+        let dmabuf_format_count = renderer
+            .egl_context()
+            .dmabuf_render_formats()
+            .iter()
+            .count();
         let gl_info = renderer.with_context(|gl| unsafe {
             let read = |value: *const u8| {
                 if value.is_null() {
