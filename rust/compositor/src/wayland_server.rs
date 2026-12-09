@@ -765,7 +765,9 @@ impl XdgShellHandler for WaylandState {
     }
 
     fn grab(&mut self, surface: PopupSurface, seat_resource: wl_seat::WlSeat, serial: Serial) {
-        let seat = Seat::<Self>::from_resource(&seat_resource);
+        let Some(seat) = Seat::<Self>::from_resource(&seat_resource) else {
+            return;
+        };
         let popup = PopupKind::Xdg(surface);
         let Some(root) = find_popup_root_surface(&popup).ok() else {
             return;
