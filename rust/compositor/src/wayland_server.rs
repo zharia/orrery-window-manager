@@ -2010,7 +2010,14 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     let mut diagnostic_key_sequence_sent = false;
     while !server.shutdown_requested() {
-        event_loop.dispatch(Some(Duration::from_millis(250)), &mut server)?;
+        let dispatch_interval = if server.window_animations_active() {
+            Duration::from_millis(16)
+        } else {
+            Duration::from_millis(250)
+        };
+        event_loop.dispatch(Some(dispatch_interval), &mut server)?;
+        server.advance_window_animations(Instant::now());
+
         // The protocol smoke loop has no client-driven flush trigger either:
         // deliver injected keys and focus changes before waiting again.
         if let Err(error) = server.flush_clients() {
@@ -2018,13 +2025,18 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
 
         // The protocol smoke mode has no physical input backend. Inject one
-        // harmless A-key press/release after a client surface maps so the
-        // integration client can verify actual wl_keyboard.key delivery.
-        if !diagnostic_key_sequence_sent && !server.mapped_toplevels().is_empty() {
+        // harmless A-key press/release only after the entering window is fully
+        // visible and eligible for keyboard focus.
+        let interactive_surface_ready = server
+            .mapped_toplevels()
+            .iter()
+            .any(|toplevel| !toplevel.closing && toplevel.opacity >= 1.0);
+        if !diagnostic_key_sequence_sent && interactive_surface_ready {
             server.keyboard_input(Keycode::new(38), KeyState::Pressed, 1);
             server.keyboard_input(Keycode::new(38), KeyState::Released, 2);
             diagnostic_key_sequence_sent = true;
             println!("Wayland smoke injected one focused-client key press/release");
+            server.flush_clients()?;
         }
     }
 
