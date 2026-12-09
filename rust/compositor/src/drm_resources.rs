@@ -1097,7 +1097,6 @@ impl DrmResourceOwner {
             self.frame_timing.cursor_draw.record(cursor_draw_elapsed);
             self.frame_timing.finish.record(finish_elapsed);
             self.frame_timing.unbind.record(unbind_elapsed);
-            self.frame_timing.fence_probe.record(fence_probe_elapsed);
             self.frame_timing.queue.record(queue_elapsed);
             output.pending_frame = Some(PendingFrame {
                 id: frame_id,
