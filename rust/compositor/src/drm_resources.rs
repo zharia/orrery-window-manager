@@ -1372,6 +1372,13 @@ impl DrmResourceOwner {
             .collect()
     }
 
+    /// Whether any output still has a queued frame awaiting page-flip retirement.
+    /// Graceful compositor shutdown must keep the DRM owner alive until the final
+    /// fade-to-black buffer has become the current scanout.
+    pub fn has_pending_frames(&self) -> bool {
+        self.outputs.iter().any(|output| output.pending_frame.is_some())
+    }
+
     /// Returns the frame identifiers that transitioned from pending to current.
     /// A vblank without a queued buffer is valid and does not advance the swapchain.
     pub fn handle_vblank(&mut self, crtc: crtc::Handle) -> Result<Vec<u64>, Box<dyn Error>> {
