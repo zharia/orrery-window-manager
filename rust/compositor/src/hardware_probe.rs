@@ -1139,7 +1139,6 @@ fn run_internal<D: CompositorLoopData>(
         }
         while dispatch_error.is_none()
             && !event_state.borrow().shutdown_requested
-            && !shutdown_key_requested.get()
             && !loop_data
                 .wayland_state()
                 .is_some_and(|wayland| wayland.shutdown_requested())
@@ -1244,11 +1243,6 @@ fn run_internal<D: CompositorLoopData>(
                 state.lifecycle.fail();
                 state.shutdown_requested = true;
             }
-        }
-        if shutdown_key_requested.get() {
-            let mut state = event_state.borrow_mut();
-            state.lifecycle.stop();
-            state.shutdown_requested = true;
         }
         dispatch_error
     } else {
