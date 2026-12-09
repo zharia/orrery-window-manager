@@ -25,7 +25,7 @@ Primary protocol catalogue: [Wayland Protocols](https://wayland.app/protocols/).
 | `wl_shm`, `wl_shm_pool`, `wl_buffer` | Core | Software/shared-memory client buffers; essential fallback even when GPU rendering is available | Required |
 | `xdg-decoration` (`zxdg_decoration_manager_v1`) | Unstable extension | Client-side versus server-side decoration negotiation | Recommended |
 | `xdg-activation` (`xdg_activation_v1`) | Staging extension | Token-mediated activation/focus requests without unrestricted focus stealing | Recommended |
-| XWayland | Compatibility subsystem, not a Wayland protocol | Hosts legacy X11 applications through an X server integrated with the compositor | M001 feasibility; not required for native Wayland |
+| XWayland | Compatibility subsystem, not a Wayland protocol | Hosts legacy X11 applications through a compositor-owned X server and X11 window manager bridge | Required compatibility milestone; tracked in issue #71 |
 
 **Policy notes**
 
@@ -34,7 +34,7 @@ Primary protocol catalogue: [Wayland Protocols](https://wayland.app/protocols/).
 - Popups are not ordinary independent windows. Their parentage, positioning constraints, grabs and dismissal semantics must be preserved.
 - Decoration negotiation does not require ORRERY to force server-side decorations. Define a coherent default and allow client-side decoration.
 - Activation requests are requests, not authority to steal focus. Validate activation tokens and apply compositor policy.
-- XWayland support should be assessed separately, including Xwayland process lifecycle, XWM integration, clipboard, input and window association. Do not describe it as an XDG protocol.
+- XWayland is now an explicit ORRERY compatibility requirement (issue #71). Implement server lifecycle, XWM integration, X11/Wayland surface association, input and scene/window policy. Clipboard, primary selection and advanced XDND may follow; do not describe XWayland as an XDG protocol.
 
 ## 3. Desktop-shell surfaces: panels, launchers and overlays
 
