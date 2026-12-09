@@ -1178,7 +1178,8 @@ fn run_internal<D: CompositorLoopData>(
         // frame has been queued; renderer and DRM initialisation time must not
         // consume the visible transition duration.
         if with_wayland {
-            fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
+            fade_transition
+                                        .set(Some(FadeTransition::new(FadeDirection::In)));
         }
 
         // Start one real client automatically. This removes the need for the
@@ -1248,7 +1249,11 @@ fn run_internal<D: CompositorLoopData>(
                 let (transition_alpha, fade_finished) = transition
                     .map(|transition| transition.frame(Instant::now()))
                     .unwrap_or((0.0, false));
-                let fade_alpha = if reveal_pending { 1.0 } else { transition_alpha };
+                let fade_alpha = if reveal_pending {
+                    1.0
+                } else {
+                    transition_alpha
+                };
                 if transition.is_some() || reveal_pending {
                     // A final endpoint frame is required even when the easing
                     // curve has reached 1.0 between two event-loop iterations.
