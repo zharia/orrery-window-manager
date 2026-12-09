@@ -68,3 +68,8 @@ Record the machine, GPU/driver, DRM node, client applications, commit SHA, obser
 - Physical output, keyboard, pointer, multi-client behaviour and clean shutdown still require target-machine acceptance.
 
 The critical path ends when the ordinary-client journey above works reliably. Only then may feature expansion resume.
+
+
+### Host GBM backend discovery
+
+The compositor uses Nix's `libgbm`, but the GBM backend is a host GPU-driver plugin. The development shell must discover the host plugin rather than assume the NixOS-only `/run/opengl-driver/lib/gbm/dri_gbm.so` exists. It searches common host plugin directories for `nvidia-drm_gbm.so` (selecting `GBM_BACKEND=nvidia-drm`) or `dri_gbm.so` (selecting `GBM_BACKEND=dri`), then sets `GBM_BACKENDS_PATH`. Hardware renderer validation remains mandatory after EGL initialisation.
