@@ -1111,7 +1111,8 @@ impl XwmHandler for WaylandState {
     }
 
     fn mapped_override_redirect_window(&mut self, _xwm: XwmId, window: X11Surface) {
-        self.x11_window_map_state.set_mapped(window.window_id(), true);
+        self.x11_window_map_state
+            .set_mapped(window.window_id(), true);
         self.apply_x11_mapping(&window, true);
     }
 
