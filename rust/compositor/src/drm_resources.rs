@@ -29,7 +29,10 @@ use smithay::{
                 surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
                 Kind,
             },
-            gles::{GlesPixelProgram, GlesRenderer, GlesTexture, Uniform, UniformName, UniformType, UniformValue},
+            gles::{
+                GlesPixelProgram, GlesRenderer, GlesTexture, Uniform, UniformName, UniformType,
+                UniformValue,
+            },
             sync::SyncPoint,
             utils::draw_render_elements,
             Bind, Color32F, ExportMem, Frame, ImportDma, Offscreen, Renderer, TextureMapping,
@@ -1046,10 +1049,9 @@ impl DrmResourceOwner {
                 frame.draw_solid(full, &[full], Color32F::new(0.0, 0.0, 0.0, fade_alpha))?;
             }
             if let Some(sample) = matrix_transition {
-                let shader = self
-                    .matrix_shader
-                    .as_ref()
-                    .ok_or("matrix transition shader was not compiled for this renderer generation")?;
+                let shader = self.matrix_shader.as_ref().ok_or(
+                    "matrix transition shader was not compiled for this renderer generation",
+                )?;
                 let transition_uniform = Uniform::new(
                     "u_transition",
                     UniformValue::_4f(
