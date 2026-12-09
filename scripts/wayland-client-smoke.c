@@ -225,15 +225,38 @@ int main(void) {
     wl_surface_attach(s.surface, buffer, 0, 0);
     wl_surface_damage(s.surface, 0, 0, width, height);
     wl_surface_commit(s.surface);
-    if (wl_display_roundtrip(display) < 0 || s.closed || !s.keyboard_enter_seen) {
+
+    // Mapping now deliberately starts a 220 ms compositor-owned fade. A
+    // protocol roundtrip immediately after commit only proves that the server
+    // processed the commit; it does not imply that the entering surface is
+    // already focusable. Keep dispatching until the animation completes and
+    // keyboard.enter arrives, with a bounded timeout.
+    int enter_roundtrips = 0;
+    while (!s.keyboard_enter_seen && !s.closed && enter_roundtrips < 40) {
+        if (wl_display_roundtrip(display) < 0) {
+            fprintf(stderr, "Wayland roundtrip failed while waiting for keyboard.enter\n");
+            goto fail;
+        }
+        enter_roundtrips++;
+    }
+    if (s.closed || !s.keyboard_enter_seen) {
         fprintf(stderr,
-                "SHM commit failed or wl_keyboard.enter was not delivered for the mapped surface\n");
+                "SHM commit failed or wl_keyboard.enter was not delivered after window fade-in\n");
         goto fail;
     }
-    // The smoke server injects one test-only key sequence after mapping. A
-    // second roundtrip flushes those queued wl_keyboard.key events to this client.
-    if (wl_display_roundtrip(display) < 0 || !s.keyboard_key_pressed_seen ||
-        !s.keyboard_key_released_seen) {
+
+    // The smoke server injects one test-only key sequence after mapping. Wait
+    // for both edges rather than assuming the key is in the same sync batch.
+    int key_roundtrips = 0;
+    while ((!s.keyboard_key_pressed_seen || !s.keyboard_key_released_seen) &&
+           key_roundtrips < 10) {
+        if (wl_display_roundtrip(display) < 0) {
+            fprintf(stderr, "Wayland roundtrip failed while waiting for keyboard keys\n");
+            goto fail;
+        }
+        key_roundtrips++;
+    }
+    if (!s.keyboard_key_pressed_seen || !s.keyboard_key_released_seen) {
         fprintf(stderr, "focused client did not receive wl_keyboard.key press and release\n");
         goto fail;
     }
