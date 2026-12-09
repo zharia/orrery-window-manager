@@ -1010,11 +1010,7 @@ impl DrmResourceOwner {
             // Color32F is premultiplied RGBA; black therefore remains (0,0,0,a).
             let fade_alpha = fade_black_alpha.clamp(0.0, 1.0);
             if fade_alpha > 0.0 {
-                frame.draw_solid(
-                    full,
-                    &[full],
-                    Color32F::new(0.0, 0.0, 0.0, fade_alpha),
-                )?;
+                frame.draw_solid(full, &[full], Color32F::new(0.0, 0.0, 0.0, fade_alpha))?;
             }
             let cursor_draw_elapsed = cursor_started.elapsed();
             self.frame_timing.cursor_drawn_frames =
