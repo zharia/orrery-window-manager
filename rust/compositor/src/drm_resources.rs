@@ -100,7 +100,11 @@ const GPU_FENCE_WAIT_TIMEOUT: Duration = Duration::from_millis(16);
 /// Wait for GPU completion without allowing Smithay's DRM submission path to
 /// fall back to an unbounded SyncPoint::wait(). A missing fence is already
 /// complete; an unsupported fence type or timeout is a hard submission failure.
-fn wait_for_gpu_completion(sync: &SyncPoint, frame_id: u64, frame_kind: &str) -> Result<(), String> {
+fn wait_for_gpu_completion(
+    sync: &SyncPoint,
+    frame_id: u64,
+    frame_kind: &str,
+) -> Result<(), String> {
     if let Some(fence) = sync.get::<EGLFence>() {
         return match fence.client_wait(Some(GPU_FENCE_WAIT_TIMEOUT), true) {
             Ok(true) => Ok(()),
@@ -1277,7 +1281,9 @@ impl DrmResourceOwner {
             } else {
                 wait_for_gpu_completion(&sync, frame_id, "diagnostic")
             };
-            self.frame_timing.fence_probe.record(fence_probe_started.elapsed());
+            self.frame_timing
+                .fence_probe
+                .record(fence_probe_started.elapsed());
             if let Err(error) = fence_wait {
                 self.frame_timing.fence_wait_failures =
                     self.frame_timing.fence_wait_failures.saturating_add(1);
