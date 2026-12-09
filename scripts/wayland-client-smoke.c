@@ -126,9 +126,12 @@ int main(void) {
         goto fail;
     }
     wl_seat_add_listener(s.seat, &seat_events, &s);
+    const uint32_t expected_seat_capabilities =
+        WL_SEAT_CAPABILITY_KEYBOARD | WL_SEAT_CAPABILITY_POINTER;
     if (wl_display_roundtrip(display) < 0 || !s.seat_capabilities_seen ||
-        s.seat_capabilities != 0) {
-        fprintf(stderr, "seat must initially advertise an observed, capability-empty state\n");
+        s.seat_capabilities != expected_seat_capabilities) {
+        fprintf(stderr,
+                "seat must advertise keyboard and pointer capabilities before client input\n");
         goto fail;
     }
     xdg_wm_base_add_listener(s.wm_base, &wm_listener, &s);
@@ -187,7 +190,7 @@ int main(void) {
     wl_registry_destroy(registry);
     if (wl_display_roundtrip(display) < 0) goto fail;
     wl_display_disconnect(display);
-    puts("Wayland client lifecycle passed: globals, empty seat capabilities, XDG configure/ack, SHM pool/buffer, attach/commit, teardown");
+    puts("Wayland client lifecycle passed: globals, keyboard/pointer seat capabilities, XDG configure/ack, SHM pool/buffer, attach/commit, teardown");
     return 0;
 
 fail:
