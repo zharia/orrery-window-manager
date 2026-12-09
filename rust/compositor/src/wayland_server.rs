@@ -812,10 +812,9 @@ impl WaylandState {
             );
         }
 
-        if mapped {
-            // The entering window becomes focusable only after its visual
-            // transition completes; advance_window_animations repairs focus.
-        } else {
+        // The entering window becomes focusable only after its visual
+        // transition completes; advance_window_animations repairs focus.
+        if !mapped {
             self.repair_keyboard_focus();
         }
     }
