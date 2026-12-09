@@ -334,10 +334,17 @@ pub fn export_current_scanout_dmabuf(
             .into());
         }
 
-        let (plane_index, handle) = planes[0];
+        let (plane_index, handle) = planes
+            .into_iter()
+            .next()
+            .ok_or("scanout framebuffer plane disappeared during export")?;
         let raw_handle = u32::from(handle);
-        let fd = drm.buffer_to_prime_fd(handle, 0)?;
-        drm.close_buffer(handle)?;
+        // Always close the temporary GETFB2 GEM handle, even when PRIME
+        // export fails. Preserve both results so neither error is hidden.
+        let export_result = drm.buffer_to_prime_fd(handle, 0);
+        let close_result = drm.close_buffer(handle);
+        let fd = export_result?;
+        close_result?;
 
         let (width, height) = info.size();
         let stride = info.pitches()[plane_index];
