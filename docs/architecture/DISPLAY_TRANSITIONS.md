@@ -1,12 +1,13 @@
 # Display Transitions
 
-**Status:** implemented in the native DRM/GBM compositor; target-hardware acceptance remains required.
+**Status:** implemented in the native DRM/GBM compositor; target-hardware acceptance remains required. Terminal-image startup handover is a separately documented, unimplemented enhancement.
 
 ## Behaviour
 
 ORRERY uses a compositor-owned, full-output transition veil for display lifecycle changes:
 
-- **Startup:** the first compositor-owned frame is rendered fully black. The scene is then revealed.
+- **Startup (current behaviour):** the first compositor-owned frame is rendered fully black. The scene is then revealed. This is the deterministic fallback.
+- **Startup (future best-effort enhancement):** if the outgoing VT image can be retained and imported through a supported hardware path, it may be used as the initial background and faded away. This is not implemented; see [Startup Display Handover](STARTUP_DISPLAY_HANDOVER.md). A DRM framebuffer ID alone is not proof that its storage can be exported or retained.
 - **VT departure requested through ORRERY:** Ctrl+Alt+F1..F12 starts a fade to black. The libseat VT request is deferred until the final opaque-black frame has completed its DRM page flip. The keyboard chord remains consumed and is not delivered to the focused client.
 - **VT return:** after libseat reactivates the retained DRM/GBM/EGL resources, the retained scene is repainted and revealed from black.
 - **Unplanned/external VT departure:** the compositor cannot animate before an external owner has already taken the VT. The return transition is still applied.
