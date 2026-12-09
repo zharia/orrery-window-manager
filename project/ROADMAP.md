@@ -39,7 +39,7 @@ Only one sprint is the active implementation focus at a time. Reuse existing par
 | M003 | Ontology and semantic validation | M002 accepted |
 | M008 | Context execution and Dev Containers | M002 and M003 accepted |
 | M004 | Workspace, spatial navigation and window layout policies (i3/Sway tiling default, Niri-style scrolling, floating) | M001–M003 contracts stable; must not delay M008/M006 |
-| M006 | Strategic interface and desktop integration | M004 and M008 accepted |
+| M006 | Strategic interface and desktop integration, including broad freedesktop.org interoperability | M004 and M008 accepted |
 | M005 | Transformation engine | First usable desktop delivered |
 | M007 | Geometric engine, procedural scene generation, spatial indexing and volumetric fields | First usable desktop delivered; M004–M006 foundations stable |
 | M009 | Multidimensional representation | First usable desktop delivered |
@@ -49,7 +49,7 @@ Only one sprint is the active implementation focus at a time. Reuse existing par
 
 Future 3D scene direction: generated environments will be authored from compact, deterministic procedural definitions (generator/version, seed, parameters and explicit user overrides), composed through OpenUSD, and materialised into bounded GPU-oriented scene data. Repeated content must use shared prototypes/instancing; large environments must use spatial chunks, progressive detail and explicit CPU/GPU budgets. USD remains the canonical composed scene description, not a mandate to store every repeated generated object as unique geometry. See [Procedural Scene Generation](../docs/architecture/PROCEDURAL_SCENE_GENERATION.md). This is planning only; it does not change the active M001 scope or authorise implementation before the existing gates.
 
-Deferred means parked, not cancelled. Existing code and decisions remain available, but no new scope is added while M001 is open. Future messaging may use HyrxCore/HyrxMQ only; Hyrx++ is not part of ORRERY.
+Freedesktop interoperability is a cross-cutting product requirement, not a notification-only feature. The complete applicability register, layer ownership and maturity policy are defined in [Freedesktop Interoperability Architecture](../docs/architecture/FREEDESKTOP_INTEROPERABILITY.md). Implementation remains gated behind M001 and is delivered in coherent M006 desktop-integration slices, with foundational services scheduled earlier where dependency order requires.\n\nDeferred means parked, not cancelled. Existing code and decisions remain available, but no new scope is added while M001 is open. Future messaging may use HyrxCore/HyrxMQ only; Hyrx++ is not part of ORRERY.
 
 ## Governance
 
