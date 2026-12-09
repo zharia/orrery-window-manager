@@ -73,3 +73,7 @@ The critical path ends when the ordinary-client journey above works reliably. On
 ### Host GBM backend discovery
 
 The compositor uses Nix's `libgbm`, but the GBM backend is a host GPU-driver plugin. The development shell must discover the host plugin rather than assume the NixOS-only `/run/opengl-driver/lib/gbm/dri_gbm.so` exists. It searches common host plugin directories for `nvidia-drm_gbm.so` (selecting `GBM_BACKEND=nvidia-drm`) or `dri_gbm.so` (selecting `GBM_BACKEND=dri`), then sets `GBM_BACKENDS_PATH`. Hardware renderer validation remains mandatory after EGL initialisation.
+
+
+### Host EGL vendor discovery
+Issue #45 showed that host GBM discovery alone is insufficient on non-NixOS: GBM initialised with the host NVIDIA plugin, but Nix's EGL loader could not obtain a valid display because the host NVIDIA EGL vendor manifest was not selected. When the shell selects `GBM_BACKEND=nvidia-drm`, it now searches `/usr/share/glvnd/egl_vendor.d` and `/etc/glvnd/egl_vendor.d` for an NVIDIA vendor JSON file and sets `__EGL_VENDOR_LIBRARY_FILENAMES` unless the operator has already supplied that variable. The shell prints the selected manifest. This is a discovery correction, not proof of a working renderer; the next target launch must show EGL/GLES initialisation and the actual hardware renderer, and must still reject software rendering.
