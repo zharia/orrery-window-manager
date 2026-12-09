@@ -2,7 +2,7 @@
 
 ## Native toolchain
 
-ORRERY uses the native Linux host toolchain. No Nix shell, Nix flake, or Nix-managed runtime is required.
+ORRERY builds and runs directly with the native Linux host toolchain.
 
 - Linux host with the compositor's native development libraries (DRM, EGL, GBM, libinput, libseat, udev, Wayland and xkbcommon)
 - Rust toolchain from `rust/rust-toolchain.toml`, including rustfmt and clippy
