@@ -76,3 +76,12 @@ Record frame interval, render/submit/present duration where observable, missed d
 ## Acceptance
 
 Tests demonstrate that render callbacks do not perform forbidden work; stale asynchronous results cannot overwrite newer state; runtime/database loss does not stop compositor presentation; output topology changes preserve domain identity; and the UI remains responsive during expensive information-space operations.
+
+
+## Native compositor presentation continuity
+
+The current DRM/GBM path uses demand-driven scene invalidation and permits only one outstanding page flip per output. Input and Wayland commit invalidations are coalesced by the event loop; after a page flip retires, the latest dirty scene is rendered. The renderer currently clears and repaints the complete output buffer. Partial damage and buffer-age reconstruction are not implemented, so pointer motion is a full-output repaint. Do not introduce partial repaint until buffer age, swapchain preservation and damage coordinate conversion are tested together; an incorrect partial repaint can itself expose stale or undefined buffer regions.
+
+A mapped XDG root's cached render elements are continuity state. A non-empty last-known-good tree MUST survive a transient empty result from render_elements_from_surface_tree. The renderer rejects that empty replacement and does not advance the cached surface revision, allowing a subsequent dirty frame to retry. A new mapped root with no render elements is not cached until its first usable tree arrives. Explicit root unmapping removes the toplevel from the scene and is not blocked by this continuity rule.
+
+This invariant prevents a temporary buffer-import/tree-construction gap from replacing visible client content with the compositor clear colour. It does not prove that all intermittent flicker has one cause; GPU fence, KMS page-flip and driver-level faults remain separate failure classes. Hardware acceptance must inspect actual client presentation and correlate any remaining flashes with frame submit/completion diagnostics.
