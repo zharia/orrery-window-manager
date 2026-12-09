@@ -1672,10 +1672,10 @@ mod screenshot_tests {
     use std::{fs, path::PathBuf};
 
     #[test]
-    fn screenshot_bmp_preserves_rgba_channels_and_flips_gl_rows() {
+    fn screenshot_bmp_preserves_top_down_flipped_mapping_rows() {
         let path: PathBuf =
             std::env::temp_dir().join(format!("orrery-screenshot-test-{}.bmp", std::process::id()));
-        // Two GL rows, bottom first: red/green then blue/white.
+        // A flipped Smithay mapping is already top-down: red/green then blue/white.
         let rgba = [
             255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
         ];
@@ -1685,9 +1685,23 @@ mod screenshot_tests {
         assert_eq!(u32::from_le_bytes(bytes[18..22].try_into().unwrap()), 2);
         assert_eq!(i32::from_le_bytes(bytes[22..26].try_into().unwrap()), -2);
         assert_eq!(u16::from_le_bytes(bytes[28..30].try_into().unwrap()), 32);
-        // Top row is blue/white; BMP pixels are BGRA.
+        // Top row remains red/green; BMP pixels are BGRA.
+        assert_eq!(&bytes[54..62], &[0, 0, 255, 255, 0, 255, 0, 255]);
+        // Bottom row remains blue/white.
+        assert_eq!(&bytes[62..70], &[255, 0, 0, 255, 255, 255, 255, 255]);
+        fs::remove_file(path).expect("remove BMP screenshot");
+    }
+
+    #[test]
+    fn screenshot_bmp_reverses_non_flipped_mapping_rows() {
+        let path: PathBuf = std::env::temp_dir()
+            .join(format!("orrery-screenshot-unflipped-{}.bmp", std::process::id()));
+        let rgba = [
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+        ];
+        write_screenshot_bmp(&path, 2, 2, &rgba, false).expect("write BMP screenshot");
+        let bytes = fs::read(&path).expect("read BMP screenshot");
         assert_eq!(&bytes[54..62], &[255, 0, 0, 255, 255, 255, 255, 255]);
-        // Bottom row is red/green.
         assert_eq!(&bytes[62..70], &[0, 0, 255, 255, 0, 255, 0, 255]);
         fs::remove_file(path).expect("remove BMP screenshot");
     }
