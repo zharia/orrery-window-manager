@@ -545,6 +545,23 @@ impl CompositorHandler for WaylandState {
             }
         });
 
+        // XDG popup initial configure is issued on its first wl_surface
+        // commit, not in new_popup(). Smithay deliberately leaves this policy
+        // to the compositor so the initial empty commit can complete the
+        // configure/ack/buffer sequence required by xdg-shell.
+        if let Some(PopupKind::Xdg(popup)) = self.popup_manager.find_popup(surface) {
+            if !popup.is_initial_configure_sent() {
+                if let Err(error) = popup.send_configure() {
+                    eprintln!(
+                        "Could not send initial xdg_popup configure: surface={:?} error={error}",
+                        surface.id()
+                    );
+                } else {
+                    println!("Scene xdg_popup initial configure sent: surface={:?}", surface.id());
+                }
+            }
+        }
+
         // Keep Smithay's popup tree in sync with xdg_surface commits before
         // taking scene snapshots or asking the renderer to import buffers.
         self.popup_manager.commit(surface);
