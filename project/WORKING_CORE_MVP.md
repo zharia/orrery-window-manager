@@ -10,13 +10,13 @@ Run the repository launcher from a Linux virtual terminal (not from inside an ex
 bash run.sh
 ```
 
-The launcher checks the active VT and DRM device, enters the Nix development shell when available, and starts the interactive compositor. Every attempt is logged under `~/.local/state/orrery/logs/`. When the compositor exits—whether normally or after a failure—the launcher automatically creates a GitHub issue containing the latest 50 KB of the launch and runtime log. This transfers live input, cursor and compositor diagnostics without requiring you to copy or upload anything. Logs can contain local paths and device information. If GitHub CLI (`gh`) is unavailable or unauthenticated, the log remains on disk and the launcher reports the reason.
+The launcher checks the active VT and DRM device, builds with the native host Rust toolchain, and starts the interactive compositor. Every attempt is logged under `~/.local/state/orrery/logs/`. When the compositor exits—whether normally or after a failure—the launcher automatically creates a GitHub issue containing the latest 50 KB of the launch and runtime log. This transfers live input, cursor and compositor diagnostics without requiring you to copy or upload anything. Logs can contain local paths and device information. If GitHub CLI (`gh`) is unavailable or unauthenticated, the log remains on disk and the launcher reports the reason.
 
 The lower-level Cargo invocation remains available for development and debugging, but is not the normal operator path.
 
-Nix supplies the development tools (Node, Rust tooling, compiler/build utilities and diagnostics), not the compositor's graphics runtime. ORRERY is a native CachyOS application: graphics and desktop libraries are resolved from the host, including NVIDIA's driver, GLVND/EGL, GBM, DRM, Wayland, libinput and libseat. Keep host development packages installed so `pkg-config` and the linker resolve those native dependencies. The Nix shell prepends CachyOS's native pkg-config directories to `PKG_CONFIG_PATH` while retaining Nix metadata for tool-only packages; it checks for host `libseat.pc` before compiling, because Smithay's `libseat-sys` build requires the native development package.
+ORRERY is a native CachyOS application built with the host Rust toolchain. Graphics and desktop libraries are resolved from the host, including NVIDIA's driver, GLVND/EGL, GBM, DRM, Wayland, libinput and libseat. Keep host development packages installed so `pkg-config` and the linker resolve those native dependencies. The build preflights host `libseat.pc` before compiling, because Smithay's `libseat-sys` build requires the native development package.
 
-**Hardware rendering is mandatory.** Nix must not inject graphics libraries or override host EGL/GBM/DRI vendor discovery. The compositor must load CachyOS's native NVIDIA GLVND/EGL/GBM stack. The compositor verifies `GL_RENDERER` at startup and exits if it detects a software rasteriser. A successful build is not evidence that the host hardware renderer is active.
+**Hardware rendering is mandatory.** The build and launcher must not inject foreign graphics libraries or override host EGL/GBM/DRI vendor discovery. The compositor must load CachyOS's native NVIDIA GLVND/EGL/GBM stack. The compositor verifies `GL_RENDERER` at startup and exits if it detects a software rasteriser. A successful build is not evidence that the host hardware renderer is active.
 
 Use the actual primary DRM node for the machine. The compositor prints the Wayland socket name and the selected DRM device. `--compositor-smoke` is the persistent interactive compositor path; despite the historical option name, it runs the Wayland server, libinput, client-surface renderer and DRM output in one event loop.
 
@@ -72,10 +72,10 @@ The critical path ends when the ordinary-client journey above works reliably. On
 
 ### Native graphics runtime boundary
 
-Nix is deliberately restricted to developer tooling. The compositor and its host clients run against CachyOS's native graphics stack. The dev shell must not:
+The compositor and its host clients run against CachyOS's native graphics stack. The build environment must not:
 
-- place Nix `libEGL`, `libGL`, `libgbm`, `libdrm` or other graphics libraries on the host application's runtime search path;
-- set `LD_LIBRARY_PATH` to a Nix graphics closure or a filtered host NVIDIA library directory;
+- place non-host `libEGL`, `libGL`, `libgbm`, `libdrm` or other graphics libraries on the host application's runtime search path;
+- set `LD_LIBRARY_PATH` to foreign graphics libraries or a filtered host NVIDIA library directory;
 - set `__EGL_VENDOR_LIBRARY_FILENAMES`, `GBM_BACKENDS_PATH`, `GBM_BACKEND` or `LIBGL_DRIVERS_PATH` to force vendor selection.
 
-The host driver and GLVND perform normal vendor discovery. The compositor's hardware-renderer gate remains mandatory and software rendering remains a hard failure. This avoids mixing Nix's userspace graphics loader with CachyOS's NVIDIA driver ABI. Host Kitty must be launched without Nix graphics environment overrides and must create/map a real client frame before the session is considered successful.
+The host driver and GLVND perform normal vendor discovery. The compositor's hardware-renderer gate remains mandatory and software rendering remains a hard failure. This avoids mixing userspace graphics loaders with CachyOS's NVIDIA driver ABI. Host Kitty must be launched without Nix graphics environment overrides and must create/map a real client frame before the session is considered successful.
