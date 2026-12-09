@@ -5,7 +5,8 @@
 //! `--probe-drm` and `--monitor-drm` remain diagnostic-only modes.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
+    collections::HashSet,
     error::Error,
     path::PathBuf,
     rc::Rc,
@@ -632,7 +633,12 @@ fn run_internal<D: CompositorLoopData>(
     let input_events_seen = Rc::new(std::cell::Cell::new(0_u64));
     let input_dispatch_latency = Rc::new(RefCell::new(InputLatencyStats::default()));
     let input_callback_stats = Rc::new(RefCell::new(InputCallbackStats::default()));
-    let last_input_at = Rc::new(std::cell::Cell::new(None::<Instant>));
+    let last_input_at = Rc::new(Cell::new(None::<Instant>));
+    // VT switching is a compositor/session operation, not a Wayland client
+    // shortcut. Track the physical modifier state at the libinput boundary.
+    let ctrl_pressed = Rc::new(Cell::new(false));
+    let alt_pressed = Rc::new(Cell::new(false));
+    let consumed_vt_keys = Rc::new(RefCell::new(HashSet::<u32>::new()));
     let cursor_position = Rc::new(std::cell::Cell::new((0.5_f64, 0.5_f64)));
     let cursor_extent = Rc::new(std::cell::Cell::new((1_i32, 1_i32)));
 
@@ -659,6 +665,10 @@ fn run_internal<D: CompositorLoopData>(
         let callback_stats = Rc::clone(&input_callback_stats);
         let last_input = Rc::clone(&last_input_at);
         let input_event_state = Rc::clone(&event_state);
+        let vt_ctrl_pressed = Rc::clone(&ctrl_pressed);
+        let vt_alt_pressed = Rc::clone(&alt_pressed);
+        let vt_consumed_keys = Rc::clone(&consumed_vt_keys);
+        let mut vt_session = session.clone();
         let pointer_position = Rc::clone(&cursor_position);
         let pointer_extent = Rc::clone(&cursor_extent);
         event_loop.handle().insert_source(
@@ -767,6 +777,55 @@ fn run_internal<D: CompositorLoopData>(
                             &dispatch_latency,
                             BackendInputEvent::time_msec(&event),
                         );
+
+                        // Ctrl+Alt+F1..F12 are Linux VT-switch requests. Once
+                        // libinput owns the keyboard, do not assume the kernel's
+                        // legacy tty keyboard handler will still see this chord:
+                        // explicitly ask the active libseat session to switch.
+                        // The F-key edges are consumed so the focused client does
+                        // not receive a stray function key from a VT command.
+                        let evdev_key = event.key();
+                        let pressed = event.state()
+                            == smithay::backend::input::KeyState::Pressed;
+                        match evdev_key {
+                            29 | 97 => vt_ctrl_pressed.set(pressed), // left/right Ctrl
+                            56 | 100 => vt_alt_pressed.set(pressed), // left/right Alt
+                            _ => {}
+                        }
+                        let vt_number = match evdev_key {
+                            59..=68 => Some((evdev_key - 58) as i32), // F1..F10
+                            87 => Some(11), // F11
+                            88 => Some(12), // F12
+                            _ => None,
+                        };
+                        let already_consumed = if pressed {
+                            false
+                        } else {
+                            vt_consumed_keys.borrow_mut().remove(&evdev_key)
+                        };
+                        if already_consumed {
+                            event_counter.set(event_counter.get().saturating_add(1));
+                            continue;
+                        }
+                        if pressed
+                            && vt_ctrl_pressed.get()
+                            && vt_alt_pressed.get()
+                            && vt_number.is_some()
+                        {
+                            let vt = vt_number.expect("checked above");
+                            vt_consumed_keys.borrow_mut().insert(evdev_key);
+                            match vt_session.change_vt(vt) {
+                                Ok(()) => println!(
+                                    "VT switch requested through libseat: target=tty{vt}"
+                                ),
+                                Err(error) => eprintln!(
+                                    "VT switch request failed through libseat: target=tty{vt} error={error}"
+                                ),
+                            }
+                            event_counter.set(event_counter.get().saturating_add(1));
+                            continue;
+                        }
+
                         // Keyboard shortcuts belong to the focused client unless
                         // explicitly reserved by ORRERY's window-manager policy.
                         // In particular Ctrl+C must reach terminal applications as
