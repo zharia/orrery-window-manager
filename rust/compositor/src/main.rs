@@ -7,6 +7,7 @@ mod kms_discovery;
 #[allow(dead_code)]
 mod matrix_rain;
 mod wayland_server;
+mod window_animation;
 
 fn main() {
     let result = match std::env::args().nth(1).as_deref() {
