@@ -874,6 +874,37 @@ impl WaylandState {
             return;
         };
         let geometry = window.geometry();
+
+        // XWayland override-redirect windows (including many X11 application
+        // menus and tooltips) do not participate in the normal toplevel
+        // MapRequest path. Their XWM map notification can therefore arrive
+        // without a prior XWayland-shell surface_associated scene entry.
+        // Register lazily here so every mapped X11 surface reaches the same
+        // renderer and stacking path as ordinary windows.
+        if mapped
+            && !self
+                .scene_toplevels
+                .iter()
+                .any(|entry| entry.surface == surface)
+        {
+            match self.register_scene_toplevel(surface.clone()) {
+                Ok(true) => println!(
+                    "XWayland mapped surface registered lazily: {:?} window={:?} override_redirect={}",
+                    surface.id(),
+                    window.window_id(),
+                    window.is_override_redirect()
+                ),
+                Ok(false) => {}
+                Err(error) => {
+                    eprintln!(
+                        "XWayland mapped surface registration failed: {:?}: {error}",
+                        surface.id()
+                    );
+                    return;
+                }
+            }
+        }
+
         let mut transitioned = false;
         if let Some(entry) = self
             .scene_toplevels
