@@ -1614,9 +1614,21 @@ impl WaylandState {
                     mapped.push(MappedToplevel {
                         surface: popup_surface,
                         binding_id: toplevel.binding_id,
+                        // PopupManager reports the popup's position relative
+                        // to the toplevel surface. The popup geometry origin is
+                        // surface-local and must be subtracted, matching Smithay's
+                        // Window render-element positioning convention.
                         location: (
-                            toplevel.location.0.saturating_add(relative_location.x),
-                            toplevel.location.1.saturating_add(relative_location.y),
+                            toplevel
+                                .location
+                                .0
+                                .saturating_add(relative_location.x)
+                                .saturating_sub(popup.geometry().loc.x),
+                            toplevel
+                                .location
+                                .1
+                                .saturating_add(relative_location.y)
+                                .saturating_sub(popup.geometry().loc.y),
                         ),
                         surface_size: popup_size,
                         surface_tree_bounds: None,
@@ -1861,8 +1873,22 @@ impl WaylandState {
                         surface_state.surface_size()
                     })
                     .flatten()?;
-                    let left = f64::from(toplevel.location.0 + relative_location.x);
-                    let top = f64::from(toplevel.location.1 + relative_location.y);
+                    // Use the same geometry-origin correction as popup
+                    // rendering so pointer focus and visible placement coincide.
+                    let left = f64::from(
+                        toplevel
+                            .location
+                            .0
+                            .saturating_add(relative_location.x)
+                            .saturating_sub(popup.geometry().loc.x),
+                    );
+                    let top = f64::from(
+                        toplevel
+                            .location
+                            .1
+                            .saturating_add(relative_location.y)
+                            .saturating_sub(popup.geometry().loc.y),
+                    );
                     let right = left + f64::from(size.w);
                     let bottom = top + f64::from(size.h);
                     (location.x >= left
