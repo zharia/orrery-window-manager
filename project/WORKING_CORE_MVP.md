@@ -14,7 +14,9 @@ The launcher checks the active VT and DRM device, enters the Nix development she
 
 The lower-level Cargo invocation remains available for development and debugging, but is not the normal operator path.
 
-The Nix development shell supplies the compositor's runtime graphics libraries, including `libgbm` (GBM), `libglvnd` (`libEGL.so.1`), the versioned `libudev` implementation from `systemd`, and the Wayland, DRM, Mesa and input libraries. Do not substitute `libudev-zero` here: it lacks the symbol-version metadata expected by Nixpkgs' libinput/libgudev runtime dependencies. It also sets `GBM_BACKENDS_PATH` and `LIBGL_DRIVERS_PATH` to the Mesa plugin directories from the pinned Nixpkgs package. This is required on non-NixOS hosts, where `/run/opengl-driver` is not populated by NixOS system configuration. Successful compilation alone does not prove that the dynamic loader or Mesa plugin loader can start the compositor.
+The Nix development shell supplies the compositor's runtime libraries, including `libgbm`, `libglvnd` (`libEGL.so.1`), the versioned `libudev` implementation from `systemd`, and Wayland, DRM and input libraries. Do not substitute `libudev-zero`: it lacks symbol-version metadata expected by Nixpkgs' libinput/libgudev dependencies.
+
+**Hardware rendering is mandatory.** The dev shell must not set `GBM_BACKENDS_PATH` or `LIBGL_DRIVERS_PATH` to Nix Mesa plugins: that overrides host GPU vendor selection and can force software rendering (observed on the NVIDIA host as `llvmpipe`). Leave EGL/GBM vendor-plugin discovery to the host's installed GPU driver. The compositor verifies `GL_RENDERER` at startup and exits if it detects a software rasteriser. A successful build is not evidence that the host EGL/GBM driver stack is configured correctly.
 
 Use the actual primary DRM node for the machine. The compositor prints the Wayland socket name and the selected DRM device. `--compositor-smoke` is the persistent interactive compositor path; despite the historical option name, it runs the Wayland server, libinput, client-surface renderer and DRM output in one event loop.
 
