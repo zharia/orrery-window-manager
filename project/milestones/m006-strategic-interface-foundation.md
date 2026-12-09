@@ -7,6 +7,17 @@
 
 Detailed sprint goals, work items and exit criteria: [Canonical M006 plan](../DELIVERY_PLAN.md#m006--strategic-interface-and-desktop-integration).
 
-Scope: optional React client UI; revisioned renderer-neutral presentation; 2D-first/optional 3D; contextual commands; semantic launcher/gesture adapters; adopted terminal emulator and PTY integration.
+Scope: optional React DOM client UI; revisioned renderer-neutral presentation; 2D-first/optional 3D; Chromatic Engine and shared design tokens; organic multi-scale visual language; contextual commands; semantic launcher/gesture adapters; adopted terminal emulator and PTY integration.
 
 Non-goals: React as compositor component model; in-house terminal emulator; replacement of conventional desktop utilities where integration suffices.
+
+
+## Visual identity and design-system responsibility
+
+M006 is the delivery home for ORRERY's first coherent visual identity, as defined by [Art Direction](../../docs/design/ART_DIRECTION.md). It introduces a small, pure, deterministic and renderer-independent Chromatic Engine/design-system package. The package generates OKLCH-based palettes from user-adjustable seed hue, temperature, chroma, lightness, contrast and accent parameters; exposes semantic tokens and a stable theme format; and provides terminal palette export. Environmental, interface and semantic colour domains remain distinct. Semantic status and focus meaning cannot be remapped by environmental theme changes.
+
+The first environment is 2D-first and restrained: layered forest-shadow surfaces, organic branching/network motifs, atmospheric depth, restrained light and spatial landmarks. Procedural geometry may be modest SVG, shader or renderer-backed work selected within the existing Presentation Engine architecture. The goal is a distinctive desktop, not a simulated forest. All effects remain optional and bounded; the interface must remain fully usable with them disabled.
+
+The five existing sprint identifiers remain unchanged. S006-01 establishes the React DOM client-host boundary and accelerated rendering/resource isolation. S006-02 owns the Chromatic Engine, visual tokens, materials/surfaces, organic composition, multi-scale hierarchy, landmarks, LOD-aware presentation, contrast and low-effects mode. S006-03 applies tokens to focus/selection/command states while preserving keyboard-first clarity without animation. S006-04 may use branching/radial/clustered launcher composition and theme-derived icons while retaining complete keyboard/search access. S006-05 integrates terminal palette/typography through emulator-specific adapters, exports Kitty configuration for the current external-host path, and evaluates libghostty as a candidate rather than a predetermined selection.
+
+M006 does not own Workspace ontology or advanced geometric infrastructure. It consumes M004's spatial contracts and may use M007 capabilities only when those milestones are legitimately available. See [Terminal Hosting Architecture](../../docs/architecture/TERMINAL_HOSTING_ARCHITECTURE.md) and [Art Direction](../../docs/design/ART_DIRECTION.md).
