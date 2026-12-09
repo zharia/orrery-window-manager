@@ -548,6 +548,7 @@ fn run_internal<D: CompositorLoopData>(
     let fade_transition = Rc::new(Cell::new(Some(FadeTransition::new(FadeDirection::In))));
     let pending_vt = Rc::new(Cell::new(None::<i32>));
     let cursor_extent = Rc::new(std::cell::Cell::new((1_i32, 1_i32)));
+    let fade_black_queued = Rc::new(Cell::new(false));
 
     // Shared event state must exist before input callbacks are registered:
     // those callbacks capture it to report fatal seat-capability failures.
@@ -557,6 +558,9 @@ fn run_internal<D: CompositorLoopData>(
         ..ProbeEventState::default()
     }));
 
+    // Keep a second libseat handle outside the input callback so the event
+    // loop can issue a deferred VT request after the final black page flip.
+    let vt_session_for_loop = session.clone();
     let input_context = if with_wayland || persistent {
         let mut context = Libinput::new_with_udev::<LibinputSessionInterface<LibSeatSession>>(
             session.clone().into(),
@@ -575,10 +579,9 @@ fn run_internal<D: CompositorLoopData>(
         let vt_ctrl_pressed = Rc::clone(&ctrl_pressed);
         let vt_alt_pressed = Rc::clone(&alt_pressed);
         let vt_consumed_keys = Rc::clone(&consumed_vt_keys);
-        let mut vt_session = session.clone();
+        let vt_session_for_input = session.clone();
         let input_fade_transition = Rc::clone(&fade_transition);
         let input_pending_vt = Rc::clone(&pending_vt);
-        let vt_session_for_loop = session.clone();
         let pointer_position = Rc::clone(&cursor_position);
         let pointer_extent = Rc::clone(&cursor_extent);
         event_loop.handle().insert_source(
@@ -726,13 +729,14 @@ fn run_internal<D: CompositorLoopData>(
                                 // has completed its page flip. The target is then
                                 // handed to libseat by the compositor loop.
                                 input_pending_vt.set(Some(vt));
+                                fade_black_queued.set(false);
                                 input_fade_transition.set(Some(FadeTransition::new(FadeDirection::Out)));
                                 if let Some(server) = data.wayland_state() {
                                     server.request_render();
                                 }
                                 println!("VT switch fade-out started: target=tty{vt}");
                             } else {
-                                match vt_session_for_loop.change_vt(vt) {
+                                match vt_session_for_input.change_vt(vt) {
                                     Ok(()) => println!("VT switch requested through libseat: target=tty{vt}"),
                                     Err(error) => eprintln!("VT switch request failed through libseat: target=tty{vt} error={error}"),
                                 }
@@ -956,6 +960,7 @@ fn run_internal<D: CompositorLoopData>(
                         // be submitted on the Wayland compositor path.
                         if let Some(server) = data.wayland_state() {
                             fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
+                            fade_black_queued.set(false);
                             server.request_render();
                         } else {
                             let render_result = session_resources
@@ -1202,7 +1207,9 @@ fn run_internal<D: CompositorLoopData>(
                 let (fade_alpha, fade_finished) = transition
                     .map(|transition| transition.frame(Instant::now()))
                     .unwrap_or((0.0, false));
-                if transition.is_some() && !fade_finished {
+                if transition.is_some() {
+                    // A final endpoint frame is required even when the easing
+                    // curve has reached 1.0 between two event-loop iterations.
                     server.request_render();
                 }
                 let available_crtcs = if session_active {
@@ -1214,20 +1221,29 @@ fn run_internal<D: CompositorLoopData>(
                 } else {
                     Vec::new()
                 };
-                if pending_vt.get().is_some() && fade_finished && !available_crtcs.is_empty() {
+                let mut switched_vt_this_iteration = false;
+                if pending_vt.get().is_some()
+                    && fade_finished
+                    && fade_black_queued.get()
+                    && !available_crtcs.is_empty()
+                {
                     if let Some(vt) = pending_vt.take() {
                         match vt_session_for_loop.change_vt(vt) {
-                            Ok(()) => println!("VT switch requested after completed fade-out: target=tty{vt}"),
+                            Ok(()) => {
+                                switched_vt_this_iteration = true;
+                                println!("VT switch requested after completed black-frame presentation: target=tty{vt}");
+                            }
                             Err(error) => {
                                 eprintln!("VT switch request failed after fade-out: target=tty{vt} error={error}");
                                 pending_vt.set(None);
                                 fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
+                                fade_black_queued.set(false);
                                 server.request_render();
                             }
                         }
                     }
                 }
-                if !available_crtcs.is_empty() && server.take_render_request() && pending_vt.get().is_none() {
+                if !switched_vt_this_iteration && !available_crtcs.is_empty() && server.take_render_request() && pending_vt.get().is_none() {
                     for crtc in available_crtcs {
                         let surfaces = server.mapped_toplevels();
                         let input_at = last_input_at.take();
@@ -1265,10 +1281,12 @@ fn run_internal<D: CompositorLoopData>(
                                     break;
                                 }
                                 event_state.borrow_mut().submitted_frames += 1;
-                                if fade_finished
-                                    && transition.is_some_and(|t| t.direction == FadeDirection::In)
-                                {
-                                    fade_transition.set(None);
+                                if fade_finished {
+                                    match transition.map(|t| t.direction) {
+                                        Some(FadeDirection::In) => fade_transition.set(None),
+                                        Some(FadeDirection::Out) => fade_black_queued.set(true),
+                                        None => {}
+                                    }
                                 }
                             }
                             Ok(None) => {}
