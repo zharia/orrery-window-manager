@@ -49,7 +49,9 @@ fn main() {
             println!("--probe-gbm-export allocates and exports a real single-plane GBM BO");
             println!("from the selected device; it does not yet test wgpu or zero-copy.");
             println!("--probe-current-scanout inspects the currently attached CRTC framebuffer");
-            println!("and attempts PRIME export before ORRERY creates output surfaces; it is read-only.");
+            println!(
+                "and attempts PRIME export before ORRERY creates output surfaces; it is read-only."
+            );
             println!(
                 "--wayland-smoke exposes compositor, SHM and XDG shell; it has no physical input backend."
             );
