@@ -8,6 +8,7 @@ license.workspace = true
 calloop = { version = "0.14.5", features = ["signals"] }
 libc = "0.2"
 resvg = { version = "0.45.1", default-features = false }
+rustix = { version = "0.38.44", features = ["pipe", "process"] }
 smithay = { version = "0.4", default-features = false, features = [
   "wayland_frontend",
   "backend_drm",
