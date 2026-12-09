@@ -22,6 +22,8 @@ struct state {
     int keyboard_keymap_seen;
     int keyboard_enter_seen;
     int keyboard_leave_seen;
+    int keyboard_key_pressed_seen;
+    int keyboard_key_released_seen;
     struct wl_surface *surface;
     struct xdg_surface *xdg_surface;
     struct xdg_toplevel *toplevel;
@@ -93,7 +95,10 @@ static void keyboard_leave(void *data, struct wl_keyboard *keyboard, uint32_t se
 }
 static void keyboard_key(void *data, struct wl_keyboard *keyboard, uint32_t serial,
                          uint32_t time, uint32_t key, uint32_t state) {
-    (void)data; (void)keyboard; (void)serial; (void)time; (void)key; (void)state;
+    (void)keyboard; (void)serial; (void)time; (void)key;
+    struct state *s = data;
+    if (state == WL_KEYBOARD_KEY_STATE_PRESSED) s->keyboard_key_pressed_seen++;
+    if (state == WL_KEYBOARD_KEY_STATE_RELEASED) s->keyboard_key_released_seen++;
 }
 static void keyboard_modifiers(void *data, struct wl_keyboard *keyboard, uint32_t serial,
                                uint32_t depressed, uint32_t latched,
@@ -225,6 +230,13 @@ int main(void) {
                 "SHM commit failed or wl_keyboard.enter was not delivered for the mapped surface\n");
         goto fail;
     }
+    // The smoke server injects one test-only key sequence after mapping. A
+    // second roundtrip flushes those queued wl_keyboard.key events to this client.
+    if (wl_display_roundtrip(display) < 0 || !s.keyboard_key_pressed_seen ||
+        !s.keyboard_key_released_seen) {
+        fprintf(stderr, "focused client did not receive wl_keyboard.key press and release\n");
+        goto fail;
+    }
 
     // Explicitly detach the committed buffer so the compositor must
     // observe the mapped -> unmapped scene transition before destruction.
@@ -248,7 +260,7 @@ int main(void) {
     wl_registry_destroy(registry);
     if (wl_display_roundtrip(display) < 0) goto fail;
     wl_display_disconnect(display);
-    puts("Wayland client lifecycle passed: globals, seat capabilities, wl_keyboard keymap/enter/leave, XDG configure/ack, SHM attach/detach, teardown");
+    puts("Wayland client lifecycle passed: globals, seat capabilities, wl_keyboard keymap/enter/key/leave, XDG configure/ack, SHM attach/detach, teardown");
     return 0;
 
 fail:
