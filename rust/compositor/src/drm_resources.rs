@@ -1568,8 +1568,8 @@ impl DrmResourceOwner {
             .map_err(|error| format!("Smithay EGL DMA-BUF import failed: {error}"))?;
         println!(
             "Scanout EGLImage import succeeded: texture={}x{}; no sampling, render, readback or KMS presentation attempted",
-            texture.width(),
-            texture.height()
+            dmabuf.size().w,
+            dmabuf.size().h
         );
 
         // Keep the texture alive through the success report. The caller retains
