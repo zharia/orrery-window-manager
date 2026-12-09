@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [main, development]
-    paths-ignore: ["docs/**", "project/**", "**.md"]
+    paths-ignore: ["docs/**", "project/**", "reports/screenshots/**", "**.md"]
   pull_request: {}
   workflow_dispatch: {}
 
