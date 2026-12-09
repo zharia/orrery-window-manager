@@ -53,6 +53,12 @@ Context owns container identity, execution lifecycle, persistent data policy and
 
 See [Desktop Component Model](DESKTOP_COMPONENT_MODEL.md), [Integration and Reuse Review](INTEGRATION_REUSE_REVIEW.md), [ADR-0011](../decisions/ADR-0011-compositor-owned-desktop-component-model.md) and [ADR-0012](../decisions/ADR-0012-integration-first-desktop-ecosystem.md) for the desktop integration and component ownership contracts.
 
+## Visual identity and generative presentation
+
+ORRERY's approved art direction is the [Living Computational Ecosystem](../design/ART_DIRECTION.md): an organic, forest-like, multi-scale visual language with a deterministic, user-adjustable palette. This is a presentation direction, not a change to domain ontology, compositor authority or project sequencing. M001 remains the only active milestone. M004 owns spatial Workspace semantics; M006 owns the Chromatic Engine and first visual identity; M007 owns optional advanced geometry and volumetric capabilities. The terminal remains an adopted emulator integration, never a home-grown rendering subsystem.
+
+The design direction explicitly excludes game-engine scope, forced 3D, literal always-running forest simulation, React-owned native window management, a custom terminal emulator, and expensive effects as desktop prerequisites. Advanced environmental effects must be optional, hardware accelerated on the production path, bounded and dispensable without loss of core functionality.
+
 ## Scope admission
 
 A proposed feature must identify the user journey, canonical owner, state lifecycle, existing applications/services/protocols/libraries/frameworks evaluated, why they are insufficient or unsuitable, failure/security implications, testable acceptance criteria and cost to the first usable desktop. A new implementation of conventional desktop functionality requires an explicit reuse-gap justification. Any proposal that changes Context isolation, persistence or host integration requires explicit security review and ADR.
