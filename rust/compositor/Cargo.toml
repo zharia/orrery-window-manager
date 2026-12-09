@@ -17,6 +17,7 @@ smithay = { version = "0.4", default-features = false, features = [
   "backend_session_libseat",
   "backend_libinput",
   "renderer_gl",
+  "xwayland",
 ] }
 
 [[bench]]
