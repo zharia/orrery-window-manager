@@ -177,28 +177,10 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
     position: (f64, f64),
     sprite: Option<&CursorSprite>,
 ) -> Result<(), F::Error> {
-    if let Some(sprite) = sprite {
-        let cursor_width = 64;
-        let cursor_height = 64;
-        let pointer_x = (position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32;
-        let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
-        let x = (pointer_x - sprite.hotspot.0).clamp(0, (size.w - cursor_width).max(0));
-        let y = (pointer_y - sprite.hotspot.1).clamp(0, (size.h - cursor_height).max(0));
-        let bounds = Rectangle::new((x, y).into(), (cursor_width, cursor_height).into());
-        frame.render_texture_at(
-            &sprite.texture,
-            (x, y).into(),
-            1,
-            1.0,
-            Transform::Normal,
-            &[bounds],
-            &[],
-            1.0,
-        )?;
-        return Ok(());
-    }
-
-    // High-contrast primitive fallback is used only if SVG rasterisation/import fails.
+    // Keep a tiny high-contrast pointer silhouette beneath the SVG. Some GLES
+    // drivers can accept an imported memory texture yet fail to composite it;
+    // the solid underlay keeps the pointer usable while the SVG remains the
+    // primary, topmost cursor whenever its texture is rendered correctly.
     const SPANS: [(i32, i32); 32] = [
         (0, 1),
         (0, 3),
@@ -265,6 +247,26 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
                 )],
             )?;
         }
+    }
+
+    if let Some(sprite) = sprite {
+        let cursor_width = 64;
+        let cursor_height = 64;
+        let pointer_x = (position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32;
+        let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
+        let x = (pointer_x - sprite.hotspot.0).clamp(0, (size.w - cursor_width).max(0));
+        let y = (pointer_y - sprite.hotspot.1).clamp(0, (size.h - cursor_height).max(0));
+        let bounds = Rectangle::new((x, y).into(), (cursor_width, cursor_height).into());
+        frame.render_texture_at(
+            &sprite.texture,
+            (x, y).into(),
+            1,
+            1.0,
+            Transform::Normal,
+            &[bounds],
+            &[],
+            1.0,
+        )?;
     }
     Ok(())
 }
