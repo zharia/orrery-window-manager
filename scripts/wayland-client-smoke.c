@@ -28,6 +28,12 @@ struct state {
     struct xdg_surface *xdg_surface;
     struct xdg_toplevel *toplevel;
     int configured;
+    int popup_configured;
+    int popup_closed;
+    struct wl_surface *popup_surface;
+    struct xdg_surface *popup_xdg_surface;
+    struct xdg_positioner *popup_positioner;
+    struct xdg_popup *popup;
     int closed;
 };
 
@@ -40,7 +46,8 @@ static const struct xdg_wm_base_listener wm_listener = { .ping = wm_ping };
 static void xdg_configure(void *data, struct xdg_surface *surface, uint32_t serial) {
     struct state *s = data;
     xdg_surface_ack_configure(surface, serial);
-    s->configured = 1;
+    if (surface == s->popup_xdg_surface) s->popup_configured = 1;
+    else s->configured = 1;
 }
 static const struct xdg_surface_listener xdg_surface_events = {
     .configure = xdg_configure,
@@ -62,6 +69,23 @@ static void toplevel_wm_capabilities(void *data, struct xdg_toplevel *toplevel,
                                      struct wl_array *capabilities) {
     (void)data; (void)toplevel; (void)capabilities;
 }
+static void popup_configure(void *data, struct xdg_popup *popup,
+                            int32_t x, int32_t y, int32_t width, int32_t height) {
+    (void)data; (void)popup; (void)x; (void)y; (void)width; (void)height;
+}
+static void popup_done(void *data, struct xdg_popup *popup) {
+    (void)popup;
+    ((struct state *)data)->popup_closed = 1;
+}
+static void popup_repositioned(void *data, struct xdg_popup *popup, uint32_t token) {
+    (void)data; (void)popup; (void)token;
+}
+static const struct xdg_popup_listener popup_events = {
+    .configure = popup_configure,
+    .popup_done = popup_done,
+    .repositioned = popup_repositioned,
+};
+
 static const struct xdg_toplevel_listener toplevel_events = {
     .configure = toplevel_configure,
     .close = toplevel_close,
@@ -227,6 +251,69 @@ int main(void) {
     wl_surface_commit(s.surface);
 
     const int passive_client = getenv("ORRERY_SMOKE_PASSIVE_CLIENT") != NULL;
+    if (!passive_client) {
+        // Exercise the real xdg_popup configure/ack/buffer lifecycle. A grab is
+        // intentionally omitted: this test isolates mapping and presentation
+        // from input-serial validation.
+        if (wl_display_roundtrip(display) < 0) {
+            fprintf(stderr, "parent toplevel did not complete its first commit\\n");
+            goto fail;
+        }
+        s.popup_surface = wl_compositor_create_surface(s.compositor);
+        s.popup_xdg_surface = xdg_wm_base_get_xdg_surface(s.wm_base, s.popup_surface);
+        xdg_surface_add_listener(s.popup_xdg_surface, &xdg_surface_events, &s);
+        s.popup_positioner = xdg_wm_base_create_positioner(s.wm_base);
+        xdg_positioner_set_size(s.popup_positioner, 32, 32);
+        xdg_positioner_set_anchor_rect(s.popup_positioner, 8, 8, 1, 1);
+        xdg_positioner_set_anchor(s.popup_positioner, XDG_POSITIONER_ANCHOR_TOP_LEFT);
+        xdg_positioner_set_gravity(s.popup_positioner, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
+        xdg_positioner_set_constraint_adjustment(s.popup_positioner,
+            XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X |
+            XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y);
+        s.popup = xdg_surface_get_popup(s.popup_xdg_surface, s.xdg_surface, s.popup_positioner);
+        if (!s.popup) {
+            fprintf(stderr, "xdg_surface.get_popup failed\\n");
+            goto fail;
+        }
+        xdg_popup_add_listener(s.popup, &popup_events, &s);
+        wl_surface_commit(s.popup_surface);
+        int popup_configure_roundtrips = 0;
+        while (!s.popup_configured && popup_configure_roundtrips < 20) {
+            if (wl_display_roundtrip(display) < 0) {
+                fprintf(stderr, "Wayland roundtrip failed while waiting for popup configure\\n");
+                goto fail;
+            }
+            popup_configure_roundtrips++;
+        }
+        if (!s.popup_configured) {
+            fprintf(stderr, "xdg_popup did not receive xdg_surface.configure\\n");
+            goto fail;
+        }
+        const int32_t popup_width = 32, popup_height = 32, popup_stride = popup_width * 4;
+        const size_t popup_length = (size_t)popup_stride * (size_t)popup_height;
+        int popup_fd = shm_file(popup_length);
+        if (popup_fd < 0) goto fail;
+        void *popup_mapping = mmap(NULL, popup_length, PROT_READ | PROT_WRITE, MAP_SHARED, popup_fd, 0);
+        if (popup_mapping == MAP_FAILED) { close(popup_fd); goto fail; }
+        memset(popup_mapping, 0x22, popup_length);
+        struct wl_shm_pool *popup_pool = wl_shm_create_pool(s.shm, popup_fd, (int32_t)popup_length);
+        struct wl_buffer *popup_buffer = wl_shm_pool_create_buffer(
+            popup_pool, 0, popup_width, popup_height, popup_stride, WL_SHM_FORMAT_XRGB8888);
+        wl_shm_pool_destroy(popup_pool);
+        munmap(popup_mapping, popup_length);
+        close(popup_fd);
+        if (!popup_buffer) goto fail;
+        wl_surface_attach(s.popup_surface, popup_buffer, 0, 0);
+        wl_surface_damage(s.popup_surface, 0, 0, popup_width, popup_height);
+        wl_surface_commit(s.popup_surface);
+        if (wl_display_roundtrip(display) < 0) {
+            fprintf(stderr, "popup buffer commit roundtrip failed\\n");
+            goto fail;
+        }
+        wl_buffer_destroy(popup_buffer);
+        puts("Wayland xdg_popup lifecycle passed: parent, positioner, popup configure/ack, SHM attach and commit");
+    }
+
     if (passive_client) {
         // Keep a second independent Wayland connection mapped while the
         // primary client exercises focus and keyboard delivery.
