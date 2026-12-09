@@ -1209,6 +1209,16 @@ mod tests {
     };
 
     #[test]
+    fn host_kitty_does_not_inherit_nix_or_filtered_nvidia_library_path() {
+        let command = super::kitty_command("wayland-test");
+        let library_path = command
+            .get_envs()
+            .find(|(key, _)| *key == "LD_LIBRARY_PATH")
+            .map(|(_, value)| value);
+        assert_eq!(library_path, Some(None));
+    }
+
+    #[test]
     fn compositor_shortcut_consumes_matching_press_and_release() {
         let mut consumed = HashSet::new();
         let f4 = Keycode::new(70);
