@@ -1572,7 +1572,36 @@ fn run_internal<D: CompositorLoopData>(
 
 #[cfg(test)]
 mod tests {
-    use super::{update_relative_cursor_position, BackendLifecycle, ProbeEventState};
+    use super::{
+        update_relative_cursor_position, BackendLifecycle, FadeDirection, FadeTransition,
+        ProbeEventState, TRANSITION_DURATION,
+    };
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn fade_out_is_the_complement_of_fade_in() {
+        let started_at = Instant::now();
+        let fade_in = FadeTransition {
+            started_at,
+            direction: FadeDirection::In,
+        };
+        let fade_out = FadeTransition {
+            started_at,
+            direction: FadeDirection::Out,
+        };
+
+        for elapsed in [
+            Duration::ZERO,
+            TRANSITION_DURATION / 2,
+            TRANSITION_DURATION,
+        ] {
+            let now = started_at + elapsed;
+            let (in_alpha, in_finished) = fade_in.frame(now);
+            let (out_alpha, out_finished) = fade_out.frame(now);
+            assert!((in_alpha + out_alpha - 1.0).abs() < 0.00001);
+            assert_eq!(in_finished, out_finished);
+        }
+    }
 
     #[test]
     fn relative_pointer_motion_is_scaled_by_output_extent() {
