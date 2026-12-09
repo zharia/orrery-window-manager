@@ -816,11 +816,10 @@ fn run_internal<D: CompositorLoopData>(
 
     let session_state = Rc::clone(&event_state);
     let session_resources = Rc::clone(&resources);
-    let session_cursor_position = Rc::clone(&cursor_position);
     let session_handle = event_loop.handle().clone();
     event_loop
         .handle()
-        .insert_source(session_notifier, move |event, _, _| match event {
+        .insert_source(session_notifier, move |event, _, data| match event {
             SessionEvent::PauseSession => {
                 println!("libseat event: session paused; suspending input and DRM operations while retaining device resources");
                 if let Some(context) = input_context.as_ref() {
@@ -891,25 +890,33 @@ fn run_internal<D: CompositorLoopData>(
                         println!(
                             "DRM resource generation {generation} reactivated successfully; retained FD, GBM, EGL and output surfaces"
                         );
-                        let render_result = session_resources
-                            .borrow_mut()
-                            .as_mut()
-                            .ok_or_else(|| "DRM resource owner disappeared after activation".to_owned())
-                            .and_then(|owner| {
-                                owner.render_diagnostic_frames(session_cursor_position.get()).map_err(|error| {
-                                    format!("diagnostic frame submission failed: {error}")
-                                })
-                            });
-                        match render_result {
-                            Ok(submitted) => {
-                                session_state.borrow_mut().submitted_frames += submitted as u64;
-                            }
-                            Err(error) => {
-                                eprintln!("DRM diagnostic rendering failed after resume: {error}");
-                                let mut state = session_state.borrow_mut();
-                                state.session_callback_error = Some(error);
-                                state.lifecycle.fail();
-                                state.shutdown_requested = true;
+                        // The interactive compositor must repaint its retained
+                        // scene after VT activation. Diagnostic test-pattern frames
+                        // are reserved for the standalone DRM monitor and must never
+                        // be submitted on the Wayland compositor path.
+                        if let Some(server) = data.wayland_state() {
+                            server.request_render();
+                        } else {
+                            let render_result = session_resources
+                                .borrow_mut()
+                                .as_mut()
+                                .ok_or_else(|| "DRM resource owner disappeared after activation".to_owned())
+                                .and_then(|owner| {
+                                    owner.render_diagnostic_frames(cursor_position.get()).map_err(|error| {
+                                        format!("diagnostic frame submission failed: {error}")
+                                    })
+                                });
+                            match render_result {
+                                Ok(submitted) => {
+                                    session_state.borrow_mut().submitted_frames += submitted as u64;
+                                }
+                                Err(error) => {
+                                    eprintln!("DRM diagnostic rendering failed after resume: {error}");
+                                    let mut state = session_state.borrow_mut();
+                                    state.session_callback_error = Some(error);
+                                    state.lifecycle.fail();
+                                    state.shutdown_requested = true;
+                                }
                             }
                         }
                     }
@@ -980,15 +987,42 @@ fn run_internal<D: CompositorLoopData>(
         // The DRM notifier is registered before the first commit so page-flip
         // completion cannot race an absent event source. It remains registered
         // across VT switches alongside the retained DRM device.
-        let initial_render = resources
-            .borrow_mut()
-            .as_mut()
-            .ok_or("DRM resource owner disappeared before initial rendering")?
-            .render_diagnostic_frames(cursor_position.get());
+        // Queue a real compositor-owned clear/scene frame before publishing
+        // Wayland outputs. The old diagnostic renderer paints a numbered test
+        // pattern and is strictly limited to the standalone --monitor-drm mode.
+        let initial_render = {
+            let mut owner = resources.borrow_mut();
+            let owner = owner
+                .as_mut()
+                .ok_or("DRM resource owner disappeared before initial rendering")?;
+            if with_wayland {
+                let crtcs = owner.available_buffered_crtcs();
+                let mut submitted = 0usize;
+                for crtc in crtcs {
+                    if owner
+                        .render_client_frame_for_crtc(
+                            crtc,
+                            &[],
+                            cursor_position.get(),
+                            None,
+                        )?
+                        .is_some()
+                    {
+                        submitted += 1;
+                    }
+                }
+                Ok::<usize, Box<dyn Error>>(submitted)
+            } else {
+                owner.render_diagnostic_frames(cursor_position.get())
+            }
+        };
         match initial_render {
             Ok(submitted) => {
                 event_state.borrow_mut().submitted_frames += submitted as u64;
-                println!("Initial diagnostic frames queued: {submitted}");
+                println!(
+                    "Initial {} frames queued: {submitted}",
+                    if with_wayland { "compositor" } else { "diagnostic" }
+                );
 
                 // Advertise only outputs whose generation-owned GBM surfaces
                 // accepted their initial frame submission. A retained KMS
@@ -1034,7 +1068,7 @@ fn run_internal<D: CompositorLoopData>(
             Err(error) => {
                 let mut state = event_state.borrow_mut();
                 state.drm_callback_error =
-                    Some(format!("initial diagnostic rendering failed: {error}"));
+                    Some(format!("initial output rendering failed: {error}"));
                 state.lifecycle.fail();
                 state.shutdown_requested = true;
             }
