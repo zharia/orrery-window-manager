@@ -907,9 +907,11 @@ impl WaylandServer {
                 // LIBGL_DRIVERS_PATH points at Nix Mesa's DRI modules. Passing
                 // that override into a host Kitty forces its Wayland EGL client
                 // onto Mesa swrast/llvmpipe when the host vendor driver is
-                // available. Let the client select its host EGL vendor.
+                // available. Also drop the dev-shell LD_LIBRARY_PATH so the
+                // host Kitty resolves its native EGL/GLVND driver libraries.
                 .env_remove("LIBGL_DRIVERS_PATH")
                 .env_remove("GBM_BACKENDS_PATH")
+                .env_remove("LD_LIBRARY_PATH")
                 .spawn()
             {
                 Ok(child) => println!("Launched Kitty (pid={})", child.id()),
@@ -1140,9 +1142,10 @@ impl WaylandServer {
         let child = Command::new("kitty")
             .env("WAYLAND_DISPLAY", &self.socket_name)
             // See the shortcut launcher above: do not leak Nix Mesa's DRI
-            // search-path overrides into a host Wayland client.
+            // or runtime-library overrides into a host Wayland client.
             .env_remove("LIBGL_DRIVERS_PATH")
             .env_remove("GBM_BACKENDS_PATH")
+            .env_remove("LD_LIBRARY_PATH")
             .spawn()
             .map_err(|error| format!("could not launch diagnostic Kitty client: {error}"))?;
         Ok(child.id())
