@@ -847,7 +847,9 @@ fn run_internal<D: CompositorLoopData>(
             .ok_or("no active CRTC scanout framebuffer was available for DMA-BUF import")?;
         resources.initialize_renderer()?;
         resources.probe_scanout_import(&dmabuf)?;
-        println!("Scanout import probe complete: EGLImage creation succeeded; no KMS state was changed.");
+        println!(
+            "Scanout import probe complete: EGLImage creation succeeded; no KMS state was changed."
+        );
         return Ok(());
     }
     if persistent {
