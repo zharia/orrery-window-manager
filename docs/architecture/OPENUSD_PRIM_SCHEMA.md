@@ -133,7 +133,7 @@ The Workspace prim's `orrery` custom-data dictionary projects the current canoni
 
 | Key | Type | Meaning |
 |---|---|---|
-| `layoutPolicy` | `"tiling" | "scrolling" | "floating"` | Active primary Workspace policy; new Workspaces default to `"tiling"` |
+| `layoutPolicy` | `tiling / scrolling / floating` | Active primary Workspace policy; new Workspaces default to `"tiling"` |
 | `layoutSchemaVersion` | integer | Version of the policy-specific arrangement payload |
 | `layoutStateRef` | string | Optional stable reference to the canonical versioned Workspace layout payload; not a USD prim path |
 
@@ -141,7 +141,7 @@ Window prim custom data may additionally project:
 
 | Key | Type | Meaning |
 |---|---|---|
-| `layoutRole` | `"managed" | "floating-override" | "transient" | "fullscreen"` | Current policy participation/presentation role |
+| `layoutRole` | `managed / floating-override / transient / fullscreen` | Current policy participation/presentation role |
 | `layoutOrder` | integer | Stable ordering within its tiling parent or scrolling column |
 | `layoutContainerId` | string | Stable logical container/column identity when applicable; never derived from a prim path |
 
