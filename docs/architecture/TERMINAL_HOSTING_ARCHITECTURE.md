@@ -83,7 +83,13 @@ The Strategic Interface remains a separate React/TypeScript graphical client. Op
 - Terminal UI exits: session follows explicit persistence/termination policy.
 - Terminal integration unavailable: ordinary desktop functionality remains operational.
 
-## 11. Related documents
+## 11. Visual integration
+
+The terminal is a first-class desktop surface and a central part of ORRERY's visual identity, but its content remains the adopted emulator's responsibility. The shared design system may provide palette values, typography preferences where supported, cursor/selection colours and surrounding surface/focus treatment. The terminal grid and glyphs remain crisp, aligned and rectangular; do not curve, extrude or perspective-distort terminal text. Theme changes must not alter terminal protocol behaviour or semantic status meaning.
+
+Kitty is currently launched as an ordinary Wayland client in M001; it is not embedded. A Kitty configuration exporter is the initial way to align its appearance with ORRERY. M006 S006-05 may evaluate libghostty behind the replaceable host boundary, but no embedded backend is selected by this document. See [Art Direction](../design/ART_DIRECTION.md).
+
+## 12. Related documents
 
 - [Architecture and Separation of Duties](ARCHITECTURE.md)
 - [Context Execution Model](CONTEXT_EXECUTION_MODEL.md)
