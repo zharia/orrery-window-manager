@@ -96,7 +96,7 @@ The following sequence overrides any broader feature inventory in this plan. His
 
 ### S001-01 — Repository and Toolchain Baseline *(In progress; target-machine acceptance outstanding)*
 - **Goal:** Reproducible clean-checkout build and engineering gates.
-- **Work:** Pin Rust/Node/pnpm; validate Nix shell and lockfiles; align package scripts/CI; document clean Linux bootstrap and agent onboarding.
+- **Work:** Pin Rust/Node/pnpm; align package scripts/CI; document clean Linux bootstrap and agent onboarding.
 - **Exit:** Clean locked build; Rust format/clippy/test and TS build/typecheck/test in CI; commands match docs; lockfiles committed; reproducible clean-run evidence attached.
 
 ### S001-02 — DRM/KMS and Client Presentation *(Implementation path present; target-machine acceptance outstanding)*
