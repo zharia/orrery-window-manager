@@ -96,6 +96,7 @@ impl MatrixRain {
         self.width = width.max(1);
         self.height = height.max(1);
         let count = (self.width as f32 / CELL_SIZE).floor() as usize;
+        let previous_count = self.columns.len();
         self.columns.resize_with(count, || Column {
             y: 1.0,
             speed: MIN_SPEED,
@@ -103,12 +104,13 @@ impl MatrixRain {
             drift: DriftState::Stationary,
             drift_velocity: 0.0,
         });
-        for index in 0..self.columns.len() {
-            let speed = self.random_range(MIN_SPEED, MAX_SPEED);
-            let column = &mut self.columns[index];
+        let new_speeds: Vec<f32> = (previous_count..count)
+            .map(|_| self.random_range(MIN_SPEED, MAX_SPEED))
+            .collect();
+        for (index, column) in self.columns.iter_mut().enumerate() {
             column.x = index as f32 * CELL_SIZE;
-            if column.speed == MIN_SPEED {
-                column.speed = speed;
+            if index >= previous_count {
+                column.speed = new_speeds[index - previous_count];
             }
         }
     }
