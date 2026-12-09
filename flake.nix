@@ -39,16 +39,9 @@
               # for tool-only dependencies.
               export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/lib64/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig:/usr/local/lib/pkgconfig:/usr/local/share/pkgconfig''${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 
-              if ! pkg-config --exists libseat; then
-                echo "ERROR: host libseat.pc was not found. Install CachyOS's libseat development package." >&2
-                echo "PKG_CONFIG_PATH=$PKG_CONFIG_PATH" >&2
-                exit 1
-              fi
-
               echo "ORRERY development shell (Nix tools; host graphics/runtime dependencies)"
               echo "Host graphics: CachyOS/NVIDIA driver + host GLVND/EGL/GBM"
               echo "Nix does not override LD_LIBRARY_PATH, EGL vendor manifests, or GBM plugin discovery."
-              echo "Host libseat: $(pkg-config --modversion libseat)"
               echo "Node: $(node --version) (Nixpkgs nodejs_22; CI patch pin: $(cat .node-version))"
               echo "Rust: toolchain selected by rust/rust-toolchain.toml"
               echo "pnpm: run 'corepack prepare pnpm@9.15.9 --activate' once if Corepack has not prepared it"
