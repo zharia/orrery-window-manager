@@ -74,7 +74,7 @@ Policy and arrangement are durable Workspace presentation state. Node owns canon
 
 The full normative policy, edge cases, persistence and acceptance contract is [Window Layout Policies](WINDOW_LAYOUT_POLICIES.md). These requirements belong to M004 and do not expand M001.
 
-## 9. Launch contract
+## 10. Launch contract
 
 Every invocation request creates a LaunchAttempt with outcomes: requested, handed_off, confirmed, delegated_unattributed, failed, timed_out or unknown. Only confirmed creates an ApplicationInstance. Confirmation requires process membership inside the selected Context container. App-specific single-instance and D-Bus activation semantics are not generalised.
 
