@@ -806,7 +806,8 @@ fn run_internal<D: CompositorLoopData>(
                         let switch_requested = pressed
                             && vt_ctrl_pressed.get()
                             && vt_alt_pressed.get()
-                            && vt_number.is_some();
+                            && vt_number.is_some()
+                            && !vt_consumed_keys.borrow().contains(&evdev_key);
                         if switch_requested {
                             let vt = vt_number.expect("checked above");
                             vt_consumed_keys.borrow_mut().insert(evdev_key);
@@ -823,23 +824,23 @@ fn run_internal<D: CompositorLoopData>(
                             event_counter.set(event_counter.get().saturating_add(1));
                         } else {
                             // Keyboard shortcuts belong to the focused client unless
-                        // explicitly reserved by ORRERY's window-manager policy.
-                        // In particular Ctrl+C must reach terminal applications as
-                        // the normal key sequence; it is never a compositor exit key.
-                        eprintln!(
+                            // explicitly reserved by ORRERY's window-manager policy.
+                            // In particular Ctrl+C must reach terminal applications as
+                            // the normal key sequence; it is never a compositor exit key.
+                            eprintln!(
                             "libinput keyboard event: evdev_key={} xkb_keycode={} state={:?}",
-                            event.key(),
-                            event.key_code().raw(),
-                            event.key_state()
-                        );
-                        event_counter.set(event_counter.get().saturating_add(1));
-                        if let Some(wayland) = data.wayland_state() {
-                            wayland.keyboard_input(
-                                event.key_code(),
-                                event.state(),
-                                BackendInputEvent::time_msec(&event),
+                                event.key(),
+                                event.key_code().raw(),
+                                event.key_state()
                             );
-                        }
+                            event_counter.set(event_counter.get().saturating_add(1));
+                            if let Some(wayland) = data.wayland_state() {
+                                wayland.keyboard_input(
+                                    event.key_code(),
+                                    event.state(),
+                                    BackendInputEvent::time_msec(&event),
+                                );
+                            }
                         }
                     }
                     InputEvent::PointerButton { event } => {
