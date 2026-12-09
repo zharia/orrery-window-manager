@@ -555,6 +555,9 @@ fn run_internal<D: CompositorLoopData>(
     let pending_vt = Rc::new(Cell::new(None::<i32>));
     let cursor_extent = Rc::new(std::cell::Cell::new((1_i32, 1_i32)));
     let fade_black_queued = Rc::new(Cell::new(false));
+    // After VT activation, submit a fresh opaque frame before starting the reveal.
+    // This prevents the animation clock from advancing against a stale scanout.
+    let fade_reveal_pending = Rc::new(Cell::new(false));
 
     // Shared event state must exist before input callbacks are registered:
     // those callbacks capture it to report fatal seat-capability failures.
@@ -889,6 +892,7 @@ fn run_internal<D: CompositorLoopData>(
     let session_resources = Rc::clone(&resources);
     let session_fade_transition = Rc::clone(&fade_transition);
     let session_fade_black_queued = Rc::clone(&fade_black_queued);
+    let session_fade_reveal_pending = Rc::clone(&fade_reveal_pending);
     let session_handle = event_loop.handle().clone();
     let session_cursor_position = Rc::clone(&cursor_position);
     event_loop
@@ -906,6 +910,7 @@ fn run_internal<D: CompositorLoopData>(
                 // timer while paused; activation begins a fresh reveal.
                 session_fade_transition.set(None);
                 session_fade_black_queued.set(false);
+                session_fade_reveal_pending.set(false);
                 let mut state = session_state.borrow_mut();
                 state.session_events += 1;
                 state.lifecycle.pause();
@@ -973,8 +978,12 @@ fn run_internal<D: CompositorLoopData>(
                         // are reserved for the standalone DRM monitor and must never
                         // be submitted on the Wayland compositor path.
                         if let Some(server) = data.wayland_state() {
-                            session_fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
+                            // First repaint an opaque frame on the reactivated KMS
+                            // device. Start the reveal clock only after that frame is
+                            // accepted for presentation by the output swapchain.
+                            session_fade_transition.set(None);
                             session_fade_black_queued.set(false);
+                            session_fade_reveal_pending.set(true);
                             server.request_render();
                         } else {
                             let render_result = session_resources
@@ -1223,10 +1232,12 @@ fn run_internal<D: CompositorLoopData>(
                 // retained DRM device before this loop can render again.
                 let session_active = event_state.borrow().lifecycle == BackendLifecycle::Active;
                 let transition = fade_transition.get();
-                let (fade_alpha, fade_finished) = transition
+                let reveal_pending = fade_reveal_pending.get();
+                let (transition_alpha, fade_finished) = transition
                     .map(|transition| transition.frame(Instant::now()))
                     .unwrap_or((0.0, false));
-                if transition.is_some() {
+                let fade_alpha = if reveal_pending { 1.0 } else { transition_alpha };
+                if transition.is_some() || reveal_pending {
                     // A final endpoint frame is required even when the easing
                     // curve has reached 1.0 between two event-loop iterations.
                     server.request_render();
@@ -1304,7 +1315,10 @@ fn run_internal<D: CompositorLoopData>(
                                     break;
                                 }
                                 event_state.borrow_mut().submitted_frames += 1;
-                                if fade_finished {
+                                if reveal_pending {
+                                    fade_reveal_pending.set(false);
+                                    fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
+                                } else if fade_finished {
                                     match transition.map(|t| t.direction) {
                                         Some(FadeDirection::In) => fade_transition.set(None),
                                         Some(FadeDirection::Out) => fade_black_queued.set(true),
