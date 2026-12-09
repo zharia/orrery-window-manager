@@ -2187,13 +2187,25 @@ mod tests {
         let mut consumed = HashSet::new();
         let q = Keycode::new(24);
         assert!(super::intercept_shortcut_key(
-            &mut consumed, false, true, true, q, KeyState::Pressed
+            &mut consumed,
+            false,
+            true,
+            true,
+            q,
+            KeyState::Pressed
         ));
         assert!(!super::is_first_shortcut_press(
-            &consumed, q, KeyState::Pressed
+            &consumed,
+            q,
+            KeyState::Pressed
         ));
         assert!(super::intercept_shortcut_key(
-            &mut consumed, false, false, false, q, KeyState::Released
+            &mut consumed,
+            false,
+            false,
+            false,
+            q,
+            KeyState::Released
         ));
         assert!(consumed.is_empty());
     }
