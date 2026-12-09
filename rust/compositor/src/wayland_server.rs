@@ -31,10 +31,10 @@ use smithay::{
         renderer::utils::{on_commit_buffer_handler, with_renderer_surface_state},
     },
     delegate_compositor, delegate_seat, delegate_shm, delegate_xdg_shell,
-    desktop::{find_popup_root_surface, PopupManager},
+    desktop::{\n        find_popup_root_surface, PopupKeyboardGrab, PopupKind, PopupManager, PopupPointerGrab,\n        PopupUngrabStrategy,\n    },
     input::{
         keyboard::{FilterResult, KeyboardHandle, XkbConfig},
-        pointer::{ButtonEvent, CursorImageStatus, MotionEvent, PointerHandle},
+        pointer::{ButtonEvent, CursorImageStatus, Focus, MotionEvent, PointerHandle},
         Seat, SeatHandler, SeatState,
     },
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
@@ -761,18 +761,57 @@ impl XdgShellHandler for WaylandState {
         self.render_requested = true;
     }
 
-    fn grab(&mut self, _surface: PopupSurface, _seat: wl_seat::WlSeat, _serial: Serial) {
-        // No wl_seat is advertised by this bootstrap, so popup grabs are not
-        // currently available to clients.
+    fn grab(&mut self, surface: PopupSurface, seat_resource: wl_seat::WlSeat, serial: Serial) {
+        let seat = Seat::<Self>::from_resource(&seat_resource);
+        let popup = PopupKind::Xdg(surface);
+        let Some(root) = find_popup_root_surface(&popup).ok() else {
+            return;
+        };
+
+        let Ok(mut grab) = self
+            .popup_manager
+            .grab_popup(root, popup, &seat, serial)
+        else {
+            return;
+        };
+
+        if let Some(keyboard) = seat.get_keyboard() {
+            if keyboard.is_grabbed()
+                && !(keyboard.has_grab(serial)
+                    || keyboard.has_grab(grab.previous_serial().unwrap_or(serial)))
+            {
+                grab.ungrab(PopupUngrabStrategy::All);
+                return;
+            }
+            keyboard.set_focus(self, grab.current_grab(), serial);
+            keyboard.set_grab(self, PopupKeyboardGrab::new(&grab), serial);
+        }
+
+        if let Some(pointer) = seat.get_pointer() {
+            if pointer.is_grabbed()
+                && !(pointer.has_grab(serial)
+                    || pointer.has_grab(grab.previous_serial().unwrap_or_else(|| grab.serial())))
+            {
+                grab.ungrab(PopupUngrabStrategy::All);
+                return;
+            }
+            pointer.set_grab(self, PopupPointerGrab::new(&grab), serial, Focus::Keep);
+        }
+        self.render_requested = true;
     }
 
     fn reposition_request(
         &mut self,
-        _surface: PopupSurface,
-        _positioner: PositionerState,
-        _token: u32,
+        surface: PopupSurface,
+        positioner: PositionerState,
+        token: u32,
     ) {
-        // Positioner updates are retained by Smithay; no scene placement yet.
+        surface.with_pending_state(|state| {
+            state.geometry = positioner.get_geometry();
+            state.positioner = positioner;
+        });
+        surface.send_repositioned(token);
+        self.render_requested = true;
     }
 }
 
@@ -1793,6 +1832,33 @@ impl WaylandState {
             if !toplevel.mapped || toplevel.animation.is_active() {
                 return None;
             }
+
+            // Popup surfaces are above their parent and must receive pointer
+            // focus before the root surface. PopupManager supplies accumulated
+            // root-relative offsets, including nested popup ancestry.
+            let popup_hit = PopupManager::popups_for_surface(&toplevel.surface)
+                .into_iter()
+                .rev()
+                .find_map(|(popup, relative_location)| {
+                    let popup_surface = popup.wl_surface().clone();
+                    let size = with_renderer_surface_state(&popup_surface, |surface_state| {
+                        surface_state.surface_size()
+                    })
+                    .flatten()?;
+                    let left = f64::from(toplevel.location.0 + relative_location.x);
+                    let top = f64::from(toplevel.location.1 + relative_location.y);
+                    let right = left + f64::from(size.w);
+                    let bottom = top + f64::from(size.h);
+                    (location.x >= left
+                        && location.x < right
+                        && location.y >= top
+                        && location.y < bottom)
+                        .then(|| (popup_surface, Point::from((left, top))))
+                });
+            if popup_hit.is_some() {
+                return popup_hit;
+            }
+
             let size = with_renderer_surface_state(&toplevel.surface, |surface_state| {
                 surface_state.surface_size()
             })
