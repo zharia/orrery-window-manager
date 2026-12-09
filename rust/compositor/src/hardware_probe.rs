@@ -1217,6 +1217,7 @@ fn run_internal<D: CompositorLoopData>(
                 // Never touch DRM/GBM while libseat has paused the VT session.
                 // Leave the scene invalidation pending; activation re-enables the
                 // retained DRM device before this loop can render again.
+                let session_active = event_state.borrow().lifecycle == BackendLifecycle::Active;
                 let transition = fade_transition.get();
                 let (fade_alpha, fade_finished) = transition
                     .map(|transition| transition.frame(Instant::now()))
