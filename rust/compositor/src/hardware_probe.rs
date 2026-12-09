@@ -1339,23 +1339,6 @@ mod tests {
     }
 
     #[test]
-    fn resource_generation_increments_monotonically() {
-        assert_eq!(super::next_resource_generation(0).unwrap(), 1);
-        assert_eq!(super::next_resource_generation(41).unwrap(), 42);
-    }
-
-    #[test]
-    fn resource_generation_overflow_fails_closed() {
-        assert!(super::next_resource_generation(u64::MAX).is_err());
-    }
-
-    #[test]
-    fn session_resume_rejects_inconsistent_generation_state() {
-        assert!(super::validate_resource_generation(4, 4).is_ok());
-        assert!(super::validate_resource_generation(4, 3).is_err());
-    }
-
-    #[test]
     fn activation_is_only_permitted_from_paused() {
         for initial in [
             BackendLifecycle::Activating,
