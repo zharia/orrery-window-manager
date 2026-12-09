@@ -917,7 +917,16 @@ impl WaylandState {
                 entry.mapped = mapped;
                 let now = Instant::now();
                 if mapped {
-                    if entry.animation.is_exiting() {
+                    if window.is_override_redirect() {
+                        // X11 override-redirect surfaces are interactive popups
+                        // (menus, tooltips and drag UI), not independent app
+                        // windows. They must be visible and hit-testable on the
+                        // first frame: the normal entering animation suppresses
+                        // pointer focus while active, which can make clients
+                        // immediately dismiss their own popup before it is ever
+                        // presented.
+                        entry.animation = WindowAnimation::visible();
+                    } else if entry.animation.is_exiting() {
                         entry.animation.transition_to(1.0, now);
                     } else {
                         entry.animation = WindowAnimation::entering(now);
