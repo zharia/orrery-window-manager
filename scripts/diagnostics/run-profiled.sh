@@ -37,7 +37,7 @@ if command -v perf >/dev/null 2>&1 && perf stat -e task-clock -- true >/dev/null
           duration=line
           sub(/^.*</, "", duration)
           sub(/>$/, "", duration)
-          if ((duration + 0) >= 0.005) printf "%.6f %s\\n", duration, line
+          if ((duration + 0) >= 0.005) printf "%.6f %s\n", duration, line
         }
       ' "$TRACE_PREFIX".* 2>/dev/null | sort -nr | head -n 100
     } > "$SUMMARY"
