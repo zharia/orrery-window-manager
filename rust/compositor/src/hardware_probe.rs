@@ -81,7 +81,7 @@ use smithay::{
     reexports::{
         calloop::EventLoop,
         input::{
-            event::keyboard::{KeyState, KeyboardEventTrait},
+            event::keyboard::KeyboardEventTrait,
             Libinput,
         },
     },
@@ -650,13 +650,8 @@ fn run_internal<D: CompositorLoopData>(
         let dispatch_latency = Rc::clone(&input_dispatch_latency);
         let callback_stats = Rc::clone(&input_callback_stats);
         let last_input = Rc::clone(&last_input_at);
-        let shutdown_requested = Rc::clone(&shutdown_key_requested);
         let pointer_position = Rc::clone(&cursor_position);
         let pointer_extent = Rc::clone(&cursor_extent);
-        let left_ctrl_pressed = Rc::new(std::cell::Cell::new(false));
-        let right_ctrl_pressed = Rc::new(std::cell::Cell::new(false));
-        let left_ctrl = Rc::clone(&left_ctrl_pressed);
-        let right_ctrl = Rc::clone(&right_ctrl_pressed);
         event_loop.handle().insert_source(
             LibinputInputBackend::new(context.borrow().clone()),
             move |event, _, data: &mut D| {
@@ -755,34 +750,23 @@ fn run_internal<D: CompositorLoopData>(
                             &dispatch_latency,
                             BackendInputEvent::time_msec(&event),
                         );
-                        // Linux evdev keycodes: KEY_LEFTCTRL=29, KEY_RIGHTCTRL=97, KEY_C=46.
-                        // The compositor owns the VT keyboard, so Ctrl+C arrives via libinput
-                        // rather than the tty line discipline's SIGINT generation.
-                        let key = event.key();
-                        let pressed = event.key_state() == KeyState::Pressed;
+                        // Keyboard shortcuts belong to the focused client unless
+                        // explicitly reserved by ORRERY's window-manager policy.
+                        // In particular Ctrl+C must reach terminal applications as
+                        // the normal key sequence; it is never a compositor exit key.
                         eprintln!(
                             "libinput keyboard event: evdev_key={} xkb_keycode={} state={:?}",
-                            key,
+                            event.key(),
                             event.key_code().raw(),
                             event.key_state()
                         );
                         event_counter.set(event_counter.get().saturating_add(1));
-                        match key {
-                            29 => left_ctrl.set(pressed),
-                            97 => right_ctrl.set(pressed),
-                            46 if pressed && (left_ctrl.get() || right_ctrl.get()) => {
-                                println!("Shutdown shortcut received from libinput: Ctrl+C");
-                                shutdown_requested.set(true);
-                            }
-                            _ => {
-                                if let Some(wayland) = data.wayland_state() {
-                                    wayland.keyboard_input(
-                                        event.key_code(),
-                                        event.state(),
-                                        BackendInputEvent::time_msec(&event),
-                                    );
-                                }
-                            }
+                        if let Some(wayland) = data.wayland_state() {
+                            wayland.keyboard_input(
+                                event.key_code(),
+                                event.state(),
+                                BackendInputEvent::time_msec(&event),
+                            );
                         }
                     }
                     InputEvent::PointerButton { event } => {
