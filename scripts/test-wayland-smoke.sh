@@ -100,4 +100,4 @@ done
 kill -TERM "$server_pid"
 wait "$server_pid"
 server_pid=""
-echo "Wayland smoke passed: global discovery, keyboard/pointer seat capabilities, XDG configure/ack, SHM attach/detach, scene map/unmap/destroy and orderly shutdown"
+echo "Wayland smoke passed: global discovery, keyboard/pointer capabilities, wl_keyboard keymap/enter/leave, XDG configure/ack, SHM attach/detach, scene map/unmap/destroy and orderly shutdown"
