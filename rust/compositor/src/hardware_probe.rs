@@ -640,7 +640,7 @@ fn run_internal<D: CompositorLoopData>(
     // those callbacks capture it to report fatal seat-capability failures.
     let event_state = Rc::new(RefCell::new(ProbeEventState {
         lifecycle: BackendLifecycle::Active,
-        resource_generation,
+        resource_generation: 0,
         ..ProbeEventState::default()
     }));
 
@@ -874,6 +874,9 @@ fn run_internal<D: CompositorLoopData>(
         return Ok(());
     }
     let resource_generation = resources.identity().generation();
+    // The input source is registered before DRM resources are fully initialised.
+    // Publish the real generation before the event loop begins dispatching.
+    event_state.borrow_mut().resource_generation = resource_generation;
     let initial_extent = selected_output_extent(&resources)
         .ok_or("no buffered DRM output is available for pointer coordinate mapping")?;
     cursor_extent.set(initial_extent);
