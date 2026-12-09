@@ -68,16 +68,41 @@ cc -std=c11 -Wall -Wextra -Werror -I"$runtime_dir" \
   scripts/wayland-client-smoke.c "$runtime_dir/xdg-shell-protocol.c" \
   $(pkg-config --cflags --libs wayland-client) \
   -o "$runtime_dir/wayland-client-smoke"
-# Hold a second, independent Wayland client mapped while the primary
-# client exercises keyboard focus and the server's normal lifecycle.
+# Start the primary client first: the smoke server injects its keyboard
+# sequence into the first mapped toplevel. Wait for that map before starting
+# the passive client, which remains independently mapped during the test.
+disconnects_before=$(grep -cF "Wayland client disconnected" "$server_log" || true)
+"$runtime_dir/wayland-client-smoke" &
+primary_client_pid=$!
+primary_mapped=0
+for _ in $(seq 1 100); do
+  if ! kill -0 "$primary_client_pid" 2>/dev/null; then
+    wait "$primary_client_pid" || true
+    cat "$server_log" >&2
+    echo "Primary Wayland XDG/SHM client exited before mapping" >&2
+    exit 1
+  fi
+  mapped_clients=$(grep -cF "Scene toplevel mapped" "$server_log" || true)
+  if (( mapped_clients >= 1 )); then
+    primary_mapped=1
+    break
+  fi
+  sleep 0.02
+done
+if (( primary_mapped == 0 )); then
+  kill "$primary_client_pid" 2>/dev/null || true
+  wait "$primary_client_pid" 2>/dev/null || true
+  cat "$server_log" >&2
+  echo "Timed out waiting for primary Wayland client to map" >&2
+  exit 1
+fi
+
 ORRERY_SMOKE_PASSIVE_CLIENT=1 "$runtime_dir/wayland-client-smoke" &
 passive_client_pid=$!
-sleep 0.1
 
-disconnects_before=$(grep -cF "Wayland client disconnected" "$server_log" || true)
-if ! "$runtime_dir/wayland-client-smoke"; then
+if ! wait "$primary_client_pid"; then
   cat "$server_log" >&2
-  echo "Wayland XDG/SHM client lifecycle test failed" >&2
+  echo "Primary Wayland XDG/SHM client lifecycle test failed" >&2
   kill "$passive_client_pid" 2>/dev/null || true
   wait "$passive_client_pid" 2>/dev/null || true
   exit 1
