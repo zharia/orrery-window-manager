@@ -800,6 +800,13 @@ impl DrmResourceOwner {
                             1.0,
                             Kind::Unspecified,
                         );
+                        println!(
+                            "Client surface render tree rebuilt: surface={:?} location={:?} logical_size={:?} render_elements={}",
+                            toplevel.surface.id(),
+                            toplevel.location,
+                            toplevel.surface_size,
+                            cached.elements.len()
+                        );
                         surface_tree_build_elapsed += tree_started.elapsed();
                         cached.surface_revision = toplevel.surface_revision;
                         cached.location = toplevel.location;
@@ -816,6 +823,13 @@ impl DrmResourceOwner {
                         1.0,
                         1.0,
                         Kind::Unspecified,
+                    );
+                    println!(
+                        "Client surface render tree created: surface={:?} location={:?} logical_size={:?} render_elements={}",
+                        toplevel.surface.id(),
+                        toplevel.location,
+                        toplevel.surface_size,
+                        elements.len()
                     );
                     surface_tree_build_elapsed += tree_started.elapsed();
                     self.surface_element_cache.push(CachedSurfaceElements {
