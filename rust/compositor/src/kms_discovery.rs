@@ -8,7 +8,13 @@ use std::{
     error::Error,
 };
 
-use smithay::{backend::drm::DrmDevice, reexports::drm::control::Device as DrmControlDevice};
+use smithay::{
+    backend::{
+        allocator::dmabuf::{Dmabuf, DmabufFlags},
+        drm::{DrmDevice, DrmNode},
+    },
+    reexports::drm::control::Device as DrmControlDevice,
+};
 
 use crate::drm_resources::DrmResourceOwner;
 
@@ -293,6 +299,81 @@ pub fn probe_atomic_test_only(owner: &DrmResourceOwner) -> Result<(), Box<dyn Er
         property_count
     );
     Ok(())
+}
+
+/// Export the first active CRTC scanout as a single-plane Smithay DMA-BUF.
+///
+/// The returned object owns the PRIME FD and preserves the kernel-reported
+/// dimensions, fourcc, modifier, stride and offset. The caller must retain it
+/// for at least as long as any imported renderer texture.
+pub fn export_current_scanout_dmabuf(
+    owner: &DrmResourceOwner,
+) -> Result<Option<Dmabuf>, Box<dyn Error>> {
+    let drm = owner.drm();
+    let resources = drm.resource_handles()?;
+
+    for crtc_handle in resources.crtcs() {
+        let crtc = drm.get_crtc(*crtc_handle)?;
+        let Some(framebuffer_handle) = crtc.framebuffer() else {
+            continue;
+        };
+        let info = drm.get_planar_framebuffer(framebuffer_handle)?;
+        let planes: Vec<_> = info
+            .buffers()
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, handle)| handle.map(|handle| (index, handle)))
+            .collect();
+
+        if planes.len() != 1 {
+            return Err(format!(
+                "current scanout framebuffer {} has {} GEM planes; import probe requires exactly one",
+                u32::from(framebuffer_handle),
+                planes.len()
+            )
+            .into());
+        }
+
+        let (plane_index, handle) = planes[0];
+        let raw_handle = u32::from(handle);
+        let fd = drm.buffer_to_prime_fd(handle, 0)?;
+        drm.close_buffer(handle)?;
+
+        let (width, height) = info.size();
+        let stride = info.pitches()[plane_index];
+        let offset = info.offsets()[plane_index];
+        let modifier = info.modifier().unwrap_or(smithay::backend::allocator::Modifier::Invalid);
+        let mut builder = Dmabuf::builder(
+            (i32::try_from(width)?, i32::try_from(height)?),
+            info.pixel_format(),
+            modifier,
+            DmabufFlags::empty(),
+        );
+        if !builder.add_plane(fd, plane_index as u32, offset, stride) {
+            return Err("could not add the scanout DMA-BUF plane to Smithay's builder".into());
+        }
+        builder.set_node(DrmNode::from_path(owner.identity().resolved_node_path())?);
+        let dmabuf = builder
+            .build()
+            .ok_or("scanout DMA-BUF builder produced no planes")?;
+
+        println!(
+            "Scanout DMA-BUF exported for Smithay import: crtc={} framebuffer={} size={}x{} fourcc={:?} modifier={:?} planes={} stride={} offset={} gem_handle={}",
+            u32::from(*crtc_handle),
+            u32::from(framebuffer_handle),
+            width,
+            height,
+            dmabuf.format().code,
+            dmabuf.format().modifier,
+            dmabuf.num_planes(),
+            stride,
+            offset,
+            raw_handle
+        );
+        return Ok(Some(dmabuf));
+    }
+
+    Ok(None)
 }
 
 /// Inspect and attempt to export the framebuffer currently attached to each
