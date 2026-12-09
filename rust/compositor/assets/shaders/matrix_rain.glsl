@@ -32,7 +32,7 @@ void main() {
     float cover = u_transition.z;
     float seed = u_transition.w;
 
-    float cell = 16.0;
+    float cell = 24.0;
     float column = floor(pixel.x / cell);
     float row = floor(pixel.y / cell);
     float columnSeed = column + seed * 17.0;
@@ -59,7 +59,7 @@ void main() {
     }
 
     vec2 local = mod(vec2(pixel.x - drift, pixel.y), cell);
-    vec2 glyphPixel = floor(local / 2.0);
+    vec2 glyphPixel = floor(local / 3.0);
     float glyphSeed = hash2(vec2(shiftedColumn, row) + seed * 29.0) * 4096.0;
     float glyph = 0.0;
 
