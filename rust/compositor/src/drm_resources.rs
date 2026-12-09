@@ -158,7 +158,9 @@ fn write_screenshot_bmp(
 /// draw them as small opaque rectangles. This deliberately bypasses
 /// GlesRenderer::import_memory: that texture path was accepted by Mesa but the
 /// cursor texture never appeared in the captured KMS framebuffer.
-fn load_cursor_sprite(_renderer: &mut GlesRenderer) -> Result<Option<CursorSprite>, Box<dyn Error>> {
+fn load_cursor_sprite(
+    _renderer: &mut GlesRenderer,
+) -> Result<Option<CursorSprite>, Box<dyn Error>> {
     const SVG: &[u8] = include_bytes!("../assets/orrery-cursor.svg");
     let options = resvg::usvg::Options::default();
     let tree = resvg::usvg::Tree::from_data(SVG, &options)?;
@@ -182,9 +184,8 @@ fn load_cursor_sprite(_renderer: &mut GlesRenderer) -> Result<Option<CursorSprit
                 x += 1;
                 continue;
             }
-            let unpremultiply = |channel: u8| {
-                ((u16::from(channel) * 255 / u16::from(alpha)).min(255)) as u8
-            };
+            let unpremultiply =
+                |channel: u8| ((u16::from(channel) * 255 / u16::from(alpha)).min(255)) as u8;
             let rgb = [
                 unpremultiply(pixmap.data()[offset]),
                 unpremultiply(pixmap.data()[offset + 1]),
@@ -200,8 +201,10 @@ fn load_cursor_sprite(_renderer: &mut GlesRenderer) -> Result<Option<CursorSprit
                 }
                 let next_rgb = [
                     ((u16::from(pixmap.data()[next]) * 255 / u16::from(next_alpha)).min(255)) as u8,
-                    ((u16::from(pixmap.data()[next + 1]) * 255 / u16::from(next_alpha)).min(255)) as u8,
-                    ((u16::from(pixmap.data()[next + 2]) * 255 / u16::from(next_alpha)).min(255)) as u8,
+                    ((u16::from(pixmap.data()[next + 1]) * 255 / u16::from(next_alpha)).min(255))
+                        as u8,
+                    ((u16::from(pixmap.data()[next + 2]) * 255 / u16::from(next_alpha)).min(255))
+                        as u8,
                 ];
                 if next_rgb != rgb {
                     break;
