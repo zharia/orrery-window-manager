@@ -73,9 +73,9 @@ struct CursorSprite {
 /// Cached render elements for a toplevel. Wayland buffer imports and surface
 /// tree traversal are repeated only when that surface tree commits or moves.
 struct StartupHandoverImage {
-    // Keep the DMA-BUF alive for as long as the imported EGLImage is used.
-    _dmabuf: Dmabuf,
+    // Drop the imported texture before its backing DMA-BUF.
     texture: GlesTexture,
+    _dmabuf: Dmabuf,
     size: Size<i32, BufferCoord>,
 }
 
