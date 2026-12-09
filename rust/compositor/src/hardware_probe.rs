@@ -1392,6 +1392,7 @@ fn run_internal<D: CompositorLoopData>(
                                             Err(error) => eprintln!("Startup matrix reveal completed; Kitty launch failed: {error}"),
                                         }
                                     }
+                                }
                             }
                             Ok(None) => {}
                             Err(error)
