@@ -27,7 +27,7 @@ The client-presentation path is implemented in code, but its full physical-outpu
 
 ## Explicitly parked
 
-M002–M012 remain parked until M001 acceptance. Do not add a general launcher, terminal hosting, Context orchestration, Hyrx IPC, OpenUSD projection, spatial navigation, multiple outputs, layer-shell, clipboard, XWayland, OpenVDB/NanoVDB or advanced GPU paths to the critical path.
+M002–M012 remain parked until M001 acceptance. Do not add a general launcher, terminal hosting, Context orchestration, Hyrx IPC, OpenUSD projection, spatial navigation, multiple outputs, layer-shell, clipboard, OpenVDB/NanoVDB or advanced GPU paths to the critical path. XWayland compatibility is an explicitly authorised bounded exception tracked in issue #71.
 
 Hyrx++ is excluded from ORRERY. Future messaging may use HyrxCore/HyrxMQ only, and is not needed for the compositor MVP.
 
