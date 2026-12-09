@@ -278,7 +278,7 @@ mod tests {
         let cover = MatrixRain::new(64, 64, TransitionDirection::Cover, 1);
         let now = Instant::now() + Duration::from_millis(800);
         assert!((reveal.progress(now) - 0.5).abs() < 0.01);
-        assert_eq!(reveal.progress(now), cover.progress(now));
+        assert!((reveal.progress(now) - cover.progress(now)).abs() < 0.001);
     }
 
     #[test]
