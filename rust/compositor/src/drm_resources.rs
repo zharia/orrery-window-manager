@@ -72,6 +72,23 @@ struct CachedSurfaceElements {
     elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>>,
 }
 
+/// Replace cached elements only when a mapped surface produces a usable tree.
+///
+/// A mapped XDG root can briefly yield no render elements while a client is
+/// replacing or re-importing its committed buffer. Replacing a previously
+/// visible tree with that empty result clears the client from the next full
+/// output repaint, producing an intermittent flash of the compositor
+/// background. An empty tree is therefore not accepted as a replacement for
+/// a non-empty last-known-good tree. The caller leaves the cached revision
+/// unchanged on rejection so a later dirty frame retries the import.
+fn replace_cached_surface_elements<T>(current: &mut Vec<T>, next: Vec<T>) -> bool {
+    if next.is_empty() && !current.is_empty() {
+        return false;
+    }
+    *current = next;
+    true
+}
+
 /// Identify Mesa and other common software rasterisers. ORRERY requires a
 /// hardware-backed GLES renderer; silently running on a CPU rasteriser is
 /// explicitly unsupported.
@@ -818,7 +835,7 @@ impl DrmResourceOwner {
                         // surface tree as well: that duplicates buffer traversal
                         // and can block the compositor event loop on SHM uploads.
                         let tree_started = Instant::now();
-                        cached.elements = render_elements_from_surface_tree(
+                        let replacement = render_elements_from_surface_tree(
                             renderer,
                             &toplevel.surface,
                             toplevel.location,
@@ -826,16 +843,32 @@ impl DrmResourceOwner {
                             1.0,
                             Kind::Unspecified,
                         );
+                        let replacement_count = replacement.len();
+                        let replaced = replace_cached_surface_elements(
+                            &mut cached.elements,
+                            replacement,
+                        );
+                        if replaced {
+                            cached.surface_revision = toplevel.surface_revision;
+                            cached.location = toplevel.location;
+                        } else {
+                            eprintln!(
+                                "Client surface render tree was empty; retaining last-known-good presentation: surface={:?} previous_revision={} rejected_revision={} cached_elements={}",
+                                toplevel.surface.id(),
+                                cached.surface_revision,
+                                toplevel.surface_revision,
+                                cached.elements.len()
+                            );
+                        }
                         println!(
-                            "Client surface render tree rebuilt: surface={:?} location={:?} logical_size={:?} render_elements={}",
+                            "Client surface render tree rebuilt: surface={:?} location={:?} logical_size={:?} render_elements={} accepted={}",
                             toplevel.surface.id(),
                             toplevel.location,
                             toplevel.surface_size,
-                            cached.elements.len()
+                            replacement_count,
+                            replaced
                         );
                         surface_tree_build_elapsed += tree_started.elapsed();
-                        cached.surface_revision = toplevel.surface_revision;
-                        cached.location = toplevel.location;
                     }
                 } else {
                     // The render-element constructor performs the required
@@ -858,12 +891,22 @@ impl DrmResourceOwner {
                         elements.len()
                     );
                     surface_tree_build_elapsed += tree_started.elapsed();
-                    self.surface_element_cache.push(CachedSurfaceElements {
-                        surface: toplevel.surface.clone(),
-                        surface_revision: toplevel.surface_revision,
-                        location: toplevel.location,
-                        elements,
-                    });
+                    if elements.is_empty() {
+                        // Do not establish an empty cache entry for a mapped
+                        // root. A later dirty frame will retry the import.
+                        eprintln!(
+                            "Client surface render tree is empty; deferring initial cache: surface={:?} revision={}",
+                            toplevel.surface.id(),
+                            toplevel.surface_revision
+                        );
+                    } else {
+                        self.surface_element_cache.push(CachedSurfaceElements {
+                            surface: toplevel.surface.clone(),
+                            surface_revision: toplevel.surface_revision,
+                            location: toplevel.location,
+                            elements,
+                        });
+                    }
                 }
             }
             let scene_build_elapsed = scene_build_started.elapsed();
@@ -1458,7 +1501,28 @@ impl DrmResourceOwner {
 
 #[cfg(test)]
 mod tests {
-    use super::SelectedDrmDevice;
+    use super::{replace_cached_surface_elements, SelectedDrmDevice};
+
+    #[test]
+    fn empty_surface_reimport_preserves_last_known_good_elements() {
+        let mut cached = vec![1_u8, 2, 3];
+        assert!(!replace_cached_surface_elements(&mut cached, Vec::new()));
+        assert_eq!(cached, vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn non_empty_surface_reimport_replaces_cached_elements() {
+        let mut cached = vec![1_u8, 2, 3];
+        assert!(replace_cached_surface_elements(&mut cached, vec![4, 5]));
+        assert_eq!(cached, vec![4, 5]);
+    }
+
+    #[test]
+    fn initial_empty_surface_tree_remains_empty_and_retryable() {
+        let mut cached = Vec::<u8>::new();
+        assert!(replace_cached_surface_elements(&mut cached, Vec::new()));
+        assert!(cached.is_empty());
+    }
     use std::path::PathBuf;
 
     #[test]
