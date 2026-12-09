@@ -1,6 +1,6 @@
 # ORRERY Implementation Plan
 
-- Plan revision: 2026-12-08
+- Plan revision: 2026-12-09
 - Execution directive: working compositor core before all feature expansion
 - Status: Approved planning baseline; implementation status remains tracked separately
 - Normative architecture: `docs/architecture/`, `docs/decisions/` and `docs/ontology/`
@@ -25,7 +25,7 @@ flowchart TD
   M003 --> M004[M004 Workspace and spatial navigation]
   M008 --> M006[M006 Strategic interface and desktop integration]
   M004 --> M006
-  M005[M005 Transformation engine] -. deferred .-> M007[M007 Geometric engine]
+  M005[M005 Transformation engine] -. deferred .-> M007[M007 Geometric engine + procedural scenes]
   M006 -. deferred .-> M007
   M005 -. deferred .-> M009[M009 Multidimensional representation]
   M007 -. deferred .-> M009
@@ -58,14 +58,14 @@ flowchart TD
 | M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Parked — blocked by core-first gate |
 | M005 | Transformation Engine | M003 | 3 | Parked — blocked by core-first gate |
 | M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Parked — blocked by core-first gate |
-| M007 | Geometric Engine | M004, M005, M006 | 5 | Parked — blocked by core-first gate |
+| M007 | Geometric Engine and Procedural Scene Generation | M004, M005, M006 | 6 | Parked — blocked by core-first gate; procedural environment generation is a planned capability |
 | M008 | Context Execution and Dev Container Integration | M002, M003; minimum durable registry port | 6 | Parked — blocked by core-first gate |
 | M009 | Multidimensional Representation and Interpolation | M005, M006, M007 | 2 | Parked — blocked by core-first gate |
 | M010 | Temporal and Dynamic Information | M003, M005, M008, M011 | 3 | Parked — blocked by core-first gate |
 | M011 | Persistence and Recovery | M002, M003, M008 | 4 | Parked — blocked by core-first gate |
 | M012 | Production Hardening and Release | M001–M011 | 4 | Parked — blocked by core-first gate |
 
-Total: **47 bounded sprints**. IDs are retained from the existing repository; dependency order is explicit and is not required to follow numeric milestone order.
+Total: **48 bounded sprints**. IDs are retained from the existing repository; dependency order is explicit and is not required to follow numeric milestone order.
 
 ## 3. Milestones and sprint breakdown
 
@@ -278,6 +278,11 @@ The following sequence overrides any broader feature inventory in this plan. His
 ### S007-05 — Sparse Volumes and Volumetric Presentation
 - **Work:** Validate OpenUSD volume-schema and OpenVDB asset/plugin interoperability; define volume asset/grid/material/transform contracts; prototype bounded precomputed cloud, smoke and fog assets; implement a wgpu volume-sampling/compositing prototype; compare CPU, GPU texture/brick and NanoVDB paths; add LOD, streaming, eviction, voxel/byte limits and graceful 2D fallback.
 - **Exit:** USDA/USD composition and asset round-trip are verified on supported builds; at least one precomputed volume renders correctly with depth-aware compositing during camera movement; coordinate transforms and bounds are validated; memory/upload/frame-time budgets and hardware limitations are documented; volume failure cannot impair desktop/input/navigation. Real-time simulation is explicitly not required.
+
+### S007-06 — Procedural Scene Generation and Materialisation
+- **Goal:** Generate substantial, reproducible 3D environments from compact descriptions without storing or expanding every repeated object as unique authored geometry.
+- **Work:** Define a versioned, deterministic generator contract (generator identity/version, seed, parameters, coordinate convention and explicit user overrides); separate procedural source definitions from composed OpenUSD scene description; generate reusable prototypes and instance transforms; support bounded spatial chunks, asynchronous/cancellable generation, progressive materialisation and deterministic cache keys; project generated content into OpenUSD using composition, references, variants and UsdGeomPointInstancer where appropriate; derive compact GPU-oriented batches, instance buffers and material tables for wgpu; preserve provenance and user-authored edits when regenerating; define CPU/GPU/memory/prim-count/asset budgets and graceful degradation. Evaluate whether generator execution belongs in the scene service or a separately supervised worker; do not put generation on compositor input or frame-critical paths.
+- **Exit:** The same versioned definition and seed reconstruct the same scene within declared numeric tolerances; a large repeated-object environment remains compact in its authored representation; generated content composes with hand-authored USD layers without overwriting user opinions; chunk loading/unloading and cancellation are bounded and deterministic; GPU materialisation avoids per-instance mesh duplication; cache invalidation follows generator/version/parameter/source revision; measured generation time, authored file size, prim count, CPU/GPU memory, upload volume and frame cost are recorded; a representative scene renders through the selected hardware renderer on the target GPU. This is an optional post-desktop capability, not a prerequisite for M001 or the first 2D desktop.
 
 ## M008 — Context Execution and Dev Container Integration
 
