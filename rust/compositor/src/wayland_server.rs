@@ -1794,6 +1794,11 @@ impl WaylandState {
         std::mem::take(&mut self.render_requested)
     }
 
+    /// Schedule a bounded retry after a transient GPU presentation deferral.
+    pub fn request_render(&mut self) {
+        self.render_requested = true;
+    }
+
     pub fn dispatch_error(&self) -> Option<String> {
         self.dispatch_error.clone()
     }
