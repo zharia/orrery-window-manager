@@ -30,7 +30,7 @@ use smithay::{
             },
             gles::GlesRenderer,
             utils::draw_render_elements,
-            Bind, Color32F, ExportMem, Frame, ImportMem, Renderer, TextureMapping, Unbind,
+            Bind, Color32F, ExportMem, Frame, Renderer, TextureMapping, Unbind,
         },
         session::{libseat::LibSeatSession, Session},
     },
