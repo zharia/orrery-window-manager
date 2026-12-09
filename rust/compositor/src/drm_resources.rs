@@ -175,11 +175,33 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
     frame: &mut F,
     size: Size<i32, Physical>,
     position: (f64, f64),
-    _sprite: Option<&CursorSprite>,
+    sprite: Option<&CursorSprite>,
 ) -> Result<(), F::Error> {
-    // Use GLES rectangle clears for the cursor rather than a sampled texture.
-    // This deliberately bypasses texture import/sampling and alpha-blend state:
-    // the pointer must remain visible even when a client's GL surface is black.
+    if let Some(sprite) = sprite {
+        let cursor_width = sprite.texture.width() as i32;
+        let cursor_height = sprite.texture.height() as i32;
+        let pointer_x = (position.0.clamp(0.0, 1.0) * f64::from(size.w)).round() as i32;
+        let pointer_y = (position.1.clamp(0.0, 1.0) * f64::from(size.h)).round() as i32;
+        let x = (pointer_x - sprite.hotspot.0).clamp(0, (size.w - cursor_width).max(0));
+        let y = (pointer_y - sprite.hotspot.1).clamp(0, (size.h - cursor_height).max(0));
+        let bounds = Rectangle::new(
+            (x, y).into(),
+            (cursor_width, cursor_height).into(),
+        );
+        frame.render_texture_at(
+            &sprite.texture,
+            (x, y).into(),
+            1,
+            1.0,
+            Transform::Normal,
+            &[bounds],
+            &[],
+            1.0,
+        )?;
+        return Ok(());
+    }
+
+    // High-contrast primitive fallback is used only if SVG rasterisation/import fails.
     const SPANS: [(i32, i32); 32] = [
         (0, 1), (0, 3), (0, 4), (0, 6), (0, 7), (0, 9), (0, 10), (0, 12),
         (0, 14), (0, 15), (0, 17), (0, 18), (0, 20), (0, 22), (0, 24), (0, 24),
@@ -198,7 +220,6 @@ fn draw_mouse_cursor<F: Frame<TextureId = GlesTexture>>(
         let row_y = y + row as i32 * scale;
         let left = x + first * scale;
         let width = (last - first + 1) * scale;
-        // Opaque dark outline, then opaque white body and cyan inner accent.
         frame.clear(
             Color32F::new(0.0, 0.0, 0.0, 1.0),
             &[Rectangle::new(
