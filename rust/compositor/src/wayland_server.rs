@@ -554,7 +554,8 @@ impl CompositorHandler for WaylandState {
                 // render tree. The renderer-owned textures remain valid for the
                 // short exit transition; never re-import a detached client buffer.
                 let begins_exit = root == *surface && buffer_update == Some(false);
-                if !toplevel.animation.is_exiting() && !begins_exit {
+                let reverses_exit = root == *surface && buffer_update == Some(true);
+                if (!toplevel.animation.is_exiting() || reverses_exit) && !begins_exit {
                     toplevel.surface_revision = toplevel.surface_revision.saturating_add(1);
                 }
                 // Mapping lifecycle is owned only by the XDG root surface.
