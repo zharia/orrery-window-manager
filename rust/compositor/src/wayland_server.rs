@@ -26,6 +26,7 @@ use calloop::{
     EventLoop, Interest, Mode as PollMode, PostAction,
 };
 use smithay::{
+    desktop::{find_popup_root_surface, PopupManager},
     backend::{
         input::{ButtonState, KeyState, Keycode},
         renderer::utils::{on_commit_buffer_handler, with_renderer_surface_state},
@@ -348,6 +349,8 @@ pub struct WaylandState {
     xdg_shell: XdgShellState,
     _xdg_decoration: XdgDecorationState,
     shm: ShmState,
+    /// Smithay-owned xdg_popup tree and popup lifecycle.
+    popup_manager: PopupManager,
     /// The single XWayland shell state. The XWM resolves `WL_SURFACE_SERIAL`
     /// through this same instance, so it must never be duplicated.
     xwayland_shell: XWaylandShellState,
@@ -539,9 +542,27 @@ impl CompositorHandler for WaylandState {
             }
         });
 
+        // Keep Smithay's popup tree in sync with xdg_surface commits before
+        // taking scene snapshots or asking the renderer to import buffers.
+        self.popup_manager.commit(surface);
+        self.popup_manager.cleanup();
+
         // Let Smithay validate and track attached wl_buffer objects. The DRM
         // backend imports committed surface trees when constructing GLES elements.
         on_commit_buffer_handler::<Self>(surface);
+
+        // Popup commits invalidate the owning toplevel's cached scene revision.
+        if let Some(popup) = self.popup_manager.find_popup(surface) {
+            if let Ok(root) = find_popup_root_surface(&popup) {
+                if let Some(toplevel) = self
+                    .scene_toplevels
+                    .iter_mut()
+                    .find(|toplevel| toplevel.surface == root)
+                {
+                    toplevel.surface_revision = toplevel.surface_revision.saturating_add(1);
+                }
+            }
+        }
 
         let mut mapping_changed = false;
         if let Some(root) = root_surface(surface) {
@@ -729,9 +750,15 @@ impl XdgShellHandler for WaylandState {
         }
     }
 
-    fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {
-        // Popup protocol objects are tracked by XdgShellState; placement is
-        // not implemented until the workspace/scene policy exists.
+    fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {
+        // Smithay owns popup parentage, nested offsets, dismissal and cleanup.
+        // The renderer consumes that tree through mapped_toplevels(); no
+        // duplicate compositor-side popup hierarchy is maintained.
+        if let Err(error) = self.popup_manager.track_popup(surface.into()) {
+            eprintln!("Could not track xdg_popup: {error}");
+            return;
+        }
+        self.render_requested = true;
     }
 
     fn grab(&mut self, _surface: PopupSurface, _seat: wl_seat::WlSeat, _serial: Serial) {
@@ -1132,6 +1159,7 @@ impl WaylandState {
             display_handle: display_handle.clone(),
             socket_name: socket_name.clone(),
             shm,
+            popup_manager: PopupManager::default(),
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
             x11_toplevels: Vec::new(),
@@ -1492,29 +1520,60 @@ impl WaylandState {
     /// Snapshot visible and exiting toplevels. Exiting entries retain their
     /// last compositor-imported render elements until opacity reaches zero.
     pub fn mapped_toplevels(&self) -> Vec<MappedToplevel> {
-        self.scene_toplevels
+        let mut mapped = Vec::new();
+        for toplevel in self
+            .scene_toplevels
             .iter()
             .filter(|toplevel| toplevel.mapped || toplevel.animation.is_active())
-            .map(|toplevel| {
-                let surface_size = if toplevel.mapped {
-                    with_renderer_surface_state(&toplevel.surface, |state| state.surface_size())
-                        .flatten()
-                        .map(|size| (size.w, size.h))
-                } else {
-                    None
-                };
-                MappedToplevel {
-                    surface: toplevel.surface.clone(),
-                    binding_id: toplevel.binding_id,
-                    location: toplevel.location,
-                    surface_size,
-                    surface_tree_bounds: None,
-                    surface_revision: toplevel.surface_revision,
-                    opacity: toplevel.animation.opacity(),
-                    closing: !toplevel.mapped,
+        {
+            let surface_size = if toplevel.mapped {
+                with_renderer_surface_state(&toplevel.surface, |state| state.surface_size())
+                    .flatten()
+                    .map(|size| (size.w, size.h))
+            } else {
+                None
+            };
+            mapped.push(MappedToplevel {
+                surface: toplevel.surface.clone(),
+                binding_id: toplevel.binding_id,
+                location: toplevel.location,
+                surface_size,
+                surface_tree_bounds: None,
+                surface_revision: toplevel.surface_revision,
+                opacity: toplevel.animation.opacity(),
+                closing: !toplevel.mapped,
+            });
+
+            // PopupManager yields each popup's position relative to the root
+            // surface, including accumulated offsets for nested popup parents.
+            // Flatten them immediately after their parent so they render above
+            // that parent while preserving the surrounding toplevel stacking.
+            if toplevel.mapped {
+                for (popup, relative_location) in
+                    PopupManager::popups_for_surface(&toplevel.surface)
+                {
+                    let popup_surface = popup.wl_surface().clone();
+                    let popup_size =
+                        with_renderer_surface_state(&popup_surface, |state| state.surface_size())
+                            .flatten()
+                            .map(|size| (size.w, size.h));
+                    mapped.push(MappedToplevel {
+                        surface: popup_surface,
+                        binding_id: toplevel.binding_id,
+                        location: (
+                            toplevel.location.0.saturating_add(relative_location.x),
+                            toplevel.location.1.saturating_add(relative_location.y),
+                        ),
+                        surface_size: popup_size,
+                        surface_tree_bounds: None,
+                        surface_revision: toplevel.surface_revision,
+                        opacity: toplevel.animation.opacity(),
+                        closing: false,
+                    });
                 }
-            })
-            .collect()
+            }
+        }
+        mapped
     }
 
     /// Reflect the currently connected physical input capabilities in wl_seat.
