@@ -31,7 +31,10 @@ use smithay::{
         renderer::utils::{on_commit_buffer_handler, with_renderer_surface_state},
     },
     delegate_compositor, delegate_seat, delegate_shm, delegate_xdg_shell,
-    desktop::{\n        find_popup_root_surface, PopupKeyboardGrab, PopupKind, PopupManager, PopupPointerGrab,\n        PopupUngrabStrategy,\n    },
+    desktop::{
+        find_popup_root_surface, PopupKeyboardGrab, PopupKind, PopupManager, PopupPointerGrab,
+        PopupUngrabStrategy,
+    },
     input::{
         keyboard::{FilterResult, KeyboardHandle, XkbConfig},
         pointer::{ButtonEvent, CursorImageStatus, Focus, MotionEvent, PointerHandle},
