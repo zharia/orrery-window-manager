@@ -1,6 +1,6 @@
 # Startup Display Handover
 
-**Status:** read-only scanout export and selected-device EGLImage import probes implemented; sampling, retention across the first modeset and presentation are not yet verified.
+**Status:** read-only scanout export, selected-device EGLImage import and GPU-only offscreen sampling probes implemented; retention across the first modeset, synchronization with the outgoing producer and presentation are not yet verified.
 
 ## Goal
 
@@ -38,10 +38,11 @@ The opt-in `--probe-scanout-import` path now:
 1. Queries the current CRTC framebuffer before output surfaces are created.
 2. Exports its single DMA-BUF plane and preserves the kernel-reported dimensions, fourcc, modifier, stride and offset in a Smithay `Dmabuf`.
 3. Initializes the normal selected-device Smithay EGL/GLES renderer.
-4. Checks that the renderer advertises the exact DMA-BUF format/modifier and attempts EGLImage import through `GlesRenderer::import_dmabuf`.
-5. Retains the DMA-BUF while the imported texture exists, then exits without rendering, readback, KMS commit or modeset.
+4. Checks that the renderer advertises the exact DMA-BUF format/modifier and imports it through `GlesRenderer::import_dmabuf`.
+5. Samples the imported texture through Smithay's GLES shader path into a 64×64 renderer-owned offscreen target.
+6. Waits on the renderer's bounded EGL completion fence, then drops the imported texture and exits without CPU readback, KMS commit or modeset.
 
-A successful result proves EGLImage creation/import only. It does not yet prove texture sampling, producer/consumer synchronization, buffer survival after the VT owner changes, or safe presentation. Those remain separate gates. Any unsupported plane count, format or import error fails closed; normal compositor startup remains unchanged.
+A successful result proves EGLImage import and GPU texture sampling on the selected device. The bounded fence proves completion of this diagnostic sampling operation; it does not establish synchronization with the terminal's producer, retention after the VT owner changes, survival across ORRERY's first modeset, or safe presentation. Those remain separate gates. Any unsupported plane count, format, import, render or fence operation fails closed; normal compositor startup remains unchanged.
 
 The convenience script `scripts/diagnostics/probe-current-scanout.sh` now runs this import probe and automatically reports both success and failure to issue #82. The lower-level `--probe-current-scanout` inspection command remains available.
 
