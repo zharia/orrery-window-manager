@@ -32,7 +32,8 @@ use smithay::{
             gles::GlesRenderer,
             sync::SyncPoint,
             utils::draw_render_elements,
-            Bind, Color32F, ExportMem, Frame, ImportDma, Offscreen, Renderer, TextureMapping, Unbind,
+            Bind, Color32F, ExportMem, Frame, ImportDma, Offscreen, Renderer, TextureMapping,
+            Unbind,
         },
         session::{libseat::LibSeatSession, Session},
     },
@@ -1593,8 +1594,7 @@ impl DrmResourceOwner {
         )?;
         let sync = frame.finish()?;
         renderer.unbind()?;
-        wait_for_gpu_completion(&sync, 0, "scanout sampling")
-            .map_err(std::io::Error::other)?;
+        wait_for_gpu_completion(&sync, 0, "scanout sampling").map_err(std::io::Error::other)?;
 
         println!(
             "Scanout GPU sampling succeeded: source={}x{} target=64x64; GPU completion fence retired; no CPU readback or KMS presentation attempted",
