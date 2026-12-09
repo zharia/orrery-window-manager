@@ -166,18 +166,18 @@ submit_diagnostics() {
       printf '\n'
     fi
     if [[ -s "$TRACE_DIR/strace-summary.txt" ]]; then
-      printf '## Slow syscall summary (top 30)\\n\\n```text\\n'
+      printf '## Slow syscall summary (top 30)\n\n```text\n'
       sed -n '1,35p' "$TRACE_DIR/strace-summary.txt"
-      printf '```\\n\\n'
+      printf '```\n\n'
     fi
     if [[ -s "$TRACE_DIR/perf-report.txt" ]]; then
-      printf '## CPU profile summary (first 100 lines)\\n\\n```text\\n'
+      printf '## CPU profile summary (first 100 lines)\n\n```text\n'
       sed -n '1,100p' "$TRACE_DIR/perf-report.txt"
-      printf '```\\n\\n'
+      printf '```\n\n'
     fi
-    printf '## Recent launch and runtime log\\n\\n```text\\n'
+    printf '## Recent launch and runtime log\n\n```text\n'
     tail -c 18000 "$LOG"
-    printf '\\n```\\n'
+    printf '\n```\n'
   } > "$report"
 
   if run_gh issue create --repo zharia/orrery-window-manager --title "ORRERY ${outcome} (${STAMP})" --body-file "$report"; then
