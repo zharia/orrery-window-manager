@@ -951,6 +951,12 @@ impl DrmResourceOwner {
                         surface_tree_build_elapsed += tree_started.elapsed();
                     }
                 } else {
+                    // A destroyed client may no longer expose a live wl_surface.
+                    // Its cached GLES elements are the retained presentation for
+                    // the exit animation; never attempt to import it again.
+                    if toplevel.closing {
+                        continue;
+                    }
                     // The render-element constructor performs the required
                     // per-surface import; an eager import_surface_tree here was
                     // redundant and could stall the event loop before rendering.
@@ -1032,7 +1038,7 @@ impl DrmResourceOwner {
                         GlesRenderer,
                         f64,
                         WaylandSurfaceRenderElement<GlesRenderer>,
-                    >(&mut frame, 1.0, &cached.elements, &[full])?;
+                    >(&mut frame, toplevel.opacity, &cached.elements, &[full])?;
                 }
             }
             let surface_draw_elapsed = surfaces_started.elapsed();
