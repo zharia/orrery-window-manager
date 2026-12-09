@@ -382,6 +382,7 @@ pub struct WaylandState {
     /// Shortcut key presses consumed by the compositor; retain until matching release.
     consumed_shortcut_keys: HashSet<Keycode>,
     shutdown_requested: bool,
+    shutdown_complete: bool,
     dispatch_error: Option<String>,
     render_requested: bool,
     diagnostic_key_events: u64,
@@ -459,6 +460,7 @@ impl WaylandState {
             };
             self.dispatch_error = Some(message);
             self.shutdown_requested = true;
+            self.shutdown_complete = true;
         } else {
             println!("XWayland compatibility degraded: {reason}");
             self.xwayland_status = XwaylandStatus::Failed { reason };
@@ -1077,6 +1079,7 @@ impl WaylandState {
             super_move_active: false,
             consumed_shortcut_keys: HashSet::new(),
             shutdown_requested: false,
+            shutdown_complete: false,
             dispatch_error: None,
             render_requested: true,
             diagnostic_key_events: 0,
@@ -1821,8 +1824,16 @@ impl WaylandState {
         self.shutdown_requested
     }
 
+    pub fn shutdown_complete(&self) -> bool {
+        self.shutdown_complete
+    }
+
     pub fn request_shutdown(&mut self) {
         self.shutdown_requested = true;
+    }
+
+    pub fn complete_shutdown(&mut self) {
+        self.shutdown_complete = true;
     }
 
     /// Consume the scene invalidation raised by input or a Wayland surface commit.
