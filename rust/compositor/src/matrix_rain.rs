@@ -231,8 +231,7 @@ fn gradient_color(position: f32) -> [u8; 3] {
         if position <= end {
             let amount = ((position - start) / (end - start)).clamp(0.0, 1.0);
             return std::array::from_fn(|channel| {
-                (left[channel] as f32
-                    + (right[channel] as f32 - left[channel] as f32) * amount)
+                (left[channel] as f32 + (right[channel] as f32 - left[channel] as f32) * amount)
                     .round() as u8
             });
         }
@@ -255,10 +254,7 @@ mod tests {
         let mut rain = MatrixRain::new(320, 200, TransitionDirection::Reveal, 7);
         let frame = rain.frame();
         assert_eq!(frame.glyphs.len(), 40);
-        assert_eq!(
-            frame.glyphs.iter().filter(|glyph| glyph.leader).count(),
-            20
-        );
+        assert_eq!(frame.glyphs.iter().filter(|glyph| glyph.leader).count(), 20);
         assert!(frame
             .glyphs
             .iter()
