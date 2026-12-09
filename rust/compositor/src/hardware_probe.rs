@@ -855,7 +855,8 @@ fn run_internal<D: CompositorLoopData>(
     if persistent {
         // Capture and import the outgoing VT scanout before output surfaces are
         // created. Every failure is best-effort and preserves the black reveal.
-        let outgoing_scanout = match crate::kms_discovery::export_current_scanout_dmabuf(&resources) {
+        let outgoing_scanout = match crate::kms_discovery::export_current_scanout_dmabuf(&resources)
+        {
             Ok(Some(dmabuf)) => Some(dmabuf),
             Ok(None) => {
                 eprintln!("Startup terminal handover unavailable: no exportable active CRTC framebuffer; using black reveal");
