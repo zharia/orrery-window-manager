@@ -90,3 +90,5 @@ This invariant prevents a temporary buffer-import/tree-construction gap from rep
 ## COSMIC compositor review: implementation guardrails
 
 The COSMIC reference reinforces the distinction between frame invalidation, preparation, rendering, submission and actual presentation completion. ORRERY must keep these stages separately observable; a successful render/submit is not proof of a displayed frame. Preserve full-output repaint until buffer-age reconstruction, damage transforms, buffer lifetime and synchronization are correct. Input and render-critical callbacks must remain bounded and must not block on GPU, IPC, storage or asset work. See [Lessons from COSMIC Comp](COSMIC_COMP_LESSONS.md).
+
+Where native `IN_FENCE_FD` submission is disabled, the render path performs a bounded GPU-completion wait (at most one refresh) before queueing the buffer to KMS, so a page flip can never land while the GPU is still writing the scanned buffer. The wait is measured as the `fence_probe` stage of the frame aggregate: a fence that fails to signal shows up as an elevated maximum instead of silent corruption, and the wait must never move into input callbacks.

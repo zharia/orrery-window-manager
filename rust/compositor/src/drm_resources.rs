@@ -22,7 +22,7 @@ use smithay::{
             Buffer, Fourcc, Modifier,
         },
         drm::{DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmSurface, GbmBufferedSurface},
-        egl::{context::EGLContext, EGLDisplay},
+        egl::{context::EGLContext, fence::EGLFence, EGLDisplay},
         renderer::{
             element::{
                 surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
@@ -1021,20 +1021,38 @@ impl DrmResourceOwner {
             let unbind_started = Instant::now();
             renderer.unbind()?;
             let unbind_elapsed = unbind_started.elapsed();
-            // Keep native fence export as the only fence operation in the frame path;
-            // completion status is observed asynchronously at page flip.
+            // Fence strategy: prefer native export so KMS waits through
+            // IN_FENCE_FD (async, no CPU stall) when explicit fencing is
+            // enabled. Otherwise, before KMS may scan this buffer, wait for
+            // GPU completion here in the render path: finish() only flushes
+            // (EGL fence), export stays disabled after the measured export
+            // stall (issue #32), and implicit dma-buf sync is not proven on
+            // this stack — a page flip landing while the GPU is still writing
+            // shows whole-screen noise. The wait is bounded to one refresh so
+            // a fence that never signals degrades to the previous behaviour
+            // instead of hanging the event loop, and fence_probe records its
+            // real cost for the run report. Per the COSMIC review guardrails
+            // this wait belongs to rendering only and must never move into
+            // input callbacks.
             let fence_probe_started = Instant::now();
             // Do not call SyncPoint::is_reached() or is_exportable() on the
             // compositor hot path: these status probes can synchronously wait
-            // for GPU completion. Export the native fence directly and let KMS
-            // consume it asynchronously through IN_FENCE_FD.
-            // If export fails, omit the SyncPoint so Smithay cannot fall back
-            // to its synchronous wait inside queue_buffer.
+            // for GPU completion without a bound. Export the native fence
+            // directly instead; if export fails, omit the SyncPoint so
+            // Smithay cannot fall back to its synchronous wait inside
+            // queue_buffer, and fall back to the bounded wait below.
             let native_fence_exported = *supports_explicit_fencing && sync.export().is_some();
+            if !native_fence_exported {
+                if let Some(egl_fence) = sync.get::<EGLFence>() {
+                    let _ = egl_fence.client_wait(Some(Duration::from_millis(16)), true);
+                } else {
+                    let _ = sync.wait();
+                }
+            }
             let fence_probe_elapsed = fence_probe_started.elapsed();
             if *supports_explicit_fencing && !native_fence_exported {
                 eprintln!(
-                    "DRM native fence export failed; using implicit dma-buf sync for frame={frame_id}"
+                    "DRM native fence export failed; using bounded GPU wait for frame={frame_id}"
                 );
             }
             let queue_started = Instant::now();
@@ -1212,9 +1230,19 @@ impl DrmResourceOwner {
             renderer.unbind()?;
 
             let native_fence_exported = *supports_explicit_fencing && sync.export().is_some();
+            if !native_fence_exported {
+                // Same bounded GPU-completion wait as the client frame path:
+                // the diagnostic output is scanned out by the same KMS and
+                // must not race the GPU either.
+                if let Some(egl_fence) = sync.get::<EGLFence>() {
+                    let _ = egl_fence.client_wait(Some(Duration::from_millis(16)), true);
+                } else {
+                    let _ = sync.wait();
+                }
+            }
             if *supports_explicit_fencing && !native_fence_exported {
                 eprintln!(
-                    "DRM native fence export failed; using implicit dma-buf sync for diagnostic frame={frame_id}"
+                    "DRM native fence export failed; using bounded GPU wait for diagnostic frame={frame_id}"
                 );
             }
             let submit_sync = native_fence_exported.then_some(sync);
