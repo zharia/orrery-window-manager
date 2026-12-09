@@ -24,6 +24,51 @@ use crate::{
 const DRM_FRAME_COMPLETION_TIMEOUT: Duration = Duration::from_secs(3);
 const DRM_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
 
+const TRANSITION_DURATION: Duration = Duration::from_millis(440);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FadeDirection {
+    In,
+    Out,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct FadeTransition {
+    started_at: Instant,
+    direction: FadeDirection,
+}
+
+impl FadeTransition {
+    fn new(direction: FadeDirection) -> Self {
+        Self { started_at: Instant::now(), direction }
+    }
+
+    fn frame(self, now: Instant) -> (f32, bool) {
+        let progress = (now.saturating_duration_since(self.started_at).as_secs_f64()
+            / TRANSITION_DURATION.as_secs_f64()).clamp(0.0, 1.0);
+        // Symmetric cubic Bézier ease-in-out: cubic-bezier(.65, 0, .35, 1).
+        // Solve x(t)=progress with bounded bisection, then evaluate y(t).
+        let (x1, y1, x2, y2) = (0.65_f64, 0.0_f64, 0.35_f64, 1.0_f64);
+        let cubic = |t: f64, p1: f64, p2: f64| {
+            3.0 * (1.0 - t).powi(2) * t * p1
+                + 3.0 * (1.0 - t) * t.powi(2) * p2
+                + t.powi(3)
+        };
+        let mut low = 0.0;
+        let mut high = 1.0;
+        for _ in 0..18 {
+            let t = (low + high) * 0.5;
+            if cubic(t, x1, x2) < progress { low = t; } else { high = t; }
+        }
+        let eased = cubic((low + high) * 0.5, y1, y2) as f32;
+        let alpha = match self.direction {
+            FadeDirection::In => 1.0 - eased,
+            FadeDirection::Out => eased,
+        };
+        (alpha.clamp(0.0, 1.0), progress >= 1.0)
+    }
+}
+
 fn selected_output_extent(owner: &DrmResourceOwner) -> Option<(i32, i32)> {
     owner
         .output_surfaces()
@@ -498,6 +543,10 @@ fn run_internal<D: CompositorLoopData>(
     let alt_pressed = Rc::new(Cell::new(false));
     let consumed_vt_keys = Rc::new(RefCell::new(HashSet::<u32>::new()));
     let cursor_position = Rc::new(std::cell::Cell::new((0.5_f64, 0.5_f64)));
+    // Start the interactive output fully veiled; the calloop render loop
+    // advances this transition without blocking protocol or input dispatch.
+    let fade_transition = Rc::new(Cell::new(Some(FadeTransition::new(FadeDirection::In))));
+    let pending_vt = Rc::new(Cell::new(None::<i32>));
     let cursor_extent = Rc::new(std::cell::Cell::new((1_i32, 1_i32)));
 
     // Shared event state must exist before input callbacks are registered:
@@ -527,6 +576,9 @@ fn run_internal<D: CompositorLoopData>(
         let vt_alt_pressed = Rc::clone(&alt_pressed);
         let vt_consumed_keys = Rc::clone(&consumed_vt_keys);
         let mut vt_session = session.clone();
+        let input_fade_transition = Rc::clone(&fade_transition);
+        let input_pending_vt = Rc::clone(&pending_vt);
+        let vt_session_for_loop = session.clone();
         let pointer_position = Rc::clone(&cursor_position);
         let pointer_extent = Rc::clone(&cursor_extent);
         event_loop.handle().insert_source(
@@ -669,13 +721,21 @@ fn run_internal<D: CompositorLoopData>(
                         if switch_requested {
                             let vt = vt_number.expect("checked above");
                             vt_consumed_keys.borrow_mut().insert(evdev_key);
-                            match vt_session.change_vt(vt) {
-                                Ok(()) => println!(
-                                    "VT switch requested through libseat: target=tty{vt}"
-                                ),
-                                Err(error) => eprintln!(
-                                    "VT switch request failed through libseat: target=tty{vt} error={error}"
-                                ),
+                            if data.wayland_state().is_some() {
+                                // Keep the current VT until a fully black frame
+                                // has completed its page flip. The target is then
+                                // handed to libseat by the compositor loop.
+                                input_pending_vt.set(Some(vt));
+                                input_fade_transition.set(Some(FadeTransition::new(FadeDirection::Out)));
+                                if let Some(server) = data.wayland_state() {
+                                    server.request_render();
+                                }
+                                println!("VT switch fade-out started: target=tty{vt}");
+                            } else {
+                                match vt_session_for_loop.change_vt(vt) {
+                                    Ok(()) => println!("VT switch requested through libseat: target=tty{vt}"),
+                                    Err(error) => eprintln!("VT switch request failed through libseat: target=tty{vt} error={error}"),
+                                }
                             }
                         }
                         if already_consumed || switch_requested {
@@ -895,6 +955,7 @@ fn run_internal<D: CompositorLoopData>(
                         // are reserved for the standalone DRM monitor and must never
                         // be submitted on the Wayland compositor path.
                         if let Some(server) = data.wayland_state() {
+                            fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
                             server.request_render();
                         } else {
                             let render_result = session_resources
@@ -1005,6 +1066,7 @@ fn run_internal<D: CompositorLoopData>(
                             &[],
                             cursor_position.get(),
                             None,
+                            1.0,
                         )?
                         .is_some()
                     {
@@ -1107,7 +1169,13 @@ fn run_internal<D: CompositorLoopData>(
                 .wayland_state()
                 .is_some_and(|wayland| wayland.shutdown_requested())
         {
-            if let Err(error) = event_loop.dispatch(Some(DRM_MONITOR_POLL_INTERVAL), &mut loop_data)
+            let transition_active = fade_transition.get().is_some();
+            let dispatch_interval = if transition_active {
+                Duration::from_millis(16)
+            } else {
+                DRM_MONITOR_POLL_INTERVAL
+            };
+            if let Err(error) = event_loop.dispatch(Some(dispatch_interval), &mut loop_data)
             {
                 dispatch_error = Some(error.to_string());
                 break;
@@ -1130,7 +1198,13 @@ fn run_internal<D: CompositorLoopData>(
                 // Never touch DRM/GBM while libseat has paused the VT session.
                 // Leave the scene invalidation pending; activation re-enables the
                 // retained DRM device before this loop can render again.
-                let session_active = event_state.borrow().lifecycle == BackendLifecycle::Active;
+                let transition = fade_transition.get();
+                let (fade_alpha, fade_finished) = transition
+                    .map(|transition| transition.frame(Instant::now()))
+                    .unwrap_or((0.0, false));
+                if transition.is_some() && !fade_finished {
+                    server.request_render();
+                }
                 let available_crtcs = if session_active {
                     resources
                         .borrow()
@@ -1140,7 +1214,20 @@ fn run_internal<D: CompositorLoopData>(
                 } else {
                     Vec::new()
                 };
-                if !available_crtcs.is_empty() && server.take_render_request() {
+                if pending_vt.get().is_some() && fade_finished && !available_crtcs.is_empty() {
+                    if let Some(vt) = pending_vt.take() {
+                        match vt_session_for_loop.change_vt(vt) {
+                            Ok(()) => println!("VT switch requested after completed fade-out: target=tty{vt}"),
+                            Err(error) => {
+                                eprintln!("VT switch request failed after fade-out: target=tty{vt} error={error}");
+                                pending_vt.set(None);
+                                fade_transition.set(Some(FadeTransition::new(FadeDirection::In)));
+                                server.request_render();
+                            }
+                        }
+                    }
+                }
+                if !available_crtcs.is_empty() && server.take_render_request() && pending_vt.get().is_none() {
                     for crtc in available_crtcs {
                         let surfaces = server.mapped_toplevels();
                         let input_at = last_input_at.take();
@@ -1157,6 +1244,7 @@ fn run_internal<D: CompositorLoopData>(
                                         &surfaces,
                                         cursor_position.get(),
                                         input_at,
+                                        fade_alpha,
                                     )
                                     .map_err(|error| error.to_string())
                             });
@@ -1177,6 +1265,11 @@ fn run_internal<D: CompositorLoopData>(
                                     break;
                                 }
                                 event_state.borrow_mut().submitted_frames += 1;
+                                if fade_finished
+                                    && transition.is_some_and(|t| t.direction == FadeDirection::In)
+                                {
+                                    fade_transition.set(None);
+                                }
                             }
                             Ok(None) => {}
                             Err(error)
