@@ -17,7 +17,8 @@ on_exit() {
   local status=$?
   trap - EXIT
   if (( status == 0 )); then
-      else
+    printf '\nScanout probe completed successfully. Full output: %s\n' "$LOG"
+  else
     printf '\nScanout probe failed (exit %s). Log: %s\n' "$status" "$LOG" >&2
   fi
   bash "$ROOT/scripts/diagnostics/report-scanout-probe.sh" "$LOG" "$status" ||
