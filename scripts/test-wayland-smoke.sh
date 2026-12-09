@@ -68,14 +68,35 @@ cc -std=c11 -Wall -Wextra -Werror -I"$runtime_dir" \
   scripts/wayland-client-smoke.c "$runtime_dir/xdg-shell-protocol.c" \
   $(pkg-config --cflags --libs wayland-client) \
   -o "$runtime_dir/wayland-client-smoke"
+# Hold a second, independent Wayland client mapped while the primary
+# client exercises keyboard focus and the server's normal lifecycle.
+ORRERY_SMOKE_PASSIVE_CLIENT=1 "$runtime_dir/wayland-client-smoke" &
+passive_client_pid=$!
+sleep 0.1
+
 disconnects_before=$(grep -cF "Wayland client disconnected" "$server_log" || true)
 if ! "$runtime_dir/wayland-client-smoke"; then
   cat "$server_log" >&2
   echo "Wayland XDG/SHM client lifecycle test failed" >&2
+  kill "$passive_client_pid" 2>/dev/null || true
+  wait "$passive_client_pid" 2>/dev/null || true
   exit 1
 fi
 
-# The client has closed its display connection. Give calloop time to observe
+if ! wait "$passive_client_pid"; then
+  cat "$server_log" >&2
+  echo "Second independent Wayland client lifecycle failed" >&2
+  exit 1
+fi
+
+mapped_clients=$(grep -cF "Scene toplevel mapped" "$server_log" || true)
+if (( mapped_clients < 2 )); then
+  cat "$server_log" >&2
+  echo "Expected two independent mapped Wayland clients, observed $mapped_clients" >&2
+  exit 1
+fi
+
+# The clients have closed their display connections. Give calloop time to observe
 # the peer hangup and require ClientData::disconnected to run before shutdown.
 disconnects_after=$disconnects_before
 for _ in $(seq 1 40); do
@@ -100,4 +121,4 @@ done
 kill -TERM "$server_pid"
 wait "$server_pid"
 server_pid=""
-echo "Wayland smoke passed: global discovery, keyboard/pointer capabilities, wl_keyboard keymap/enter/key/leave, XDG configure/ack, SHM attach/detach, scene map/unmap/destroy and orderly shutdown"
+echo "Wayland smoke passed: global discovery, two independent mapped clients, keyboard/pointer capabilities, wl_keyboard keymap/enter/key/leave, XDG configure/ack, SHM attach/detach, scene map/unmap/destroy and orderly shutdown"
