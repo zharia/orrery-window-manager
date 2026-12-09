@@ -903,6 +903,13 @@ impl WaylandServer {
         {
             match Command::new("kitty")
                 .env("WAYLAND_DISPLAY", &self.socket_name)
+                // The compositor runs inside the Nix dev shell, whose
+                // LIBGL_DRIVERS_PATH points at Nix Mesa's DRI modules. Passing
+                // that override into a host Kitty forces its Wayland EGL client
+                // onto Mesa swrast/llvmpipe when the host vendor driver is
+                // available. Let the client select its host EGL vendor.
+                .env_remove("LIBGL_DRIVERS_PATH")
+                .env_remove("GBM_BACKENDS_PATH")
                 .spawn()
             {
                 Ok(child) => println!("Launched Kitty (pid={})", child.id()),
@@ -1132,6 +1139,10 @@ impl WaylandServer {
     pub fn launch_diagnostic_client(&self) -> Result<u32, Box<dyn Error>> {
         let child = Command::new("kitty")
             .env("WAYLAND_DISPLAY", &self.socket_name)
+            // See the shortcut launcher above: do not leak Nix Mesa's DRI
+            // search-path overrides into a host Wayland client.
+            .env_remove("LIBGL_DRIVERS_PATH")
+            .env_remove("GBM_BACKENDS_PATH")
             .spawn()
             .map_err(|error| format!("could not launch diagnostic Kitty client: {error}"))?;
         Ok(child.id())
