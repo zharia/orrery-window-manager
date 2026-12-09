@@ -819,6 +819,7 @@ fn run_internal<D: CompositorLoopData>(
 
     let session_state = Rc::clone(&event_state);
     let session_resources = Rc::clone(&resources);
+    let session_cursor_position = Rc::clone(&cursor_position);
     let session_handle = event_loop.handle().clone();
     event_loop
         .handle()
@@ -898,7 +899,7 @@ fn run_internal<D: CompositorLoopData>(
                             .as_mut()
                             .ok_or_else(|| "DRM resource owner disappeared after activation".to_owned())
                             .and_then(|owner| {
-                                owner.render_diagnostic_frames(cursor_position.get()).map_err(|error| {
+                                owner.render_diagnostic_frames(session_cursor_position.get()).map_err(|error| {
                                     format!("diagnostic frame submission failed: {error}")
                                 })
                             });
