@@ -18,14 +18,12 @@ use calloop::{LoopHandle, RegistrationToken};
 use crate::{
     drm_resources::{DrmResourceOwner, SelectedDrmDevice},
     input::{DeviceCapabilities, InputDeviceRegistry},
-    matrix_rain::MatrixTransitionSample,
+    matrix_rain::{MatrixTransitionSample, TRANSITION_DURATION},
     wayland_server::CompositorLoopData,
 };
 
 const DRM_FRAME_COMPLETION_TIMEOUT: Duration = Duration::from_secs(3);
 const DRM_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
-
-const TRANSITION_DURATION: Duration = Duration::from_millis(1_600);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FadeDirection {
