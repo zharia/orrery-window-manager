@@ -649,6 +649,7 @@ fn run_internal<D: CompositorLoopData>(
         let dispatch_latency = Rc::clone(&input_dispatch_latency);
         let callback_stats = Rc::clone(&input_callback_stats);
         let last_input = Rc::clone(&last_input_at);
+        let input_event_state = Rc::clone(&event_state);
         let pointer_position = Rc::clone(&cursor_position);
         let pointer_extent = Rc::clone(&cursor_extent);
         event_loop.handle().insert_source(
@@ -671,7 +672,11 @@ fn run_internal<D: CompositorLoopData>(
                                 aggregate.pointers > 0,
                             ) {
                                 eprintln!("Wayland seat capability update failed: {error}");
-                                shutdown_requested.set(true);
+                                let mut state = input_event_state.borrow_mut();
+                                state.lifecycle.fail();
+                                state.session_callback_error =
+                                    Some(format!("Wayland seat capability update failed: {error}"));
+                                state.shutdown_requested = true;
                             }
                         }
                         println!(
@@ -692,7 +697,11 @@ fn run_internal<D: CompositorLoopData>(
                                 aggregate.pointers > 0,
                             ) {
                                 eprintln!("Wayland seat capability update failed: {error}");
-                                shutdown_requested.set(true);
+                                let mut state = input_event_state.borrow_mut();
+                                state.lifecycle.fail();
+                                state.session_callback_error =
+                                    Some(format!("Wayland seat capability update failed: {error}"));
+                                state.shutdown_requested = true;
                             }
                         }
                         println!("libinput device removed: id={id} tracked={removed}");
