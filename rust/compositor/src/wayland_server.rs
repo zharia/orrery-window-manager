@@ -2036,7 +2036,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             server.keyboard_input(Keycode::new(38), KeyState::Released, 2);
             diagnostic_key_sequence_sent = true;
             println!("Wayland smoke injected one focused-client key press/release");
-            server.flush_clients()?;
+            if let Err(error) = server.flush_clients() {
+                return Err(error.into());
+            }
         }
     }
 
