@@ -868,8 +868,10 @@ impl WaylandState {
     fn apply_x11_mapping(&mut self, window: &X11Surface, mapped: bool) {
         let Some(surface) = window.wl_surface() else {
             eprintln!(
-                "X11 window {:?} has no associated wl_surface",
-                window.window_id()
+                "X11 window {:?} has no associated wl_surface: override_redirect={} mapped={}",
+                window.window_id(),
+                window.is_override_redirect(),
+                mapped
             );
             return;
         };
@@ -938,6 +940,22 @@ impl WaylandState {
             return;
         }
 
+        if mapped && window.is_override_redirect() {
+            let scene_index = self
+                .scene_toplevels
+                .iter()
+                .position(|entry| entry.surface == surface);
+            let surface_size =
+                with_renderer_surface_state(&surface, |state| state.surface_size()).flatten();
+            println!(
+                "XWayland override-redirect scene mapping: window={:?} surface={:?} geometry={:?} surface_size={:?} scene_index={scene_index:?}",
+                window.window_id(),
+                surface.id(),
+                geometry,
+                surface_size
+            );
+        }
+
         if transitioned {
             self.render_requested = true;
             println!(
@@ -974,9 +992,11 @@ impl XWaylandShellHandler for WaylandState {
         match self.register_scene_toplevel(surface.clone()) {
             Ok(created) => {
                 println!(
-                    "XWayland surface associated: {:?} window={:?} scene_entry={created} mapped_at_association={already_mapped}",
+                    "XWayland surface associated: {:?} window={:?} override_redirect={} geometry={:?} scene_entry={created} mapped_at_association={already_mapped}",
                     surface.id(),
-                    window.window_id()
+                    window.window_id(),
+                    window.is_override_redirect(),
+                    window.geometry()
                 );
                 if already_mapped {
                     self.apply_x11_mapping(&window, true);
