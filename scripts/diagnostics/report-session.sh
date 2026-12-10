@@ -13,15 +13,13 @@ EXIT_STATUS="$2"
 REPO="${ORRERY_GITHUB_REPOSITORY:-zharia/orrery-window-manager}"
 ISSUE="${ORRERY_GITHUB_ISSUE:-90}"
 
-# Repair owner-read permission here as well as in run.sh. This script is also
-# invoked directly by developers, so it must not rely on the caller's cleanup.
-if [[ -e "$LOG_FILE" ]]; then
-  chmod u+r "$LOG_FILE" 2>/dev/null || {
-    echo "Session report skipped: cannot grant read permission to $LOG_FILE (owner=$(stat -c '%U:%G' -- "$LOG_FILE" 2>/dev/null || echo unknown), mode=$(stat -c '%a' -- "$LOG_FILE" 2>/dev/null || echo unknown))." >&2
-    exit 0
-  }
-fi
-[[ -r "$LOG_FILE" ]] || { echo "Session report skipped: log is missing or unreadable: $LOG_FILE" >&2; exit 0; }
+# Never chmod a possibly foreign-owned file: owner-bit changes do not grant
+# the invoking user access to a root-owned log. The launcher creates a fresh,
+# user-owned inode for every run; direct invocations must supply a readable log.
+[[ -r "$LOG_FILE" ]] || {
+  echo "Session report skipped: launch log is not readable by uid $(id -u): $LOG_FILE (owner=$(stat -c '%u:%g' -- "$LOG_FILE" 2>/dev/null || echo missing), mode=$(stat -c '%a' -- "$LOG_FILE" 2>/dev/null || echo unknown))." >&2
+  exit 0
+}
 # Open once and read through the descriptor; report a precise error rather than
 # letting grep emit an opaque permission failure from inside a pipeline.
 if ! exec {LOG_FD}<"$LOG_FILE"; then
