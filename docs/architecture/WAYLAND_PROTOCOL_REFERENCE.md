@@ -32,6 +32,7 @@ Primary protocol catalogue: [Wayland Protocols](https://wayland.app/protocols/).
 - XDG Shell is the normal application-window contract. Implement toplevels, transient relationships, popup grabs/positioners, configure serial handling and client ping/timeout behaviour correctly.
 - The compositor decides placement, stacking, focus, visibility and Workspace assignment. XDG Shell does not prescribe ORRERY's spatial layout.
 - Popups are not ordinary independent windows. Their parentage, positioning constraints, grabs and dismissal semantics must be preserved.
+- Render snapshots flatten XDG popup surfaces immediately after their root toplevel for stacking, but each popup intentionally inherits the root's generation-scoped surface binding. Frame-callback validation must therefore accept a rendered surface when Smithay's popup tree resolves it back to the exact registered root; it must still reject an unknown popup, a different root, or an expired generation.
 - Decoration negotiation does not require ORRERY to force server-side decorations. Define a coherent default and allow client-side decoration.
 - Activation requests are requests, not authority to steal focus. Validate activation tokens and apply compositor policy.
 - XWayland is now an explicit ORRERY compatibility requirement (issue #71). Implement server lifecycle, XWM integration, X11/Wayland surface association, input and scene/window policy. Clipboard, primary selection and advanced XDND may follow; do not describe XWayland as an XDG protocol.
