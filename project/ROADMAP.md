@@ -1,11 +1,11 @@
 # ORRERY Delivery Roadmap
 
-- Revision: 2026-12-09
+- Revision: 2026-12-10
 - Governing strategy: Working Core MVP first; feature expansion is gated
 
 ## Delivery rule
 
-**M001 is the only active milestone.** Do not advance runtime integration, ontology expansion, Context execution, spatial presentation, strategic UI, persistence or advanced rendering until a usable native Wayland compositor has been demonstrated on the target machine.
+**M001 is the only active milestone.** XWayland override-redirect popup mapping now triggers pointer-focus re-evaluation at the stationary pointer location; Chromium menu hardware acceptance remains outstanding under issue #90. Do not advance runtime integration, ontology expansion, Context execution, spatial presentation, strategic UI, persistence or advanced rendering until a usable native Wayland compositor has been demonstrated on the target machine.
 
 The Working Core MVP is deliberately small:
 
