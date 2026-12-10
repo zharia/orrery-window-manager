@@ -58,7 +58,10 @@ def atomic_json(path: Path, data: dict[str, Any]) -> None:
 
 
 def gh(args: list[str], *, capture: bool = True) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["gh", *args], text=True, capture_output=capture, check=False)
+    try:
+        return subprocess.run(["gh", *args], text=True, capture_output=capture, check=False)
+    except OSError as error:
+        return subprocess.CompletedProcess(["gh", *args], 127, "", str(error))
 
 
 def update_comment(state: dict[str, Any], repo: str, issue: str, state_path: Path) -> None:
@@ -174,6 +177,9 @@ def main() -> int:
     if state.get("status") in {"completed", "failed"}:
         print(f"Task {args.task_id} is already {state['status']}; refusing duplicate execution.")
         return 0 if state["status"] == "completed" else 1
+    if state.get("status") == "recovery_required":
+        print(f"Task {args.task_id} is blocked pending manual recovery; refusing replay.", file=sys.stderr)
+        return 75
 
     prompt = args.prompt_file.read_text(encoding="utf-8")
     resume = bool(state.get("session_id")) and state.get("status") in {"running", "interrupted"}
@@ -266,7 +272,7 @@ def main() -> int:
         add_milestone(state, "Execution interrupted; the next bridge poll will resume this same session.")
         atomic_json(state_path, state)
         update_comment(state, args.repo, args.issue, state_path)
-        return 75
+        return 74
 
     if publish_pending:
         update_comment(state, args.repo, args.issue, state_path)
