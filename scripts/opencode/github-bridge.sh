@@ -57,15 +57,29 @@ report_issue() {
 
 process_queue() {
   local advertised_sha queue_sha id task_path task issue prompt log issue_number status
-  advertised_sha="$(git ls-remote "$REMOTE_URL" "$QUEUE_REF" | awk 'NR == 1 {print $1}')"
+  if ! advertised_sha="$(git ls-remote "$REMOTE_URL" "$QUEUE_REF" | awk 'NR == 1 {print $1}')"; then
+    echo "Could not query queue ref $QUEUE_REF on $REMOTE_NAME." >&2
+    return 1
+  fi
   if [[ -z "$advertised_sha" ]]; then
     echo "Queue branch not found: $QUEUE_BRANCH (remote: $REMOTE_NAME)." >&2
     return 1
   fi
 
-  # ls-remote is the inexpensive change detector. Fetch only after the ref exists.
-  git fetch --quiet --no-tags "$REMOTE_URL" "$QUEUE_REF"
-  queue_sha="$(git rev-parse FETCH_HEAD)"
+  # ls-remote is the inexpensive change detector: avoid fetching an unchanged ref.
+  if [[ -f "$STATE_DIR/last-queue-sha" ]] &&
+     [[ "$(cat "$STATE_DIR/last-queue-sha")" == "$advertised_sha" ]]; then
+    return 0
+  fi
+
+  if ! git fetch --quiet --no-tags "$REMOTE_URL" "$QUEUE_REF"; then
+    echo "Could not fetch queue branch $QUEUE_BRANCH." >&2
+    return 1
+  fi
+  if ! queue_sha="$(git rev-parse FETCH_HEAD)"; then
+    echo "Could not resolve fetched queue commit." >&2
+    return 1
+  fi
   if ! git cat-file -e "$queue_sha:$INDEX_PATH" 2>/dev/null; then
     echo "Queue index is missing at $queue_sha: $INDEX_PATH" >&2
     return 1
@@ -162,10 +176,16 @@ The bridge will not retry this task automatically. Assign a new task ID to retry
       echo "Task $id failed with exit status $status; marked failed to prevent an automatic retry." >&2
     fi
   done
+
+  # Record the exact fetched tip only after every indexed task has been handled.
+  printf '%s\\n' "$queue_sha" > "$STATE_DIR/last-queue-sha"
 }
 
 while true; do
-  process_queue
+  if ! process_queue; then
+    [[ "$MODE" == "once" ]] && exit 1
+    echo "Queue poll failed; will retry in $POLL_SECONDS seconds." >&2
+  fi
   [[ "$MODE" == "once" ]] && break
   sleep "$POLL_SECONDS"
 done
