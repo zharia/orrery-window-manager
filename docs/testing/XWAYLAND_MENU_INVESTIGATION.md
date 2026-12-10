@@ -280,3 +280,21 @@ Regression tests added for these three predicates in the `wayland_server` test m
 ### Remaining hardware validation
 
 Hardware retest is still required: Chromium toolbar ⋮ menu and right-click context menu on VT4 must show the popup above its parent, keep it open until dismissal, and route the initiating release to the popup.
+
+
+---
+
+## 2026-12-10 — native Wayland positive control
+
+The user launched Chromium with `chromium --ozone-platform=wayland` under ORRERY and confirmed that Chromium starts and its menus are visible. This is a successful hardware test of the native Wayland path.
+
+### What this establishes
+
+- Chromium's menu UI and basic menu interaction/rendering can work in the current ORRERY session when Chromium uses its native Wayland backend.
+- The invisible-menu failure is specific to the X11/XWayland execution path in the tested setup; it is not a general inability of ORRERY to display Chromium menus.
+- A GPU-transparency explanation is now less compelling as the primary explanation for the X11 failure, because the same application and hardware can render menus through the native Wayland backend. It is not formally excluded as an XWayland-specific rendering defect.
+- This result does not yet identify whether the defect lies in ORRERY's XWM behaviour, XWayland, or Chromium's X11 backend, and does not prove an X11 protocol-contract violation.
+
+### Investigation direction
+
+Treat native Wayland as the positive control and XWayland as the failing condition. Preserve the current X11 protocol investigation, but prioritise a controlled comparison of the same Chromium build and menu actions across the two backends. Do not treat native Wayland as a substitute for resolving XWayland compatibility: XWayland remains an intended application path and issue #90 stays open until its menu lifecycle is corrected and hardware-validated.
