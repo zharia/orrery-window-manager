@@ -154,8 +154,9 @@ jobs:
       - name: Validate diagnostic scripts and report generator
         run: |
           bash -n run.sh diag.sh show.sh scripts/diagnostics/report-error.sh scripts/diagnostics/report-session.sh scripts/diagnostics/drm-acquisition.sh scripts/diagnostics/run-traced.sh scripts/diagnostics/run-profiled.sh scripts/diagnostics/build-and-trace.sh scripts/diagnostics/probe-current-scanout.sh scripts/diagnostics/report-scanout-probe.sh scripts/opencode/github-bridge.sh
-          python3 -m py_compile scripts/diagnostics/build-report.py scripts/diagnostics/verify-screenshot.py scripts/diagnostics/test-screenshot-verifier.py
+          python3 -m py_compile scripts/diagnostics/build-report.py scripts/diagnostics/verify-screenshot.py scripts/diagnostics/test-screenshot-verifier.py scripts/opencode/bridge-runner.py scripts/opencode/test_bridge_runner.py
           python3 scripts/diagnostics/test-screenshot-verifier.py
+          python3 scripts/opencode/test_bridge_runner.py
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust -> target
