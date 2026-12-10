@@ -84,7 +84,18 @@ def update_comment(state: dict[str, Any], repo: str, issue: str, state_path: Pat
         lines.append("- Task accepted; waiting for the first structured OpenCode event.")
     lines.extend(["", "<sub>Maintained by the local ORRERY bridge. Detailed transcripts remain on the execution machine.</sub>"])
     body = redact("\n".join(lines))
+    marker = f"<!-- orrery-bridge-task:{task_id} -->"
+    lines.append(marker)
+    body = redact("\n".join(lines))
     comment_id = state.get("progress_comment_id")
+    if not comment_id:
+        lookup = gh(["api", "--paginate", f"repos/{repo}/issues/{issue}/comments?per_page=100", "--jq", f'.[] | select(.body | contains("{marker}")) | .id'])
+        if lookup.returncode == 0 and lookup.stdout.strip():
+            try:
+                comment_id = int(lookup.stdout.strip().splitlines()[-1])
+                state["progress_comment_id"] = comment_id
+            except ValueError:
+                comment_id = None
     if comment_id:
         result = gh(["api", f"repos/{repo}/issues/comments/{comment_id}", "-X", "PATCH", "-f", f"body={body}"])
     else:
@@ -245,6 +256,7 @@ def main() -> int:
                     state["session_id"] = session_id
                     add_milestone(state, f"OpenCode session established: {session_id}.")
                     atomic_json(state_path, state)
+                    print(f"[{now()}] OpenCode session: {session_id}", flush=True)
                     publish_pending = True
 
                 summary = event_summary(event)
