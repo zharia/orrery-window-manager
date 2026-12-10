@@ -95,7 +95,7 @@ class GithubBridgeIntegrationTests(unittest.TestCase):
                 env=env,
             )
             self.assertIn(f"Task {task_id} completed.", output)
-            self.assertEqual((root / "captured-prompt.txt").read_text(encoding="utf-8"), task.rstrip("\n"))
+            self.assertEqual((root / "captured-prompt.txt").read_text(encoding="utf-8"), task)
             state_path = checkout / ".git" / "opencode-bridge" / "tasks" / task_id / "state.json"
             state = json.loads(state_path.read_text(encoding="utf-8"))
             self.assertEqual(state["status"], "completed")
