@@ -66,10 +66,13 @@ report_bridge_error() {
   signature="$(printf '%s\n%s' "$message" "$detail" | cksum | awk '{print $1}')"
   marker="$STATE_DIR/reported-errors/$signature"
   [[ -e "$marker" ]] && return 0
-  : > "$marker"
   body="$(printf '## OpenCode bridge error\n\n- Time: %s\n- Repository: %s\n- Queue: %s\n- Error: %s\n\n```text\n%s\n```\n\nRepeated identical reports are deduplicated locally.' "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" "$ROOT" "$QUEUE_BRANCH" "$message" "$detail")"
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    gh issue comment "$BRIDGE_ISSUE" --repo "${ORRERY_GITHUB_REPOSITORY:-zharia/orrery-window-manager}" --body "$body" || echo "Could not publish bridge diagnostics to issue #$BRIDGE_ISSUE." >&2
+    if gh issue comment "$BRIDGE_ISSUE" --repo "${ORRERY_GITHUB_REPOSITORY:-zharia/orrery-window-manager}" --body "$body"; then
+      : > "$marker"
+    else
+      echo "Could not publish bridge diagnostics to issue #$BRIDGE_ISSUE; it will retry on the next occurrence." >&2
+    fi
   else
     echo "Bridge error could not be reported: GitHub CLI is unavailable or unauthenticated." >&2
   fi
