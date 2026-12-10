@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Durable OpenCode task runner for the ORRERY GitHub bridge.
+
+Consumes OpenCode's JSONL event stream, persists the session/task ledger, and
+maintains one editable GitHub issue comment per task. Raw event output is kept
+locally; GitHub receives only bounded, redacted milestone summaries.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+INTERRUPTED = False
+CHILD: subprocess.Popen[str] | None = None
+SECRET_PATTERNS = [
+    (re.compile(r"gh[pousr]_[A-Za-z0-9_]{20,}"), "[REDACTED_GITHUB_TOKEN]"),
+    (re.compile(r"github_pat_[A-Za-z0-9_]{20,}"), "[REDACTED_GITHUB_TOKEN]"),
+    (re.compile(r"(?i)(Bearer\\s+)[A-Za-z0-9._~+/-]+"), r"\\1[REDACTED]"),
+    (re.compile(r"(?i)((?:token|password|passwd|secret|api[_-]?key)[=:]\\s*)[^\\s,;]+"), r"\\1[REDACTED]"),
+]
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def redact(value: str) -> str:
+    for pattern, replacement in SECRET_PATTERNS:
+        value = pattern.sub(replacement, value)
+    return value
+
+
+def atomic_json(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".state-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, indent=2, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def gh(args: list[str], *, capture: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["gh", *args], text=True, capture_output=capture, check=False)
+
+
+def update_comment(state: dict[str, Any], repo: str, issue: str, state_path: Path) -> None:
+    if not issue.isdigit():
+        return
+    task_id = state["task_id"]
+    session = state.get("session_id") or "awaiting OpenCode session"
+    lines = [
+        f"## OpenCode task: `{task_id}`",
+        "",
+        f"- **Status:** {state['status']}",
+        f"- **Session:** `{session}`",
+        f"- **Last update:** {state.get('updated_at', now())}",
+        "",
+        "### Progress",
+    ]
+    milestones = state.get("milestones", [])[-12:]
+    lines.extend(f"- {item}" for item in milestones)
+    if not milestones:
+        lines.append("- Task accepted; waiting for the first structured OpenCode event.")
+    lines.extend(["", "<sub>Maintained by the local ORRERY bridge. Detailed transcripts remain on the execution machine.</sub>"])
+    body = redact("\n".join(lines))
+    comment_id = state.get("progress_comment_id")
+    if comment_id:
+        result = gh(["api", f"repos/{repo}/issues/comments/{comment_id}", "-X", "PATCH", "-f", f"body={body}"])
+    else:
+        result = gh(["api", f"repos/{repo}/issues/{issue}/comments", "-f", f"body={body}"])
+        if result.returncode == 0:
+            try:
+                comment_id = int(json.loads(result.stdout)["id"])
+                state["progress_comment_id"] = comment_id
+            except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+                pass
+    if result.returncode != 0:
+        print(f"GitHub progress update failed: {redact(result.stderr.strip())}", file=sys.stderr)
+    state["updated_at"] = now()
+    atomic_json(state_path, state)
+
+
+def add_milestone(state: dict[str, Any], label: str) -> None:
+    label = redact(" ".join(label.split()))
+    if not label:
+        return
+    milestones = state.setdefault("milestones", [])
+    if not milestones or milestones[-1] != label:
+        milestones.append(label)
+        state["milestones"] = milestones[-40:]
+        state["updated_at"] = now()
+
+
+def event_summary(event: dict[str, Any]) -> str | None:
+    kind = event.get("type", "")
+    part = event.get("part") or {}
+    if kind == "step_start":
+        return "OpenCode began a reasoning/execution step."
+    if kind == "tool_use":
+        tool = str(part.get("tool") or "tool")
+        details = part.get("state") or {}
+        title = details.get("title") or (details.get("input") or {}).get("description")
+        status = details.get("status", "completed")
+        return f"Tool {tool} {status}" + (f": {title}" if title else ".")
+    if kind == "step_finish":
+        reason = part.get("reason")
+        return f"Execution step finished ({reason})." if reason else "Execution step finished."
+    if kind == "error":
+        error = event.get("error") or {}
+        detail = (error.get("data") or {}).get("message") or error.get("name") or "unspecified error"
+        return f"OpenCode reported an execution error: {detail}"
+    if kind == "text":
+        text = str(part.get("text") or "").strip()
+        if text:
+            # Preserve useful progress narration, but never publish unbounded text.
+            return "Agent update: " + text[:420].replace("\n", " ")
+    return None
+
+
+def handle_signal(signum: int, _frame: Any) -> None:
+    global INTERRUPTED
+    INTERRUPTED = True
+    if CHILD and CHILD.poll() is None:
+        CHILD.terminate()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--state-dir", required=True, type=Path)
+    parser.add_argument("--task-id", required=True)
+    parser.add_argument("--issue", required=True)
+    parser.add_argument("--repo", required=True)
+    parser.add_argument("--log", required=True, type=Path)
+    parser.add_argument("--prompt-file", required=True, type=Path)
+    parser.add_argument("--auto", action="store_true")
+    args = parser.parse_args()
+
+    task_dir = args.state_dir / "tasks" / args.task_id
+    task_dir.mkdir(parents=True, exist_ok=True)
+    state_path = task_dir / "state.json"
+    events_path = task_dir / "events.jsonl"
+    try:
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        state = {
+            "schema_version": 1,
+            "task_id": args.task_id,
+            "issue": args.issue,
+            "status": "queued",
+            "session_id": None,
+            "progress_comment_id": None,
+            "milestones": [],
+            "created_at": now(),
+        }
+
+    if state.get("status") in {"completed", "failed"}:
+        print(f"Task {args.task_id} is already {state['status']}; refusing duplicate execution.")
+        return 0 if state["status"] == "completed" else 1
+
+    prompt = args.prompt_file.read_text(encoding="utf-8")
+    resume = bool(state.get("session_id")) and state.get("status") in {"running", "interrupted"}
+    if state.get("status") in {"running", "interrupted"} and not state.get("session_id"):
+        state["status"] = "recovery_required"
+        add_milestone(state, "Bridge restarted before a session ID was durably captured; automatic replay was refused to prevent duplicate work.")
+        atomic_json(state_path, state)
+        update_comment(state, args.repo, args.issue, state_path)
+        print("Cannot safely resume: the prior session ID was not captured. Manual reconciliation required.", file=sys.stderr)
+        return 75
+
+    command = ["opencode", "run", "--format", "json"]
+    if args.auto:
+        command.append("--auto")
+    if resume:
+        command.extend(["--session", state["session_id"]])
+        prompt = (
+            "Resume the existing assigned task in this same OpenCode session. "
+            "Inspect the current working tree and your prior session context before proceeding. "
+            "Do not repeat completed work; continue from the last durable point.\n\n" + prompt
+        )
+        add_milestone(state, "Bridge recovered and is resuming the existing OpenCode session.")
+    command.append(prompt)
+
+    state["status"] = "running"
+    state["queue_issue"] = args.issue
+    state["updated_at"] = now()
+    atomic_json(state_path, state)
+    update_comment(state, args.repo, args.issue, state_path)
+    args.log.parent.mkdir(parents=True, exist_ok=True)
+    args.log.touch(exist_ok=True)
+
+    signal.signal(signal.SIGINT, handle_signal)
+    signal.signal(signal.SIGTERM, handle_signal)
+    last_publish = 0.0
+    publish_pending = False
+    malformed = 0
+    exit_code = 1
+
+    with args.log.open("a", encoding="utf-8") as transcript, events_path.open("a", encoding="utf-8") as event_log:
+        transcript.write(f"\n===== bridge execution {now()} =====\n")
+        transcript.flush()
+        try:
+            global CHILD
+            CHILD = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+            assert CHILD.stdout is not None
+            for raw in CHILD.stdout:
+                if INTERRUPTED:
+                    break
+                transcript.write(raw)
+                transcript.flush()
+                try:
+                    event = json.loads(raw)
+                    event_log.write(json.dumps(event, ensure_ascii=False) + "\n")
+                    event_log.flush()
+                except json.JSONDecodeError:
+                    # Preserve unexpected CLI output locally; do not mistake it for structured progress.
+                    malformed += 1
+                    continue
+
+                session_id = event.get("sessionID") or (event.get("part") or {}).get("sessionID")
+                if session_id and not state.get("session_id"):
+                    state["session_id"] = session_id
+                    add_milestone(state, f"OpenCode session established: {session_id}.")
+                    atomic_json(state_path, state)
+                    publish_pending = True
+
+                summary = event_summary(event)
+                if summary:
+                    add_milestone(state, summary)
+                    publish_pending = True
+                    print(f"[{now()}] {summary}", flush=True)
+
+                # Coalesce bursts; publish at most once per 20 seconds, except first session ID.
+                if publish_pending and (last_publish == 0 or time.monotonic() - last_publish >= 20):
+                    update_comment(state, args.repo, args.issue, state_path)
+                    last_publish = time.monotonic()
+                    publish_pending = False
+
+            if CHILD:
+                exit_code = CHILD.wait()
+        except OSError as error:
+            transcript.write(f"Bridge could not start OpenCode: {error}\n")
+            exit_code = 127
+        finally:
+            CHILD = None
+
+    if INTERRUPTED:
+        state["status"] = "interrupted"
+        add_milestone(state, "Execution interrupted; the next bridge poll will resume this same session.")
+        atomic_json(state_path, state)
+        update_comment(state, args.repo, args.issue, state_path)
+        return 75
+
+    if publish_pending:
+        update_comment(state, args.repo, args.issue, state_path)
+
+    if exit_code == 0:
+        state["status"] = "completed"
+        add_milestone(state, "OpenCode exited successfully.")
+    else:
+        state["status"] = "failed"
+        add_milestone(state, f"OpenCode exited with status {exit_code}.")
+    if malformed:
+        add_milestone(state, f"Captured {malformed} non-JSON output line(s) locally; structured event parsing continued.")
+    atomic_json(state_path, state)
+    update_comment(state, args.repo, args.issue, state_path)
+    print(f"Task {args.task_id}: {state['status']} (exit {exit_code}).")
+    return exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
