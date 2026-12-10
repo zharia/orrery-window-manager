@@ -234,3 +234,16 @@ The popup remains in the scene/render path and retains X11 geometry-based pointe
 ### Verification still required
 
 CI must pass, followed by a hardware retest of Chromium's toolbar menu and right-click context menu. Acceptance remains: visible menu, hover/navigation, item activation, Escape/outside-click dismissal, and parent interaction. If the menu still withdraws, the controlled X protocol comparison remains the next diagnostic step; this patch is a source-grounded correction, not yet a hardware-validated resolution.
+
+
+---
+
+## 2026-12-10 — focus-ownership correction did not pass hardware acceptance
+
+The user retested after the override-redirect keyboard-focus correction and Chromium's toolbar menu remains invisible. The correction is CI-green (run [48506481305](https://github.com/zharia/orrery-window-manager/actions/runs/48506481305)), but is not a resolution.
+
+Do not continue treating popup-to-toplevel keyboard-focus promotion as the established root cause. It was a plausible source-level defect and has been corrected, but the hardware result falsifies the claim that it was sufficient to resolve this menu failure.
+
+Next investigation must obtain a fresh session report and compare a working right-click context-menu cycle with a failing toolbar-menu cycle under the same XWayland/X protocol trace configuration. Identify the first reliable divergence in Chromium's request/event sequence, especially XI grab lifecycle, focus/crossing notifications and the first `UnmapWindow`. The trace decoder's known XI extension warning remains a constraint: missing decoded XI events are not proof of absence.
+
+No further compositor focus or rendering workaround should be added without a demonstrated protocol-level contract violation. Issue #90 remains open.
