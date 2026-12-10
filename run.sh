@@ -81,6 +81,10 @@ else
   status=$?
 fi
 printf '\nORRERY exited with status %s. Local launch log: %s\n' "$status" "$LOG"
+# The compositor/client lifecycle must not leave the reporter's own log
+# unreadable. The file was created by this invoking user above; restore owner
+# read/write permissions before either report path consumes it.
+chmod u+rw "$LOG" 2>/dev/null || true
 printf 'Transporting filtered runtime evidence to GitHub issue #90.\n'
 bash "$ROOT/scripts/diagnostics/report-session.sh" "$LOG" "$status" || true
 if (( status != 0 )); then
