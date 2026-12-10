@@ -162,7 +162,7 @@ The evidence bundle attached to issue #90 (release [evidence/issue-90-20261210](
 
 ### Implemented compositor correction
 
-Commit 3eaf796 adds a lifecycle-driven pointer-focus refresh to apply_x11_mapping. On both X11 map and unmap, ORRERY now recomputes the topmost surface under the stored physical pointer location, sends the new focus target through Smithay's pointer motion path, emits a pointer frame, and reuses the last libinput timestamp tracked by pointer_motion.
+Commit 3eaf796 adds a lifecycle-driven pointer-focus refresh to apply_x11_mapping. On both X11 map and unmap, ORRERY now recomputes the topmost surface under the stored physical pointer location, sends the new focus target through Smithay's pointer motion path, emits a pointer frame, and reuses the last libinput timestamp tracked by both pointer_motion and pointer_button.
 
 This is independent of physical pointer movement and keyboard focus. It applies to every X11 mapping transition, including override-redirect popups. The later surface-association callback already reapplies an earlier map notification, so either notification ordering reaches the refresh path.
 
