@@ -2446,11 +2446,7 @@ mod tests {
 
         let location = super::Point::from((1278.0, 70.0));
         server.pointer_motion(location, 4_294_967_000);
-        server.pointer_button(
-            0x110,
-            super::ButtonState::Released,
-            4_294_967_100,
-        );
+        server.pointer_button(0x110, super::ButtonState::Released, 4_294_967_100);
         server.refresh_pointer_focus();
 
         assert_eq!(server.pointer_location, location);
