@@ -206,3 +206,31 @@ Commit ca60ea6 adds a unit regression check that the lifecycle refresh retains t
 - If the toolbar menu still withdraws, correlate the new map-time focus events with Chromium's X protocol trace. Do not revert to the refuted release-to-parent or paint-timing explanations.
 
 CI success is necessary but not sufficient. Issue #90 and S001-04 remain open until the hardware interaction contract passes.
+
+
+---
+
+## 2026-12-10 — override-redirect popup focus-stealing defect
+
+A source audit of the latest hardware report identified a compositor-side lifecycle defect that was not visible in the X protocol trace alone.
+
+### Root cause
+
+ORRERY registers XWayland-associated surfaces in the shared scene-toplevel registry so they can use the renderer and stacking path. The generic root-surface commit handler also treated an override-redirect popup's first buffer attachment as a normal toplevel map. That path set the generic mapped flag and invoked `repair_keyboard_focus()`. Since the popup was the newest mapped scene entry, focus repair could transfer keyboard focus away from Chromium to its own menu surface. Chromium can interpret that focus loss as cancellation and immediately unmap the menu.
+
+This is distinct from the earlier pointer-focus defect. Pointer hit-testing and rendering could be correct while the generic keyboard-focus path still invalidated the menu.
+
+### Correction committed to main
+
+- `2d0fa64` — `fix(xwayland): keep override-redirect menus out of keyboard focus`
+  - XWM MapNotify/UnmapNotify now remain authoritative for override-redirect visibility; a Wayland buffer commit cannot promote the popup through the ordinary toplevel mapping path.
+  - Override-redirect scene entries are excluded from both current-focus validation and fallback keyboard-focus selection.
+  - An UnmapNotify handle without a resolvable `wl_surface` now falls back to the previously retained associated X11Surface. An unassociated callback handle can no longer overwrite that retained association.
+- `a46ceca` — `test(xwayland): guard popup mapping against focus theft`
+  - Adds a regression test for the ownership invariant: root buffer commits own mapping for ordinary surfaces, but never for override-redirect windows.
+
+The popup remains in the scene/render path and retains X11 geometry-based pointer hit-testing; it is not promoted to an ordinary keyboard-focused application window.
+
+### Verification still required
+
+CI must pass, followed by a hardware retest of Chromium's toolbar menu and right-click context menu. Acceptance remains: visible menu, hover/navigation, item activation, Escape/outside-click dismissal, and parent interaction. If the menu still withdraws, the controlled X protocol comparison remains the next diagnostic step; this patch is a source-grounded correction, not yet a hardware-validated resolution.
