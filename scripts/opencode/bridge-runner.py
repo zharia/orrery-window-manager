@@ -12,7 +12,9 @@ import json
 import os
 import re
 import signal
+import shutil
 import subprocess
+import threading
 import sys
 import tempfile
 import time
@@ -21,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 INTERRUPTED = False
+STATE_LOCK = threading.RLock()
 CHILD: subprocess.Popen[str] | None = None
 SECRET_PATTERNS = [
     (re.compile(r"gh[pousr]_[A-Za-z0-9_]{20,}"), "[REDACTED_GITHUB_TOKEN]"),
@@ -65,61 +68,63 @@ def gh(args: list[str], *, capture: bool = True) -> subprocess.CompletedProcess[
 
 
 def update_comment(state: dict[str, Any], repo: str, issue: str, state_path: Path) -> None:
-    if not issue.isdigit():
-        return
-    task_id = state["task_id"]
-    session = state.get("session_id") or "awaiting OpenCode session"
-    lines = [
-        f"## OpenCode task: `{task_id}`",
-        "",
-        f"- **Status:** {state['status']}",
-        f"- **Session:** `{session}`",
-        f"- **Last update:** {state.get('updated_at', now())}",
-        "",
-        "### Progress",
-    ]
-    milestones = state.get("milestones", [])[-12:]
-    lines.extend(f"- {item}" for item in milestones)
-    if not milestones:
-        lines.append("- Task accepted; waiting for the first structured OpenCode event.")
-    lines.extend(["", "<sub>Maintained by the local ORRERY bridge. Detailed transcripts remain on the execution machine.</sub>"])
-    marker = f"<!-- orrery-bridge-task:{task_id} -->"
-    lines.append(marker)
-    body = redact("\n".join(lines))
-    comment_id = state.get("progress_comment_id")
-    if not comment_id:
-        lookup = gh(["api", "--paginate", f"repos/{repo}/issues/{issue}/comments?per_page=100", "--jq", f'.[] | select(.body | contains("{marker}")) | .id'])
-        if lookup.returncode == 0 and lookup.stdout.strip():
-            try:
-                comment_id = int(lookup.stdout.strip().splitlines()[-1])
-                state["progress_comment_id"] = comment_id
-            except ValueError:
-                comment_id = None
-    if comment_id:
-        result = gh(["api", f"repos/{repo}/issues/comments/{comment_id}", "-X", "PATCH", "-f", f"body={body}"])
-    else:
-        result = gh(["api", f"repos/{repo}/issues/{issue}/comments", "-f", f"body={body}"])
-        if result.returncode == 0:
-            try:
-                comment_id = int(json.loads(result.stdout)["id"])
-                state["progress_comment_id"] = comment_id
-            except (ValueError, KeyError, TypeError, json.JSONDecodeError):
-                pass
-    if result.returncode != 0:
-        print(f"GitHub progress update failed: {redact(result.stderr.strip())}", file=sys.stderr)
-    state["updated_at"] = now()
-    atomic_json(state_path, state)
+    with STATE_LOCK:
+        if not issue.isdigit():
+            return
+        task_id = state["task_id"]
+        session = state.get("session_id") or "awaiting OpenCode session"
+        lines = [
+            f"## OpenCode task: `{task_id}`",
+            "",
+            f"- **Status:** {state['status']}",
+            f"- **Session:** `{session}`",
+            f"- **Last update:** {state.get('updated_at', now())}",
+            "",
+            "### Progress",
+        ]
+        milestones = state.get("milestones", [])[-12:]
+        lines.extend(f"- {item}" for item in milestones)
+        if not milestones:
+            lines.append("- Task accepted; waiting for the first structured OpenCode event.")
+        lines.extend(["", "<sub>Maintained by the local ORRERY bridge. Detailed transcripts remain on the execution machine.</sub>"])
+        marker = f"<!-- orrery-bridge-task:{task_id} -->"
+        lines.append(marker)
+        body = redact("\n".join(lines))
+        comment_id = state.get("progress_comment_id")
+        if not comment_id:
+            lookup = gh(["api", "--paginate", f"repos/{repo}/issues/{issue}/comments?per_page=100", "--jq", f'.[] | select(.body | contains("{marker}")) | .id'])
+            if lookup.returncode == 0 and lookup.stdout.strip():
+                try:
+                    comment_id = int(lookup.stdout.strip().splitlines()[-1])
+                    state["progress_comment_id"] = comment_id
+                except ValueError:
+                    comment_id = None
+        if comment_id:
+            result = gh(["api", f"repos/{repo}/issues/comments/{comment_id}", "-X", "PATCH", "-f", f"body={body}"])
+        else:
+            result = gh(["api", f"repos/{repo}/issues/{issue}/comments", "-f", f"body={body}"])
+            if result.returncode == 0:
+                try:
+                    comment_id = int(json.loads(result.stdout)["id"])
+                    state["progress_comment_id"] = comment_id
+                except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+                    pass
+        if result.returncode != 0:
+            print(f"GitHub progress update failed: {redact(result.stderr.strip())}", file=sys.stderr)
+        state["updated_at"] = now()
+        atomic_json(state_path, state)
 
 
 def add_milestone(state: dict[str, Any], label: str) -> None:
-    label = redact(" ".join(label.split()))
-    if not label:
-        return
-    milestones = state.setdefault("milestones", [])
-    if not milestones or milestones[-1] != label:
-        milestones.append(label)
-        state["milestones"] = milestones[-40:]
-        state["updated_at"] = now()
+    with STATE_LOCK:
+        label = redact(" ".join(label.split()))
+        if not label:
+            return
+        milestones = state.setdefault("milestones", [])
+        if not milestones or milestones[-1] != label:
+            milestones.append(label)
+            state["milestones"] = milestones[-40:]
+            state["updated_at"] = now()
 
 
 def event_summary(event: dict[str, Any]) -> str | None:
@@ -224,6 +229,20 @@ def main() -> int:
 
     signal.signal(signal.SIGINT, handle_signal)
     signal.signal(signal.SIGTERM, handle_signal)
+    heartbeat_stop = threading.Event()
+
+    def publish_heartbeat() -> None:
+        while not heartbeat_stop.wait(60):
+            with STATE_LOCK:
+                last_event = state.get("last_event_at", "no structured event received yet")
+                add_milestone(state, f"Runner remains active; last structured event: {last_event}.")
+                update_comment(state, args.repo, args.issue, state_path)
+                print(f"[{now()}] Bridge heartbeat published for task {args.task_id}.", flush=True)
+
+    heartbeat_thread = None
+    if shutil.which("gh") and args.issue.isdigit():
+        heartbeat_thread = threading.Thread(target=publish_heartbeat, name="bridge-progress-heartbeat", daemon=True)
+        heartbeat_thread.start()
     last_publish = 0.0
     publish_pending = False
     malformed = 0
@@ -249,6 +268,10 @@ def main() -> int:
                     # Preserve unexpected CLI output locally; do not mistake it for structured progress.
                     malformed += 1
                     continue
+
+                with STATE_LOCK:
+                    state["last_event_at"] = now()
+                    atomic_json(state_path, state)
 
                 session_id = event.get("sessionID") or (event.get("part") or {}).get("sessionID")
                 if session_id and not state.get("session_id"):
@@ -276,6 +299,9 @@ def main() -> int:
             transcript.write(f"Bridge could not start OpenCode: {error}\n")
             exit_code = 127
         finally:
+            heartbeat_stop.set()
+            if heartbeat_thread:
+                heartbeat_thread.join(timeout=2)
             CHILD = None
 
     if INTERRUPTED:
