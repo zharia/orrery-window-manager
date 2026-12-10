@@ -102,6 +102,23 @@ class GithubBridgeIntegrationTests(unittest.TestCase):
             self.assertEqual(state["session_id"], "ses_bridge_fixture")
             self.assertTrue((checkout / ".git" / "opencode-bridge" / "completed" / task_id).exists())
 
+            # The normal watcher must survive a successful task and poll again.
+            # timeout status 124 is expected: it terminates a healthy long-running watcher.
+            watch = subprocess.run(
+                ["timeout", "2s", "bash", "scripts/opencode/github-bridge.sh"],
+                cwd=checkout,
+                env=env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(watch.returncode, 124, msg=f"stdout:\n{watch.stdout}\nstderr:\n{watch.stderr}")
+            self.assertGreaterEqual(
+                watch.stdout.count("Checking opencode/queue..."),
+                2,
+                msg=f"Watcher did not poll repeatedly:\n{watch.stdout}\n{watch.stderr}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
