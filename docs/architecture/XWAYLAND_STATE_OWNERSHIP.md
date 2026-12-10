@@ -22,7 +22,7 @@ The integration is now implemented at the compositor-service level:
 - `XWayland::spawn` registers its source on the same event loop. `XWaylandEvent::Ready` installs `X11Wm::start_wm` using the shared loop handle and the XWayland client.
 - `ORRERY_XWAYLAND` accepts `optional` (default), `required`, or `disabled`. Optional mode preserves native Wayland startup when the host binary is absent or startup fails; required mode fails with an actionable error.
 - The reserved X display number is tracked and exported as `DISPLAY` to compositor-launched clients; `WAYLAND_DISPLAY` remains set to ORRERY's native socket. If XWayland fails, the display is withdrawn.
-- The XWM's `surface_associated` callback registers the associated `WlSurface` in the same scene-toplevel registry used by native XDG surfaces. X11 map/unmap/destroy and configure callbacks update that scene lifecycle, focus and render invalidation.
+- The XWM's `surface_associated` callback registers the associated `WlSurface` in the scene registry used by the renderer. Override-redirect surfaces share scene rendering and stacking, but remain a distinct input/lifecycle class: XWM MapNotify/UnmapNotify own their visibility, buffer commits do not trigger ordinary toplevel mapping or keyboard-focus repair, and keyboard-focus fallback excludes them.
 - XWayland client protocol objects use `XWaylandClientData`; native clients retain their compositor client data. Client-state lookup handles both types.
 
 This resolves the former `Rc<RefCell<WaylandState>>`/untyped-loop ownership blocker. It does not, by itself, prove that arbitrary X11 applications render and interact correctly on the target GPU.
@@ -71,3 +71,14 @@ XWayland override-redirect surfaces (application menus, context menus, tooltips 
 - The refresh runs after both map and unmap. If the X11 map event precedes surface association, the later association path applies the saved map state and performs the same refresh.
 
 This corrects ORRERY's compositor-side stationary-pointer focus gap, but it has not resolved Chromium's toolbar menu. The 2026-12-10 hardware retest shows Chromium withdrawing the menu before the initiating release; some cycles have no buffer commit, and the pointer being just outside the menu in one cycle does not explain earlier failures with the pointer inside. A captured XI grab acquire/release sequence precedes withdrawal, but the causal relationship is unproven and the trace decoder reports an invalid extension event code. Do not infer causation from missing XI events. The next step is a controlled protocol-trace comparison between a working right-click context menu and the failing toolbar menu. Hardware acceptance requires the menu to remain visible and interactive, not merely a correct scene entry or green CI.
+
+
+### Override-redirect keyboard-focus invariant (2026-12-10)
+
+Override-redirect X11 menus and tooltips are transient popup surfaces, not application toplevels. They may be represented in the shared scene registry for rendering, stacking and geometry-based pointer hit-testing, but they must not participate in ordinary keyboard-focus repair.
+
+The generic Wayland root-surface commit path must not treat their first buffer attachment as a toplevel map. Their visibility is owned by XWM MapNotify/UnmapNotify. Otherwise, the popup can become the newest mapped scene entry, receive keyboard focus, and cause the X11 owner (for example Chromium) to dismiss the menu after focus loss.
+
+The retained X11Surface association must also survive lifecycle callbacks that carry an X11 handle without a resolvable `wl_surface`. An unassociated callback handle must not replace a previously associated handle; unmap processing should resolve the retained handle by X11 window ID.
+
+Regression coverage is in `wayland_server.rs`: root-surface buffer commits own mapping for ordinary surfaces, but not for override-redirect surfaces. Hardware validation is still required before claiming Chromium menu acceptance.
