@@ -352,6 +352,18 @@ struct SceneToplevel {
     destroyed: bool,
 }
 
+/// A render snapshot may contain either its registered root surface or an
+/// XDG popup descended from that root. Popup snapshots deliberately inherit
+/// the root binding; validate the ancestry rather than requiring surface
+/// identity equality.
+fn surface_matches_binding<S: PartialEq>(
+    bound_root: &S,
+    rendered_surface: &S,
+    popup_root: Option<&S>,
+) -> bool {
+    bound_root == rendered_surface || popup_root.is_some_and(|root| root == bound_root)
+}
+
 /// Mapped XDG toplevel and its compositor-owned physical position.
 #[derive(Clone)]
 pub struct MappedToplevel {
@@ -1705,14 +1717,28 @@ impl WaylandState {
         // Reject snapshots that outlived their native toplevel. The opaque
         // binding token is the compositor-local authority for this lookup.
         for toplevel in surfaces {
-            match self.surface_bindings.get(toplevel.binding_id) {
-                Some(surface) if surface == &toplevel.surface => {}
-                _ => {
-                    return Err(format!(
-                        "stale or mismatched surface binding: {}",
-                        toplevel.binding_id
-                    ));
-                }
+            let Some(bound_root) = self.surface_bindings.get(toplevel.binding_id) else {
+                return Err(format!(
+                    "stale or mismatched surface binding: {}",
+                    toplevel.binding_id
+                ));
+            };
+            let popup_root = if bound_root == &toplevel.surface {
+                None
+            } else {
+                self.popup_manager
+                    .find_popup(&toplevel.surface)
+                    .and_then(|popup| find_popup_root_surface(&popup).ok())
+            };
+            if !surface_matches_binding(
+                bound_root,
+                &toplevel.surface,
+                popup_root.as_ref(),
+            ) {
+                return Err(format!(
+                    "stale or mismatched surface binding: {}",
+                    toplevel.binding_id
+                ));
             }
         }
 
@@ -2468,6 +2494,16 @@ mod tests {
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
         logical_output_size, KeyState, Keycode, Mode, Scale, Transform, X11WindowMapState,
     };
+
+    #[test]
+    fn frame_snapshot_accepts_popup_surface_with_its_registered_root_binding() {
+        let root = 10_u64;
+        let popup = 11_u64;
+        assert!(super::surface_matches_binding(&root, &root, None));
+        assert!(super::surface_matches_binding(&root, &popup, Some(&root)));
+        assert!(!super::surface_matches_binding(&root, &popup, None));
+        assert!(!super::surface_matches_binding(&root, &popup, Some(&12_u64)));
+    }
 
     #[test]
     fn lifecycle_pointer_focus_refresh_preserves_last_hardware_timestamp() {
