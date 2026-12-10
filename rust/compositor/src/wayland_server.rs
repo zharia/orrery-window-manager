@@ -895,6 +895,28 @@ impl WaylandState {
     ///
     /// X11 windows and XDG toplevels are the same scene citizens: mapping only
     /// changes the scene entry, focus and repaint, never the presentation path.
+    /// Keep the newest X11Surface handle for override-redirect windows.
+    ///
+    /// XWM may announce a window before its xwayland-shell surface association.
+    /// The handle retained by new_override_redirect_window can therefore lack
+    /// the wl_surface permanently; replace it when later lifecycle callbacks
+    /// provide the associated handle, otherwise geometry hit-testing can never
+    /// resolve the popup to a Wayland surface.
+    fn retain_override_redirect_surface(&mut self, window: &X11Surface) {
+        if !window.is_override_redirect() {
+            return;
+        }
+        if let Some(existing) = self
+            .x11_override_redirect_surfaces
+            .iter_mut()
+            .find(|existing| existing.window_id() == window.window_id())
+        {
+            *existing = window.clone();
+        } else {
+            self.x11_override_redirect_surfaces.push(window.clone());
+        }
+    }
+
     fn apply_x11_mapping(&mut self, window: &X11Surface, mapped: bool) {
         let Some(surface) = window.wl_surface() else {
             eprintln!(
@@ -1036,6 +1058,10 @@ impl XWaylandShellHandler for WaylandState {
     /// wl_surface in the scene so X11 clients flow through the same map, focus,
     /// stacking and repaint lifecycle as native XDG toplevels.
     fn surface_associated(&mut self, _xwm: XwmId, surface: WlSurface, window: X11Surface) {
+        // new_override_redirect_window can precede this callback. Refresh the
+        // retained handle now that it can resolve the associated wl_surface.
+        self.retain_override_redirect_surface(&window);
+
         // X11 map notifications and XWayland-shell surface association are
         // delivered by separate protocol paths. Preserve map notifications
         // received before association, but do not use X11Surface::is_mapped():
@@ -1111,6 +1137,10 @@ impl XwmHandler for WaylandState {
     }
 
     fn mapped_override_redirect_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        // MapNotify can arrive either before or after surface association.
+        // Retain whichever handle is newest; association refreshes it again
+        // when the XWM reports the wl_surface later.
+        self.retain_override_redirect_surface(&window);
         self.x11_window_map_state
             .set_mapped(window.window_id(), true);
         self.apply_x11_mapping(&window, true);
