@@ -536,7 +536,10 @@ impl WaylandState {
             .and_then(|keyboard| keyboard.current_focus())
             .is_some_and(|focused| {
                 self.scene_toplevels.iter().any(|window| {
-                    window.mapped && !window.animation.is_active() && window.surface == focused
+                    window.mapped
+                        && !window.animation.is_active()
+                        && window.surface == focused
+                        && !self.is_x11_override_redirect_surface(&window.surface)
                 })
             });
         if focused_is_mapped {
@@ -547,7 +550,11 @@ impl WaylandState {
             .scene_toplevels
             .iter()
             .rev()
-            .find(|window| window.mapped && !window.animation.is_active())
+            .find(|window| {
+                window.mapped
+                    && !window.animation.is_active()
+                    && !self.is_x11_override_redirect_surface(&window.surface)
+            })
             .map(|window| window.surface.clone());
         if let Some(keyboard) = self.keyboard.clone() {
             println!(
@@ -672,8 +679,12 @@ impl CompositorHandler for WaylandState {
                 if (!toplevel.animation.is_exiting() || reverses_exit) && !begins_exit {
                     toplevel.surface_revision = toplevel.surface_revision.saturating_add(1);
                 }
-                // Mapping lifecycle is owned only by the XDG root surface.
-                if root == *surface {
+                // X11 override-redirect mapping is owned by XWM MapNotify /
+                // UnmapNotify, not by wl_surface buffer attachment. Treating
+                // its first buffer commit as a normal toplevel map invokes
+                // keyboard-focus repair and steals focus from the X11 owner;
+                // Chromium then dismisses the menu it has just opened.
+                if root == *surface && x11_override_redirect_window.is_none() {
                     if let Some(mapped) = buffer_update {
                         if toplevel.mapped != mapped {
                             toplevel.mapped = mapped;
@@ -942,13 +953,37 @@ impl WaylandState {
             .iter_mut()
             .find(|existing| existing.window_id() == window.window_id())
         {
-            *existing = window.clone();
+            // XWM lifecycle callbacks can carry a handle without the
+            // xwayland-shell association. Never let such a handle replace the
+            // associated handle already retained for this X11 window.
+            if window.wl_surface().is_some() || existing.wl_surface().is_none() {
+                *existing = window.clone();
+            }
         } else {
             self.x11_override_redirect_surfaces.push(window.clone());
         }
     }
 
+    fn is_x11_override_redirect_surface(&self, surface: &WlSurface) -> bool {
+        self.x11_override_redirect_surfaces
+            .iter()
+            .any(|window| window.wl_surface().as_ref() == Some(surface))
+    }
+
     fn apply_x11_mapping(&mut self, window: &X11Surface, mapped: bool) {
+        // XWM may deliver UnmapNotify with a handle that no longer resolves
+        // WL_SURFACE_SERIAL. Keep using the associated handle captured earlier
+        // so the scene entry follows the X11 map/unmap lifecycle.
+        let retained_window = if window.wl_surface().is_some() {
+            None
+        } else {
+            self.x11_override_redirect_surfaces
+                .iter()
+                .find(|tracked| tracked.window_id() == window.window_id())
+                .filter(|tracked| tracked.wl_surface().is_some())
+                .cloned()
+        };
+        let window = retained_window.as_ref().unwrap_or(window);
         let Some(surface) = window.wl_surface() else {
             eprintln!(
                 "X11 window {:?} has no associated wl_surface: override_redirect={} mapped={}",
@@ -1190,13 +1225,7 @@ impl XwmHandler for WaylandState {
             "X11 override-redirect window created: {:?}",
             window.window_id()
         );
-        if !self
-            .x11_override_redirect_surfaces
-            .iter()
-            .any(|existing| existing.window_id() == window.window_id())
-        {
-            self.x11_override_redirect_surfaces.push(window);
-        }
+        self.retain_override_redirect_surface(&window);
     }
 
     fn map_window_request(&mut self, _xwm: XwmId, window: X11Surface) {
@@ -1224,6 +1253,8 @@ impl XwmHandler for WaylandState {
             .set_mapped(window.window_id(), false);
         if !window.is_override_redirect() {
             let _ = window.set_mapped(false);
+        } else {
+            self.retain_override_redirect_surface(&window);
         }
         self.apply_x11_mapping(&window, false);
     }
