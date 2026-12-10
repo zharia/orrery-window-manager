@@ -181,7 +181,10 @@ def main() -> int:
     events_path = task_dir / "events.jsonl"
     try:
         state = json.loads(state_path.read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError):
+    except FileNotFoundError:
+        if events_path.exists() or args.log.exists():
+            print("Task state is missing but prior execution artifacts exist; refusing a fresh session.", file=sys.stderr)
+            return 75
         state = {
             "schema_version": 1,
             "task_id": args.task_id,
@@ -194,6 +197,13 @@ def main() -> int:
             "milestones": [],
             "created_at": now(),
         }
+    except json.JSONDecodeError as error:
+        print(f"Task state is corrupt ({error}); refusing replay.", file=sys.stderr)
+        return 75
+
+    if not isinstance(state, dict) or state.get("task_id") != args.task_id:
+        print("Task state identity is invalid; refusing replay.", file=sys.stderr)
+        return 75
 
     if state.get("task_blob_sha") and state["task_blob_sha"] != args.task_blob_sha:
         state["status"] = "recovery_required"
