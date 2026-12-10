@@ -179,13 +179,13 @@ PROMPT
     printf 'Local output: %s\n' "$log"
 
     if [[ "${ORRERY_OPENCODE_AUTO_APPROVE:-0}" == "1" ]]; then
-      if opencode run --auto --dir "$ROOT" "$prompt" 2>&1 | tee "$log"; then
+      if opencode run --auto "$prompt" 2>&1 | tee "$log"; then
         status=0
       else
         status=$?
       fi
     else
-      if opencode run --dir "$ROOT" "$prompt" 2>&1 | tee "$log"; then
+      if opencode run "$prompt" 2>&1 | tee "$log"; then
         status=0
       else
         status=$?
