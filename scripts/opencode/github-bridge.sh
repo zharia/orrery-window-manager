@@ -178,7 +178,7 @@ The bridge will not retry this task automatically. Assign a new task ID to retry
   done
 
   # Record the exact fetched tip only after every indexed task has been handled.
-  printf '%s\\n' "$queue_sha" > "$STATE_DIR/last-queue-sha"
+  printf '%s\n' "$queue_sha" > "$STATE_DIR/last-queue-sha"
 }
 
 while true; do
