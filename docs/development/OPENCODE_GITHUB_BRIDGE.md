@@ -10,6 +10,7 @@ ORRERY has a local execution bridge for work assigned through GitHub. The bridge
 4. It invokes the locally installed OpenCode CLI with the repository as its working directory.
 5. OpenCode inspects the checkout, edits files and runs terminal commands/tests locally.
 6. The bridge records the task ID under the repository's Git metadata directory so it is not executed twice, and posts the outcome to the issue named in the task front matter when `gh` is authenticated.
+7. Queue polling failures and unexpected bridge errors are captured and reported to [issue #92](https://github.com/zharia/orrery-window-manager/issues/92). Task execution failures are reported to their assigned issue and include a bounded, credential-redacted excerpt of the OpenCode transcript.
 
 The queue contains prompts, not shell scripts. The bridge never evaluates queue content as Bash.
 
@@ -38,6 +39,7 @@ Optional environment variables:
 | `ORRERY_OPENCODE_POLL_SECONDS` | `15` | Poll interval |
 | `ORRERY_OPENCODE_AUTO_APPROVE` | `0` | Set to `1` to pass OpenCode's `--auto` flag |
 | `ORRERY_GITHUB_REPOSITORY` | `zharia/orrery-window-manager` | Repository receiving task-result comments |
+| `ORRERY_OPENCODE_BRIDGE_ISSUE` | `92` | Issue receiving bridge-level runtime diagnostics |
 
 By default OpenCode's normal permission handling remains in force. Auto-approval is an explicit local choice; enable it only when you trust the queue's writers and accept unattended terminal execution.
 
@@ -58,6 +60,14 @@ Implement the requested change in the local checkout. Run the relevant tests and
 For example, add `opencode/queue/tasks/ORRERY-20261210-001.md` and append `ORRERY-20261210-001` to `opencode/queue/INDEX` in the same commit.
 
 A task ID is processed once. Failed tasks are not automatically retried; issue a new task ID for a retry. The local completion ledger and transcripts live under the repository's Git metadata directory, not in the user's persistent state directory.
+
+## Error reporting
+
+- Queue polling/fetch failures and unexpected non-zero shell failures are posted to the bridge diagnostics issue (default #92).
+- OpenCode task failures are posted to the task's `issue` from its front matter; if absent, they go to #92.
+- Task failure comments include the last 80 transcript lines. Common GitHub token, bearer-token, password, secret and API-key patterns are redacted before publication.
+- Identical bridge errors are deduplicated locally. A failed GitHub publication is not marked as reported, so a later occurrence can retry it.
+- Reporting requires the local `gh` CLI to be authenticated. If GitHub itself or `gh` authentication is unavailable, the bridge can only retain the transcript locally and emit a terminal warning; it cannot report through a broken network/authentication path.
 
 ## Safety and operating model
 
