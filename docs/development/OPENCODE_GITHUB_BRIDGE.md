@@ -97,7 +97,8 @@ A task that exits unsuccessfully is marked failed and is not automatically repla
 
 - **Accepted/running:** the task status comment is created or updated with the task ID and session identity.
 - **Meaningful events:** step starts/finishes, completed tool calls, agent text updates and errors become bounded milestones.
-- **Coalescing:** progress updates are grouped and published at most once per 20 seconds, apart from the initial session identity update.
+- **Coalescing:** structured progress updates are grouped and published at most once per 20 seconds, apart from the initial session identity update.
+- **Quiet-period heartbeat:** while a task is active, the runner refreshes its GitHub status comment every 60 seconds even if OpenCode emits no new event. This distinguishes a quiet tool/model interval from a dead bridge.
 - **Completion/failure:** the same status comment is updated to the terminal state; the bridge also posts a concise final result comment.
 - **Heartbeat:** a 30-second heartbeat indicates that the runner process remains alive. It is not evidence of forward progress.
 - **Reporting outage:** GitHub comment failures are printed locally; execution state and transcripts remain on disk and are retried on later progress updates.
