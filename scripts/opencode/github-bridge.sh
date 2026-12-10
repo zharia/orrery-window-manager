@@ -44,6 +44,15 @@ flock -n 9 || {
   exit 1
 }
 
+printf 'ORRERY OpenCode bridge started.\\n'
+printf '  Repository: %s\\n' "$ROOT"
+printf '  Remote:     %s (%s)\\n' "$REMOTE_NAME" "$REMOTE_URL"
+printf '  Queue:      %s\\n' "$QUEUE_BRANCH"
+printf '  Mode:       %s\\n' "$MODE"
+printf '  Polling:    every %s seconds\\n' "$POLL_SECONDS"
+printf '  OpenCode:   %s\\n' "$(command -v opencode)"
+printf 'Waiting for GitHub assignments. Press Ctrl-C to stop.\\n'
+
 report_issue() {
   local issue="$1" body="$2"
   [[ "$issue" =~ ^[0-9]+$ ]] || return 0
@@ -182,6 +191,7 @@ The bridge will not retry this task automatically. Assign a new task ID to retry
 }
 
 while true; do
+  printf '[%s] Checking %s...\\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$QUEUE_BRANCH"
   if ! process_queue; then
     [[ "$MODE" == "once" ]] && exit 1
     echo "Queue poll failed; will retry in $POLL_SECONDS seconds." >&2
