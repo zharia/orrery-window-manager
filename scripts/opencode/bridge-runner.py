@@ -25,8 +25,8 @@ CHILD: subprocess.Popen[str] | None = None
 SECRET_PATTERNS = [
     (re.compile(r"gh[pousr]_[A-Za-z0-9_]{20,}"), "[REDACTED_GITHUB_TOKEN]"),
     (re.compile(r"github_pat_[A-Za-z0-9_]{20,}"), "[REDACTED_GITHUB_TOKEN]"),
-    (re.compile(r"(?i)(Bearer\\s+)[A-Za-z0-9._~+/-]+"), r"\\1[REDACTED]"),
-    (re.compile(r"(?i)((?:token|password|passwd|secret|api[_-]?key)[=:]\\s*)[^\\s,;]+"), r"\\1[REDACTED]"),
+    (re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/-]+"), r"\1[REDACTED]"),
+    (re.compile(r"(?i)((?:token|password|passwd|secret|api[_-]?key)[=:]\s*)[^\s,;]+"), r"\1[REDACTED]"),
 ]
 
 
