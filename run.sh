@@ -8,9 +8,13 @@ cd "$ROOT"
 STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 LOG_DIR="$STATE_HOME/orrery/logs"
 mkdir -p "$LOG_DIR"
+# Keep launch evidence private and readable by the invoking user, even when
+# the caller has an unusually permissive umask.
+umask 077
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LOG="$LOG_DIR/launch-$STAMP.log"
 : > "$LOG"
+chmod 600 "$LOG" || fail "Cannot set owner-only permissions on launch log: $LOG"
 exec > >(tee -a "$LOG") 2>&1
 
 fail() { printf '\nORRERY ERROR: %s\n' "$*" >&2; exit 1; }
@@ -84,7 +88,7 @@ printf '\nORRERY exited with status %s. Local launch log: %s\n' "$status" "$LOG"
 # The compositor/client lifecycle must not leave the reporter's own log
 # unreadable. The file was created by this invoking user above; restore owner
 # read/write permissions before either report path consumes it.
-chmod u+rw "$LOG" 2>/dev/null || true
+chmod 600 "$LOG" || printf "WARNING: cannot restore launch-log permissions: %s\\n" "$LOG" >&2
 printf 'Transporting filtered runtime evidence to GitHub issue #90.\n'
 bash "$ROOT/scripts/diagnostics/report-session.sh" "$LOG" "$status" || true
 if (( status != 0 )); then
