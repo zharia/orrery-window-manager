@@ -213,7 +213,7 @@ The bridge refused to start a duplicate session because it could not establish a
 - Persistent session/progress ledger: \`$task_state_dir/state.json\`
 - Local transcript: \`$log\`
 
-The bridge will not retry this task automatically. Assign a new task ID to retry after correcting the cause." "$log"
+The bridge will not retry this task automatically. Assign a new task ID to retry after correcting the cause."
       echo "Task $id failed with exit status $status; marked failed to prevent an automatic retry." >&2
     fi
   done
