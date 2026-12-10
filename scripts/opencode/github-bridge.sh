@@ -145,6 +145,7 @@ process_queue() {
       front && $0 == "---" { exit }
       front && $1 == "issue:" { print $2; exit }
     ' <<<"$task")"
+    issue_number="${issue_number:-$BRIDGE_ISSUE}"
 
     log="$STATE_DIR/logs/$id.log"
     task_state_dir="$STATE_DIR/tasks/$id"
