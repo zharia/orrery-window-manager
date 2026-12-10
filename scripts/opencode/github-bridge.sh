@@ -83,7 +83,7 @@ report_issue() {
   [[ "$issue" =~ ^[0-9]+$ ]] || issue="$BRIDGE_ISSUE"
   if [[ -n "$log_file" && -r "$log_file" ]]; then
     excerpt="$(redacted_log_excerpt "$log_file")"
-    [[ -z "$excerpt" ]] || body+="\n\n### Captured OpenCode output\n\n```text\n$excerpt\n```"
+    [[ -z "$excerpt" ]] || body+="\n\n### Captured OpenCode output\n\n\`\`\`text\n$excerpt\n\`\`\`"
   fi
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     gh issue comment "$issue" --repo "${ORRERY_GITHUB_REPOSITORY:-zharia/orrery-window-manager}" --body "$body" || report_bridge_error "Could not post task result to issue #$issue" "gh issue comment failed."
@@ -194,22 +194,22 @@ PROMPT
 
     if (( status == 0 )); then
       touch "$STATE_DIR/completed/$id"
-      report_issue "$issue_number" "## OpenCode task completed locally: `$id`
+      report_issue "$issue_number" "## OpenCode task completed locally: \`$id\`
 
-- Queue commit: `$queue_sha`
-- Local checkout: `$ROOT`
-- OpenCode exit status: `0`
-- Local transcript: `$log`
+- Queue commit: \`$queue_sha\`
+- Local checkout: \`$ROOT\`
+- OpenCode exit status: \`0\`
+- Local transcript: \`$log\`
 
 OpenCode executed the assignment in the local working tree. Review the local diff before committing or publishing."
       echo "Task $id completed."
     else
       touch "$STATE_DIR/failed/$id"
-      report_issue "$issue_number" "## OpenCode task failed locally: `$id`
+      report_issue "$issue_number" "## OpenCode task failed locally: \`$id\`
 
-- Queue commit: `$queue_sha`
-- OpenCode exit status: `$status`
-- Local transcript: `$log`
+- Queue commit: \`$queue_sha\`
+- OpenCode exit status: \`$status\`
+- Local transcript: \`$log\`
 
 The bridge will not retry this task automatically. Assign a new task ID to retry after correcting the cause." "$log"
       echo "Task $id failed with exit status $status; marked failed to prevent an automatic retry." >&2
