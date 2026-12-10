@@ -178,6 +178,15 @@ PROMPT
     echo "=== OpenCode task $id (queue $queue_sha) ==="
     printf 'Local output: %s\n' "$log"
 
+    # OpenCode runs synchronously; emit a heartbeat so a long task is not
+    # mistaken for a dead bridge while the CLI is quiet.
+    (
+      while sleep 30; do
+        printf '[%s] OpenCode task %s is still running.\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$id"
+      done
+    ) &
+    heartbeat_pid=$!
+
     if [[ "${ORRERY_OPENCODE_AUTO_APPROVE:-0}" == "1" ]]; then
       if opencode run --auto "$prompt" 2>&1 | tee "$log"; then
         status=0
@@ -191,6 +200,9 @@ PROMPT
         status=$?
       fi
     fi
+
+    kill "$heartbeat_pid" 2>/dev/null || true
+    wait "$heartbeat_pid" 2>/dev/null || true
 
     if (( status == 0 )); then
       touch "$STATE_DIR/completed/$id"
