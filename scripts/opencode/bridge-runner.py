@@ -129,6 +129,29 @@ def add_milestone(state: dict[str, Any], label: str) -> None:
             state["updated_at"] = now()
 
 
+def require_recovery(args: argparse.Namespace, state_path: Path, reason: str, *, preserve_existing: bool = False) -> int:
+    if preserve_existing and state_path.exists():
+        backup = state_path.with_name(f"state.invalid-{time.time_ns()}.json")
+        os.replace(state_path, backup)
+    state = {
+        "schema_version": 1,
+        "task_id": args.task_id,
+        "issue": args.issue,
+        "queue_sha": args.queue_sha,
+        "task_blob_sha": args.task_blob_sha,
+        "status": "recovery_required",
+        "session_id": None,
+        "progress_comment_id": None,
+        "milestones": [],
+        "created_at": now(),
+    }
+    add_milestone(state, reason)
+    atomic_json(state_path, state)
+    update_comment(state, args.repo, args.issue, state_path)
+    print(f"Task {args.task_id} requires manual recovery: {reason}", file=sys.stderr)
+    return 75
+
+
 def event_summary(event: dict[str, Any]) -> str | None:
     kind = event.get("type", "")
     part = event.get("part") or {}
@@ -183,8 +206,10 @@ def main() -> int:
         state = json.loads(state_path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         if events_path.exists() or args.log.exists():
-            print("Task state is missing but prior execution artifacts exist; refusing a fresh session.", file=sys.stderr)
-            return 75
+            return require_recovery(
+                args, state_path,
+                "Task state is missing but prior execution artifacts exist; automatic replay was refused.",
+            )
         state = {
             "schema_version": 1,
             "task_id": args.task_id,
@@ -198,12 +223,18 @@ def main() -> int:
             "created_at": now(),
         }
     except json.JSONDecodeError as error:
-        print(f"Task state is corrupt ({error}); refusing replay.", file=sys.stderr)
-        return 75
+        return require_recovery(
+            args, state_path,
+            f"Task state is corrupt ({error}); original state was preserved and replay was refused.",
+            preserve_existing=True,
+        )
 
     if not isinstance(state, dict) or state.get("task_id") != args.task_id:
-        print("Task state identity is invalid; refusing replay.", file=sys.stderr)
-        return 75
+        return require_recovery(
+            args, state_path,
+            "Task state identity is invalid; original state was preserved and replay was refused.",
+            preserve_existing=True,
+        )
 
     if state.get("task_blob_sha") and state["task_blob_sha"] != args.task_blob_sha:
         state["status"] = "recovery_required"
