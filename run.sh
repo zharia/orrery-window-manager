@@ -14,8 +14,11 @@ mkdir -p "$LOG_DIR"
 # the caller has an unusually permissive umask.
 umask 077
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-LOG="$LOG_DIR/launch-$STAMP.log"
-: > "$LOG"
+# A timestamp-only name can collide with a stale log created by another
+# account (for example, an earlier sudo launch). mktemp guarantees a fresh
+# inode owned by this invoking user rather than truncating that file.
+LOG="$(mktemp "$LOG_DIR/launch-$STAMP-XXXXXXXX.log")" ||
+  fail "Cannot create a private launch log in: $LOG_DIR"
 chmod 600 "$LOG" || fail "Cannot set owner-only permissions on launch log: $LOG"
 exec > >(tee -a "$LOG") 2>&1
 
@@ -87,10 +90,8 @@ else
   status=$?
 fi
 printf '\nORRERY exited with status %s. Local launch log: %s\n' "$status" "$LOG"
-# The compositor/client lifecycle must not leave the reporter's own log
-# unreadable. The file was created by this invoking user above; restore owner
-# read/write permissions before either report path consumes it.
-chmod 600 "$LOG" || printf "WARNING: cannot restore launch-log permissions: %s\\n" "$LOG" >&2
+# The log inode was created by this user and remains private. Do not attempt
+# to repair ownership or permissions on pre-existing files.
 printf 'Transporting filtered runtime evidence to GitHub issue #90.\n'
 bash "$ROOT/scripts/diagnostics/report-session.sh" "$LOG" "$status" || true
 if (( status != 0 )); then
