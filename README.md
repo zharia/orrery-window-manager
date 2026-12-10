@@ -27,6 +27,10 @@ From a Linux virtual terminal (TTY), log in, enter this repository and run `bash
 
 The first delivery target is a usable native Wayland compositor, not the complete spatial desktop. Only after the end-to-end client journey passes on target hardware will feature expansion resume.
 
+### Development automation
+
+Developers and coding agents can use the [GitHub-to-local OpenCode bridge](docs/development/OPENCODE_GITHUB_BRIDGE.md) to dispatch implementation assignments to a developer's local OpenCode installation. The guide documents queue authoring, agent operating rules, monitoring and failure diagnosis.
+
 ### Core ontology
 
 | Concept | Meaning | Owns |
