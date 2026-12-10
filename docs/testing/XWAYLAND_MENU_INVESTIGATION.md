@@ -1,0 +1,146 @@
+# Chromium XWayland menu investigation (issue #90)
+
+- **Status:** In progress — failure mechanism narrowed, Chromium-side trigger not yet identified; X protocol trace capture armed
+- **Date:** 2026-12-10
+- **Related:** [issue #90](https://github.com/zharia/orrery-window-manager/issues/90), commits `1c43af5`, `916e979`, `61ca63d`, `4f410d6`
+
+## Purpose
+
+Produce a hardware-validated fix for issue #90: Chromium application menus and context menus must render above their parent, stay open until dismissed by input, and close normally on interaction. CI success and scene-stack ordering alone are not acceptance.
+
+This document records the evidence collected so far, the interpretations that are established versus refuted, and the exact reproduction and tracing procedure. It exists so that the next session does not repeat refuted hypotheses.
+
+## Failure signature
+
+All failing attempts are a left press on the Chromium toolbar ⋮ (app menu) button in a `1300x1007` window at `(0, 0)`, with the menu geometry always `864,68 454x760` and the press at `(1273–1282, 66–74)`.
+
+Chromium creates the override-redirect window, associates and maps it, commits and paints its first buffer — and then Chromium itself withdraws the window roughly 45 ms later, strictly before the button release reaches it. The menu is therefore visible for at most one frame.
+
+## Established evidence
+
+### 1. The unmap is Chromium-initiated and precedes any release
+
+`~/.local/state/orrery/logs/launch-20261209T212531Z.log`:
+
+```text
+[21:25:40.949531] Wayland pointer button dispatch: button=0x110 state=Pressed location=(1282.1,71.2) focused_surface=Some(wl_surface@16)
+X11 override-redirect window created: 4194316
+XWayland surface associated: wl_surface@24 window=4194316 override_redirect=true geometry={x:864, y:68, width:454, height:760}
+X11 window mapped: 4194316
+Client surface render tree created: wl_surface@24 location=(864, 68) logical_size=(454, 760)
+Slow compositor frame: ... elements=3 ...          # menu painted
+X11 window unmapped: 4194316                       # Chromium XUnmapWindow
+[21:25:41.026001] Wayland pointer button dispatch: button=0x110 state=Released location=(1282.1,71.2)
+```
+
+- No pointer or keyboard event is dispatched between the press and the unmap. The release arrives strictly after the unmap, so the release cannot be the trigger.
+- No `X11 window destroyed` line exists anywhere in any session log: this is `Widget::Hide()` → `X11Window::Hide()` → `WithdrawWindow()` (`x11_window.cc:560`), not window destruction.
+- The `UnmapNotify` seen by ORRERY is a consequence of Chromium's own `XUnmapWindow`; Chromium's `HandleEvent` only clears map flags on `UnmapNotify` (`x11_window.cc:2764`), so the event is not itself a close command.
+
+### 2. The decision does not depend on painting
+
+`~/.local/state/orrery/logs/launch-20261209T212059Z.log` contains four ⋮ press/release cycles:
+
+| Window | Mapped | First buffer / render tree | Unmapped | Relative to release |
+|---|---|---|---|---|
+| `4194321` | yes | yes (painted) | yes | before release |
+| `4194325` | yes | **never committed** | yes | before release |
+| `4194327` | yes | **never committed** | yes | before release |
+
+Cycles 2 and 3 withdraw the window within a couple of log lines of mapping, before any buffer commit. Whatever closes the menu does not wait for paint and does not depend on frame timing.
+
+### 3. Release-to-parent does not dismiss a menu
+
+`~/.local/state/orrery/logs/launch-20261209T192716Z.log` — the one session where an X11 popup worked (right-click context menu, fullscreen `3840x2160` window):
+
+```text
+Wayland pointer button dispatch: button=0x111 state=Pressed location=(1564.5,730.5) focused_surface=wl_surface@26   # parent
+X11 override-redirect window created: 4194420
+X11 window mapped: 4194420
+Client surface render tree created: wl_surface@32 location=(1565, 731) logical_size=(269, 280)
+Wayland pointer button dispatch: button=0x111 state=Released location=(1571.9,730.5) focused_surface=wl_surface@26   # parent
+   # menu stays open
+Wayland pointer button dispatch: button=0x110 state=Pressed location=(1682.7,940.5) focused_surface=wl_surface@32   # menu
+Wayland pointer button dispatch: button=0x110 state=Released location=(1682.7,940.5) focused_surface=wl_surface@32   # menu
+X11 window unmapped: 4194420                       # item activated — normal dismissal
+```
+
+The initiating release was routed to the parent window and the menu stayed open until the user clicked an item. Route-the-release-to-the-parent fixes therefore do not explain, and cannot fix, the failure.
+
+### 4. Log interpretation guard: the `WAYLAND_DEBUG` lines are kitty's, not Chromium's
+
+`rust/compositor/src/wayland_server.rs:87` sets `WAYLAND_DEBUG=client` on the compositor-launched **kitty** command. Every `{Default Queue}` / `{mesa egl surface queue}` / `{Display Queue}` protocol line in a launch log belongs to that kitty connection (`wl_surface#13` = kitty's `3072x1728` toplevel; it also carries `xdg_toplevel.set_app_id("kitty")`).
+
+Consequences:
+
+- Chromium's and Xwayland's input traffic is **absent** from launch logs.
+- Apparent "missing `wl_pointer.enter` / `wl_pointer.button` for Chromium" patterns in launch logs are kitty-surface artifacts. One analysis session concluded there was a focus-delivery bug from exactly this misreading; that conclusion is **refuted**. Focus changes logged as `Wayland keyboard focus changed` do reach the X11 clients; only the protocol echo belongs to kitty.
+
+### 5. Synthetic input cannot drive reproduction here
+
+`xdotool mousemove/mousedown/mouseup` against `DISPLAY=:2` return exit code 0, but `xev` on the Chromium window receives only `EnterNotify` — no `MotionNotify`, no `ButtonPress`/`ButtonRelease` — and ORRERY logs no button dispatch. XTEST fake input does not propagate to clients or to the compositor under this Xwayland. Reproduction and trace capture therefore require **physical input on the VT**.
+
+## Chromium-side analysis (source, not runtime)
+
+Chromium sources were fetched to `/tmp/opencode/chromium/` (ephemeral; re-fetch from `chromium/chromium` on `main` if needed):
+
+- Close path: `MenuController::Cancel` / `ExitMenu` (`menu_controller.cc:4544`) → `Widget::Hide()` → `X11Window::Hide()` → `WithdrawWindow` (`x11_window.cc:560`).
+- Non-input `Cancel` triggers:
+  - `MenuController::OnWidgetShowStateChanged` (`menu_controller.cc:863`) — owner widget show-state change;
+  - `MenuController::OnWidgetBoundsChanged` (`menu_controller.cc:873`) — owner bounds differ from `primary_window_bounds_` recorded in `MenuController::Run`;
+  - key events; drag-only `StartCancelAllTimer`.
+- Event mask selected by `X11Window` (`x11_window.cc:330`): `ButtonPress|ButtonRelease|FocusChange|KeyPress|KeyRelease|EnterWindow|LeaveWindow|Exposure|VisibilityChange|StructureNotify|PropertyChange|PointerMotion`.
+- `HandleEvent` (`x11_window.cc:2712`): `MapNotify` → `OnWindowMapped`; `UnmapNotify` → flag clear only; `VisibilityNotify` → `is_occluded_`; `FocusEvent` → `OnFocusEvent` → activation-change notifications.
+
+Candidate trigger at map time, unconfirmed: the X server generates crossing events when a window maps beneath a stationary cursor, so Chromium plausibly receives `EnterNotify` on the menu and `LeaveNotify` on the parent at the moment of mapping. Other candidates are a Chromium timer and synchronous in-`Show()` logic. The X protocol trace below is what distinguishes them.
+
+## Refuted hypotheses (failed hardware retest)
+
+| Commit | Claim | Result |
+|---|---|---|
+| `1c43af5` | present override-redirect popups immediately (entry animation) | menu still withdrawn |
+| `916e979` | track actual X11 map notifications (`is_mapped` misuse) | menu still withdrawn |
+| `61ca63d`, `4f410d6` | route input to bufferless popup windows / OR geometry hit-testing | menu still withdrawn |
+
+Input routing for override-redirect surfaces is already correct in HEAD (`surface_under_pointer` hit-tests mapped OR surfaces by X geometry; `pointer_button` refreshes focus with a synthetic motion before dispatching). The remaining defect is on the Chromium-decision side or in focus re-evaluation when a surface maps/unmaps under a stationary pointer.
+
+## Reproduction and X protocol trace
+
+`Xwayland` on `:2` has no TCP listener and the AUR `xtrace` package collides with glibc's `/usr/bin/xtrace`, so the trace uses `xscope` behind a `socat` unix-to-TCP bridge:
+
+```sh
+mkdir -p /tmp/opencode/trace && cd /tmp/opencode/trace
+
+# Bridge Xwayland's unix socket onto a TCP port xscope can dial
+socat TCP-LISTEN:6012,reuseaddr,fork UNIX-CONNECT:/tmp/.X11-unix/X2 &
+
+# Live-decoded protocol trace; -i13 listens on 6013, -o12 dials 6012
+xscope -v2 -i13 -o12 -h127.0.0.1 > trace.txt 2>trace.err &
+
+# Chromium must be forced onto X11: it inherits WAYLAND_DISPLAY and otherwise
+# selects the Wayland ozone platform and never touches :2.
+env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE DISPLAY=localhost:13.0 \
+  chromium --ozone-platform=x11 --incognito \
+    --user-data-dir=/tmp/opencode/trace/profile --no-first-run \
+    --window-size=1300,1007 --window-position=0,0 about:blank &
+```
+
+Procedure notes:
+
+- `xscope -f raw.bin` (replaying a `-r` capture) segfaults; capture live with `-v2` instead.
+- The traced Chromium window appears on VT4 at `1300x1007+0+0`, matching the failing geometry. Click its ⋮ button physically, wait ~2 s, then click elsewhere.
+- Correlate `trace.txt` (MapNotify → any `FocusIn`/`EnterNotify`/`LeaveNotify`/`VisibilityNotify`/`ConfigureNotify` → Chromium's `UnmapWindow` request) with the launch log's `X11 window mapped/unmapped` lines.
+- The compositor launch log for the current session is the newest `~/.local/state/orrery/logs/launch-*.log`.
+
+## Next steps
+
+1. Capture the map→unmap window of the X protocol with the trace armed and a physical ⋮ click; identify the exact event or request Chromium acts on.
+2. Fix the compositor side that remains wrong regardless of the Chromium trigger: re-evaluate pointer focus (send `wl_pointer.enter`/`leave` plus motion) when an override-redirect surface maps or unmaps beneath a stationary pointer, in `rust/compositor/src/wayland_server.rs`.
+3. Add a regression test exercising the XWayland override-redirect popup path; run `cargo test`.
+4. Hardware retest on VT4; attach the evidence to issue #90 with `gh issue comment 90`.
+
+## Artifacts
+
+- Failing sessions: `~/.local/state/orrery/logs/launch-20261209T212531Z.log`, `launch-20261209T212059Z.log`
+- Working session: `~/.local/state/orrery/logs/launch-20261209T192716Z.log`
+- Live trace: `/tmp/opencode/trace/trace.txt` (ephemeral; copy into `reports/` before the session ends if it must be retained)
