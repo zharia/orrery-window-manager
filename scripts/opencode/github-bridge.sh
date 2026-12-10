@@ -44,7 +44,7 @@ flock -n 9 || {
   exit 1
 }
 
-printf 'ORRERY OpenCode bridge started.\\n'
+printf 'ORRERY OpenCode bridge started.\n'
 printf '  Repository: %s\\n' "$ROOT"
 printf '  Remote:     %s (%s)\\n' "$REMOTE_NAME" "$REMOTE_URL"
 printf '  Queue:      %s\\n' "$QUEUE_BRANCH"
