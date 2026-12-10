@@ -34,23 +34,25 @@ gh auth status >/dev/null 2>&1 || { echo "Session report not uploaded: gh is not
 STAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
-BODY_FILE="$(mktemp)"
-trap 'rm -f "$BODY_FILE"' EXIT
+BODY="$(
+  {
+    echo "## ORRERY hardware session report"
+    echo
+    printf -- '- **UTC:** %s\n- **Exit status:** %s\n- **Commit:** `%s`\n' "$STAMP" "$EXIT_STATUS" "$COMMIT"
+    echo "- **Local log:** retained at `$LOG_FILE`"
+    echo
+    echo "### Relevant compositor events (filtered; latest 180 lines)"
+    echo
+    echo '~~~text'
+    grep -Ei 'XWayland|override.redirect|popup|surface.associated|scene.mapping|scene.entry|render.tree|render.element|mapped surface|wl_surface|xdg_popup|xdg_surface|buffer commit|import.*(surface|buffer)|surface.*import|frame.*(error|fail)|DRM.*(error|fail)|ERROR|WARN|panicked|Slow compositor frame' <&"$LOG_FD" 2>/dev/null | tail -n 180 | cut -c1-500 || true
+    echo '~~~'
+  }
+)"
 
-{
-  echo "## ORRERY hardware session report"
-  echo
-  printf -- '- **UTC:** %s\n- **Exit status:** %s\n- **Commit:** `%s`\n' "$STAMP" "$EXIT_STATUS" "$COMMIT"
-  echo "- **Local log:** retained at `$LOG_FILE`"
-  echo
-  echo "### Relevant compositor events (filtered; latest 180 lines)"
-  echo
-  echo '~~~text'
-  grep -Ei 'XWayland|override.redirect|popup|surface.associated|scene.mapping|scene.entry|render.tree|render.element|mapped surface|wl_surface|xdg_popup|xdg_surface|buffer commit|import.*(surface|buffer)|surface.*import|frame.*(error|fail)|DRM.*(error|fail)|ERROR|WARN|panicked|Slow compositor frame' <&"$LOG_FD" 2>/dev/null | tail -n 180 | cut -c1-500 || true
-  echo '~~~'
-} > "$BODY_FILE"
-
-if URL="$(gh issue comment "$ISSUE" --repo "$REPO" --body-file "$BODY_FILE" 2>&1)"; then
+# Pass the bounded report directly to gh. Avoid creating a temporary body file:
+# report transport must not depend on /tmp permissions, TMPDIR or sticky-bit
+# behaviour on the host.
+if URL="$(gh issue comment "$ISSUE" --repo "$REPO" --body "$BODY" 2>&1)"; then
   echo "Runtime evidence delivered to $REPO#$ISSUE."
 else
   echo "Runtime evidence upload failed: $URL" >&2
