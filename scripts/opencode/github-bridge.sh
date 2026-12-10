@@ -93,7 +93,7 @@ report_issue() {
 }
 
 process_queue() {
-  local advertised_sha queue_sha id task_path task issue prompt log issue_number status
+  local advertised_sha queue_sha id task_path task issue prompt log issue_number status task_blob_sha
   if ! advertised_sha="$(git ls-remote "$REMOTE_URL" "$QUEUE_REF" | awk 'NR == 1 {print $1}')"; then
     echo "Could not query queue ref $QUEUE_REF on $REMOTE_NAME." >&2
     return 1
@@ -146,6 +146,7 @@ process_queue() {
       front && $1 == "issue:" { print $2; exit }
     ' <<<"$task")"
     issue_number="${issue_number:-$BRIDGE_ISSUE}"
+    task_blob_sha="$(git rev-parse "$queue_sha:$task_path")"
 
     log="$STATE_DIR/logs/$id.log"
     task_state_dir="$STATE_DIR/tasks/$id"
@@ -156,6 +157,8 @@ process_queue() {
       --state-dir "$STATE_DIR"
       --task-id "$id"
       --issue "$issue_number"
+      --queue-sha "$queue_sha"
+      --task-blob-sha "$task_blob_sha"
       --repo "${ORRERY_GITHUB_REPOSITORY:-zharia/orrery-window-manager}"
       --log "$log"
       --prompt-file "$prompt_file"
