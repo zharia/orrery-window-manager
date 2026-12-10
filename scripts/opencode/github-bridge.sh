@@ -97,7 +97,7 @@ report_issue() {
   [[ "$issue" =~ ^[0-9]+$ ]] || issue="$BRIDGE_ISSUE"
   if [[ -n "$log_file" && -r "$log_file" ]]; then
     excerpt="$(redacted_log_excerpt "$log_file")"
-    [[ -z "$excerpt" ]] || body+="\n\n### Captured OpenCode output\n\n\`\`\`text\n$excerpt\n\`\`\`"
+    [[ -z "$excerpt" ]] || body+="\n\n### Captured OpenCode output\n\n```text\n$excerpt\n```"
   fi
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     gh issue comment "$issue" --repo "${ORRERY_GITHUB_REPOSITORY:-zharia/orrery-window-manager}" --body "$body" || report_bridge_error "Could not post task result to issue #$issue" "gh issue comment failed."
@@ -166,6 +166,9 @@ process_queue() {
     task_state_dir="$STATE_DIR/tasks/$id"
     mkdir -p "$task_state_dir"
     prompt_file="$task_state_dir/prompt.txt"
+    # The complete immutable task document is the OpenCode prompt. Keep its
+    # front matter intact so the execution transcript can be traced to GitHub.
+    prompt="$task"
     printf '%s\n' "$prompt" > "$prompt_file"
     runner_args=(
       --state-dir "$STATE_DIR"
@@ -203,13 +206,13 @@ process_queue() {
 
     if (( status == 0 )); then
       touch "$STATE_DIR/completed/$id"
-      report_issue "$issue_number" "## OpenCode task completed locally: \`$id\`
+      report_issue "$issue_number" "## OpenCode task completed locally: `$id`
 
-- Queue commit: \`$queue_sha\`
-- Local checkout: \`$ROOT\`
-- OpenCode exit status: \`0\`
-- Persistent session/progress ledger: \`$task_state_dir/state.json\`
-- Local transcript: \`$log\`
+- Queue commit: `$queue_sha`
+- Local checkout: `$ROOT`
+- OpenCode exit status: `0`
+- Persistent session/progress ledger: `$task_state_dir/state.json`
+- Local transcript: `$log`
 
 OpenCode executed the assignment in the local working tree. Review the local diff before committing or publishing."
       echo "Task $id completed."
@@ -217,18 +220,18 @@ OpenCode executed the assignment in the local working tree. Review the local dif
       echo "Task $id was interrupted; its OpenCode session is retained for automatic resumption." >&2
     elif (( status == 75 )); then
       touch "$STATE_DIR/blocked/$id"
-      report_issue "$issue_number" "## OpenCode task requires recovery: \`$id\`
+      report_issue "$issue_number" "## OpenCode task requires recovery: `$id`
 
-The bridge refused to start a duplicate session because it could not establish a safe resume point. The task is blocked locally; inspect \`$task_state_dir/state.json\` and reconcile the recorded state before issuing a new task ID."
+The bridge refused to start a duplicate session because it could not establish a safe resume point. The task is blocked locally; inspect `$task_state_dir/state.json` and reconcile the recorded state before issuing a new task ID."
       echo "Task $id requires manual recovery and has been blocked against automatic replay." >&2
     else
       touch "$STATE_DIR/failed/$id"
-      report_issue "$issue_number" "## OpenCode task failed locally: \`$id\`
+      report_issue "$issue_number" "## OpenCode task failed locally: `$id`
 
-- Queue commit: \`$queue_sha\`
-- OpenCode exit status: \`$status\`
-- Persistent session/progress ledger: \`$task_state_dir/state.json\`
-- Local transcript: \`$log\`
+- Queue commit: `$queue_sha`
+- OpenCode exit status: `$status`
+- Persistent session/progress ledger: `$task_state_dir/state.json`
+- Local transcript: `$log`
 
 The bridge will not retry this task automatically. Assign a new task ID to retry after correcting the cause."
       echo "Task $id failed with exit status $status; marked failed to prevent an automatic retry." >&2
