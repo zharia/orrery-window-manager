@@ -36,8 +36,8 @@ done
 }
 
 STATE_DIR="$(git rev-parse --path-format=absolute --git-path opencode-bridge)"
-mkdir -p "$STATE_DIR/completed" "$STATE_DIR/failed" "$STATE_DIR/blocked" "$STATE_DIR/logs" "$STATE_DIR/tasks"
 umask 077
+mkdir -p "$STATE_DIR/completed" "$STATE_DIR/failed" "$STATE_DIR/blocked" "$STATE_DIR/logs" "$STATE_DIR/tasks"
 if [[ "$MODE" == "status" ]]; then
   if [[ -n "${2:-}" ]]; then
     python3 scripts/opencode/bridge-status.py "$STATE_DIR" "$2"
