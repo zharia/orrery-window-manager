@@ -167,6 +167,8 @@ def main() -> int:
     parser.add_argument("--state-dir", required=True, type=Path)
     parser.add_argument("--task-id", required=True)
     parser.add_argument("--issue", required=True)
+    parser.add_argument("--queue-sha", required=True)
+    parser.add_argument("--task-blob-sha", required=True)
     parser.add_argument("--repo", required=True)
     parser.add_argument("--log", required=True, type=Path)
     parser.add_argument("--prompt-file", required=True, type=Path)
@@ -184,12 +186,24 @@ def main() -> int:
             "schema_version": 1,
             "task_id": args.task_id,
             "issue": args.issue,
+            "queue_sha": args.queue_sha,
+            "task_blob_sha": args.task_blob_sha,
             "status": "queued",
             "session_id": None,
             "progress_comment_id": None,
             "milestones": [],
             "created_at": now(),
         }
+
+    if state.get("task_blob_sha") and state["task_blob_sha"] != args.task_blob_sha:
+        state["status"] = "recovery_required"
+        add_milestone(state, "The task file changed while reusing an existing task ID; automatic execution was refused.")
+        atomic_json(state_path, state)
+        update_comment(state, args.repo, args.issue, state_path)
+        print("Task ID immutability violation: task content changed.", file=sys.stderr)
+        return 75
+    state.setdefault("queue_sha", args.queue_sha)
+    state.setdefault("task_blob_sha", args.task_blob_sha)
 
     if state.get("status") in {"completed", "failed"}:
         print(f"Task {args.task_id} is already {state['status']}; refusing duplicate execution.")
@@ -222,6 +236,7 @@ def main() -> int:
     command.append(prompt)
 
     state["status"] = "running"
+    state["started_at"] = state.get("started_at", now())
     state["queue_issue"] = args.issue
     state["updated_at"] = now()
     atomic_json(state_path, state)
@@ -325,6 +340,8 @@ def main() -> int:
         add_milestone(state, f"OpenCode exited with status {exit_code}.")
     if malformed:
         add_milestone(state, f"Captured {malformed} non-JSON output line(s) locally; structured event parsing continued.")
+    state["finished_at"] = now()
+    state["exit_code"] = exit_code
     atomic_json(state_path, state)
     update_comment(state, args.repo, args.issue, state_path)
     print(f"Task {args.task_id}: {state['status']} (exit {exit_code}).")
