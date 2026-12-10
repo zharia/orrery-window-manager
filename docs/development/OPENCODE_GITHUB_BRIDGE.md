@@ -30,7 +30,14 @@ To process queued work once and exit:
 bash scripts/opencode/github-bridge.sh once
 ```
 
-Stop the watcher with Ctrl+C. It uses the configured Git remote named `origin` by default and queue branch `opencode/queue`. It does not switch branches or modify the developer's current branch. A lock prevents concurrent bridge instances.
+Inspect the local task ledger without starting the watcher or requiring OpenCode:
+
+```bash
+bash scripts/opencode/github-bridge.sh status
+bash scripts/opencode/github-bridge.sh status <TASK-ID>
+```
+
+The status view lists task lifecycle, session ID, destination issue, first-seen queue revision and last update. Stop the watcher with Ctrl+C. It uses the configured Git remote named `origin` by default and queue branch `opencode/queue`. It does not switch branches or modify the developer's current branch. A lock prevents concurrent bridge instances.
 
 Required local commands: `git`, `opencode`, `flock`, `python3`. The `gh` CLI must be installed and authenticated for GitHub issue reporting; execution and local state recording continue if GitHub reporting is unavailable.
 
