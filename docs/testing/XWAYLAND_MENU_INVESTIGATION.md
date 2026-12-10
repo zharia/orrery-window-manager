@@ -1,6 +1,6 @@
 # Chromium XWayland menu investigation (issue #90)
 
-- **Status:** In progress — failure mechanism narrowed, Chromium-side trigger not yet identified; X protocol trace capture armed
+- **Status:** In progress — repeated hardware retest confirms Chromium withdraws the toolbar popup during map-time processing; exact Chromium-side cancellation trigger remains unidentified
 - **Date:** 2026-12-10
 - **Related:** [issue #90](https://github.com/zharia/orrery-window-manager/issues/90), commits `1c43af5`, `916e979`, `61ca63d`, `4f410d6`
 
@@ -14,7 +14,7 @@ This document records the evidence collected so far, the interpretations that ar
 
 All failing attempts are a left press on the Chromium toolbar ⋮ (app menu) button in a `1300x1007` window at `(0, 0)`, with the menu geometry always `864,68 454x760` and the press at `(1273–1282, 66–74)`.
 
-Chromium creates the override-redirect window, associates and maps it, commits and paints its first buffer — and then Chromium itself withdraws the window roughly 45 ms later, strictly before the button release reaches it. The menu is therefore visible for at most one frame.
+Chromium creates the override-redirect window, associates and maps it, and then withdraws it itself before the initiating button release reaches it. The latest retest shows two paths: some cycles receive a buffer commit before withdrawal; others are unmapped in the same event batch without any buffer commit. The menu is therefore not reliably visible.
 
 ## Established evidence
 
@@ -134,10 +134,40 @@ Procedure notes:
 
 ## Next steps
 
-1. Capture the map→unmap window of the X protocol with the trace armed and a physical ⋮ click; identify the exact event or request Chromium acts on.
-2. Fix the compositor side that remains wrong regardless of the Chromium trigger: re-evaluate pointer focus (send `wl_pointer.enter`/`leave` plus motion) when an override-redirect surface maps or unmaps beneath a stationary pointer, in `rust/compositor/src/wayland_server.rs`.
-3. Add a regression test exercising the XWayland override-redirect popup path; run `cargo test`.
-4. Hardware retest on VT4; attach the evidence to issue #90 with `gh issue comment 90`.
+1. Differentially capture a working right-click context menu and failing toolbar ⋮ menu under the same live X protocol trace; isolate the first reliable divergence.
+2. If the protocol trace is inconclusive, instrument Chromium's menu cancellation/withdrawal path under a debugger.
+3. Correct only a demonstrated compositor/XWayland contract violation, with a regression test for that behaviour.
+4. Hardware retest on VT4: menu visibility, hover/navigation, item activation, Escape/outside-click dismissal and parent interaction.
+
+
+## 2026-12-10 — latest hardware retest (issue comment 7579762673)
+
+The retest after commits `3eaf796`, `ca60ea6`, `97c9b38` and `09df346` still fails: Chromium's toolbar ⋮ menu is withdrawn on every tested cycle, before the initiating button release reaches the popup.
+
+### What the new evidence establishes
+
+- The compositor receives the X11 override-redirect creation, XWayland surface association and map notifications. The associated surface has the expected geometry (`864,68 454x760`), is inserted and raised in the scene, and is eligible for hit-testing.
+- At least one cycle reaches a first buffer commit; other cycles transition from mapped to unmapped without any buffer commit. Paint, import and frame presentation are therefore not prerequisites for Chromium's withdrawal.
+- In the latest retest the stationary pointer was at approximately `(1277.2,67.3)`, just above the menu rectangle (`y >= 68`). The compositor's popup-hit-test focus-refresh diagnostic did not fire for that cycle. A prior trace had the pointer inside the menu and Chromium still withdrew it. Pointer position relative to the popup is therefore not a sufficient explanation.
+- The compositor dispatches no intervening physical input between the opening press and Chromium's unmap; the release arrives after withdrawal.
+- The X protocol trace records Chromium acquiring and then releasing its XI pointer grab before withdrawing the window, without attributable user input on the menu. This is an important ordering observation, not yet proof that grab release is the cancellation cause.
+- The trace has a decoder limitation: `trace.err` reports `Failed to register decoder for invalid extension event code 0`, and the observed `XI_ButtonPress` count is lower than compositor-dispatched clicks. Do not use absent XI events as proof that no press occurred. Within one X connection, the map/grab/unmap request ordering remains useful.
+
+### Hypotheses and conclusions
+
+- **Refuted:** first-buffer timing or rendering latency causes the withdrawal.
+- **Refuted:** routing the initiating release to the parent is sufficient to keep the menu open; the working right-click context-menu session demonstrates otherwise.
+- **Not established:** the pointer being outside the menu, map-time crossing/focus notifications, XI grab release, or a Chromium timer is the precise trigger. The available traces do not yet isolate the causal event.
+- **Still valid compositor correction:** map/unmap lifecycle changes must refresh pointer focus beneath a stationary pointer. This correction is implemented, but it has not solved Chromium's toolbar menu and must not be represented as the complete fix.
+
+### Next investigation
+
+1. Capture a **working right-click context-menu cycle** and a **failing toolbar ⋮ cycle** using the same live `xscope` configuration, Chromium build, window geometry and trace decoder.
+2. Compare each connection's request/event sequence from popup creation through XI grab acquisition/release and `UnmapWindow`. Correlate with compositor timestamps. Account for the decoder warning; do not treat missing extension events as negative evidence.
+3. Identify the first reliable divergence. If the trace remains ambiguous, instrument Chromium's menu cancellation/withdrawal path under a debugger rather than changing compositor focus or rendering speculatively.
+4. Only implement a compositor change when the divergent event demonstrates a violated X11/ICCCM/XWayland contract. Retest toolbar menu and context menu for visibility, hover, selection, Escape/outside-click dismissal and parent interaction.
+
+The earlier “Next steps” item asking to implement another stationary-pointer refresh is superseded: that refresh is already present. Do not repeat it as a proposed fix. Issue #90 and S001-04 remain open until hardware interaction acceptance passes.
 
 ## Artifacts
 
