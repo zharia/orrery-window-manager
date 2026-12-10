@@ -102,7 +102,7 @@ A task that exits unsuccessfully is marked failed and is not automatically repla
 - **Heartbeat:** a 30-second heartbeat indicates that the runner process remains alive. It is not evidence of forward progress.
 - **Reporting outage:** GitHub comment failures are printed locally; execution state and transcripts remain on disk and are retried on later progress updates.
 
-The bridge does not publish raw tool arguments, raw tool output or full event payloads to GitHub. The local transcript is the detailed evidence. Common GitHub token, bearer-token, password, secret and API-key patterns are redacted before publishing summaries or failure excerpts.
+The bridge does not publish raw tool arguments, raw tool output or full event payloads to GitHub. The local transcript is the detailed evidence. Common GitHub token, bearer-token, password, secret and API-key patterns are redacted before publishing progress summaries. Raw execution output is never copied into task comments.
 
 ## Safety and operating model
 
