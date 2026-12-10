@@ -1,6 +1,6 @@
 # ORRERY Implementation Plan
 
-- Plan revision: 2026-12-09
+- Plan revision: 2026-12-10
 - Execution directive: working compositor core before all feature expansion
 - Status: Approved planning baseline; implementation status remains tracked separately
 - Normative architecture: `docs/architecture/`, `docs/decisions/` and `docs/ontology/`
@@ -118,6 +118,8 @@ The following sequence overrides any broader feature inventory in this plan. His
 - **Exit:** Test client maps, draws, resizes, receives input and closes; popup/client failure cleanup works; no Node dependency.
 
 ### S001-04 — Input, Outputs and Desktop Protocol Interoperability
+
+**XWayland popup lifecycle correction (issue #90):** override-redirect X11 map/unmap transitions now re-run pointer hit-testing at the last physical pointer location and send Smithay pointer focus/motion/frame updates without waiting for physical movement. The last libinput timestamp is retained for this lifecycle-generated refresh. A regression unit test covers timestamp/location retention. Chromium's own pre-release XUnmapWindow request is established by the X protocol evidence bundle; its exact cancellation trigger remains under investigation. Hardware acceptance (toolbar menu, context menu, navigation, selection and dismissal) is still required; CI alone does not close this gate.
 - **Goal:** Reliable input/output handling and selected desktop protocols.
 - **Work:** libinput; output announce/hotplug/reconfigure; coordinate frames; layer-shell and clipboard only for selected integrations; record XWayland decision from actual client requirements.
 - **Exit:** Input/output lifecycle works; hotplug does not crash; selected clients interoperate; clipboard paths and protocol gaps documented.
