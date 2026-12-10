@@ -408,6 +408,8 @@ pub struct WaylandState {
     keyboard: Option<KeyboardHandle<Self>>,
     pointer: Option<PointerHandle<Self>>,
     pointer_location: Point<f64, Logical>,
+    /// Last hardware pointer timestamp, reused for lifecycle-driven focus refreshes.
+    pointer_time: u32,
     /// Active middle-button drag; the compositor owns top-level placement.
     move_drag: Option<(WlSurface, Point<f64, Logical>)>,
     /// Tracks physical Alt state for the minimal Alt+F4/window-resize bindings.
@@ -1041,10 +1043,37 @@ impl WaylandState {
             );
         }
 
-        // The entering window becomes focusable only after its visual
-        // transition completes; advance_window_animations repairs focus.
+        // A mapped/unmapped X11 surface can change the hit-test result even
+        // when the physical pointer has not moved. Re-evaluate focus now so
+        // XWayland receives the corresponding wl_pointer enter/leave and motion
+        // before Chromium processes the next event in its menu lifecycle.
+        self.refresh_pointer_focus();
+
+        // The entering window becomes keyboard-focusable only after its visual
+        // transition completes; advance_window_animations repairs that focus.
         if !mapped {
             self.repair_keyboard_focus();
+        }
+    }
+
+    /// Re-run pointer hit-testing after scene membership changes beneath a
+    /// stationary pointer. This is deliberately distinct from keyboard focus:
+    /// X11 override-redirect menus are pointer-interactive without becoming
+    /// keyboard-focused compositor toplevels.
+    fn refresh_pointer_focus(&mut self) {
+        let location = self.pointer_location;
+        let focus = Self::surface_under_pointer(self, location);
+        if let Some(pointer) = self.pointer.clone() {
+            pointer.motion(
+                self,
+                focus,
+                &MotionEvent {
+                    location,
+                    serial: SERIAL_COUNTER.next_serial(),
+                    time: self.pointer_time,
+                },
+            );
+            pointer.frame(self);
         }
     }
 }
@@ -1393,6 +1422,7 @@ impl WaylandState {
             keyboard: Some(keyboard),
             pointer: Some(pointer),
             pointer_location: Point::from((0.0, 0.0)),
+            pointer_time: 0,
             move_drag: None,
             left_alt_pressed: false,
             right_alt_pressed: false,
@@ -2115,6 +2145,7 @@ impl WaylandState {
         }
 
         state.pointer_location = location;
+        state.pointer_time = time;
         state.render_requested = true;
         let focus = Self::surface_under_pointer(state, location);
         if let Some(pointer) = state.pointer.clone() {
