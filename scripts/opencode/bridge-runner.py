@@ -62,7 +62,9 @@ def atomic_json(path: Path, data: dict[str, Any]) -> None:
 
 def gh(args: list[str], *, capture: bool = True) -> subprocess.CompletedProcess[str]:
     try:
-        return subprocess.run(["gh", *args], text=True, capture_output=capture, check=False)
+        return subprocess.run(["gh", *args], text=True, capture_output=capture, check=False, timeout=15)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(["gh", *args], 124, "", "GitHub CLI request timed out after 15 seconds")
     except OSError as error:
         return subprocess.CompletedProcess(["gh", *args], 127, "", str(error))
 
@@ -275,9 +277,10 @@ def main() -> int:
 
                 session_id = event.get("sessionID") or (event.get("part") or {}).get("sessionID")
                 if session_id and not state.get("session_id"):
-                    state["session_id"] = session_id
-                    add_milestone(state, f"OpenCode session established: {session_id}.")
-                    atomic_json(state_path, state)
+                    with STATE_LOCK:
+                        state["session_id"] = session_id
+                        add_milestone(state, f"OpenCode session established: {session_id}.")
+                        atomic_json(state_path, state)
                     print(f"[{now()}] OpenCode session: {session_id}", flush=True)
                     publish_pending = True
 
