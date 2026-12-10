@@ -19,11 +19,11 @@ MODE="${1:-watch}"
 BRIDGE_ISSUE="${ORRERY_OPENCODE_BRIDGE_ISSUE:-92}"
 
 case "$MODE" in
-  watch|once) ;;
-  *) echo "Usage: bash scripts/opencode/github-bridge.sh [watch|once]" >&2; exit 2 ;;
+  watch|once|status) ;;
+  *) echo "Usage: bash scripts/opencode/github-bridge.sh [watch|once|status [TASK-ID]]" >&2; exit 2 ;;
 esac
 
-for command in git opencode flock python3; do
+for command in git python3; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "Required command not found: $command" >&2
     exit 1
@@ -35,10 +35,20 @@ done
   exit 2
 }
 
-REMOTE_URL="$(git remote get-url "$REMOTE_NAME")"
 STATE_DIR="$(git rev-parse --path-format=absolute --git-path opencode-bridge)"
 mkdir -p "$STATE_DIR/completed" "$STATE_DIR/failed" "$STATE_DIR/blocked" "$STATE_DIR/logs" "$STATE_DIR/tasks"
 umask 077
+if [[ "$MODE" == "status" ]]; then
+  python3 scripts/opencode/bridge-status.py "$STATE_DIR" "${2:-}"
+  exit $?
+fi
+for command in opencode flock; do
+  command -v "$command" >/dev/null 2>&1 || {
+    echo "Required command not found: $command" >&2
+    exit 1
+  }
+done
+REMOTE_URL="$(git remote get-url "$REMOTE_NAME")"
 exec 9>"$STATE_DIR/bridge.lock"
 flock -n 9 || {
   echo "Another ORRERY OpenCode bridge is already running." >&2
