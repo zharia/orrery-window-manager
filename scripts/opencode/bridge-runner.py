@@ -83,7 +83,6 @@ def update_comment(state: dict[str, Any], repo: str, issue: str, state_path: Pat
     if not milestones:
         lines.append("- Task accepted; waiting for the first structured OpenCode event.")
     lines.extend(["", "<sub>Maintained by the local ORRERY bridge. Detailed transcripts remain on the execution machine.</sub>"])
-    body = redact("\n".join(lines))
     marker = f"<!-- orrery-bridge-task:{task_id} -->"
     lines.append(marker)
     body = redact("\n".join(lines))
