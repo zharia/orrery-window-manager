@@ -606,6 +606,23 @@ impl CompositorHandler for WaylandState {
         // backend imports committed surface trees when constructing GLES elements.
         on_commit_buffer_handler::<Self>(surface);
 
+        // Chromium's toolbar menu is an X11 override-redirect surface. Record
+        // its actual Wayland buffer lifecycle separately from X11 MapNotify:
+        // a mapped X window is not necessarily a committed/renderable surface.
+        let x11_override_redirect_window = self
+            .x11_override_redirect_surfaces
+            .iter()
+            .find(|window| window.wl_surface().as_ref() == Some(surface))
+            .map(X11Surface::window_id);
+        if let Some(window_id) = x11_override_redirect_window {
+            let surface_size =
+                with_renderer_surface_state(surface, |state| state.surface_size()).flatten();
+            println!(
+                "XWayland override-redirect surface commit: window={window_id:?} surface={:?} buffer_update={buffer_update:?} surface_size={surface_size:?}",
+                surface.id()
+            );
+        }
+
         // Popup commits invalidate the owning toplevel's cached scene revision.
         if let Some(popup) = self.popup_manager.find_popup(surface) {
             if buffer_update == Some(true) {
@@ -1063,6 +1080,21 @@ impl WaylandState {
     fn refresh_pointer_focus(&mut self) {
         let location = self.pointer_location;
         let focus = Self::surface_under_pointer(self, location);
+        let popup_window = focus.as_ref().and_then(|(surface, _)| {
+            self.x11_override_redirect_surfaces
+                .iter()
+                .find(|window| window.wl_surface().as_ref() == Some(surface))
+                .map(X11Surface::window_id)
+        });
+        if let Some(window_id) = popup_window {
+            println!(
+                "XWayland override-redirect pointer focus refresh: window={window_id:?} surface={:?} location=({:.1},{:.1}) time={}",
+                focus.as_ref().map(|(surface, _)| surface.id()),
+                location.x,
+                location.y,
+                self.pointer_time
+            );
+        }
         if let Some(pointer) = self.pointer.clone() {
             pointer.motion(
                 self,
@@ -2254,7 +2286,7 @@ impl WaylandState {
         let button_focus =
             Self::surface_under_pointer(state, state.pointer_location).map(|(surface, _)| surface);
         eprintln!(
-            "Wayland pointer button dispatch: button=0x{button:x} state={button_state:?} location=({:.1},{:.1}) focused_surface={:?} keyboard_focus={:?}",
+            "Wayland pointer button dispatch: button=0x{button:x} state={button_state:?} location=({:.1},{:.1}) hit_test_surface={:?} keyboard_focus={:?}",
             state.pointer_location.x,
             state.pointer_location.y,
             button_focus.as_ref().map(Resource::id),
