@@ -1730,11 +1730,7 @@ impl WaylandState {
                     .find_popup(&toplevel.surface)
                     .and_then(|popup| find_popup_root_surface(&popup).ok())
             };
-            if !surface_matches_binding(
-                bound_root,
-                &toplevel.surface,
-                popup_root.as_ref(),
-            ) {
+            if !surface_matches_binding(bound_root, &toplevel.surface, popup_root.as_ref()) {
                 return Err(format!(
                     "stale or mismatched surface binding: {}",
                     toplevel.binding_id
@@ -2502,7 +2498,11 @@ mod tests {
         assert!(super::surface_matches_binding(&root, &root, None));
         assert!(super::surface_matches_binding(&root, &popup, Some(&root)));
         assert!(!super::surface_matches_binding(&root, &popup, None));
-        assert!(!super::surface_matches_binding(&root, &popup, Some(&12_u64)));
+        assert!(!super::surface_matches_binding(
+            &root,
+            &popup,
+            Some(&12_u64)
+        ));
     }
 
     #[test]
