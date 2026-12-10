@@ -7,19 +7,20 @@ cd "$ROOT"
 
 fail() { printf '\\nORRERY ERROR: %s\\n' "$*" >&2; exit 1; }
 
-STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
-LOG_DIR="$STATE_HOME/orrery/logs"
-mkdir -p "$LOG_DIR"
-# Keep launch evidence private and readable by the invoking user, even when
-# the caller has an unusually permissive umask.
+# Do not reuse the persistent state directory for launch logs. Earlier
+# elevated launches can leave ~/.local/state/orrery owned by root, and mkdir -p
+# does not repair ownership or grant write access. Create a fresh private
+# per-session directory under the user's runtime directory; fall back to /tmp
+# only when the runtime directory is unavailable.
 umask 077
-STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-# A timestamp-only name can collide with a stale log created by another
-# account (for example, an earlier sudo launch). mktemp guarantees a fresh
-# inode owned by this invoking user rather than truncating that file.
-LOG="$(mktemp "$LOG_DIR/launch-$STAMP-XXXXXXXX.log")" ||
-  fail "Cannot create a private launch log in: $LOG_DIR"
-chmod 600 "$LOG" || fail "Cannot set owner-only permissions on launch log: $LOG"
+LOG_BASE="${XDG_RUNTIME_DIR:-/tmp}"
+if [[ ! -d "$LOG_BASE" || ! -w "$LOG_BASE" || ! -x "$LOG_BASE" ]]; then
+  LOG_BASE="/tmp"
+fi
+LOG_DIR="$(mktemp -d "$LOG_BASE/orrery-logs-$(id -u).XXXXXXXX")" ||
+  fail "Cannot create a private ORRERY session directory under: $LOG_BASE"
+LOG="$LOG_DIR/launch.log"
+: > "$LOG" || fail "Cannot create the ORRERY launch log: $LOG"
 exec > >(tee -a "$LOG") 2>&1
 
 fail() { printf '\nORRERY ERROR: %s\n' "$*" >&2; exit 1; }
