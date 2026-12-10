@@ -14,3 +14,9 @@ Read README, architecture, system specification, Context execution model, frame 
 - Never mark work done without evidence.
 
 Bootstrap code is scaffolding, not evidence that isolation, compositor, protocol or Dev Container conformance exists.
+
+## Local OpenCode task bridge
+
+When an assignment is delivered through the GitHub-to-local OpenCode bridge, execute it in the existing checkout as instructed by the task. The bridge runs `opencode run` from the repository root and does not switch branches: remain on the current development branch, never checkout the transport-only `opencode/queue` branch, and preserve all pre-existing local changes. Implement and test the assignment rather than returning instructions for the developer to execute. Do not push or publish unless explicitly authorised by the task. The bridge records task completion from the OpenCode process exit status; do not fabricate or modify its status markers.
+
+For developers issuing tasks, task-file format, queue-index rules, startup, monitoring, heartbeat interpretation, reporting and troubleshooting are documented in [OpenCode GitHub bridge guide](docs/development/OPENCODE_GITHUB_BRIDGE.md). Read that guide before creating or diagnosing bridge assignments.
