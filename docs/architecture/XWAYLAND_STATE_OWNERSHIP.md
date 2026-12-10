@@ -58,3 +58,16 @@ The implementation uses the host XWayland binary and host graphics stack. It doe
 7. Verify native Kitty remains unaffected and shutdown tears down XWayland cleanly.
 
 A green native Wayland smoke test or a successful XWayland process spawn is not X11 acceptance. Issue #71 remains open until the X11 client lifecycle and Chromium acceptance pass.
+
+ 
+## Override-redirect popup lifecycle and stationary-pointer focus
+
+XWayland override-redirect surfaces (application menus, context menus, tooltips and drag UI) have a lifecycle distinct from managed X11 toplevels:
+
+- X11 MapNotify/UnmapNotify and xwayland-shell surface_associated are independent notifications. ORRERY records X11 map state separately and refreshes its retained X11Surface handle when the associated WlSurface becomes available.
+- A mapped override-redirect surface is raised in the scene and hit-tested using its X11 geometry, including before its first Wayland buffer commit.
+- Mapping or unmapping can change the topmost surface beneath a stationary pointer. Physical pointer motion is not a prerequisite for a focus transition. After applying each X11 mapping transition, ORRERY re-runs scene hit-testing at the last pointer location and passes the result through Smithay PointerHandle::motion and frame. This emits the appropriate pointer enter/leave and motion to the newly focused surface, or clears focus on unmap.
+- The lifecycle refresh reuses the latest libinput timestamp; it does not invent a new hardware event or change keyboard focus. Override-redirect menus are pointer-interactive transient surfaces, not independent keyboard-focused application windows.
+- The refresh runs after both map and unmap. If the X11 map event precedes surface association, the later association path applies the saved map state and performs the same refresh.
+
+This corrects ORRERY's compositor-side stationary-pointer focus gap. It does not establish why Chromium itself withdraws the toolbar menu in every failing session. The protocol trace indicates Chromium issues the unmap request before the initiating button release; the precise Chromium-side trigger remains a separate investigation. Hardware acceptance requires the menu to remain visible and interactive, not merely a correct scene entry or green CI.
