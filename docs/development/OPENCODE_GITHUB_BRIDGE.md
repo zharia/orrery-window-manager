@@ -7,7 +7,7 @@ ORRERY has a local execution bridge for work assigned through GitHub. The bridge
 1. The assignment is committed to the dedicated `opencode/queue` branch.
 2. The local bridge checks the branch ref with `git ls-remote`. It fetches only when polling the queue.
 3. The bridge reads the immutable task IDs in `opencode/queue/INDEX` and retrieves each corresponding `opencode/queue/tasks/<ID>.md`.
-4. It invokes the locally installed OpenCode CLI with the repository as its working directory.
+4. The bridge changes into the repository root before invoking the locally installed OpenCode CLI; it relies on the process working directory rather than the unsupported `opencode run --dir` flag.
 5. OpenCode inspects the checkout, edits files and runs terminal commands/tests locally.
 6. The bridge records the task ID under the repository's Git metadata directory so it is not executed twice, and posts the outcome to the issue named in the task front matter when `gh` is authenticated.
 7. Queue polling failures and unexpected bridge errors are captured and reported to [issue #92](https://github.com/zharia/orrery-window-manager/issues/92). Task execution failures are reported to their assigned issue and include a bounded, credential-redacted excerpt of the OpenCode transcript.
