@@ -37,7 +37,7 @@ BODY="$(
     echo "## ORRERY hardware session report"
     echo
     printf -- '- **UTC:** %s\n- **Exit status:** %s\n- **Commit:** `%s`\n' "$STAMP" "$EXIT_STATUS" "$COMMIT"
-    echo "- **Local log:** retained at `$LOG_FILE`"
+    printf -- '- **Local log:** retained at `%s`\\n' "$LOG_FILE"
     echo
     echo "### Relevant compositor events (filtered; latest 180 lines)"
     echo
