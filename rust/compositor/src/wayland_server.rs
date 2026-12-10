@@ -2165,6 +2165,7 @@ impl WaylandState {
     /// Focus and raise a toplevel on a primary-button press, then forward the button.
     pub fn pointer_button(&mut self, button: u32, button_state: ButtonState, time: u32) {
         let state = self;
+        state.pointer_time = time;
         state.render_requested = true;
 
         // BTN_MIDDLE (0x112) starts/stops compositor-side window movement.
@@ -2445,12 +2446,17 @@ mod tests {
 
         let location = super::Point::from((1278.0, 70.0));
         server.pointer_motion(location, 4_294_967_000);
+        server.pointer_button(
+            0x110,
+            super::ButtonState::Released,
+            4_294_967_100,
+        );
         server.refresh_pointer_focus();
 
         assert_eq!(server.pointer_location, location);
         assert_eq!(
-            server.pointer_time, 4_294_967_000,
-            "map/unmap focus refreshes must reuse the latest libinput timestamp"
+            server.pointer_time, 4_294_967_100,
+            "map/unmap focus refreshes must reuse the latest libinput event timestamp"
         );
     }
 
