@@ -189,6 +189,8 @@ process_queue() {
     # Keep a liveness heartbeat during quiet model/tool intervals. Structured
     # progress and the persistent GitHub comment are maintained by bridge-runner.py.
     (
+      # Prevent heartbeat descendants from retaining the bridge lock after task completion.
+      exec 9>&-
       while sleep 30; do
         printf '[%s] OpenCode task %s is still running.\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$id"
       done
