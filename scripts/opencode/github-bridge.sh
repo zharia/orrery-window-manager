@@ -191,7 +191,7 @@ The bridge will not retry this task automatically. Assign a new task ID to retry
 }
 
 while true; do
-  printf '[%s] Checking %s...\\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$QUEUE_BRANCH"
+  printf '[%s] Checking %s...\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$QUEUE_BRANCH"
   if ! process_queue; then
     [[ "$MODE" == "once" ]] && exit 1
     echo "Queue poll failed; will retry in $POLL_SECONDS seconds." >&2
