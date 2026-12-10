@@ -192,6 +192,13 @@ struct WaylandClientState {
 /// X11 map notifications and xwayland-shell surface association are delivered
 /// independently. Keep the XWM's actual map lifecycle rather than treating
 /// the presence of an associated wl_surface as proof that the X11 window mapped.
+/// X11 override-redirect visibility is governed by XWM MapNotify/UnmapNotify.
+/// A wl_surface buffer commit must not promote a popup into a keyboard-focused
+/// toplevel.
+fn x11_surface_commit_owns_mapping(is_root_surface: bool, is_override_redirect: bool) -> bool {
+    is_root_surface && !is_override_redirect
+}
+
 #[derive(Default)]
 struct X11WindowMapState {
     mapped_windows: HashSet<u32>,
@@ -684,7 +691,10 @@ impl CompositorHandler for WaylandState {
                 // its first buffer commit as a normal toplevel map invokes
                 // keyboard-focus repair and steals focus from the X11 owner;
                 // Chromium then dismisses the menu it has just opened.
-                if root == *surface && x11_override_redirect_window.is_none() {
+                if x11_surface_commit_owns_mapping(
+                    root == *surface,
+                    x11_override_redirect_window.is_some(),
+                ) {
                     if let Some(mapped) = buffer_update {
                         if toplevel.mapped != mapped {
                             toplevel.mapped = mapped;
@@ -2519,7 +2529,8 @@ mod tests {
 
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
-        logical_output_size, KeyState, Keycode, Mode, Scale, Transform, X11WindowMapState,
+        logical_output_size, x11_surface_commit_owns_mapping, KeyState, Keycode, Mode, Scale,
+        Transform, X11WindowMapState,
     };
 
     #[test]
@@ -2553,6 +2564,13 @@ mod tests {
             server.pointer_time, 4_294_967_100,
             "map/unmap focus refreshes must reuse the latest libinput event timestamp"
         );
+    }
+
+    #[test]
+    fn x11_override_redirect_buffer_commits_never_own_popup_mapping() {
+        assert!(x11_surface_commit_owns_mapping(true, false));
+        assert!(!x11_surface_commit_owns_mapping(true, true));
+        assert!(!x11_surface_commit_owns_mapping(false, true));
     }
 
     #[test]
