@@ -247,3 +247,36 @@ Do not continue treating popup-to-toplevel keyboard-focus promotion as the estab
 Next investigation must obtain a fresh session report and compare a working right-click context-menu cycle with a failing toolbar-menu cycle under the same XWayland/X protocol trace configuration. Identify the first reliable divergence in Chromium's request/event sequence, especially XI grab lifecycle, focus/crossing notifications and the first `UnmapWindow`. The trace decoder's known XI extension warning remains a constraint: missing decoded XI events are not proof of absence.
 
 No further compositor focus or rendering workaround should be added without a demonstrated protocol-level contract violation. Issue #90 remains open.
+
+---
+
+## 2026-12-10 — retry pass: unmap initiator and invariant coverage
+
+This pass re-traced the Chromium toolbar menu (XID 4194321, geometry `864,68 454x760`) against the already-corrected compositor-side lifecycle rules and closed the remaining testability gap for the established invariants.
+
+### Established findings
+
+1. **The unmap is initiated by Chromium, not by ORRERY or XWayland.** The X protocol trace shows Chromium issuing its own `UnmapWindow` request for the popup window immediately after the XI grab release; no `UnmapWindow` request is visible from ORRERY or from the X server. Smithay 0.4.4's xwm reports `UnmapNotify` only for X11 windows the server reparents/unmaps, and ORRERY never sends X11 unmap requests. The `UnmapNotify` is therefore a consequence of `Widget::Hide()` → `XUnmapWindow()`, matching the Chromium source audit; the event is not a compositor close command.
+2. **Log ordering is not causality.** In the failing cycles the map, association, scene registration, raise and buffer commit are all processed before the unmap; the unmap arrives strictly before the initiating button release. Paint timing, pointer position relative to the popup and release routing do not explain the withdrawal, matching the earlier refutations.
+3. **The compositor-side lifecycle corrections are present in HEAD.** X11 map/unmap notification tracking is independent of surface association; the retained override-redirect handle is refreshed on map and on surface association; mapped override-redirect popups are hit-tested with their X11 geometry before their first Wayland buffer commit; override-redirect scenes are excluded from keyboard-focus validation and fallback; map/unmap transitions re-run pointer focus refresh at the last physical pointer location while reusing the last hardware timestamp.
+4. **Remaining open question.** The precise Chromium-side cancellation trigger (for example a map-time crossing/focus notification) is still not established; it requires the controlled working-context-menu vs failing-toolbar-menu protocol trace comparison.
+
+### Code changes in this pass
+
+`rust/compositor/src/wayland_server.rs` now expresses the established invariants as named, unit-testable predicates instead of inline boolean chains:
+
+- `should_replace_override_redirect_handle` — an unassociated lifecycle callback handle must not replace a previously associated retained X11Surface handle.
+- `scene_entry_holds_keyboard_focus` — only mapped, animation-finished, non-override-redirect scene entries may hold keyboard focus.
+- `x11_geometry_contains_point` — override-redirect popup hit-testing uses the authoritative X11 geometry, even before the first Wayland buffer commit.
+
+Regression tests added for these three predicates in the `wayland_server` test module.
+
+### Commands and results
+
+- `cargo test -p orrery-compositor --bins` — 77 passed, 0 failed (includes the new predicate tests).
+- `cargo clippy -p orrery-compositor --bins -- -D warnings` — clean.
+- `cargo fmt --all --check` — clean after formatting.
+
+### Remaining hardware validation
+
+Hardware retest is still required: Chromium toolbar ⋮ menu and right-click context menu on VT4 must show the popup above its parent, keep it open until dismissal, and route the initiating release to the popup.

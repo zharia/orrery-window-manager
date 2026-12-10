@@ -82,3 +82,14 @@ The generic Wayland root-surface commit path must not treat their first buffer a
 The retained X11Surface association must also survive lifecycle callbacks that carry an X11 handle without a resolvable `wl_surface`. An unassociated callback handle must not replace a previously associated handle; unmap processing should resolve the retained handle by X11 window ID.
 
 Regression coverage is in `wayland_server.rs`: root-surface buffer commits own mapping for ordinary surfaces, but not for override-redirect surfaces. Hardware validation is still required before claiming Chromium menu acceptance.
+
+## Regression coverage of the override-redirect invariants
+
+The override-redirect lifecycle invariants are expressed as named predicates in `rust/compositor/src/wayland_server.rs` and covered by unit tests in the `wayland_server` test module:
+
+- `should_replace_override_redirect_handle` — an unassociated lifecycle callback handle must not replace a previously associated retained X11Surface handle.
+- `scene_entry_holds_keyboard_focus` — override-redirect scene entries are excluded from keyboard-focus validation and fallback.
+- `x11_geometry_contains_point` — mapped override-redirect popups are hit-tested with their X11 geometry, even before their first Wayland buffer commit.
+- `x11_surface_commit_owns_mapping` — a Wayland buffer commit owns mapping for ordinary surfaces but never for override-redirect windows.
+
+These unit tests cover the compositor-side decision logic; the Chromium toolbar menu still requires hardware validation before issue #90 can be closed.

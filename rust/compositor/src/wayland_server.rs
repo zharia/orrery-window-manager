@@ -199,6 +199,44 @@ fn x11_surface_commit_owns_mapping(is_root_surface: bool, is_override_redirect: 
     is_root_surface && !is_override_redirect
 }
 
+/// Decide whether a later override-redirect lifecycle callback handle may
+/// replace the retained handle for the same X11 window.
+///
+/// Lifecycle callbacks can carry a handle without a resolvable
+/// `wl_surface` (for example an UnmapNotify). Such a handle must not
+/// replace a previously associated handle.
+fn should_replace_override_redirect_handle(
+    incoming_has_surface: bool,
+    existing_has_surface: bool,
+) -> bool {
+    incoming_has_surface || !existing_has_surface
+}
+
+/// A scene entry may hold keyboard focus only if it is mapped, has finished
+/// its animation, and is not an XWayland override-redirect popup.
+fn scene_entry_holds_keyboard_focus(
+    mapped: bool,
+    animation_active: bool,
+    is_override_redirect: bool,
+) -> bool {
+    mapped && !animation_active && !is_override_redirect
+}
+
+/// X11 geometry containment for override-redirect popup hit-testing before
+/// the first Wayland buffer commit, when the Wayland surface size is not
+/// yet available.
+fn x11_geometry_contains_point(
+    left: f64,
+    top: f64,
+    width: f64,
+    height: f64,
+    location: Point<f64, Logical>,
+) -> bool {
+    let right = left + width;
+    let bottom = top + height;
+    location.x >= left && location.x < right && location.y >= top && location.y < bottom
+}
+
 #[derive(Default)]
 struct X11WindowMapState {
     mapped_windows: HashSet<u32>,
@@ -543,10 +581,12 @@ impl WaylandState {
             .and_then(|keyboard| keyboard.current_focus())
             .is_some_and(|focused| {
                 self.scene_toplevels.iter().any(|window| {
-                    window.mapped
-                        && !window.animation.is_active()
-                        && window.surface == focused
-                        && !self.is_x11_override_redirect_surface(&window.surface)
+                    window.surface == focused
+                        && scene_entry_holds_keyboard_focus(
+                            window.mapped,
+                            window.animation.is_active(),
+                            self.is_x11_override_redirect_surface(&window.surface),
+                        )
                 })
             });
         if focused_is_mapped {
@@ -558,9 +598,11 @@ impl WaylandState {
             .iter()
             .rev()
             .find(|window| {
-                window.mapped
-                    && !window.animation.is_active()
-                    && !self.is_x11_override_redirect_surface(&window.surface)
+                scene_entry_holds_keyboard_focus(
+                    window.mapped,
+                    window.animation.is_active(),
+                    self.is_x11_override_redirect_surface(&window.surface),
+                )
             })
             .map(|window| window.surface.clone());
         if let Some(keyboard) = self.keyboard.clone() {
@@ -966,7 +1008,10 @@ impl WaylandState {
             // XWM lifecycle callbacks can carry a handle without the
             // xwayland-shell association. Never let such a handle replace the
             // associated handle already retained for this X11 window.
-            if window.wl_surface().is_some() || existing.wl_surface().is_none() {
+            if should_replace_override_redirect_handle(
+                window.wl_surface().is_some(),
+                existing.wl_surface().is_some(),
+            ) {
                 *existing = window.clone();
             }
         } else {
@@ -2154,13 +2199,14 @@ impl WaylandState {
                 let geometry = window.geometry();
                 let left = f64::from(geometry.loc.x);
                 let top = f64::from(geometry.loc.y);
-                let right = left + f64::from(geometry.size.w);
-                let bottom = top + f64::from(geometry.size.h);
-                (location.x >= left
-                    && location.x < right
-                    && location.y >= top
-                    && location.y < bottom)
-                    .then(|| (surface, Point::from((left, top))))
+                x11_geometry_contains_point(
+                    left,
+                    top,
+                    f64::from(geometry.size.w),
+                    f64::from(geometry.size.h),
+                    location,
+                )
+                .then(|| (surface, Point::from((left, top))))
             })
             .next()
         {
@@ -2529,8 +2575,10 @@ mod tests {
 
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
-        logical_output_size, x11_surface_commit_owns_mapping, KeyState, Keycode, Mode, Scale,
-        Transform, X11WindowMapState,
+        logical_output_size, scene_entry_holds_keyboard_focus,
+        should_replace_override_redirect_handle, x11_geometry_contains_point,
+        x11_surface_commit_owns_mapping, KeyState, Keycode, Mode, Scale, Transform,
+        X11WindowMapState,
     };
 
     #[test]
@@ -2571,6 +2619,46 @@ mod tests {
         assert!(x11_surface_commit_owns_mapping(true, false));
         assert!(!x11_surface_commit_owns_mapping(true, true));
         assert!(!x11_surface_commit_owns_mapping(false, true));
+    }
+
+    #[test]
+    fn unassociated_override_redirect_handle_never_replaces_associated_handle() {
+        // An unassociated callback handle must not replace a previously
+        // associated retained handle.
+        assert!(!should_replace_override_redirect_handle(false, true));
+        // A handle that resolves a wl_surface replaces the retained handle.
+        assert!(should_replace_override_redirect_handle(true, true));
+        // A handle without a surface still replaces a retained handle that
+        // never resolved one.
+        assert!(should_replace_override_redirect_handle(false, false));
+        assert!(should_replace_override_redirect_handle(true, false));
+    }
+
+    #[test]
+    fn scene_entries_hold_keyboard_focus_only_when_mapped_animation_finished_and_not_override_redirect(
+    ) {
+        assert!(scene_entry_holds_keyboard_focus(true, false, false));
+        assert!(!scene_entry_holds_keyboard_focus(false, false, false));
+        assert!(!scene_entry_holds_keyboard_focus(true, true, false));
+        assert!(!scene_entry_holds_keyboard_focus(true, false, true));
+    }
+
+    #[test]
+    fn x11_geometry_contains_point_uses_override_redirect_x11_geometry() {
+        let location = super::Point::from((900.0, 100.0));
+        // Popup geometry 864,68 454x760 contains (900,100) but not (100,100).
+        assert!(x11_geometry_contains_point(
+            864.0, 68.0, 454.0, 760.0, location
+        ));
+        let outside = super::Point::from((100.0, 100.0));
+        assert!(!x11_geometry_contains_point(
+            864.0, 68.0, 454.0, 760.0, outside
+        ));
+        // Boundary points are exclusive on the max edges.
+        let right_edge = super::Point::from((864.0 + 454.0, 68.0));
+        assert!(!x11_geometry_contains_point(
+            864.0, 68.0, 454.0, 760.0, right_edge
+        ));
     }
 
     #[test]
