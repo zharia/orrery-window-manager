@@ -5,6 +5,8 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
+fail() { printf '\\nORRERY ERROR: %s\\n' "$*" >&2; exit 1; }
+
 STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 LOG_DIR="$STATE_HOME/orrery/logs"
 mkdir -p "$LOG_DIR"
