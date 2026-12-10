@@ -85,7 +85,7 @@ The bridge's local state is stored beneath the repository's Git metadata directo
 | `.git/opencode-bridge/blocked/<ID>` | Manual-recovery marker |
 | `.git/opencode-bridge/last-queue-sha` | Last fully processed queue revision |
 
-The JSON state file is written atomically. The session ID is persisted as soon as an event exposes it. A task's GitHub progress comment is created once and subsequently edited; transient reporting failures do not invalidate local state.
+The JSON state file is written atomically. It records the first-seen queue commit, the task file's Git blob SHA, timestamps, exit status, GitHub progress-comment ID and OpenCode session ID. The task blob SHA is checked on every poll; changing a task file while reusing its ID is treated as an immutability violation and blocked. The session ID is persisted as soon as an event exposes it. A task's GitHub progress comment is created once and subsequently edited; transient reporting failures do not invalidate local state.
 
 On a normal interruption, the task is marked `interrupted`. The next queue poll invokes OpenCode with the same `--session` ID and a resume instruction. If the bridge restarts while the state still says `running`, it follows the same recovery path.
 
