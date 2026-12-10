@@ -16,6 +16,7 @@ INDEX_PATH="opencode/queue/INDEX"
 TASKS_PATH="opencode/queue/tasks"
 POLL_SECONDS="${ORRERY_OPENCODE_POLL_SECONDS:-15}"
 MODE="${1:-watch}"
+BRIDGE_ISSUE="${ORRERY_OPENCODE_BRIDGE_ISSUE:-92}"
 
 case "$MODE" in
   watch|once) ;;
@@ -53,14 +54,38 @@ printf '  Polling:    every %s seconds\n' "$POLL_SECONDS"
 printf '  OpenCode:   %s\n' "$(command -v opencode)"
 printf 'Waiting for GitHub assignments. Press Ctrl-C to stop.\n'
 
-report_issue() {
-  local issue="$1" body="$2"
-  [[ "$issue" =~ ^[0-9]+$ ]] || return 0
+redacted_log_excerpt() {
+  local file="$1"
+  [[ -r "$file" ]] || return 0
+  tail -n 80 "$file" | sed -E -e 's/(gh[pousr]_[A-Za-z0-9_]{20,})/[REDACTED_GITHUB_TOKEN]/g' -e 's/(github_pat_[A-Za-z0-9_]{20,})/[REDACTED_GITHUB_TOKEN]/g' -e 's/(Bearer )[A-Za-z0-9._~+\/-]+/\1[REDACTED]/Ig' -e 's/((token|password|passwd|secret|api[_-]?key)[=:][[:space:]]*)[^[:space:]]+/\1[REDACTED]/Ig'
+}
+
+report_bridge_error() {
+  local message="$1" detail="${2:-}" signature marker body
+  mkdir -p "$STATE_DIR/reported-errors"
+  signature="$(printf '%s\n%s' "$message" "$detail" | cksum | awk '{print $1}')"
+  marker="$STATE_DIR/reported-errors/$signature"
+  [[ -e "$marker" ]] && return 0
+  : > "$marker"
+  body="$(printf '## OpenCode bridge error\n\n- Time: %s\n- Repository: %s\n- Queue: %s\n- Error: %s\n\n```text\n%s\n```\n\nRepeated identical reports are deduplicated locally.' "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" "$ROOT" "$QUEUE_BRANCH" "$message" "$detail")"
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    gh issue comment "$issue" --repo "${ORRERY_GITHUB_REPOSITORY:-zharia/orrery-window-manager}" --body "$body" ||
-      echo "Could not post the OpenCode result to issue #$issue." >&2
+    gh issue comment "$BRIDGE_ISSUE" --repo "${ORRERY_GITHUB_REPOSITORY:-zharia/orrery-window-manager}" --body "$body" || echo "Could not publish bridge diagnostics to issue #$BRIDGE_ISSUE." >&2
   else
-    echo "GitHub CLI is unavailable or unauthenticated; result was not posted to issue #$issue." >&2
+    echo "Bridge error could not be reported: GitHub CLI is unavailable or unauthenticated." >&2
+  fi
+}
+
+report_issue() {
+  local issue="$1" body="$2" log_file="${3:-}" excerpt=""
+  [[ "$issue" =~ ^[0-9]+$ ]] || issue="$BRIDGE_ISSUE"
+  if [[ -n "$log_file" && -r "$log_file" ]]; then
+    excerpt="$(redacted_log_excerpt "$log_file")"
+    [[ -z "$excerpt" ]] || body+="\n\n### Captured OpenCode output\n\n```text\n$excerpt\n```"
+  fi
+  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+    gh issue comment "$issue" --repo "${ORRERY_GITHUB_REPOSITORY:-zharia/orrery-window-manager}" --body "$body" || report_bridge_error "Could not post task result to issue #$issue" "gh issue comment failed."
+  else
+    report_bridge_error "GitHub CLI unavailable or unauthenticated" "Could not publish task result to issue #$issue."
   fi
 }
 
@@ -102,6 +127,7 @@ process_queue() {
   for id in "${task_ids[@]}"; do
     [[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] || {
       echo "Ignoring invalid task ID in queue index: $id" >&2
+      report_bridge_error "Invalid task ID in queue index" "$id"
       continue
     }
     [[ -e "$STATE_DIR/completed/$id" || -e "$STATE_DIR/failed/$id" ]] && continue
@@ -110,6 +136,7 @@ process_queue() {
     if ! task="$(git show "$queue_sha:$task_path" 2>/dev/null)"; then
       echo "Queue entry $id has no task file: $task_path" >&2
       touch "$STATE_DIR/failed/$id"
+      report_bridge_error "Queue entry has no task file: $id" "$task_path"
       continue
     fi
 
@@ -181,7 +208,7 @@ OpenCode executed the assignment in the local working tree. Review the local dif
 - OpenCode exit status: `$status`
 - Local transcript: `$log`
 
-The bridge will not retry this task automatically. Assign a new task ID to retry after correcting the cause."
+The bridge will not retry this task automatically. Assign a new task ID to retry after correcting the cause." "$log"
       echo "Task $id failed with exit status $status; marked failed to prevent an automatic retry." >&2
     fi
   done
@@ -190,11 +217,21 @@ The bridge will not retry this task automatically. Assign a new task ID to retry
   printf '%s\n' "$queue_sha" > "$STATE_DIR/last-queue-sha"
 }
 
+trap 'bridge_status=$?; report_bridge_error "Unexpected bridge failure (exit $bridge_status)" "Line $LINENO: $BASH_COMMAND"; exit "$bridge_status"' ERR
+
 while true; do
   printf '[%s] Checking %s...\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$QUEUE_BRANCH"
-  if ! process_queue; then
-    [[ "$MODE" == "once" ]] && exit 1
-    echo "Queue poll failed; will retry in $POLL_SECONDS seconds." >&2
+  poll_log="$STATE_DIR/logs/poll.log"
+  : > "$poll_log"
+  if process_queue >"$poll_log" 2>&1; then
+    cat "$poll_log"
+  else
+    poll_status=$?
+    cat "$poll_log" >&2
+    poll_detail="$(redacted_log_excerpt "$poll_log")"
+    report_bridge_error "Queue poll failed (exit $poll_status)" "$poll_detail"
+    [[ "$MODE" == "once" ]] && exit "$poll_status"
+    echo "Queue poll failed; reported to issue #$BRIDGE_ISSUE and will retry in $POLL_SECONDS seconds." >&2
   fi
   [[ "$MODE" == "once" ]] && break
   sleep "$POLL_SECONDS"
