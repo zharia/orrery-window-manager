@@ -2437,6 +2437,24 @@ mod tests {
     };
 
     #[test]
+    fn lifecycle_pointer_focus_refresh_preserves_last_hardware_timestamp() {
+        let mut event_loop =
+            calloop::EventLoop::<super::WaylandState>::try_new().expect("event loop");
+        let mut server = super::WaylandState::register_with_options(&mut event_loop, false)
+            .expect("wayland server");
+
+        let location = super::Point::from((1278.0, 70.0));
+        server.pointer_motion(location, 4_294_967_000);
+        server.refresh_pointer_focus();
+
+        assert_eq!(server.pointer_location, location);
+        assert_eq!(
+            server.pointer_time, 4_294_967_000,
+            "map/unmap focus refreshes must reuse the latest libinput timestamp"
+        );
+    }
+
+    #[test]
     fn x11_map_state_survives_surface_association_order_without_false_mapping() {
         let mut state = X11WindowMapState::default();
         let window_id = 0x400001;
