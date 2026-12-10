@@ -144,3 +144,35 @@ Procedure notes:
 - Failing sessions: `~/.local/state/orrery/logs/launch-20261209T212531Z.log`, `launch-20261209T212059Z.log`
 - Working session: `~/.local/state/orrery/logs/launch-20261209T192716Z.log`
 - Live trace: `/tmp/opencode/trace/trace.txt` (ephemeral; copy into `reports/` before the session ends if it must be retained)
+
+
+---
+
+## 2026-12-10 — protocol-trace findings and compositor correction
+
+**Updated status:** compositor-side stationary-pointer focus correction implemented; Chromium's precise withdrawal trigger and hardware acceptance remain open.
+
+The evidence bundle attached to issue #90 (release [evidence/issue-90-20261210](https://github.com/zharia/orrery-window-manager/releases/tag/evidence/issue-90-20261210)) supersedes the earlier assumption that the initiating button release dismisses the toolbar menu:
+
+1. Chromium issues XUnmapWindow itself; the resulting UnmapNotify is not a compositor close command. Withdrawal occurs before the initiating button release reaches the popup.
+2. A working right-click context-menu session demonstrates that routing the initiating release to the parent does not, by itself, dismiss an override-redirect menu.
+3. The X protocol trace shows Chromium acquiring and then releasing its XI pointer grab before withdrawing the menu, without attributable user input on the menu. The pointer is stationary within the menu geometry. Map-time crossing/focus notifications remain a plausible trigger, but are not yet proven as the exact Chromium cancellation cause.
+4. ConfigureNotify-driven owner-bounds cancellation is not supported by the captured trace: the observed configure events target helper windows, not the Chromium owner window.
+5. The earlier launch-log protocol echo was Kitty's WAYLAND_DEBUG stream, not Chromium's. Do not infer Chromium pointer protocol delivery from those lines.
+
+### Implemented compositor correction
+
+Commit 3eaf796 adds a lifecycle-driven pointer-focus refresh to apply_x11_mapping. On both X11 map and unmap, ORRERY now recomputes the topmost surface under the stored physical pointer location, sends the new focus target through Smithay's pointer motion path, emits a pointer frame, and reuses the last libinput timestamp tracked by pointer_motion.
+
+This is independent of physical pointer movement and keyboard focus. It applies to every X11 mapping transition, including override-redirect popups. The later surface-association callback already reapplies an earlier map notification, so either notification ordering reaches the refresh path.
+
+Commit ca60ea6 adds a unit regression check that the lifecycle refresh retains the last hardware pointer timestamp and location. It does not emulate a full XWayland server or prove client-visible enter/leave delivery; that requires the live compositor/XWayland path.
+
+### Current verification and remaining acceptance
+
+- Run Rust formatting, Clippy, the complete Rust workspace tests, live Wayland smoke tests and TypeScript checks on the commits above.
+- Hardware retest Chromium's toolbar menu and right-click context menu on VT4. Confirm each remains visible after opening, hover/navigation works, selection activates, Escape/outside click dismisses, and the parent remains interactive.
+- Use the automatic issue #90 session report; no manual log copying is required.
+- If the toolbar menu still withdraws, correlate the new map-time focus events with Chromium's X protocol trace. Do not revert to the refuted release-to-parent or paint-timing explanations.
+
+CI success is necessary but not sufficient. Issue #90 and S001-04 remain open until the hardware interaction contract passes.
