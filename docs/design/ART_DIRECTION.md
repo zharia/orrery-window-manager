@@ -23,6 +23,19 @@ The emotional register is immersive, calm, intelligent and quietly potent. The w
 
 Application facets are predominantly rectangular, planar and stable. Their content regions MUST remain legible, correctly proportioned and interactive; do not warp text, terminal glyphs, tables, menus or controls. Origami geometry is expressed through the connected sheet, facet arrangement, crease lines, edge treatments, supporting folds and transitions around the application regions—not by deforming application content.
 
+
+### Settled application surfaces and transitional geometry
+
+A settled application surface MUST resolve to a regular rectangular, planar content region. This is a presentation invariant, not a requirement that every intermediate animation frame retain a rectangular outer silhouette.
+
+During articulated transitions, the presentation layer MAY use a bounded triangular subdivision around and, where technically appropriate, temporarily within the application-surface presentation geometry. Triangular facets may rotate, expand, contract, separate and reconnect to create expressive non-rectangular intermediate silhouettes and trajectories. Their use should be deliberate and limited: triangles are a transition vocabulary, not a permanent tessellation imposed on every application.
+
+Every transition MUST resolve to a valid settled application surface: rectangular content bounds, planar and correctly proportioned content, stable input mapping, legible controls and predictable accessibility geometry. The application continues to supply an ordinary rectangular Wayland surface; it is not required to know about or implement ORRERY's origami transitions. The compositor/presentation boundary owns any temporary geometric treatment and the mapping between presented geometry and the application's local surface coordinates.
+
+This transitional geometry is distinct from persistent workspace crease topology. A temporary triangular subdivision MUST NOT silently rewrite the canonical facet/hinge graph, application identity, workspace arrangement or application state. If a transition changes persistent workspace topology, that change must be represented and validated as an explicit workspace operation, not inferred from animation meshes.
+
+Triangulation is not permission for arbitrary mesh deformation. Facet transforms, adjacency, hinge constraints, collision behaviour, interpolation and hit-testing must have explicit semantics. Text, glyphs, menus, controls and other application content MUST NOT be stretched, skewed or non-uniformly warped. If content cannot remain legible and correctly mapped during an intermediate state, use a transition treatment that preserves the rectangular content plane while articulating its surrounding facets, edge geometry or support structure.
+
 The crease structure is an articulated spatial composition, not a collection of collapsible cards or nested panels. Folding changes the geometric relationship between facets while preserving application identity, state and access. The workspace extends beyond the current view and is freely navigable; it must not read as one finite floating platform. Users own placement and arrangement. The environment does not dictate application positions.
 
 The 3D environment uses procedural architecture, terrain, abstract formations, atmosphere, lighting and distant landmarks. It provides depth and orientation rather than application semantics. The default relationship is a workspace suspended within the world. Environmental geometry may visually echo crease directions or provide spatial landmarks, but it MUST NOT own, parent, constrain or determine application facets.
