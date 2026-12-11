@@ -187,6 +187,20 @@ Walker and Stankovic (2022) formalise a graph-based construction approach using 
 
 **ORRERY relevance:** medium. Useful for generating coherent workspace crease structures and reusable geometric motifs, but only after the project specifies which topologies are desired. Do not assume a Miura-ori tessellation is a universal solution for arbitrary application layouts.
 
+
+### Transitional triangulation versus canonical origami topology
+
+ORRERY has two related but separate geometric concerns:
+
+1. **Canonical workspace geometry:** persistent rigid application facets, crease edges, hinges and validated topology. This is the subject of the origami algorithms in this document.
+2. **Transient presentation geometry:** temporary subdivisions and facet arrangements used to animate a transition between valid workspace/application states. This may include a limited triangular decomposition and non-rectangular intermediate silhouette, but it is not automatically a new crease pattern or a new canonical workspace topology.
+
+A settled application content region MUST be a regular rectangle in its local planar coordinates. The ordinary rectangular application/Wayland surface remains the content source throughout. ORRERY's compositor/presentation layer may temporarily articulate surrounding support facets and, where the mapping is mathematically and perceptually valid, use triangular facets in the transitional presentation. The transition MUST resolve to a stable rectangular application surface with correct proportions, hit-testing, accessibility bounds and input-coordinate mapping.
+
+Do not use an unconstrained deforming mesh as a substitute for rigid-fold kinematics. A triangular render mesh is only a representation; it does not establish that its facets form a valid rigid-foldable mechanism. Define which triangles are rigid facets, which edges are hinges, which are merely render tessellation boundaries, and which transforms preserve the content plane. These categories MUST NOT be conflated.
+
+Transient triangulation MUST NOT mutate canonical crease topology, application identity/state, or user-authored workspace arrangement. A persistent topology change requires an explicit, validated workspace operation. If a transition cannot preserve legibility and valid input mapping, keep the application content plane rectangular and articulate only the surrounding geometry or apply a non-geometric fade/occlusion treatment.
+
 ### 4.8 Pattern families worth knowing
 
 These are established families, not magic layout algorithms:
