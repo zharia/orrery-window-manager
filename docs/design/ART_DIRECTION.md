@@ -4,6 +4,7 @@
 - **Applies to:** M006 visual identity and presentation; M004 spatial-workspace semantics; M007 optional geometric and volumetric enrichment.
 - **Canonical plan:** [Project delivery plan](../../project/DELIVERY_PLAN.md)
 - **Architecture:** [Presentation Engine](../architecture/PRESENTATION_ENGINE.md), [Terminal Hosting](../architecture/TERMINAL_HOSTING_ARCHITECTURE.md), [Project Scope](../architecture/PROJECT_SCOPE.md)
+- **Implementation research:** [Computational Origami Algorithms, Representations and Libraries](../research/COMPUTATIONAL_ORIGAMI_ALGORITHMS.md)
 
 ## 1. Creative thesis
 
