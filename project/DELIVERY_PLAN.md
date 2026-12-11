@@ -50,7 +50,7 @@ flowchart TD
 
 ## Product design direction
 
-The approved post-M001 visual direction is documented in [Living Computational Ecosystem Art Direction](../docs/design/ART_DIRECTION.md). It establishes an organic, forest-like, multi-scale design grammar and a deterministic, user-adjustable Chromatic Engine. It does not change milestone sequencing or authorise implementation before the core-first gate. M004 owns spatial semantics/navigation, M006 owns the first visual identity and design system, and M007 owns optional advanced geometry/volumetrics.
+The approved post-M001 visual direction is documented in [ORRERY Art Direction](../docs/design/ART_DIRECTION.md): an articulated origami application workspace within a procedural 3D environment, with activity-responsive visual emphasis. Applications remain mostly rectangular and legible; folding and camera navigation are independent; transient HUD controls auto-hide during inactivity; and environmental visibility gradually increases when the user is not interacting. The environment is subordinate to the applications and independent of application identity, layout and lifecycle. This direction does not change milestone sequencing or authorise implementation before the core-first gate. M004 owns spatial semantics/navigation, M006 owns the first visual identity and activity-responsive presentation, and M007 owns optional advanced geometry/volumetrics.
 
 ## 2. Milestone register
 
