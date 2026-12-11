@@ -1,4 +1,4 @@
-# ORRERY Art Direction — The Living Computational Ecosystem
+# ORRERY Art Direction — Articulated Workspace within a Procedural World
 
 - **Status:** Approved design direction; implementation remains gated by the roadmap.
 - **Applies to:** M006 visual identity and presentation; M004 spatial-workspace semantics; M007 optional geometric and volumetric enrichment.
@@ -7,39 +7,36 @@
 
 ## 1. Creative thesis
 
-ORRERY should feel like entering a living computational ecosystem: a forest of information, tools and relationships whose organisation is grown, layered, multi-scale and legible. The forest is a design grammar, not a literal woodland simulator.
+ORRERY is an **articulated origami workspace inhabited by a procedural 3D world**. The workspace is the desktop: a connected, navigable arrangement of mostly rectangular application facets joined by a geometrically constrained crease structure. The environment supplies atmosphere, depth, scale and orientation. It is scenery, not another interface and not the organising authority for applications.
 
-Its qualities translate into interface behaviour:
-- **Organic structure:** branching, clustering, adjacency, growth and interdependence rather than arbitrary grids and industrial chrome.
-- **Multi-scale composition:** fine detail resolves into larger structures; local information belongs to comprehensible regions.
-- **Fractal restraint:** repeated motifs create coherence, not recursive decoration everywhere.
-- **Natural depth:** atmosphere, occlusion, distance and light establish hierarchy without sacrificing legibility.
-- **Living stillness:** subtle, purposeful response rather than perpetual motion.
-- **Computational precision:** organic form never excuses ambiguous controls, unstable layout or imprecise interaction.
+The visual hierarchy is activity-responsive:
+- **During interaction:** applications—especially the focused or directly manipulated application—become more prominent, crisp and visually authoritative. Nearby facets remain legible and spatially related.
+- **During inactivity:** transient HUD and navigation controls auto-hide; application emphasis relaxes without making content unreadable; the environment gradually becomes more perceptible.
+- **Across both states:** the workspace and world remain visible as one coherent composition. This is a continuous change in emphasis, not a mode switch or screen saver.
 
-The emotional register is calm, intelligent, immersive and quietly potent. Avoid generic cyberpunk dashboards, game HUDs and photorealistic forest wallpaper.
+The emotional register is immersive, calm, intelligent and quietly potent. The world may be visually extraordinary at a distance, but it must never compete with active work. Avoid generic cyberpunk dashboards, game HUDs, conventional desktop wallpaper, and a workspace presented as one finite floating platform.
 
 ## 2. Visual language
 
 ### Form and composition
 
-Use branching and network structures as recurring motifs: trunks, roots, canopies, mycelial paths, clearings, growth rings, orbital arcs and constellations. Prefer asymmetrical balance, clustered composition, nested regions and deliberate negative space.
+Application facets are predominantly rectangular, planar and stable. Their content regions MUST remain legible, correctly proportioned and interactive; do not warp text, terminal glyphs, tables, menus or controls. Origami geometry is expressed through the connected sheet, facet arrangement, crease lines, edge treatments, supporting folds and transitions around the application regions—not by deforming application content.
 
-Organic geometry is appropriate for environmental framing, landmarks, transitions and navigation cues. Functional controls retain recognisable forms and predictable hit targets. Text-bearing surfaces remain planar and legible: do not bend terminal glyphs, tables, menus or dense text to imitate natural forms.
+The crease structure is an articulated spatial composition, not a collection of collapsible cards or nested panels. Folding changes the geometric relationship between facets while preserving application identity, state and access. The workspace extends beyond the current view and is freely navigable; it must not read as one finite floating platform. Users own placement and arrangement. The environment does not dictate application positions.
 
-The forest metaphor may operate at several levels: Workspaces as clearings or regions; related application groups as groves; persistent spatial landmarks as orientation cues; fine branching detail as a visual suggestion of relationships. These are presentation metaphors only. They create no ontology, ownership, authorisation or process relationships.
+The 3D environment uses procedural architecture, terrain, abstract formations, atmosphere, lighting and distant landmarks. It provides depth and orientation rather than application semantics. The default relationship is a workspace suspended within the world. Environmental geometry may visually echo crease directions or provide spatial landmarks, but it MUST NOT own, parent, constrain or determine application facets.
 
 ### Materials and atmosphere
 
-The visual vocabulary may include dark layered substrates, soft translucency, restrained edge light, diffuse ambient illumination, depth haze, fine grain, organic contours and occasional bioluminescent accents.
+The visual vocabulary may include architectural silhouettes, monumental abstract forms, terrain, atmospheric haze, volumetric light, restrained reflections, layered depth and carefully composed environmental colour. The environment should be visible and evocative, particularly during inactivity, without becoming visually noisy.
 
-Materials must preserve contrast and avoid obscuring application content. Glass-like translucency is selective, not universal. Avoid excessive bloom, blur, particles, animated noise, glowing outlines and decorative HUD framing. The environment is a backdrop and navigational aid; application content remains the foreground authority.
+Application surfaces require strong contrast, crisp text and predictable hit targets. Facet edges and crease structures may use restrained illumination to communicate geometry and focus. Avoid excessive bloom, blur, particles, animated noise, glowing outlines and persistent HUD framing. The environment is scenery and orientation; application content remains the foreground authority.
 
 ### Motion
 
-Motion should suggest growth, settling, breathing and spatial passage: reveal by emergence or gentle propagation; dismiss by receding or folding; use continuous camera movement for spatial Workspace changes; provide restrained focus and selection response.
+Motion is governed by user activity and purpose. Pointer/keyboard/navigation activity raises interface emphasis and reveals transient controls. After pointer inactivity, controls fade away first; over a longer interval, application emphasis gently relaxes and environmental visibility increases. Focused application content remains readable and its state remains apparent. Environmental animation—cloud drift, distant illumination, subtle atmospheric movement or similarly restrained effects—may continue at low amplitude, but must never demand attention.
 
-Motion must be interruptible, deterministic and coherent under rapid input. It must never delay input, conceal state changes or become the only way to understand state. Reduced-motion and low-effects modes are first-class. No always-on simulation is required.
+Transitions are continuous, interruptible, deterministic and coherent under rapid input. They must never delay input, conceal state changes or become the only way to understand state. Reduced-motion and low-effects modes are first-class; these modes suppress or greatly reduce ambient motion and effects rather than switching to software rendering.
 
 ## 3. Chromatic Engine — algorithmic colour system
 
@@ -84,13 +81,15 @@ The terminal is a first-class ORRERY Workspace surface and central to the produc
 
 Terminal content remains crisp, aligned and rectangular. Do not render terminal text as curved, extruded or perspective-distorted geometry. Terminal applications remain portable to conventional external terminals.
 
-## 5. Spatial composition and the forest metaphor
+## 5. Spatial composition and activity-responsive presentation
 
-M004 defines the spatial truth: Workspaces are work areas in one persistent shared 3D world, each with a local coordinate frame and default camera view. Switching Workspace is camera navigation, not scene replacement or hiding all other Workspaces.
+M004 defines spatial Workspace semantics and navigation. The origami application workspace is a connected, persistent spatial structure whose facets and crease topology are independent of the camera. Panning and zooming change the viewpoint only; folding changes workspace configuration only. Neither operation may implicitly perform the other. Applications retain identity, state and access when folded, off-screen or at reduced overview detail.
 
-The forest metaphor may inform presentation: Workspaces can read as clearings; persistent landmarks can aid orientation; application clusters can be arranged as groves or constellations; camera travel can reveal relationships; local environmental tint can distinguish regions without changing semantic meaning.
+The environment is a separate presentation system. It may provide persistent landmarks, atmospheric depth and procedural scenery. Replacing or regenerating the environment MUST NOT alter application identity, layout, crease topology or fold state. Environmental landmarks assist orientation but do not impose layout constraints.
 
-Do not hard-code these metaphors into Workspace ontology or mandatory layout rules. Users retain control over placement and navigation. The first usable interface remains 2D-first; depth and 3D are used only where they improve spatial comprehension.
+Activity-responsive presentation is a first-class policy, not a decorative afterthought. Derive emphasis from pointer/keyboard activity, application focus, direct application interaction and navigation state. HUD controls reveal on relevant activity and auto-hide after inactivity. Application emphasis relaxes more slowly than HUD visibility; environmental exposure increases gradually. Use hysteresis and separate time constants to prevent flicker. Pointer inactivity alone MUST NOT imply that an application is unfocused or inactive; keyboard focus and ongoing application activity remain authoritative. Provide user-adjustable timing and an option to disable automatic environmental transitions.
+
+The environment and workspace are independently replaceable and independently testable. The initial working surface remains functionally complete without environmental effects.
 
 ## 6. Geometry and generative methods
 
@@ -145,18 +144,19 @@ Hardware acceleration is required by the project. Software rendering is not an a
 
 ### M006 acceptance principles
 
-1. Coherent visual identity spans strategic interface, spatial overview, launcher, native application surfaces and terminal integration.
-2. Theme generation is deterministic, user-adjustable and serialisable.
-3. Semantic colours and focus remain stable when environmental parameters change.
-4. Interface remains legible and usable with environmental effects disabled.
-5. 2D is a complete first-class representation; 3D is justified by information value.
-6. Renderer-specific objects do not leak into canonical contracts.
-7. Terminal remains emulator-rendered, crisp and rectangular; Kitty export supports the current external-host path, and embedded backend selection follows S006-05 evidence.
-8. Performance, accessibility, hardware acceleration and graceful degradation are demonstrated on supported hardware.
+1. Coherent visual identity spans the origami application workspace, spatial overview, contextual controls, native application surfaces and terminal integration.
+2. Application facets remain predominantly rectangular, planar, crisp and interactive; origami geometry governs their spatial articulation without deforming their content.
+3. Camera navigation and workspace folding are independent operations with independent state.
+4. Activity-responsive emphasis reveals controls and prioritises active applications; inactivity auto-hides transient HUD and gradually increases environmental visibility without making applications unreadable.
+5. The environment is independently replaceable and cannot mutate application identity, layout, focus, lifecycle or fold state.
+6. Theme generation is deterministic, user-adjustable and serialisable; semantic colours and focus remain stable when environmental parameters change.
+7. The interface remains legible and usable with environmental effects disabled; reduced-motion and low-effects modes are supported.
+8. Renderer-specific objects do not leak into canonical contracts. Terminal remains emulator-rendered, crisp and rectangular; Kitty export supports the current external-host path.
+9. Performance, accessibility, hardware acceleration and graceful degradation are demonstrated on supported hardware.
 
 ## 11. Explicit exclusions
 
-This direction does not authorise turning ORRERY into a game engine or game-like HUD; a literal photorealistic forest or perpetual procedural animation; a universal 3D interface; custom terminal emulation or React-rendered terminal protocol; React ownership of native surfaces or compositor lifecycle; replacing Smithay or adding Bevy solely for effects; using Hyrx for rendering/input/frame-critical work; treating scene hierarchy or visual metaphors as ontology; making OpenVDB the universal spatial object store; mandatory fluid simulation or volumetrics for the first usable desktop; or sacrificing performance, accessibility and functional clarity for atmosphere.
+This direction does not authorise turning ORRERY into a game engine or game-like HUD; a conventional desktop wallpaper with windows pasted over it; a finite floating platform as the only workspace metaphor; collapsible webpage-like application panels; deformation of native application content; environment-owned application layout or lifecycle; persistent navigation chrome; a universal 3D interface; custom terminal emulation; React ownership of native surfaces or compositor lifecycle; replacing Smithay or adding Bevy solely for effects; using Hyrx for rendering/input/frame-critical work; treating scene hierarchy or visual metaphors as ontology; making OpenVDB the universal spatial object store; mandatory fluid simulation or volumetrics for the first usable desktop; or sacrificing performance, accessibility and functional clarity for atmosphere.
 
 ## 12. Related decisions
 
