@@ -50,7 +50,7 @@ flowchart TD
 
 ## Product design direction
 
-The approved post-M001 visual direction is documented in [ORRERY Art Direction](../docs/design/ART_DIRECTION.md): an articulated origami application workspace within a procedural 3D environment, with activity-responsive visual emphasis. Applications remain mostly rectangular and legible; folding and camera navigation are independent; transient HUD controls auto-hide during inactivity; and environmental visibility gradually increases when the user is not interacting. The environment is subordinate to the applications and independent of application identity, layout and lifecycle. This direction does not change milestone sequencing or authorise implementation before the core-first gate. M004 owns spatial semantics/navigation, M006 owns the first visual identity and activity-responsive presentation, and M007 owns optional advanced geometry/volumetrics.
+The approved post-M001 visual direction is documented in [ORRERY Art Direction](../docs/design/ART_DIRECTION.md): an articulated origami application workspace within a procedural 3D environment, with activity-responsive visual emphasis and genuine environmental evolution. Applications remain mostly rectangular and legible; folding and camera navigation are independent; transient HUD controls auto-hide during inactivity; and environmental visibility gradually increases when the user is not interacting. The world is not merely animated scenery: it evolves coherently through day/night, seasons, weather, ecological response and, at slower scales, geological or architectural ageing. Environmental state has continuity and history, respects configurable geographic/climatic context, and supports natural, accelerated and curated time. The environment remains subordinate to applications and independent of application identity, layout and lifecycle. This direction does not change milestone sequencing or authorise implementation before the core-first gate. M004 owns spatial semantics/navigation, M006 owns the first visual identity and time-aware presentation contracts, M007 owns optional advanced geometry/volumetrics, and M010 remains the planned home for general temporal information and durable temporal semantics.
 
 ## 2. Milestone register
 
@@ -228,7 +228,7 @@ The following sequence overrides any broader feature inventory in this plan. His
 
 **Objective:** Deliver the first usable ORRERY desktop interface: strategic spatial view, safe commands/launcher and native terminal surface.
 
-**Scope:** React DOM client UI; runtime client; OpenUSD scene service and revisioned stage snapshots; 2D-first/optional 3D renderer adapters; Chromatic Engine and shared design tokens; organic multi-scale visual language; command engine; launcher/gesture adapters; adopted terminal emulator and PTY integration. See [Art Direction](../docs/design/ART_DIRECTION.md).
+**Scope:** React DOM client UI; runtime client; OpenUSD scene service and revisioned stage snapshots; 2D-first/optional 3D renderer adapters; Chromatic Engine and shared design tokens; organic multi-scale visual language; activity-responsive and time-aware environmental presentation; command engine; launcher/gesture adapters; adopted terminal emulator and PTY integration. See [Art Direction](../docs/design/ART_DIRECTION.md).
 
 **Non-goals:** React as compositor component model; in-house terminal emulator; replacement of conventional desktop utilities where integration suffices.
 
