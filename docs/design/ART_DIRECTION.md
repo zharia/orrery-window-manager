@@ -34,9 +34,23 @@ Application surfaces require strong contrast, crisp text and predictable hit tar
 
 ### Motion
 
-Motion is governed by user activity and purpose. Pointer/keyboard/navigation activity raises interface emphasis and reveals transient controls. After pointer inactivity, controls fade away first; over a longer interval, application emphasis gently relaxes and environmental visibility increases. Focused application content remains readable and its state remains apparent. Environmental animation—cloud drift, distant illumination, subtle atmospheric movement or similarly restrained effects—may continue at low amplitude, but must never demand attention.
+Motion is governed by user activity and purpose. Pointer/keyboard/navigation activity raises interface emphasis and reveals transient controls. After pointer inactivity, controls fade away first; over a longer interval, application emphasis gently relaxes and environmental visibility increases. Focused application content remains readable and its state remains apparent. Ambient motion—cloud drift, distant illumination, subtle atmospheric movement—may continue at low amplitude, but animation alone is not the definition of a living environment.
 
-Transitions are continuous, interruptible, deterministic and coherent under rapid input. They must never delay input, conceal state changes or become the only way to understand state. Reduced-motion and low-effects modes are first-class; these modes suppress or greatly reduce ambient motion and effects rather than switching to software rendering.
+### Temporal evolution
+
+ORRERY's environment is not a static scene with decorative animation. It is a world that continues to become: environmental state changes coherently over time, with continuity, causality and a recoverable history. Seasonal change is a defining example, not a one-off colour filter. Spring growth, summer abundance, autumn senescence and winter dormancy should emerge through related changes in vegetation, ground cover, daylight, solar trajectory, temperature, water and atmosphere. Weather should develop and dissipate as a system; ecological change should respond to environmental conditions; geological and architectural ageing should occur at much slower rates. The environment must express the passage of time through transformation, not merely through moving objects.
+
+Model distinct but interacting temporal scales: seconds (wind, light and atmospheric motion), minutes (mist and cloud development), hours (sun position and shadows), days (weather patterns and short-term ecological response), months (seasonal cycles), years (ecological succession) and longer periods (erosion, sedimentation and ageing). These are conceptual scales, not a requirement for a continuously running high-cost simulation. Use bounded, deterministic or reproducible processes, coarse-grained updates, precomputed transitions and level-of-detail as appropriate. Do not simulate every raindrop, leaf or organism to claim temporal authenticity.
+
+Environmental evolution must be causally coherent. A seasonal transition is not a simultaneous material recolour: changing daylight and temperature influence vegetation; foliage changes, falls and accumulates; ground cover and water conditions respond; atmospheric character follows the same evolving conditions. State should progress from prior state, elapsed time and relevant environmental conditions. Re-entering the desktop must not arbitrarily regenerate a different world or reset its history. Persist the minimal state and provenance needed to continue coherently; detailed simulation state may be reconstructed deterministically where feasible.
+
+Support natural time (real local date, time and appropriate regional seasonal/climatic context), accelerated time for observing longer cycles, and curated time for selecting a temporal state or transition. These are presentation controls, not application-workspace controls. Geographic context must be explicit and configurable: seasonal and climatic behaviour must not assume Northern Hemisphere conventions. A Highveld environment, for example, should be capable of representing its summer-rainfall pattern rather than merely recolouring a temperate autumn/summer asset set. Avoid asserting that one generic seasonal calendar applies everywhere.
+
+The Chromatic Engine participates in evolution: environmental colour distributions, illumination, atmospheric scattering and material response may change as consequences of environmental state. Interface and semantic colour domains remain protected; warnings, errors, focus and selection retain their meaning and sufficient contrast in every season and lighting condition.
+
+Temporal transitions are continuous where perceptually appropriate, interruptible, deterministic or reproducible, and coherent under rapid user input or time changes. They must never delay input, conceal application state or become the only way to understand state. Reduced-motion and low-effects modes remain first-class; they may suppress animation and expensive simulation while preserving the correct temporal state and a legible representation of it. Such modes do not switch to software rendering.
+
+The environment may have distinct histories and temporal behaviours: a regenerating ecosystem, an ancient eroding mineral landscape, or an evolving architectural world. These are different environmental models, not merely skins over one universal simulation.
 
 ## 3. Chromatic Engine — algorithmic colour system
 
@@ -108,6 +122,7 @@ Generated geometry must be deterministic where it affects navigation or layout, 
 | Native Wayland surfaces, input, focus, outputs and presentation policy | Smithay compositor |
 | Renderer-specific geometry, shaders, materials, textures and GPU resources | Renderer adapter |
 | Design tokens and deterministic palette generation | M006 design-system package |
+| Environmental temporal state, history and evolution policy | Dedicated temporal/environment services; renderer-independent state contracts |
 | Terminal protocol, glyphs, scrollback and terminal rendering | Adopted terminal emulator |
 | Terminal PTY/session coordination and native surface integration | ORRERY terminal integration |
 | Process and execution lifecycle | Context/runtime |
@@ -150,13 +165,15 @@ Hardware acceleration is required by the project. Software rendering is not an a
 4. Activity-responsive emphasis reveals controls and prioritises active applications; inactivity auto-hides transient HUD and gradually increases environmental visibility without making applications unreadable.
 5. The environment is independently replaceable and cannot mutate application identity, layout, focus, lifecycle or fold state.
 6. Theme generation is deterministic, user-adjustable and serialisable; semantic colours and focus remain stable when environmental parameters change.
-7. The interface remains legible and usable with environmental effects disabled; reduced-motion and low-effects modes are supported.
-8. Renderer-specific objects do not leak into canonical contracts. Terminal remains emulator-rendered, crisp and rectangular; Kitty export supports the current external-host path.
-9. Performance, accessibility, hardware acceleration and graceful degradation are demonstrated on supported hardware.
+7. The environment expresses temporal evolution rather than relying on decorative animation: at minimum, its design contracts account for coherent day/night and seasonal transitions, distinct timescales, geographic context, continuity and natural/accelerated/curated time modes. This is an architectural and visual acceptance principle, not a demand for a full ecological simulator in M006.
+8. Environmental state and history are independent of application identity, layout, focus, lifecycle and fold state. Re-entry or renderer replacement does not arbitrarily reset or regenerate the world.
+9. The interface remains legible and usable with environmental effects disabled; reduced-motion and low-effects modes preserve temporal state while reducing motion and computational cost.
+10. Renderer-specific objects do not leak into canonical contracts. Terminal remains emulator-rendered, crisp and rectangular; Kitty export supports the current external-host path.
+11. Performance, accessibility, hardware acceleration and graceful degradation are demonstrated on supported hardware.
 
 ## 11. Explicit exclusions
 
-This direction does not authorise turning ORRERY into a game engine or game-like HUD; a conventional desktop wallpaper with windows pasted over it; a finite floating platform as the only workspace metaphor; collapsible webpage-like application panels; deformation of native application content; environment-owned application layout or lifecycle; persistent navigation chrome; a universal 3D interface; custom terminal emulation; React ownership of native surfaces or compositor lifecycle; replacing Smithay or adding Bevy solely for effects; using Hyrx for rendering/input/frame-critical work; treating scene hierarchy or visual metaphors as ontology; making OpenVDB the universal spatial object store; mandatory fluid simulation or volumetrics for the first usable desktop; or sacrificing performance, accessibility and functional clarity for atmosphere.
+This direction does not authorise turning ORRERY into a game engine or game-like HUD; a conventional desktop wallpaper with windows pasted over it; a finite floating platform as the only workspace metaphor; collapsible webpage-like application panels; deformation of native application content; environment-owned application layout or lifecycle; persistent navigation chrome; a universal 3D interface; custom terminal emulation; React ownership of native surfaces or compositor lifecycle; replacing Smithay or adding Bevy solely for effects; using Hyrx for rendering/input/frame-critical work; treating scene hierarchy or visual metaphors as ontology; making OpenVDB the universal spatial object store; mandatory fluid simulation, full ecological simulation or volumetrics for the first usable desktop; resetting environmental history on scene reload; treating seasonal change as a simple palette swap; or sacrificing performance, accessibility and functional clarity for atmosphere.
 
 ## 12. Related decisions
 
