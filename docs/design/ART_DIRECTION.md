@@ -117,6 +117,26 @@ The environment is a separate presentation system. It may provide persistent lan
 
 Activity-responsive presentation is a first-class policy, not a decorative afterthought. Derive emphasis from pointer/keyboard activity, application focus, direct application interaction and navigation state. HUD controls reveal on relevant activity and auto-hide after inactivity. Application emphasis relaxes more slowly than HUD visibility; environmental exposure increases gradually. Use hysteresis and separate time constants to prevent flicker. Pointer inactivity alone MUST NOT imply that an application is unfocused or inactive; keyboard focus and ongoing application activity remain authoritative. Provide user-adjustable timing and an option to disable automatic environmental transitions.
 
+### Spatial scale, camera framing and application prominence
+
+Spatial composition MUST give the active application clear visual priority while retaining a perceptible, meaningful view of the environment. Achieve this through coordinated but independent control of camera framing, application prominence and environmental depth—not by making the environment disappear whenever an application receives focus.
+
+Treat the following as distinct presentation dimensions:
+
+- **Camera scale / viewport framing:** controls how much of the workspace and surrounding world is visible. User zoom changes viewpoint and visible extent; it does not change workspace layout, fold configuration, application identity or application geometry.
+- **Application prominence:** controls the active application's relative visual scale, placement, depth ordering and emphasis compared with secondary applications. Focus may bring the active application perceptually forward while preserving its native aspect ratio and planar content surface.
+- **Environmental depth and exposure:** controls the visible extent and atmospheric readability of the surrounding world. The environment remains visible during active work, especially through the periphery and spaces around the workspace; it must not compete with the active application.
+
+The intended default hierarchy is three spatial tiers: (1) the active application in the foreground, largest and optically crisp; (2) secondary applications in a middle tier, recognisable and accessible without competing for attention; and (3) the environment as an expansive background/peripheral field that supplies depth, atmosphere and orientation. These are perceptual relationships, not mandatory fixed distances or a prescribed three-layer scene graph.
+
+Camera zoom and application prominence MUST remain independently controllable. Zooming out may reveal more workspace and environment without proportionally diminishing the active application's prominence. Zooming in may bring the active application closer without eliminating all environmental context. The presentation system may coordinate these dimensions through bounded policies, but MUST NOT conflate them into one global scale multiplier.
+
+Spatial emphasis MUST preserve application content proportions, crispness, legibility, input mapping and accessibility geometry. Do not obtain prominence through non-uniform scaling, perspective distortion of content, blur that impairs secondary-app access, or arbitrary movement that changes persistent workspace arrangement. Any temporary focus movement is presentation state and MUST NOT mutate canonical application placement or crease topology.
+
+Use subtle scale and depth differences rather than conventional persistent borders, glowing outlines, docks or toolbars as the primary focus signal. Environmental visibility is not a reason to reduce the active application's usable content area. When visual density or available display area makes all three tiers difficult to preserve, prioritise active application legibility, then secondary application access, while retaining environmental visibility where composition permits.
+
+Transitions between prominence and framing states MUST be continuous, interruptible and stable under rapid focus changes and user zoom input. Avoid oscillation or competing camera/focus controllers; define precedence and compose the independent parameters deterministically. Reduced-motion and low-effects modes MUST preserve the same hierarchy without requiring animated scale changes.
+
 The environment and workspace are independently replaceable and independently testable. The initial working surface remains functionally complete without environmental effects.
 
 ## 6. Geometry and generative methods
