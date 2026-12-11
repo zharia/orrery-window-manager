@@ -5,6 +5,7 @@
 - **Canonical plan:** [Project delivery plan](../../project/DELIVERY_PLAN.md)
 - **Architecture:** [Presentation Engine](../architecture/PRESENTATION_ENGINE.md), [Terminal Hosting](../architecture/TERMINAL_HOSTING_ARCHITECTURE.md), [Project Scope](../architecture/PROJECT_SCOPE.md)
 - **Implementation research:** [Computational Origami Algorithms, Representations and Libraries](../research/COMPUTATIONAL_ORIGAMI_ALGORITHMS.md)
+- **Comparative inspiration:** [Window Manager and Spatial Desktop Inspiration Catalogue](../research/WINDOW_MANAGER_INSPIRATION_CATALOGUE.md)
 
 ## 1. Creative thesis
 
