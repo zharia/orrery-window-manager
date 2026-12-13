@@ -17,6 +17,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use crate::origami::OrigamiWorkspace;
 use crate::window_animation::WindowAnimation;
 use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
 
@@ -327,7 +328,7 @@ fn intercept_shortcut_key(
     let raw = keycode.raw();
     // Libinput's Smithay backend converts evdev keycodes to XKB by adding 8.
     let alt_shortcut_key = matches!(raw, 70 | 111 | 113 | 114 | 116);
-    let super_shortcut_key = raw == 36;
+    let super_shortcut_key = matches!(raw, 36 | 41 | 111 | 113 | 114 | 116);
     match key_state {
         KeyState::Pressed => {
             let shutdown_shortcut_key = raw == 24 && super_pressed && shift_pressed;
@@ -430,6 +431,7 @@ struct SceneToplevel {
     /// Monotonic root-surface commit revision; scopes the captured logical size.
     surface_revision: u64,
     animation: WindowAnimation,
+    facet_index: usize,
     destroyed: bool,
 }
 
@@ -487,6 +489,7 @@ pub struct WaylandState {
     socket_name: String,
     outputs: Vec<Output>,
     scene_toplevels: Vec<SceneToplevel>,
+    origami_workspace: OrigamiWorkspace,
     /// X11 toplevel handles keyed through their associated Wayland root surface.
     x11_toplevels: Vec<X11Surface>,
     /// Override-redirect X11 popups, retained for geometry-based input before first buffer.
@@ -566,6 +569,7 @@ impl WaylandState {
         {
             return Ok(false);
         }
+        let facet_index = self.next_toplevel_index % OrigamiWorkspace::FACET_COUNT;
         let location = self.place_toplevel_location();
         let binding_id = self
             .surface_bindings
@@ -578,6 +582,7 @@ impl WaylandState {
             mapped: false,
             surface_revision: 0,
             animation: WindowAnimation::visible(),
+            facet_index,
             destroyed: false,
         });
         self.render_requested = true;
@@ -612,6 +617,25 @@ impl WaylandState {
             println!("XWayland compatibility degraded: {reason}");
             self.xwayland_status = XwaylandStatus::Failed { reason };
         }
+    }
+
+    /// Project a stable facet into output coordinates. The same result is used by
+    /// rendering and pointer hit-testing; client surface extents remain untouched.
+    fn projected_location(&self, toplevel: &SceneToplevel) -> (i32, i32) {
+        let output_size = self.outputs.first().and_then(|output| {
+            let mode = output.current_mode()?;
+            logical_output_size(mode, output.current_scale(), output.current_transform())
+        }).unwrap_or((1920, 1080));
+        let window_size = with_renderer_surface_state(&toplevel.surface, |state| state.surface_size())
+            .flatten()
+            .map(|size| (size.w, size.h))
+            .unwrap_or((output_size.0 * 4 / 5, output_size.1 * 4 / 5));
+        self.origami_workspace.project_window(
+            toplevel.facet_index,
+            toplevel.location,
+            window_size,
+            output_size,
+        )
     }
 
     /// Keep keyboard focus on a mapped toplevel after unmap or destruction.
@@ -1700,6 +1724,11 @@ impl WaylandState {
             popup_manager: PopupManager::default(),
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
+            origami_workspace: {
+                let mut workspace = OrigamiWorkspace::default();
+                workspace.set_fold_degrees(22.0);
+                workspace
+            },
             x11_toplevels: Vec::new(),
             x11_override_redirect_surfaces: Vec::new(),
             x11_override_redirect_parents: HashMap::new(),
@@ -2095,7 +2124,7 @@ impl WaylandState {
             mapped.push(MappedToplevel {
                 surface: toplevel.surface.clone(),
                 binding_id: toplevel.binding_id,
-                location: toplevel.location,
+                location: self.projected_location(toplevel),
                 surface_size,
                 surface_tree_bounds: None,
                 surface_revision: toplevel.surface_revision,
@@ -2123,8 +2152,8 @@ impl WaylandState {
                         // includes each popup's geometry origin. Use it directly
                         // as the popup surface-tree origin.
                         location: (
-                            toplevel.location.0.saturating_add(relative_location.x),
-                            toplevel.location.1.saturating_add(relative_location.y),
+                            self.projected_location(toplevel).0.saturating_add(relative_location.x),
+                            self.projected_location(toplevel).1.saturating_add(relative_location.y),
                         ),
                         surface_size: popup_size,
                         surface_tree_bounds: None,
@@ -2239,6 +2268,33 @@ impl WaylandState {
         {
             println!("Compositor shutdown requested by Super+Shift+Q");
             state.request_shutdown();
+        }
+
+        if key_state == KeyState::Pressed && super_pressed && intercept_shortcut && launch_kitty {
+            match keycode.raw() {
+                41 => {
+                    state.origami_workspace.toggle_fold();
+                    println!("Origami fold toggled: {} degrees", state.origami_workspace.fold_degrees());
+                    state.render_requested = true;
+                }
+                111 => {
+                    state.origami_workspace.adjust_fold(6.0);
+                    state.render_requested = true;
+                }
+                116 => {
+                    state.origami_workspace.adjust_fold(-6.0);
+                    state.render_requested = true;
+                }
+                113 => {
+                    state.origami_workspace.orbit_camera(-0.12, 0.0);
+                    state.render_requested = true;
+                }
+                114 => {
+                    state.origami_workspace.orbit_camera(0.12, 0.0);
+                    state.render_requested = true;
+                }
+                _ => {}
+            }
         }
 
         if keycode.raw() == 36
@@ -2451,8 +2507,9 @@ impl WaylandState {
                 surface_state.surface_size()
             })
             .flatten()?;
-            let left = f64::from(toplevel.location.0);
-            let top = f64::from(toplevel.location.1);
+            let projected = state.projected_location(toplevel);
+            let left = f64::from(projected.0);
+            let top = f64::from(projected.1);
             let right = left + f64::from(size.w);
             let bottom = top + f64::from(size.h);
             if location.x >= left && location.x < right && location.y >= top && location.y < bottom
