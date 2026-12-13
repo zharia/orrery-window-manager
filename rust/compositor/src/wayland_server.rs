@@ -222,6 +222,12 @@ fn scene_entry_holds_keyboard_focus(
     mapped && !animation_active && !is_override_redirect
 }
 
+/// Pointer activation may focus ordinary toplevels, but must not transfer
+/// keyboard focus to an XWayland override-redirect popup.
+fn pointer_press_changes_keyboard_focus(is_override_redirect: bool) -> bool {
+    !is_override_redirect
+}
+
 /// X11 geometry containment for override-redirect popup hit-testing before
 /// the first Wayland buffer commit, when the Wayland surface size is not
 /// yet available.
@@ -2334,12 +2340,20 @@ impl WaylandState {
                     let toplevel = state.scene_toplevels.remove(index);
                     state.scene_toplevels.push(toplevel);
                 }
-                if let Some(keyboard) = state.keyboard.clone() {
-                    keyboard.set_focus(
-                        &mut *state,
-                        Some(surface.clone()),
-                        SERIAL_COUNTER.next_serial(),
-                    );
+                // Override-redirect menus remain pointer-interactive, but
+                // a pointer press must not promote them to independent
+                // keyboard-focused toplevels. Keep keyboard focus on the
+                // owning application while the X11 popup handles pointer input.
+                if pointer_press_changes_keyboard_focus(
+                    state.is_x11_override_redirect_surface(&surface),
+                ) {
+                    if let Some(keyboard) = state.keyboard.clone() {
+                        keyboard.set_focus(
+                            &mut *state,
+                            Some(surface.clone()),
+                            SERIAL_COUNTER.next_serial(),
+                        );
+                    }
                 }
 
                 // Super held: turn the press into a compositor-side move
@@ -2641,6 +2655,15 @@ mod tests {
         assert!(!scene_entry_holds_keyboard_focus(false, false, false));
         assert!(!scene_entry_holds_keyboard_focus(true, true, false));
         assert!(!scene_entry_holds_keyboard_focus(true, false, true));
+    }
+
+    #[test]
+    fn pointer_activation_preserves_parent_keyboard_focus_for_override_redirect_popups() {
+        assert!(pointer_press_changes_keyboard_focus(false));
+        assert!(
+            !pointer_press_changes_keyboard_focus(true),
+            "override-redirect popup clicks must not steal keyboard focus from the owner"
+        );
     }
 
     #[test]
