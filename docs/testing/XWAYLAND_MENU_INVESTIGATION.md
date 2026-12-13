@@ -298,3 +298,23 @@ The user launched Chromium with `chromium --ozone-platform=wayland` under ORRERY
 ### Investigation direction
 
 Treat native Wayland as the positive control and XWayland as the failing condition. Preserve the current X11 protocol investigation, but prioritise a controlled comparison of the same Chromium build and menu actions across the two backends. Do not treat native Wayland as a substitute for resolving XWayland compatibility: XWayland remains an intended application path and issue #90 stays open until its menu lifecycle is corrected and hardware-validated.
+
+
+---
+
+## 2026-12-13 — pointer activation focus audit
+
+A source audit found that the left-button activation path contradicted the documented override-redirect focus invariant. repair_keyboard_focus() excluded override-redirect surfaces, but pointer_button() still unconditionally called KeyboardHandle::set_focus() on the surface under the pointer. Thus a click landing on an XWayland menu could transfer keyboard focus to that popup despite its exclusion from ordinary focus repair.
+
+### Correction
+
+Commit ec90ce8 changes pointer activation so that:
+- ordinary scene surfaces retain click-to-focus behaviour;
+- XWayland override-redirect surfaces continue to receive pointer input and remain in the scene/stacking path;
+- clicking an override-redirect surface does not transfer compositor keyboard focus away from its owning application.
+
+A dedicated unit test covers the decision predicate. This is a narrow correction to an internally inconsistent policy; it does not implement a general X11 active-grab bridge and does not claim to resolve the Chromium toolbar-menu withdrawal.
+
+### Acceptance remains unchanged
+
+Retest Chromium's XWayland toolbar menu and right-click context menu on target hardware. Confirm visibility, hover, item activation, Escape/outside-click dismissal and continued parent interaction. If the toolbar menu still withdraws, proceed with the controlled working-context-menu versus failing-toolbar-menu protocol trace comparison. Do not add keyboard-grab protocol support, speculative focus exceptions or further rendering workarounds without evidence identifying the violated contract.
