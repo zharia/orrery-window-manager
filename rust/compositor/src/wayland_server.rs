@@ -2634,8 +2634,8 @@ mod tests {
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
         logical_output_size, pointer_press_changes_keyboard_focus,
         scene_entry_holds_keyboard_focus, should_replace_override_redirect_handle,
-        x11_geometry_contains_point, x11_surface_commit_owns_mapping, KeyState, Keycode,
-        Mode, Scale, Transform, X11WindowMapState,
+        x11_geometry_contains_point, x11_surface_commit_owns_mapping, KeyState, Keycode, Mode,
+        Scale, Transform, X11WindowMapState,
     };
 
     #[test]
