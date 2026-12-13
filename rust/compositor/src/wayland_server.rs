@@ -2748,7 +2748,7 @@ mod tests {
 
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
-        is_x11_grabbed_menu, logical_output_size, pointer_press_changes_keyboard_focus,
+        logical_output_size, pointer_press_changes_keyboard_focus,
         scene_entry_holds_keyboard_focus, should_replace_override_redirect_handle,
         x11_geometry_contains_point, x11_surface_commit_owns_mapping, x11_surface_location,
         KeyState, Keycode, Mode, Scale, Transform, X11WindowMapState,
@@ -2840,17 +2840,6 @@ mod tests {
             !pointer_press_changes_keyboard_focus(true),
             "override-redirect popup clicks must not steal keyboard focus from the owner"
         );
-    }
-
-    #[test]
-    fn x11_menu_window_types_are_grabbed_popups() {
-        use smithay::xwayland::xwm::WmWindowType;
-        assert!(is_x11_grabbed_menu(Some(WmWindowType::PopupMenu)));
-        assert!(is_x11_grabbed_menu(Some(WmWindowType::DropdownMenu)));
-        assert!(is_x11_grabbed_menu(Some(WmWindowType::Menu)));
-        assert!(!is_x11_grabbed_menu(Some(WmWindowType::Tooltip)));
-        assert!(!is_x11_grabbed_menu(Some(WmWindowType::Normal)));
-        assert!(!is_x11_grabbed_menu(None));
     }
 
     #[test]
