@@ -3,7 +3,7 @@
 - Execution policy: **one active sprint; preserve the working native compositor and advance the golden path.**
 - M001 has been accepted by the product owner as the interim native-desktop baseline. Target-hardware and two-client verification remain documented follow-up work, not a claim of completed evidence.
 - Active milestone: **M002 — Runtime and Messaging Foundation**.
-- Active implementation focus: **S002-01 — Runtime Shell and Typed Contracts**. S002-02 transport work remains the next adjacent integration focus; do not run parallel feature sprints.
+- Active implementation focus: **S002-01 — Runtime Shell and Typed Contracts**. S002-03 Hyrx capability/topology validation is the next gate after S002-01; S002-02 production Hyrx integration follows that evidence. Do not extend the bespoke UDS prototype.
 
 A sprint closes only with evidence for its user-visible exit criterion. Tests and documentation support delivery; neither is a substitute for working behaviour. Keep one active sprint at a time.
 
@@ -18,8 +18,8 @@ A sprint closes only with evidence for its user-visible exit criterion. Tests an
 ## Immediate work order
 
 1. Complete S002-01: deterministic runtime lifecycle, service composition, public command/query/event/error/snapshot envelopes, schema/version validation, structured logs, correlation, health and startup rollback.
-2. Consolidate S002-02: connect the bounded Rust/TypeScript IPC transport to the actual compositor event loop and runtime supervisor; add real endpoint integration and reconnect/snapshot reconciliation.
-3. Complete S002-03 as an evidence-based Hyrx capability/topology decision; HyrxCore/HyrxMQ only, never Hyrx++.
+2. Complete S002-03 as an evidence-based Hyrx capability/topology decision; HyrxCore/HyrxMQ only, never Hyrx++.
+3. Implement S002-02 as the production Hyrx compositor/runtime boundary. Treat existing bespoke UDS code as migration evidence only; do not extend or production-wire it.
 4. Complete S002-04 only after the topology gate; keep the compositor independent of runtime and broker failure.
 5. Resume M003 registry-aware semantic validation, then M004 Workspace/spatial semantics. M006 delivers the visual metaphor; M007 remains optional.
 
