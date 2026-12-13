@@ -256,9 +256,9 @@ fn should_release_grab_for_x11_menu(
     current_focus_is_grab_start && same_wayland_client && target_is_x11_menu
 }
 
-/// X11 child-window geometry is relative to its parent. Convert it to the
-/// compositor's output-global scene coordinates when the transient parent is
-/// known; root-level override-redirect windows already use global coordinates.
+/// Translate X11 geometry into compositor scene coordinates using the offset
+/// between a transient parent's X11 origin and its compositor-owned scene
+/// origin. Without a resolvable parent, retain the X11 root coordinates.
 fn x11_surface_location(
     parent: Option<((i32, i32), (i32, i32))>,
     geometry_location: (i32, i32),
@@ -1080,9 +1080,9 @@ impl WaylandState {
             .any(|window| window.wl_surface().as_ref() == Some(surface))
     }
 
-    /// Resolve transient X11 child geometry into output-global coordinates.
-    /// Chromium toolbar menus are transient children; treating their local
-    /// coordinates as output coordinates places them at the output's origin.
+    /// Translate a transient popup's X11 position into compositor scene space.
+    /// The X11 parent may have been repositioned by the compositor, so apply
+    /// the difference between the parent's X11 and scene origins.
     fn x11_surface_location(
         &self,
         window: &X11Surface,
@@ -2752,7 +2752,7 @@ mod tests {
     };
 
     #[test]
-    fn transient_x11_child_geometry_is_parent_relative() {
+    fn transient_x11_geometry_tracks_parent_scene_offset() {
         assert_eq!(
             x11_surface_location(Some(((903, 394), (0, 0))), (164, 9)),
             (1067, 403)
