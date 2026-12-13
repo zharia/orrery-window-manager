@@ -239,32 +239,6 @@ fn pointer_press_changes_keyboard_focus(is_override_redirect: bool) -> bool {
     !is_override_redirect
 }
 
-/// X11 popup menus use an active pointer grab. While one is mapped, route
-/// pointer events to that menu surface even when the physical pointer lies
-/// outside its rectangle; XWayland then translates the grabbed coordinates
-/// into X11 root coordinates and the client can dismiss the menu correctly.
-fn is_x11_grabbed_menu(window_type: Option<smithay::xwayland::xwm::WmWindowType>) -> bool {
-    matches!(
-        window_type,
-        Some(
-            smithay::xwayland::xwm::WmWindowType::PopupMenu
-                | smithay::xwayland::xwm::WmWindowType::DropdownMenu
-                | smithay::xwayland::xwm::WmWindowType::Menu
-        )
-    )
-}
-
-/// An implicit click grab may be transferred to a newly mapped X11 menu only
-/// when the grab still belongs to the current focus and both surfaces belong
-/// to the same Wayland client (the single XWayland client).
-fn should_release_grab_for_x11_menu(
-    current_focus_is_grab_start: bool,
-    same_wayland_client: bool,
-    target_is_x11_menu: bool,
-) -> bool {
-    current_focus_is_grab_start && same_wayland_client && target_is_x11_menu
-}
-
 /// Translate X11 geometry into compositor scene coordinates using the offset
 /// between a transient parent's X11 origin and its compositor-owned scene
 /// origin. Without a resolvable parent, retain the X11 root coordinates.
@@ -1297,10 +1271,9 @@ impl WaylandState {
             );
         }
 
-        // A mapped/unmapped X11 surface can change the hit-test result even
-        // when the physical pointer has not moved. Re-evaluate focus now so
-        // XWayland receives the corresponding wl_pointer enter/leave and motion
-        // before Chromium processes the next event in its menu lifecycle.
+        // Re-evaluate the physical hit-test after scene membership changes.
+        // Keep any active Wayland implicit grab intact: XWayland owns the X11
+        // active grab and must route the opening click's release to its menu.
         self.refresh_pointer_focus();
 
         // The entering window becomes keyboard-focusable only after its visual
@@ -1311,9 +1284,7 @@ impl WaylandState {
     }
 
     /// Re-run pointer hit-testing after scene membership changes beneath a
-    /// stationary pointer. This is deliberately distinct from keyboard focus:
-    /// X11 override-redirect menus are pointer-interactive without becoming
-    /// keyboard-focused compositor toplevels.
+    /// stationary pointer without disturbing an in-flight implicit pointer grab.
     fn refresh_pointer_focus(&mut self) {
         let location = self.pointer_location;
         let focus = Self::surface_under_pointer(self, location);
@@ -1333,49 +1304,6 @@ impl WaylandState {
             );
         }
         if let Some(pointer) = self.pointer.clone() {
-            // The initiating click creates Smithay's implicit pointer grab on
-            // Chromium's parent surface. X11 menus are separate windows within
-            // the same XWayland Wayland client; release that implicit grab only
-            // when the newly mapped menu is the target and the grab still
-            // belongs to that same client. XWayland can then enter the menu
-            // while the initiating button remains down and deliver its release
-            // to the actual X11 menu window (the wlroots/Pixelflux behaviour).
-            let target_is_menu = focus.as_ref().is_some_and(|(target, _)| {
-                self.x11_override_redirect_surfaces.iter().any(|window| {
-                    window.wl_surface().as_ref() == Some(target)
-                        && self.x11_window_map_state.is_mapped(window.window_id())
-                        && is_x11_grabbed_menu(window.window_type())
-                })
-            });
-            if let (
-                true,
-                Some(GrabStartData {
-                    focus: Some((grab_start, _)),
-                    ..
-                }),
-            ) = (target_is_menu, pointer.grab_start_data())
-            {
-                let current_focus_is_grab_start =
-                    pointer.current_focus().as_ref() == Some(&grab_start);
-                let same_wayland_client = grab_start
-                    .client()
-                    .zip(focus.as_ref().and_then(|(target, _)| target.client()))
-                    .is_some_and(|(start, target)| start.id() == target.id());
-                if should_release_grab_for_x11_menu(
-                    current_focus_is_grab_start,
-                    same_wayland_client,
-                    target_is_menu,
-                ) {
-                    println!(
-                        "XWayland menu transferred implicit pointer grab: from={:?} to={:?} location=({:.1},{:.1})",
-                        grab_start.id(),
-                        focus.as_ref().map(|(surface, _)| surface.id()),
-                        location.x,
-                        location.y
-                    );
-                    pointer.unset_grab(self, SERIAL_COUNTER.next_serial(), self.pointer_time);
-                }
-            }
             pointer.motion(
                 self,
                 focus,
@@ -2373,38 +2301,6 @@ impl WaylandState {
         state: &WaylandState,
         location: Point<f64, Logical>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
-        // X11 menu windows hold an active pointer grab. Keep routing pointer
-        // events to the mapped menu surface even when the pointer is outside
-        // its bounds: XWayland needs the grabbed stream to translate the
-        // physical location into X11 root coordinates and deliver dismissal
-        // clicks to the menu client. Ordinary override-redirect surfaces
-        // (tooltips, drag icons) retain geometry-based hit testing below.
-        if let Some((surface, origin)) = state
-            .x11_override_redirect_surfaces
-            .iter()
-            .rev()
-            .filter(|window| state.x11_window_map_state.is_mapped(window.window_id()))
-            .filter(|window| is_x11_grabbed_menu(window.window_type()))
-            .find_map(|window| {
-                let surface = window.wl_surface()?;
-                let mapped_in_scene = state
-                    .scene_toplevels
-                    .iter()
-                    .any(|entry| entry.surface == surface && entry.mapped);
-                if !mapped_in_scene {
-                    return None;
-                }
-                let geometry = window.geometry();
-                let origin = state.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
-                Some((
-                    surface,
-                    Point::from((f64::from(origin.0), f64::from(origin.1))),
-                ))
-            })
-        {
-            return Some((surface, origin));
-        }
-
         // Non-menu override-redirect popups are hit-tested against their
         // actual X11 geometry, including before the first Wayland buffer.
         if let Some((surface, origin)) = state
@@ -2801,8 +2697,8 @@ mod tests {
 
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
-        is_x11_grabbed_menu, logical_output_size, pointer_press_changes_keyboard_focus,
-        scene_entry_holds_keyboard_focus, should_release_grab_for_x11_menu,
+        logical_output_size, pointer_press_changes_keyboard_focus,
+        scene_entry_holds_keyboard_focus,
         should_replace_override_redirect_handle, x11_geometry_contains_point,
         x11_surface_commit_owns_mapping, x11_surface_location, KeyState, Keycode, Mode, Scale,
         Transform, X11WindowMapState,
@@ -2894,26 +2790,6 @@ mod tests {
             !pointer_press_changes_keyboard_focus(true),
             "override-redirect popup clicks must not steal keyboard focus from the owner"
         );
-    }
-
-    #[test]
-    fn x11_menu_types_hold_pointer_routing_outside_the_popup_rectangle() {
-        use smithay::xwayland::xwm::WmWindowType;
-
-        assert!(is_x11_grabbed_menu(Some(WmWindowType::PopupMenu)));
-        assert!(is_x11_grabbed_menu(Some(WmWindowType::DropdownMenu)));
-        assert!(is_x11_grabbed_menu(Some(WmWindowType::Menu)));
-        assert!(!is_x11_grabbed_menu(Some(WmWindowType::Tooltip)));
-        assert!(!is_x11_grabbed_menu(Some(WmWindowType::Normal)));
-        assert!(!is_x11_grabbed_menu(None));
-    }
-
-    #[test]
-    fn x11_menu_releases_only_same_client_implicit_pointer_grabs() {
-        assert!(should_release_grab_for_x11_menu(true, true, true));
-        assert!(!should_release_grab_for_x11_menu(false, true, true));
-        assert!(!should_release_grab_for_x11_menu(true, false, true));
-        assert!(!should_release_grab_for_x11_menu(true, true, false));
     }
 
     #[test]
