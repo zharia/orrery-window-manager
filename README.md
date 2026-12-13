@@ -104,6 +104,7 @@ ORRERY is an integration and orchestration project, not an attempt to recreate a
 - [ADR-0017: OpenUSD as the Canonical Scene Graph](docs/decisions/ADR-0017-openusd-canonical-scene-graph.md) · [OpenUSD Prim Schema](docs/architecture/OPENUSD_PRIM_SCHEMA.md) · [OpenUSD Scene Service](docs/architecture/OPENUSD_SCENE_SERVICE.md)
 
 - [ORRERY Ontology](docs/ontology/ORRERY_ONTOLOGY.md) · [Machine-readable ontology registry](packages/ontology/ontology.json) · [Ontology Governance](docs/ontology/ONTOLOGY_GOVERNANCE.md) · [Ontology Changelog](docs/ontology/ONTOLOGY_CHANGELOG.md)
+- [UI/UX Specification — The Articulated Living Workspace](docs/design/UI_UX_SPECIFICATION.md) · [Art Direction](docs/design/ART_DIRECTION.md)
 - [Design Principles](docs/architecture/DESIGN_PRINCIPLES.md)
 - [Architecture and Separation of Duties](docs/architecture/ARCHITECTURE.md)
 - [Spatial Input Model](docs/architecture/SPATIAL_INPUT_MODEL.md)
