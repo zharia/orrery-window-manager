@@ -1,6 +1,6 @@
 # Chromium XWayland menu investigation (issue #90)
 
-- **Status:** In progress — repeated hardware retest confirms Chromium withdraws the toolbar popup during map-time processing; exact Chromium-side cancellation trigger remains unidentified
+- **Status:** In progress — issue #90 logs exposed a parent-relative X11 geometry / output-global coordinate defect; coordinate correction committed, CI and hardware acceptance pending
 - **Date:** 2026-12-10
 - **Related:** [issue #90](https://github.com/zharia/orrery-window-manager/issues/90), commits `1c43af5`, `916e979`, `61ca63d`, `4f410d6`
 
@@ -354,3 +354,39 @@ A further source comparison with Pixelflux exposed an important detail: merely c
 Commit `9a738e6` therefore adds a constrained grab transfer during pointer-focus refresh. It unsets the implicit grab only when the newly mapped target is an EWMH menu, the current focus still matches the grab-start surface, and both surfaces belong to the same XWayland Wayland client. It then sends pointer motion to the menu target. This is the missing part of the Pixelflux/wlroots-style interaction model; it does not release unrelated client grabs.
 
 Commit `8ff4485` adds the predicate to the test module. CI must validate the implementation before hardware retest.
+
+---
+
+## 2026-12-13 — parent-relative X11 popup geometry defect
+
+The latest issue #90 trace provides the decisive coordinate evidence. Earlier analysis treated X11Surface::geometry().loc as output-global. That assumption was incorrect for Chromium's transient toolbar menu.
+
+### Evidence and failure mechanism
+
+The report shows:
+- Chromium parent scene origin: (903, 394)
+- Override-redirect menu geometry: (164, 9)
+- Physical pointer at the initiating click/release: (1091.7, 415.5)
+- Menu logical size: 338 x 556
+
+The menu's correct output-global origin is the parent origin plus its parent-relative geometry: (1067, 403). The initiating pointer is inside that rectangle. ORRERY instead placed and hit-tested the menu at (164, 9), making the same release appear hundreds of pixels outside the menu. Chromium then performed the expected outside-click dismissal and unmapped the popup.
+
+This reconciles the otherwise confusing sequence in the trace: grab transfer and menu-target hit-testing were working, the release reached the menu surface, but the coordinates supplied to the XWayland surface path were in the wrong coordinate space.
+
+### Correction committed directly to main
+
+- b59adff — resolve a transient X11 child's parent-relative geometry against its parent toplevel scene location. Apply the resolved output-global origin consistently to scene placement, pointer targeting and configure notifications.
+- e645532 — apply Rust formatting and add regression coverage for parent-relative coordinate conversion and saturating coordinate arithmetic.
+
+The resolution uses X11Surface::is_transient_for() to locate the parent X11 toplevel and its associated scene entry. Root-level override-redirect windows retain their existing root-relative geometry.
+
+### Verification
+
+CI run [49143808268](https://github.com/zharia/orrery-window-manager/actions/runs/49143808268) is queued for e645532. The preceding CI run on b59adff is not the final formatted revision. Once CI passes, retest on VT4:
+1. Chromium toolbar menu appears at the toolbar rather than the output origin.
+2. It survives the initiating button release.
+3. Pointer hover and item selection work.
+4. Escape and outside-click dismissal work.
+5. The parent Chromium window retains keyboard focus and remains interactive.
+
+Issue #90 remains open until this hardware acceptance passes.
