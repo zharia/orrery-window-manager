@@ -82,9 +82,6 @@ fn kitty_command(socket_name: &str, x_display: Option<u32>) -> Command {
         // Capture the client's actual GL/EGL renderer and GLFW diagnostics in
         // the unified launch log. Mapping alone does not prove Kitty rendered.
         .arg("--debug-gl")
-        // Capture the actual wl_keyboard.enter/key protocol messages. A compositor-side
-        // call to KeyboardHandle::input is not proof that the client received them.
-        .env("WAYLAND_DEBUG", "client")
         .arg("--override")
         .arg("hide_window_decorations=yes")
         .env("WAYLAND_DISPLAY", socket_name)
@@ -108,6 +105,18 @@ fn kitty_command(socket_name: &str, x_display: Option<u32>) -> Command {
         command.env("DISPLAY", format!(":{display}"));
     } else {
         command.env_remove("DISPLAY");
+    }
+
+    // Protocol capture in the unified launch log (the actual
+    // wl_keyboard.enter/key messages — a compositor-side call to
+    // KeyboardHandle::input is not proof the client received them) is
+    // opt-in: WAYLAND_DEBUG propagates into every process spawned inside
+    // Kitty's terminals, so it stays off unless ORRERY_WAYLAND_DEBUG=1
+    // requests it. An inherited WAYLAND_DEBUG is removed either way.
+    if std::env::var("ORRERY_WAYLAND_DEBUG").as_deref() == Ok("1") {
+        command.env("WAYLAND_DEBUG", "client");
+    } else {
+        command.env_remove("WAYLAND_DEBUG");
     }
 
     command
@@ -524,6 +533,10 @@ pub struct WaylandState {
     diagnostic_intercepted_keys: u64,
     diagnostic_unavailable_keys: u64,
 }
+
+/// One advertised KMS output: name, mode, and the EDID `(make, model)`
+/// identity when a blob was read.
+pub type OutputDescriptor = (String, Mode, Option<(String, String)>);
 
 impl WaylandState {
     /// Reserve the next deterministic scene position for a new root surface.
@@ -1816,14 +1829,18 @@ impl WaylandState {
 
     /// Publish KMS outputs after their initial buffered frame has been queued.
     /// The caller supplies only outputs from the active DRM generation.
-    pub fn publish_outputs(&mut self, descriptors: &[(String, Mode)]) -> Result<usize, String> {
+    ///
+    /// Each descriptor is `(name, mode, identity)` where `identity` is the
+    /// connector's EDID `(make, model)` when one was read; a missing identity
+    /// keeps the placeholder make/model.
+    pub fn publish_outputs(&mut self, descriptors: &[OutputDescriptor]) -> Result<usize, String> {
         let state = self;
         if !state.outputs.is_empty() {
             return Err("Wayland output globals have already been published".to_owned());
         }
 
         let mut position_x = 0_i32;
-        for (name, mode) in descriptors {
+        for (name, mode, identity) in descriptors {
             if name.trim().is_empty() || state.outputs.iter().any(|output| output.name() == *name) {
                 return Err(format!(
                     "invalid or duplicate Wayland output name: {name:?}"
@@ -1833,13 +1850,16 @@ impl WaylandState {
                 return Err(format!("invalid mode for Wayland output {name}: {mode:?}"));
             }
 
+            let (make, model) = identity
+                .clone()
+                .unwrap_or_else(|| ("Unknown".to_owned(), "DRM output".to_owned()));
             let output = Output::new(
                 name.clone(),
                 PhysicalProperties {
                     size: (0, 0).into(),
                     subpixel: Subpixel::Unknown,
-                    make: "Unknown".to_owned(),
-                    model: "DRM output".to_owned(),
+                    make,
+                    model,
                 },
             );
             output.set_preferred(*mode);
@@ -2842,6 +2862,23 @@ mod tests {
         }
     }
 
+    /// WAYLAND_DEBUG must not reach Kitty's terminals by default: it
+    /// propagates into every child process and floods them with protocol
+    /// traces. Protocol capture stays available via ORRERY_WAYLAND_DEBUG=1.
+    #[test]
+    fn wayland_debug_is_opt_in_for_host_kitty() {
+        let command = super::kitty_command("wayland-test", None);
+        let debug = command
+            .get_envs()
+            .find(|(key, _)| *key == "WAYLAND_DEBUG")
+            .map(|(_, value)| value);
+        assert_eq!(
+            debug,
+            Some(None),
+            "WAYLAND_DEBUG must be removed unless ORRERY_WAYLAND_DEBUG=1"
+        );
+    }
+
     /// Without a reserved XWayland display the compositor must not export a
     /// DISPLAY; once spawn reserves the display number (and until a failure
     /// withdraws it), launched clients receive it.
@@ -3322,6 +3359,7 @@ mod tests {
                     size: (1920, 1080).into(),
                     refresh: 60_000,
                 },
+                None,
             )])
             .expect("publish output");
 

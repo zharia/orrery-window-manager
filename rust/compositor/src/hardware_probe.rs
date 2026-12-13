@@ -98,7 +98,7 @@ fn monotonic_millis() -> Result<u32, String> {
 
 use smithay::{
     backend::{
-        drm::{DrmDeviceNotifier, DrmEvent, DrmNode},
+        drm::{DrmDevice, DrmDeviceNotifier, DrmEvent, DrmNode},
         input::{
             AbsolutePositionEvent, Device as InputDevice, DeviceCapability,
             Event as BackendInputEvent, InputEvent, KeyboardKeyEvent as BackendKeyboardKeyEvent,
@@ -110,9 +110,64 @@ use smithay::{
     },
     reexports::{
         calloop::EventLoop,
+        drm::control::{connector, property, Device as DrmControlDevice},
         input::{event::keyboard::KeyboardEventTrait, Libinput},
     },
 };
+
+/// Read the connector's EDID blob from the DRM device, when published.
+fn connector_edid(drm: &DrmDevice, connector: connector::Handle) -> Option<Vec<u8>> {
+    let properties = drm.get_properties(connector).ok()?;
+    for (handle, value) in properties.iter() {
+        let info = match drm.get_property(*handle) {
+            Ok(info) => info,
+            Err(_) => continue,
+        };
+        if info.name().to_str() == Ok("EDID") && info.value_type() == property::ValueType::Blob {
+            return drm.get_property_blob(*value).ok();
+        }
+    }
+    None
+}
+
+/// Extract `(make, model)` from an EDID base block (1.4 layout).
+///
+/// `make` is the 3-letter PNP manufacturer ID; `model` is the `0xFC`
+/// monitor-name descriptor. Returns `None` when either is absent or not
+/// printable ASCII so the caller can keep its placeholder identity.
+fn parse_edid_identity(edid: &[u8]) -> Option<(String, String)> {
+    if edid.len() < 128 || edid[..8] != [0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00] {
+        return None;
+    }
+    let packed = u16::from_be_bytes([edid[8], edid[9]]);
+    let mut make = String::with_capacity(3);
+    for shift in [10u16, 5, 0] {
+        let letter = b'@' + (((packed >> shift) & 0x1F) as u8);
+        if !letter.is_ascii_uppercase() {
+            return None;
+        }
+        make.push(letter as char);
+    }
+    let mut model = None;
+    for offset in [54usize, 72, 90, 108] {
+        let descriptor = edid.get(offset..offset + 18)?;
+        if descriptor[..3] != [0, 0, 0] || descriptor[3] != 0xFC {
+            continue;
+        }
+        let text: String = descriptor[4..]
+            .iter()
+            .take_while(|byte| **byte != 0x0A && **byte != 0x0D)
+            .map(|byte| *byte as char)
+            .filter(|character| character.is_ascii_graphic() || *character == ' ')
+            .collect();
+        let text = text.trim();
+        if !text.is_empty() {
+            model = Some(text.to_owned());
+        }
+        break;
+    }
+    Some((make, model?))
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 struct InputCallbackStats {
@@ -1166,9 +1221,12 @@ fn run_internal<D: CompositorLoopData>(
                                 .iter()
                                 .filter(|output| output.is_buffered())
                                 .map(|output| {
+                                    let identity = connector_edid(owner.drm(), output.connector())
+                                        .and_then(|edid| parse_edid_identity(&edid));
                                     (
                                         format!("ORRERY-{}", u32::from(output.connector())),
                                         smithay::output::Mode::from(output.mode()),
+                                        identity,
                                     )
                                 })
                                 .collect::<Vec<_>>()
@@ -1598,8 +1656,8 @@ fn run_internal<D: CompositorLoopData>(
 #[cfg(test)]
 mod tests {
     use super::{
-        update_relative_cursor_position, BackendLifecycle, FadeDirection, FadeTransition,
-        ProbeEventState, TRANSITION_DURATION,
+        parse_edid_identity, update_relative_cursor_position, BackendLifecycle, FadeDirection,
+        FadeTransition, ProbeEventState, TRANSITION_DURATION,
     };
     use std::time::{Duration, Instant};
 
@@ -1740,5 +1798,29 @@ mod tests {
         lifecycle.pause();
         lifecycle.stop();
         assert_eq!(lifecycle, BackendLifecycle::Failed);
+    }
+
+    #[test]
+    fn edid_identity_decodes_manufacturer_and_monitor_name() {
+        let mut edid = vec![0u8; 128];
+        edid[..8].copy_from_slice(&[0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00]);
+        // "SAM": S=19, A=1, M=13 packed into the 5-bit PNP fields.
+        edid[8..10].copy_from_slice(&0x4C2Du16.to_be_bytes());
+        edid[90..108].copy_from_slice(&[
+            0, 0, 0, 0xFC, 0x00, b'U', b'3', b'2', b'J', b'5', b'9', b'x', 0x0A, b' ', b' ', b' ',
+            b' ', b' ',
+        ]);
+        let (make, model) = parse_edid_identity(&edid).expect("identity");
+        assert_eq!(make, "SAM");
+        assert_eq!(model, "U32J59x");
+    }
+
+    #[test]
+    fn edid_identity_rejects_bad_header_and_missing_name() {
+        let mut edid = vec![0u8; 128];
+        assert_eq!(parse_edid_identity(&edid), None);
+        edid[..8].copy_from_slice(&[0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00]);
+        edid[8..10].copy_from_slice(&0x4C2Du16.to_be_bytes());
+        assert_eq!(parse_edid_identity(&edid), None);
     }
 }

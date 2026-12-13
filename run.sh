@@ -73,7 +73,83 @@ for variable in LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE DRI_PRIME \
   fi
 done
 printf 'Native build/runtime: host Cargo + host graphics libraries\n'
-printf 'Runtime tracing: disabled (use the dedicated diagnostic scripts when explicitly needed)\n'
+
+# X11 menu-cycle capture for issue #90 is enabled by default so a session
+# needs no extra terminal commands. Set ORRERY_X11_MENU_CAPTURE=0 to disable.
+# The capture script waits for Xwayland, opens the xscope bridge, and a
+# background launcher starts Chromium through that bridge; a bounded cycle
+# summary is posted to the issue when the compositor exits.
+CAPTURE_ENABLED=1
+if [[ "${ORRERY_X11_MENU_CAPTURE:-1}" == "0" ]]; then
+  CAPTURE_ENABLED=0
+fi
+if (( CAPTURE_ENABLED )); then
+  for capture_cmd in socat xscope python3; do
+    if ! command -v "$capture_cmd" >/dev/null 2>&1; then
+      printf 'X11 menu-cycle capture disabled: %s is missing.\n' "$capture_cmd"
+      CAPTURE_ENABLED=0
+    fi
+  done
+fi
+if (( CAPTURE_ENABLED )); then
+  if (exec 3<>"/dev/tcp/127.0.0.1/6012") 2>/dev/null || (exec 3<>"/dev/tcp/127.0.0.1/6013") 2>/dev/null; then
+    printf 'X11 menu-cycle capture disabled: ports 6012/6013 already in use.\n'
+    CAPTURE_ENABLED=0
+  fi
+fi
+CAPTURE_DIR=""
+CAPTURE_PID=""
+CHROMIUM_PID=""
+
+stop_capture() {
+  if [[ -n "$CAPTURE_DIR" ]]; then
+    : > "$CAPTURE_DIR/stop" 2>/dev/null || true
+  fi
+  if [[ -n "$CHROMIUM_PID" ]]; then
+    kill "$CHROMIUM_PID" 2>/dev/null || true
+  fi
+}
+trap 'stop_capture' INT TERM
+
+if (( CAPTURE_ENABLED )); then
+  CAPTURE_DIR="$LOG_DIR/x11-menu-capture"
+  mkdir -p "$CAPTURE_DIR" || fail "Cannot create the capture directory: $CAPTURE_DIR"
+  ORRERY_X11_MENU_CAPTURE=1 ORRERY_CAPTURE_SESSION=1 ORRERY_CAPTURE_DIR="$CAPTURE_DIR" \
+    bash "$ROOT/scripts/diagnostics/capture-x11-menu-cycles.sh" &
+  CAPTURE_PID=$!
+  printf 'X11 menu-cycle capture: enabled (artifacts under %s)\n' "$CAPTURE_DIR"
+  if command -v chromium >/dev/null 2>&1; then
+    (
+      capture_ready=0
+      for _ in $(seq 1 180); do
+        if (exec 3<>"/dev/tcp/127.0.0.1/6013") 2>/dev/null; then
+          capture_ready=1
+          break
+        fi
+        sleep 1
+      done
+      if (( ! capture_ready )); then
+        printf 'Traced Chromium not launched: capture bridge never became ready.\n' >&2
+        exit 1
+      fi
+      sleep 3
+      exec env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE DISPLAY=localhost:13.0 \
+        chromium --ozone-platform=x11 --incognito \
+          --user-data-dir="$CAPTURE_DIR/profile" --no-first-run \
+          --window-size=1300,1007 --window-position=0,0 about:blank
+    ) &
+    CHROMIUM_PID=$!
+    printf 'Traced Chromium: starts through the capture bridge when Xwayland is ready\n'
+  else
+    printf 'Traced Chromium: chromium binary not found; launch it with DISPLAY=localhost:13.0 to be traced\n'
+  fi
+fi
+
+if (( CAPTURE_ENABLED )); then
+  printf 'Runtime tracing: X11 menu-cycle capture enabled (issue #90)\n'
+else
+  printf 'Runtime tracing: disabled (use the dedicated diagnostic scripts when explicitly needed)\n'
+fi
 if [[ -n "${ORRERY_SCREENSHOT_PATH:-}" ]]; then
   printf 'Explicit screenshot capture path: %s\n' "$ORRERY_SCREENSHOT_PATH"
   export ORRERY_SCREENSHOT_PATH
@@ -91,6 +167,11 @@ else
   status=$?
 fi
 printf '\nORRERY exited with status %s. Local launch log: %s\n' "$status" "$LOG"
+if [[ -n "$CAPTURE_PID" ]]; then
+  printf 'Stopping X11 menu-cycle capture and waiting for the bounded cycle summary.\n'
+  stop_capture
+  wait "$CAPTURE_PID" 2>/dev/null || true
+fi
 # The log inode was created by this user and remains private. Do not attempt
 # to repair ownership or permissions on pre-existing files.
 printf 'Transporting filtered runtime evidence to GitHub issue #90.\n'

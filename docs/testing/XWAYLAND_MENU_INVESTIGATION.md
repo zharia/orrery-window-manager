@@ -69,7 +69,7 @@ The initiating release was routed to the parent window and the menu stayed open 
 
 ### 4. Log interpretation guard: the `WAYLAND_DEBUG` lines are kitty's, not Chromium's
 
-`rust/compositor/src/wayland_server.rs:87` sets `WAYLAND_DEBUG=client` on the compositor-launched **kitty** command. Every `{Default Queue}` / `{mesa egl surface queue}` / `{Display Queue}` protocol line in a launch log belongs to that kitty connection (`wl_surface#13` = kitty's `3072x1728` toplevel; it also carries `xdg_toplevel.set_app_id("kitty")`).
+`rust/compositor/src/wayland_server.rs:87` sets `WAYLAND_DEBUG=client` on the compositor-launched **kitty** command. Every `{Default Queue}` / `{mesa egl surface queue}` / `{Display Queue}` protocol line in a launch log belongs to that kitty connection (`wl_surface#13` = kitty's `3072x1728` toplevel; it also carries `xdg_toplevel.set_app_id("kitty")`). Since 2026-12-12 this is opt-in: `WAYLAND_DEBUG` is only set when `ORRERY_WAYLAND_DEBUG=1` is present in the compositor's environment and is removed otherwise, because the variable otherwise propagates into every process spawned inside kitty's terminals; logs from earlier sessions captured it unconditionally.
 
 Consequences:
 
@@ -299,6 +299,7 @@ The user launched Chromium with `chromium --ozone-platform=wayland` under ORRERY
 
 Treat native Wayland as the positive control and XWayland as the failing condition. Preserve the current X11 protocol investigation, but prioritise a controlled comparison of the same Chromium build and menu actions across the two backends. Do not treat native Wayland as a substitute for resolving XWayland compatibility: XWayland remains an intended application path and issue #90 stays open until its menu lifecycle is corrected and hardware-validated.
 
+<<<<<<< HEAD
 
 ---
 
@@ -354,3 +355,145 @@ A further source comparison with Pixelflux exposed an important detail: merely c
 Commit `9a738e6` therefore adds a constrained grab transfer during pointer-focus refresh. It unsets the implicit grab only when the newly mapped target is an EWMH menu, the current focus still matches the grab-start surface, and both surfaces belong to the same XWayland Wayland client. It then sends pointer motion to the menu target. This is the missing part of the Pixelflux/wlroots-style interaction model; it does not release unrelated client grabs.
 
 Commit `8ff4485` adds the predicate to the test module. CI must validate the implementation before hardware retest.
+=======
+---
+
+## 2026-12-11 — within-trace controlled comparison, hypothesis ledger and bounded capture
+
+This pass re-analysed the existing live trace (`/tmp/opencode/trace/trace.txt`, 318019 lines, `xscope -v2` via the `localhost:13` bridge) with a new bounded extractor, `scripts/diagnostics/extract-x11-menu-cycles.py`. It performs a controlled comparison of four toolbar-menu popup cycles inside one trace and resolves the `ReparentNotify`-without-`ReparentWindow` anomaly. No compositor code was changed: no protocol-contract violation is demonstrated.
+
+### Connection identification (corrects an earlier attribution)
+
+- **Client 2 is Chromium's UI connection.** It owns the browser toplevel `0x400004` and every popup (`0x400013`, `0x400015`, `0x400017`, `0x400019`, `0x40001b`) and issues all `CreateWindow`/`MapWindow`/`UnmapWindow`/`DestroyWindow`, `XIGrabDevice` (xscope minor 33), `XIUngrabDevice` (minor 34), `UngrabPointer` and `SendEvent(UnmapNotify)` requests for them.
+- **Client 6 is an MIT-SHM painter** (`MitshmPutImage` ×204). Its `GetInputFocus` immediately before the unmap is not Chromium input.
+- **Client 3 is not ORRERY's XWM.** Its root `ChangeWindowAttributes` (L13612) selects `StructureNotify` only, never `SubstructureRedirect`, and it issues no frame `CreateWindow`/`ReparentWindow`. Supersedes the earlier "Client 3 ≈ ORRERY XWM" note.
+- **ORRERY's XWM bypasses the trace bridge by construction.** `rust/compositor/src/wayland_server.rs:1696` hands XWayland's connected `UnixStream` FD to `X11Wm::start_wm`; smithay 0.4.4 (`src/xwayland/xwm/mod.rs:704-725`) builds the X connection with `RustConnection::connect_to_stream` on that FD. It never dials `localhost:13`, so **none of its requests appear in any trace taken through this bridge**, while the events it causes remain visible when delivered to bridged clients.
+
+### Evidence timeline (line numbers, trace time)
+
+| cycle | press | map | crossing set | `UnmapWindow` (Client 2) | release | outcome |
+|---|---|---|---|---|---|---|
+| `0x400013` | none in 309–312.10 (motion only) | 312.09 L181603 | none | 312.29 **L182592** | 312.42 → `0x400004` | replaced by `0x400015` |
+| `0x400015` | 312.28 L182185 | 312.33 L199509 | 312.37 L199571–199681 | 312.50 **L202216** | 312.42 L200264 → popup | **STAYED** |
+| `0x400017` | 314.00 L203432 | 314.04 L220643 | 314.09 L220712–220822 | 314.09 **L221136** | 314.13 L221995 → `0x400004` | **WITHDRAWN** |
+| `0x400019` | 314.80 L222929 | 314.85 L240140 | 314.89 L240209–240319 | 314.90 **L240954** | 314.90 L241051–241055 → `0x400004` | **WITHDRAWN** |
+| `0x40001b` | 318.34 L288486 | 318.38 L305736 | 318.43 L305805–305849 (Grab-only) | 318.59 **L308539** | 318.51 L307983 → `0x400004` | **STAYED** |
+
+Timing pattern: withdrawn cycles unmap 90–100 ms after the press and **before** the release; stayed cycles unmap 220–250 ms after the press and **~80 ms after** the release.
+
+### Findings
+
+1. **The release cannot be the trigger.** In both withdrawn cycles the `UnmapWindow` request precedes the `ButtonRelease` delivery (L221136 < L221995; L240954 < L241051). The release that follows lands on `0x400004` because the popup is already gone.
+2. **The wire input is byte-identical across stayed and withdrawn cycles.** Each crossing set is the same six events: `Leave 0x400004` + `Leave 0x200007` + `Enter <popup>` (mode Normal), then the same triple with mode Grab; `sourceid=2`, `same_screen=1`, `focus=1`, `buttons_len=1`, `root=(1278,70)`, identical FP1616 coordinates (raw words differ only in the popup XID and timestamp; e.g. `0x400019`'s set is at time `0x0187c222`, L240209–240319). For `0x40001b` only the Grab-mode triple is present (pointer outside the popup, local `(416,-7)`) and it still stayed open. **The divergence is not in the input Chromium received.**
+3. **Nothing else reaches Chromium before it decides.** The line ranges between the last crossing and the unmap request contain zero events delivered to Client 2 (L220823–L221136; L240320–L240954). The crossing set is the last input Chromium got.
+4. **The post-crossing query burst targets different windows.** Withdrawn cycles query **the popup** (`ChangeWindowAttributes/GetWindowAttributes/GetGeometry/QueryTree/GetProperty×2/NV-CONTROL×3/GetProperty×2` on `0x400017` L220900–221073 and on `0x400019` L240397–240556) and then immediately `XIUngrabDevice` + `UngrabPointer` + `UnmapWindow` + `SendEvent` + `DestroyWindow` + `SYNC`. The stayed `0x400015` cycle queries **root `0x3ac`** first (L199711–199762), waits for the release at 312.42, then enumerates every root child (L200411–200984) and only unmaps at 312.50.
+5. **XI2 `DeviceChanged` is press/release-correlated, not unmap-correlated.** Pairs reach Client 2 at every press (312.28 L182105/L182461, 314.00 L203352/L203465, 314.80 L222849/L222962, 318.34 L288406/L288762) and every release (312.42, 314.13, 314.90 L240975/L241088, 318.51) — including the stayed cycles, and the release-time pair arrives after the unmap request in `0x400019`.
+6. **`grep -c SetInputFocus trace.txt` = 0.** No client sets X input focus anywhere in the trace.
+7. **`ReparentNotify` without `ReparentWindow` is a capture-scope artefact, not a defect.** All 8 `ReparentNotify` events (L52416, L140629/L140649, L199397/L199417, L308689/L308697/L308705) are server-generated consequences of the XWM's own reparents: smithay frames toplevels on `MapRequest` (`reparent_window(win, frame_win, 0, 0)`, `xwm/mod.rs:1411` — matches `0x400004 → 0x200007` at 13.09) and, on `UnmapNotify`, reparents back to root at the saved location while rewriting `_NET_CLIENT_LIST*` (`xwm/mod.rs:1569-1600` — matches the `0x400013` batch at 312.33: two root `PropertyNotify` on atoms `0x10d/0x10e` followed by two `ReparentNotify`, `x=1288 y=85`, `override-redirect: True`). The XWM runs on the direct unix FD, so its requests are invisible while its events are not. The reparents happen **after** Chromium's `UnmapWindow` (0x400013: request 312.29, event 312.33), and `0x400015/17/19` receive no `ReparentNotify` at all (destroy wins the race against the XWM's `UnmapNotify` handling), so they cannot be the withdrawal trigger. All 7 `SendEvent` requests in the trace are Client 2's own `UnmapNotify` forwarding.
+
+### Hypothesis ledger (durable; do not re-test discarded rows)
+
+| # | Hypothesis | Test | Result |
+|---|---|---|---|
+| 1 | The initiating `ButtonRelease` triggers withdrawal | Order of unmap vs release per cycle | **Discarded** — withdrawn cycles unmap before release delivery |
+| 2 | Wire input differs between stayed and withdrawn cycles | Byte-level diff of the six-event crossing sets | **Discarded** — byte-identical modulo XID/time |
+| 3 | A server event between crossing set and unmap triggers cancel | Event scan of L220823–221136 and L240320–240954 | **Discarded** — zero events to Client 2 |
+| 4 | ORRERY/XWayland unmaps the popup | Request ownership of every `UnmapWindow`/`SendEvent` | **Discarded** — all from Client 2 |
+| 5 | XI2 `DeviceChanged` near the unmap cancels the menu | Correlation of all 17 occurrences with press/release/unmap | **Discarded** — press/release pairs, present in stayed cycles |
+| 6 | Keyboard focus (`SetInputFocus`/focus events) drives cancellation | Trace-wide grep + event scan | **Discarded** — zero `SetInputFocus`; no focus events before unmap |
+| 7 | Pointer position relative to the popup decides the outcome | Four in-trace cycles | **Discarded as sufficient** — `0x400015` stayed with pointer inside; `0x400017/19` withdrew with pointer inside; `0x40001b` stayed with pointer outside |
+| 8 | XI grab release is an external trigger | Wire position of `XIUngrabDevice`/`UngrabPointer` | **Not an input** — same Client-2 write as `UnmapWindow` (L240943/L240950/L240954): part of Chromium's own decision batch |
+| 9 | XWM reparent/`ReparentNotify` causes the withdrawal | Source path + event ordering | **Discarded** — XWM reacts to `UnmapNotify` after Chromium's request |
+| 10 | Paint/first-buffer timing, release-to-parent routing, `is_mapped`, bufferless routing, popup keyboard-focus promotion, stationary-pointer refresh, predicate refactor | Earlier sections / hardware retests | **Already refuted** — not repeated here |
+| 11 | Chromium-internal state is the discriminator (replacement-open context vs fresh open; root-targeted vs popup-targeted query path) | Correlation across the four cycles | **Open, unproven** — stayed `0x400015` opened as a replacement (`0x400013` closed by the same press) and queried root; withdrawn cycles were fresh opens querying the popup. The wire cannot show an internal call stack |
+
+### Chromium source audit (paths ruled out from the wire)
+
+`MenuController` has no activation observer (show-state handling is Windows-only). `X11Window::OnCrossingEvent` (`x11_window.cc:2556`) reads `pointer_focus_deferred_`, `mode == Grab` and `located_events_grabber()`; `SetCapture`/`ReleaseCapture` (`:724/:743`) use `GrabEvents` + `ui::GrabPointer`; `Widget::OnNativeWidgetActivationChanged` (`:2195`); cancel entry points are `MenuRunnerImpl::Release()`/`CancelAllActive()` (`:131/:154/:173/:182/:253`). Between the crossing set and the unmap request Chromium receives **no** `FocusIn`/`FocusOut`, no `ConfigureNotify`, no Ungrab-mode crossing and no button/key event, so no audited cancel entry point is reachable from received events. The discriminator is Chromium-internal state that the wire cannot expose.
+
+### ORRERY contract audit
+
+Crossing construction and targeting are correct (Enter delivered to the popup with correct root/local coordinates; Normal+Grab pairs follow X grab semantics; release correctly lands on `0x400004` after withdrawal). The XWM's reparents are post-unmap bookkeeping on an untraced connection. **No X11/ICCCM/XWayland contract violation is demonstrated, so this pass makes no compositor change.**
+
+### Exact missing evidence
+
+1. A **working right-click context-menu** X protocol trace — only a compositor log exists, so the stayed/withdrawn divergence cannot be proven end-to-end.
+2. The **Chromium-internal cancel call stack** at the moment of withdrawal — requires Chromium-side instrumentation (debugger/profiling), which is out of scope for this task.
+
+### Bounded capture and the one-time hardware action
+
+`scripts/diagnostics/capture-x11-menu-cycles.sh` implements the bounded capture. Since 2026-12-11 `bash run.sh` enables it automatically: unless `ORRERY_X11_MENU_CAPTURE=0` is set, `run.sh` preflights `socat`/`xscope`/`python3` and free ports 6012/6013, starts the capture in session mode (waits for the Xwayland socket, opens the documented `socat TCP-LISTEN:6012 → UNIX-CONNECT:/tmp/.X11-unix/X2` + `xscope -v2 -i13 -o12` bridge, stops on a stop file when the compositor exits), and launches Chromium through the bridge itself (`DISPLAY=localhost:13.0`, `--ozone-platform=x11`, `1300x1007+0+0`). On session end it runs the bounded extractor and posts only the extractor output plus the first 10 decoder-warning lines to issue #90 — never the trace. A missing tool or busy port disables capture with a printed reason instead of failing the session. Verified 2026-12-11: session mode starts, stops on the stop file, extracts and attempts the issue post; ports are released afterwards.
+
+One-time hardware action on VT4 (physical input; XTEST/xdotool are dead on this Xwayland):
+
+1. Run `bash run.sh` — capture and the traced Chromium window start by themselves.
+2. Right-click a page, then **right-click one item of that context menu** (working cycle).
+3. **Click the toolbar menu button**, wait ~2 s, then click elsewhere (failing cycle).
+4. Stop the compositor as usual; the bounded cycle summary is posted to #90 automatically.
+
+Stop the capture afterwards; the extractor labels each cycle `WITHDRAWN_BEFORE_RELEASE` or `STAYED_OPEN_UNTIL_RELEASE`, which is the working-vs-failing pairing required by ledger row 11.
+
+### Commands and results (2026-12-11)
+
+Rust workspace (CI-equivalent, run from `rust/` so `rust-toolchain.toml` resolves to the pinned 1.89.0):
+
+- `cargo fmt --all -- --check` — clean (exit 0).
+- `cargo clippy --workspace --all-targets -- -D warnings` — clean (exit 0).
+- `cargo test --workspace` — all suites passed (exit 0; e.g. `orrery_session_store` 8/8, `native_abi` 1 ignored as designed).
+- `cargo bench --package orrery-compositor --bench spatial_baseline` — exit 0, baseline emitted.
+- `cargo build --package orrery-compositor` — exit 0.
+- `bash ../scripts/check-toolchain.sh rust` (from `rust/`) — `Rust 1.89.0: OK`, MSRV/CI-toolchain/rustfmt/clippy OK. From the repo root it reports `Rust 1.100.1; expected 1.89.0` because the pinned toolchain only applies with `rust/` as the working directory (the host default is newer); this is a local-environment artefact, not a code failure.
+
+CI validation step (`.github/workflows/ci.yml`, now extended to cover the two new diagnostic scripts):
+
+- `bash -n … scripts/diagnostics/capture-x11-menu-cycles.sh …` — clean (exit 0).
+- `python3 -m py_compile … scripts/diagnostics/extract-x11-menu-cycles.py …` — clean (exit 0).
+- `python3 scripts/diagnostics/test-screenshot-verifier.py` — 6/6 OK.
+- `python3 scripts/opencode/test_bridge_runner.py` — OK.
+- `python3 scripts/opencode/test_github_bridge.py` — **1 failure in this environment**: `Another ORRERY OpenCode bridge is already running` (PID 437813, `bash ./scripts/opencode/github-bridge.sh` — this session itself is bridge-delivered). Pre-existing environmental conflict; unrelated to the files changed here.
+- `bash scripts/test-wayland-smoke.sh rust/target/debug/orrery-compositor` — **fails on this host**: `wayland-info: command not found`. The compositor builds and starts (XWayland `:3` spawned, `wayland-1` registered) but the smoke script's discovery tool is missing; environment gap, not a code failure.
+
+TypeScript job (CI-equivalent): `pnpm install --frozen-lockfile && pnpm build && pnpm typecheck && pnpm test` — all passed (exit 0). `bash scripts/check-toolchain.sh node` reports `Node.js 26.8.2; expected 22.16.0` (host Node newer than `.node-version`); pnpm matches the pinned `9.15.9`. No TypeScript sources were changed by this pass.
+
+New/changed files in this pass (left uncommitted for review):
+
+- `docs/testing/XWAYLAND_MENU_INVESTIGATION.md` — this section.
+- `scripts/diagnostics/extract-x11-menu-cycles.py` — bounded xscope cycle extractor with XI2 decoding (validated against the existing 318019-line trace).
+- `scripts/diagnostics/capture-x11-menu-cycles.sh` — opt-in bounded capture (no-op without `ORRERY_X11_MENU_CAPTURE=1`; `bash -n` clean; dry-run verified).
+- `.github/workflows/ci.yml` — validation lists now include both new scripts.
+
+No compositor change was made: no X11/ICCCM/XWayland contract violation is demonstrated by this evidence. Issue #90 stays open pending the bounded capture and the one-time VT4 hardware action above.
+
+## 2026-12-11 — bounded capture hardware run (issue comment 7621250553)
+
+`bash run.sh` captured a full session automatically: trace `/run/user/1000/orrery-logs-1000.xqHzliXZ/x11-menu-capture/trace.txt` (213616 lines, 4369927 bytes, `xscope -v2` via the `socat` bridge on port 6012 → `localhost:13`), stopped by the stop file at compositor exit, bounded summary auto-posted to [#90 comment 7621250553](https://github.com/zharia/orrery-window-manager/issues/90#issuecomment-7621250553). Chromium is **Client 3** this session (Client 2 on 2026-12-10 — client numbering is per-session); clients 6/7 are MIT-SHM painters; the XWM stays off-bridge as established above.
+
+### Extracted cycles (extractor corrected, see below)
+
+| cycle | geometry | `_NET_WM_WINDOW_TYPE` | press | map (request) | release | unmap (request) | outcome |
+|---|---|---|---|---|---|---|---|
+| `0x400011` | 218×27 @1283,86 | `…TOOLTIP` | none before map (hover-open) | 20.99 L140673 | 21.68 L141522 → `0x400004` (dismiss click) | 21.68 L141760 | `TOOLTIP_DISMISSED` |
+| `0x400013` | 454×760 @864,68 | `…MENU` (toolbar) | 21.68 L141522 → `0x400004` (1275,65) btn1 | 21.73 L158712 | 21.77 L159029 → `0x400004` (1275,65) btn1 | 21.90 L161345 | `STAYED_OPEN_UNTIL_RELEASE` |
+| `0x40001a` | 338×556 @130,9 | `…MENU` (context) | 26.90 L175361 → `0x400004` (154,21) btn3 | 26.94 L192411 | 27.03 L193336 → `0x40001a` (24,12) btn3 | 27.03 L193539 | `STAYED_OPEN_UNTIL_RELEASE` |
+
+Browser `0x400004` unmapped 32.71 L213394 (session end). Only four button events exist in the whole trace (the two press/release pairs above).
+
+### Findings
+
+1. **The failing signature did not reproduce.** Both `_NET_WM_WINDOW_TYPE_MENU` cycles unmap **after** their release: toolbar `0x400013` release 21.77 → unmap 21.90 (130 ms, Chromium's own `XIUngrabDevice`+`UnmapWindow`+`DestroyWindow` batch L161341-161345); context `0x40001a` release 27.03 → unmap+destroy 27.03 (same batch L193535-193539). The old unmap-before-release ordering (ledger rows 1-2) has no instance in this trace.
+2. **`0x400011` is a tooltip, and the first extractor revision mislabeled it.** It carries `_NET_WM_WINDOW_TYPE_TOOLTIP`; no `ButtonPress` exists anywhere in the trace before its map (first press is 21.68), so it opened on hover and was dismissed by the same 21.68 press that opened `0x400013`. The old extractor's `WITHDRAWN_BEFORE_RELEASE` on it was a false positive. The extractor now reads `_NET_WM_WINDOW_TYPE` from `ChangeProperty`, renders `TOOLTIP_DISMISSED` for tooltips, and reports `opened_by_press` (press within 2 s before map) and `press_before_unmap`. Re-run on the 2026-12-10 trace: `0x40000c`/`0x400013` → `TOOLTIP_DISMISSED`; `0x400015`/`0x40001b` → `STAYED`; `0x400017`/`0x400019` → `WITHDRAWN_BEFORE_RELEASE` (type `…MENU`) — the worked example in the table above keeps its labels.
+3. **Nothing but release-correlated noise reaches Chromium between release and unmap.** Each gap contains exactly: two `DeviceChanged` pairs (L159058/L159139 at 21.77; L193365 at 27.03 — press/release-correlated per ledger row 5) and one same-coordinates no-op motion (L159462 → `0x400004` (1275,65); L193445 → `0x40001a` (24,12)). Zero other events to Client 3. Release routing is X-correct: pointer (1275,65) sits 3 px above the toolbar menu (y=68), so the release lands on `0x400004`; the context-menu release lands inside `0x40001a`.
+4. **Ledger row 11 gains a data point.** `0x400013` was a replacement-open (tooltip dismissed by the same press) and stayed — matching the old stayed `0x400015`; both old withdrawn cycles were fresh opens. But `0x40001a` is also a fresh open and stayed, so "fresh open" alone does not withdraw across menu classes; the discriminator remains toolbar-menu-specific and Chromium-internal.
+5. **Missing-evidence item 1 is now satisfied.** A working right-click context-menu X protocol trace exists (`0x40001a`: press btn3 → map → release btn3 inside the popup at (24,12) → unmap in the release's wake). Missing-evidence item 2 (Chromium-internal cancel call stack) remains out of scope.
+6. **The session exercised a quick toolbar toggle, not the prescribed failing action.** `0x400013` was opened and closed by one 90 ms click (press 21.68, release 21.77 — same profile as the old stayed cycles); no "wait ~2 s then click elsewhere" sequence occurred (no further button events until the 26.90 right-click). The failing recipe from the one-time hardware action was not performed in this session, which is consistent with the failure not reproducing.
+
+### Commands and results (this pass, 2026-12-12)
+
+- `python3 -m py_compile scripts/diagnostics/extract-x11-menu-cycles.py` — exit 0.
+- `python3 scripts/diagnostics/extract-x11-menu-cycles.py <new trace> --max-lines 60` — exit 0; 3 cycles: tooltip `TOOLTIP_DISMISSED`, both menus `STAYED_OPEN_UNTIL_RELEASE`.
+- `python3 scripts/diagnostics/extract-x11-menu-cycles.py /tmp/opencode/trace/trace.txt --max-lines 5000` — exit 0; 6 cycles with labels as in finding 2.
+- `bash -n scripts/diagnostics/capture-x11-menu-cycles.sh` — exit 0.
+- Files changed this pass: `scripts/diagnostics/extract-x11-menu-cycles.py` (window-type + press tracking), this report (uncommitted, as the rest of the working tree).
+
+No compositor change: still no X11/ICCCM/XWayland contract violation. Issue #90 stays open pending a reproduced failing toolbar cycle on hardware (open toolbar menu fresh — no tooltip underneath — hold ~2 s, then click elsewhere) or Chromium-side instrumentation.
+>>>>>>> 0161e8f6 (Committed Local Updated)
