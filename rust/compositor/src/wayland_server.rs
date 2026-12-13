@@ -2377,8 +2377,7 @@ impl WaylandState {
                     return None;
                 }
                 let geometry = window.geometry();
-                let origin = state
-                    .x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
+                let origin = state.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
                 Some((
                     surface,
                     Point::from((f64::from(origin.0), f64::from(origin.1))),
