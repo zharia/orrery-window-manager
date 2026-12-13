@@ -2648,12 +2648,20 @@ impl WaylandState {
                     let same_client = menu.client().zip(start.client()).is_some_and(
                         |(menu_client, start_client)| menu_client.id() == start_client.id(),
                     );
-                    if same_client
-                        && pointer
-                            .current_focus()
-                            .as_ref()
-                            .is_some_and(|current| *current == start)
-                    {
+                    if same_client {
+                        // XWayland may already have changed Wayland pointer focus
+                        // while its X11 active grab is being established. The
+                        // grab-start surface, not current_focus(), is the stable
+                        // owner-events anchor. Requiring current_focus == start
+                        // can therefore leave the implicit grab attached to the
+                        // parent and route the opening release away from the
+                        // newly mapped menu.
+                        eprintln!(
+                            "XWayland menu release handoff: menu={:?} grab_start={:?} current_focus={:?} button=0x{button:x}",
+                            menu.id(),
+                            start.id(),
+                            pointer.current_focus().as_ref().map(Resource::id)
+                        );
                         pointer.unset_grab(&mut *state, SERIAL_COUNTER.next_serial(), time);
                         pointer.motion(
                             &mut *state,
