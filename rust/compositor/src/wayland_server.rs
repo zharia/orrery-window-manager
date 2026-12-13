@@ -2781,9 +2781,8 @@ mod tests {
 
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
-        logical_output_size, pointer_press_changes_keyboard_focus,
-        scene_entry_holds_keyboard_focus, is_x11_grabbed_menu,
-        should_release_grab_for_x11_menu,
+        is_x11_grabbed_menu, logical_output_size, pointer_press_changes_keyboard_focus,
+        scene_entry_holds_keyboard_focus, should_release_grab_for_x11_menu,
         should_replace_override_redirect_handle, x11_geometry_contains_point,
         x11_surface_commit_owns_mapping, x11_surface_location, KeyState, Keycode, Mode, Scale,
         Transform, X11WindowMapState,
