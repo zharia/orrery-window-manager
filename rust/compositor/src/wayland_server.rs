@@ -37,7 +37,7 @@ use smithay::{
     },
     input::{
         keyboard::{FilterResult, KeyboardHandle, XkbConfig},
-        pointer::{ButtonEvent, CursorImageStatus, Focus, MotionEvent, PointerHandle},
+        pointer::{ButtonEvent, CursorImageStatus, Focus, GrabStartData, MotionEvent, PointerHandle},
         Seat, SeatHandler, SeatState,
     },
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
@@ -241,6 +241,17 @@ fn is_x11_grabbed_menu(window_type: Option<smithay::xwayland::xwm::WmWindowType>
                 | smithay::xwayland::xwm::WmWindowType::Menu
         )
     )
+}
+
+/// An implicit click grab may be transferred to a newly mapped X11 menu only
+/// when the grab still belongs to the current focus and both surfaces belong
+/// to the same Wayland client (the single XWayland client).
+fn should_release_grab_for_x11_menu(
+    current_focus_is_grab_start: bool,
+    same_wayland_client: bool,
+    target_is_x11_menu: bool,
+) -> bool {
+    current_focus_is_grab_start && same_wayland_client && target_is_x11_menu
 }
 
 /// X11 geometry containment for override-redirect popup hit-testing before
@@ -1219,6 +1230,44 @@ impl WaylandState {
             );
         }
         if let Some(pointer) = self.pointer.clone() {
+            // The initiating click creates Smithay's implicit pointer grab on
+            // Chromium's parent surface. X11 menus are separate windows within
+            // the same XWayland Wayland client; release that implicit grab only
+            // when the newly mapped menu is the target and the grab still
+            // belongs to that same client. XWayland can then enter the menu
+            // while the initiating button remains down and deliver its release
+            // to the actual X11 menu window (the wlroots/Pixelflux behaviour).
+            let target_is_menu = focus.as_ref().is_some_and(|(target, _)| {
+                self.x11_override_redirect_surfaces.iter().any(|window| {
+                    window.wl_surface().as_ref() == Some(target)
+                        && self.x11_window_map_state.is_mapped(window.window_id())
+                        && is_x11_grabbed_menu(window.window_type())
+                })
+            });
+            if let (true, Some(GrabStartData { focus: Some((grab_start, _)), .. })) =
+                (target_is_menu, pointer.grab_start_data())
+            {
+                let current_focus_is_grab_start =
+                    pointer.current_focus().as_ref() == Some(&grab_start);
+                let same_wayland_client = grab_start
+                    .client()
+                    .zip(focus.as_ref().and_then(|(target, _)| target.client()))
+                    .is_some_and(|(start, target)| start.id() == target.id());
+                if should_release_grab_for_x11_menu(
+                    current_focus_is_grab_start,
+                    same_wayland_client,
+                    target_is_menu,
+                ) {
+                    println!(
+                        "XWayland menu transferred implicit pointer grab: from={:?} to={:?} location=({:.1},{:.1})",
+                        grab_start.id(),
+                        focus.as_ref().map(|(surface, _)| surface.id()),
+                        location.x,
+                        location.y
+                    );
+                    pointer.unset_grab(self, SERIAL_COUNTER.next_serial(), self.pointer_time);
+                }
+            }
             pointer.motion(
                 self,
                 focus,
@@ -2719,6 +2768,14 @@ mod tests {
         assert!(!is_x11_grabbed_menu(Some(WmWindowType::Tooltip)));
         assert!(!is_x11_grabbed_menu(Some(WmWindowType::Normal)));
         assert!(!is_x11_grabbed_menu(None));
+    }
+
+    #[test]
+    fn x11_menu_releases_only_same_client_implicit_pointer_grabs() {
+        assert!(should_release_grab_for_x11_menu(true, true, true));
+        assert!(!should_release_grab_for_x11_menu(false, true, true));
+        assert!(!should_release_grab_for_x11_menu(true, false, true));
+        assert!(!should_release_grab_for_x11_menu(true, true, false));
     }
 
     #[test]
