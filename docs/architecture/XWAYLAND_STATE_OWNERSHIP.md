@@ -110,3 +110,14 @@ A mapped X11 override-redirect window with EWMH type `_NET_WM_WINDOW_TYPE_MENU`,
 This is intentionally narrower than treating every override-redirect surface as a grab target. Tooltips, drag icons and other transient windows continue to use their actual input geometry. The policy does not change keyboard focus ownership.
 
 The implementation is in `surface_under_pointer`; `is_x11_grabbed_menu` classifies only the three EWMH menu types. Unit coverage excludes tooltip, normal and untyped windows.
+
+### Implicit-grab transfer when an X11 menu maps
+
+Pointer retargeting alone is insufficient while Smithay's implicit click grab remains attached to the parent surface. When a mapped EWMH menu becomes the pointer target, ORRERY now inspects the grab's start focus and the current focus. It releases the implicit grab only if:
+1. the current pointer focus is still the surface that started the grab;
+2. the menu surface and grab-start surface belong to the same Wayland client (XWayland's single Wayland client); and
+3. the new target is a mapped X11 menu type.
+
+The pointer is then moved to the menu surface while preserving the global pointer location. This lets XWayland translate the event coordinates into X11 root coordinates and deliver the initiating button release to the actual menu window. Grabs crossing client boundaries are never released by this rule.
+
+The policy is implemented in `refresh_pointer_focus` and tested through `should_release_grab_for_x11_menu`.
