@@ -254,6 +254,23 @@ fn should_release_grab_for_x11_menu(
     current_focus_is_grab_start && same_wayland_client && target_is_x11_menu
 }
 
+/// X11 child-window geometry is relative to its parent. Convert it to the
+/// compositor's output-global scene coordinates when the transient parent is
+/// known; root-level override-redirect windows already use global coordinates.
+fn x11_surface_location(
+    parent_location: Option<(i32, i32)>,
+    geometry_location: (i32, i32),
+) -> (i32, i32) {
+    parent_location
+        .map(|(x, y)| {
+            (
+                x.saturating_add(geometry_location.0),
+                y.saturating_add(geometry_location.1),
+            )
+        })
+        .unwrap_or(geometry_location)
+}
+
 /// X11 geometry containment for override-redirect popup hit-testing before
 /// the first Wayland buffer commit, when the Wayland surface size is not
 /// yet available.
@@ -1057,6 +1074,28 @@ impl WaylandState {
             .any(|window| window.wl_surface().as_ref() == Some(surface))
     }
 
+    /// Resolve transient X11 child geometry into output-global coordinates.
+    /// Chromium toolbar menus are transient children; treating their local
+    /// coordinates as output coordinates places them at the output's origin.
+    fn x11_surface_location(&self, window: &X11Surface) -> (i32, i32) {
+        let geometry = window.geometry();
+        let parent_location = window
+            .is_transient_for()
+            .and_then(|parent_id| {
+                self.x11_toplevels
+                    .iter()
+                    .find(|parent| parent.window_id() == parent_id)
+            })
+            .and_then(X11Surface::wl_surface)
+            .and_then(|parent_surface| {
+                self.scene_toplevels
+                    .iter()
+                    .find(|entry| entry.surface == parent_surface)
+            })
+            .map(|entry| entry.location);
+        x11_surface_location(parent_location, (geometry.loc.x, geometry.loc.y))
+    }
+
     fn apply_x11_mapping(&mut self, window: &X11Surface, mapped: bool) {
         // XWM may deliver UnmapNotify with a handle that no longer resolves
         // WL_SURFACE_SERIAL. Keep using the associated handle captured earlier
@@ -1081,6 +1120,7 @@ impl WaylandState {
             return;
         };
         let geometry = window.geometry();
+        let scene_location = self.x11_surface_location(window);
 
         // XWayland override-redirect windows (including many X11 application
         // menus and tooltips) do not participate in the normal toplevel
@@ -1142,8 +1182,9 @@ impl WaylandState {
                 transitioned = true;
             }
             if mapped {
-                // XWayland owns the X11-side position; adopt it for hit testing.
-                entry.location = (geometry.loc.x, geometry.loc.y);
+                // XWayland owns the X11-side position. Transient child
+                // coordinates are relative to their parent, not the output.
+                entry.location = scene_location;
                 entry.surface_revision = entry.surface_revision.saturating_add(1);
             }
         } else {
@@ -1177,7 +1218,7 @@ impl WaylandState {
             let surface_size =
                 with_renderer_surface_state(&surface, |state| state.surface_size()).flatten();
             println!(
-                "XWayland override-redirect scene mapping: window={:?} surface={:?} geometry={:?} surface_size={:?} scene_index={scene_index:?} raised=true",
+                "XWayland override-redirect scene mapping: window={:?} surface={:?} geometry={:?} scene_location={scene_location:?} surface_size={:?} scene_index={scene_index:?} raised=true",
                 window.window_id(),
                 surface.id(),
                 geometry,
@@ -1475,12 +1516,13 @@ impl XwmHandler for WaylandState {
         let Some(surface) = window.wl_surface() else {
             return;
         };
+        let scene_location = self.x11_surface_location(&window);
         if let Some(entry) = self
             .scene_toplevels
             .iter_mut()
             .find(|entry| entry.surface == surface)
         {
-            entry.location = (geometry.loc.x, geometry.loc.y);
+            entry.location = scene_location;
             entry.surface_revision = entry.surface_revision.saturating_add(1);
             self.render_requested = true;
         }
@@ -2275,10 +2317,10 @@ impl WaylandState {
                 if !mapped_in_scene {
                     return None;
                 }
-                let geometry = window.geometry();
+                let origin = state.x11_surface_location(window);
                 Some((
                     surface,
-                    Point::from((f64::from(geometry.loc.x), f64::from(geometry.loc.y))),
+                    Point::from((f64::from(origin.0), f64::from(origin.1))),
                 ))
             })
         {
@@ -2687,6 +2729,16 @@ mod tests {
         x11_surface_commit_owns_mapping, KeyState, Keycode, Mode, Scale, Transform,
         X11WindowMapState,
     };
+
+    #[test]
+    fn transient_x11_child_geometry_is_parent_relative() {
+        assert_eq!(x11_surface_location(Some((903, 394)), (164, 9)), (1067, 403));
+        assert_eq!(x11_surface_location(None, (164, 9)), (164, 9));
+        assert_eq!(
+            x11_surface_location(Some((i32::MAX, i32::MAX)), (1, 1)),
+            (i32::MAX, i32::MAX)
+        );
+    }
 
     #[test]
     fn frame_snapshot_accepts_popup_surface_with_its_registered_root_binding() {
