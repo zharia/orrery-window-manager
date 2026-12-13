@@ -228,6 +228,21 @@ fn pointer_press_changes_keyboard_focus(is_override_redirect: bool) -> bool {
     !is_override_redirect
 }
 
+/// X11 popup menus use an active pointer grab. While one is mapped, route
+/// pointer events to that menu surface even when the physical pointer lies
+/// outside its rectangle; XWayland then translates the grabbed coordinates
+/// into X11 root coordinates and the client can dismiss the menu correctly.
+fn is_x11_grabbed_menu(window_type: Option<smithay::xwayland::xwm::WmWindowType>) -> bool {
+    matches!(
+        window_type,
+        Some(
+            smithay::xwayland::xwm::WmWindowType::PopupMenu
+                | smithay::xwayland::xwm::WmWindowType::DropdownMenu
+                | smithay::xwayland::xwm::WmWindowType::Menu
+        )
+    )
+}
+
 /// X11 geometry containment for override-redirect popup hit-testing before
 /// the first Wayland buffer commit, when the Wayland surface size is not
 /// yet available.
@@ -2190,11 +2205,39 @@ impl WaylandState {
         state: &WaylandState,
         location: Point<f64, Logical>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
-        // X11 override-redirect popups can be mapped before XWayland has
-        // committed their first buffer. Their X11 geometry is nevertheless
-        // authoritative for input routing: otherwise the initiating button
-        // release is sent to the parent window, which commonly dismisses the
-        // popup before XWayland paints its first frame.
+        // X11 menu windows hold an active pointer grab. Keep routing pointer
+        // events to the mapped menu surface even when the pointer is outside
+        // its bounds: XWayland needs the grabbed stream to translate the
+        // physical location into X11 root coordinates and deliver dismissal
+        // clicks to the menu client. Ordinary override-redirect surfaces
+        // (tooltips, drag icons) retain geometry-based hit testing below.
+        if let Some((surface, origin)) = state
+            .x11_override_redirect_surfaces
+            .iter()
+            .rev()
+            .filter(|window| state.x11_window_map_state.is_mapped(window.window_id()))
+            .filter(|window| is_x11_grabbed_menu(window.window_type()))
+            .find_map(|window| {
+                let surface = window.wl_surface()?;
+                let mapped_in_scene = state
+                    .scene_toplevels
+                    .iter()
+                    .any(|entry| entry.surface == surface && entry.mapped);
+                if !mapped_in_scene {
+                    return None;
+                }
+                let geometry = window.geometry();
+                Some((
+                    surface,
+                    Point::from((f64::from(geometry.loc.x), f64::from(geometry.loc.y))),
+                ))
+            })
+        {
+            return Some((surface, origin));
+        }
+
+        // Non-menu override-redirect popups are hit-tested against their
+        // actual X11 geometry, including before the first Wayland buffer.
         if let Some((surface, origin)) = state
             .x11_override_redirect_surfaces
             .iter()
@@ -2589,10 +2632,10 @@ mod tests {
 
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
-        logical_output_size, scene_entry_holds_keyboard_focus,
-        should_replace_override_redirect_handle, x11_geometry_contains_point,
-        x11_surface_commit_owns_mapping, KeyState, Keycode, Mode, Scale, Transform,
-        X11WindowMapState,
+        logical_output_size, pointer_press_changes_keyboard_focus,
+        scene_entry_holds_keyboard_focus, should_replace_override_redirect_handle,
+        x11_geometry_contains_point, x11_surface_commit_owns_mapping, KeyState, Keycode,
+        Mode, Scale, Transform, X11WindowMapState,
     };
 
     #[test]
@@ -2664,6 +2707,18 @@ mod tests {
             !pointer_press_changes_keyboard_focus(true),
             "override-redirect popup clicks must not steal keyboard focus from the owner"
         );
+    }
+
+    #[test]
+    fn x11_menu_types_hold_pointer_routing_outside_the_popup_rectangle() {
+        use smithay::xwayland::xwm::WmWindowType;
+
+        assert!(is_x11_grabbed_menu(Some(WmWindowType::PopupMenu)));
+        assert!(is_x11_grabbed_menu(Some(WmWindowType::DropdownMenu)));
+        assert!(is_x11_grabbed_menu(Some(WmWindowType::Menu)));
+        assert!(!is_x11_grabbed_menu(Some(WmWindowType::Tooltip)));
+        assert!(!is_x11_grabbed_menu(Some(WmWindowType::Normal)));
+        assert!(!is_x11_grabbed_menu(None));
     }
 
     #[test]
