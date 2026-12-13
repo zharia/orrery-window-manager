@@ -18,7 +18,7 @@ The current composition root intentionally registers no domain services. The lif
 
 ## Protocol contracts
 
-The contracts package defines versioned command, query, event, error and snapshot envelope variants. The common guard validates protocol version, message/correlation identity, sequence number and discriminant-specific fields. Payload schemas remain specific to the named command/query/event and are not implied by this envelope guard.
+The contracts package contains versioned command, query, event, error and snapshot envelope foundations. These types and validators are transport-neutral contract material; they do not authorise a second ORRERY-specific wire protocol. ADR-0001 selects Hyrx as the sole IPC/messaging substrate between separately executing ORRERY-owned components. The existing bespoke UDS client/server is migration evidence only and must not be extended as a production transport.
 
 ## Current limitations
 
