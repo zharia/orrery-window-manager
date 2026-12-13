@@ -1,21 +1,37 @@
-# Strategic Interface
+# Strategic Interface — Articulated Workspace Experiment
 
-React + TypeScript graphical client for ORRERY-specific interfaces and composition where existing software does not adequately meet a requirement. React is not the mandatory renderer for desktop components and does not replace existing Wayland clients. It owns its graphical content composition, component-specific interaction, transient UI state, accessibility and user-intent orchestration. The Rust/Smithay compositor owns native surface lifecycle, placement, visibility, focus and input policy, and implements protocol-defined desktop roles as required by adopted clients. This client consumes compositor presentation contracts, prepared revisioned scene snapshots and typed runtime events/commands; it does not own desktop component lifecycle, canonical entity identity, relationships, persistence or transformation truth.
+This directory now contains the first executable visual experiment for ORRERY's desktop metaphor. It is deliberately dependency-free and runs as a static browser application; it is not yet the production compositor renderer or the final M006 visual system.
 
-Three.js is the preferred candidate for the first spatial-rendering prototype, pending M006 validation. Keep it inside a renderer adapter. React renders the Strategic Interface's surrounding controls, in-application panels and accessibility. This does not implement or replace independent desktop panels; those are adopted as existing Wayland clients where possible. The compositor owns native surface presentation and policy. The adapter owns Three.js canvas/render lifecycle, cameras, scene objects, materials, geometry and GPU resources. Three.js Object3D identity and hierarchy are not ORRERY identity or semantic relationships.
+## Run
 
-M006 must compare direct Three.js integration with React Three Fiber, validate WebGPU/WebGL on the actual Linux host, test fallback/reduced mode, and benchmark realistic scene density, LOD, culling, paging, memory, frame times and selection latency.
+From this directory:
 
-Not every view is 3D. React/SVG/canvas or other specialised renderers may be more suitable for timelines, tables, dense comparisons and accessible data views. The renderer-neutral Presentation Engine contract must not depend on Three.js or React Three Fiber.
+```sh
+python3 -m http.server 4173
+```
 
-## Integration-first relationship to desktop software
+Open `http://localhost:4173`.
 
-The Strategic Interface is not intended to recreate conventional desktop utilities. Existing launchers, panels, notification services, status utilities, settings applications and other compatible Wayland clients should be adopted and integrated before equivalent React interfaces are considered. The compositor hosts and applies native presentation policy; the client toolkit remains the choice of the adopted application. React is used for ORRERY-specific interfaces and for composition that cannot be met adequately by existing software.
+## Interaction
 
-## Relationship to terminal applications
+- Drag the scene to orbit the camera; use the wheel to dolly.
+- Select a facet to change application emphasis.
+- Adjust **Crease Articulation** to fold or unfold the connected workspace.
+- Use **Unfold** or press `F` to return to the flat arrangement.
+- Arrow keys move selection between facets.
+- Adjust **World Time** or pause it independently of the workspace.
 
-The Strategic Interface is one optional React/TypeScript Wayland client for ORRERY-specific graphical functionality. It participates in the compositor's native presentation policy but does not own native surface lifecycle or placement. Adopted third-party desktop clients remain independent applications using their own toolkits. It does not render terminal cells or embed OpenTUI as a React component. ORRERY terminal applications are separate PTY-based processes, preferably authored with OpenTUI, and may be hosted by an external emulator or by the native ORRERY terminal-surface integration. The Strategic Interface may compose surrounding graphical controls and panel chrome around a terminal surface, but terminal emulation remains the responsibility of an adopted upstream emulator.
+## Implemented experiment
 
-See [Terminal Hosting Architecture](../../docs/architecture/TERMINAL_HOSTING_ARCHITECTURE.md).
+- Four rigid, rectangular application facets joined edge-to-edge by explicit crease boundaries.
+- A single constrained hinge angle applied between neighbouring facets; each facet remains a rigid rectangle.
+- Camera yaw, pitch and distance are transient presentation state and do not modify facet topology.
+- Application surfaces are rendered as independent, crisp rectangular planes with no content warp, skew or blur.
+- Environmental drift and Highveld temporal ambience are updated in an isolated SVG/CSS layer. Pausing or advancing the world does not mutate the workspace.
+- Keyboard selection, pointer selection, reduced-motion CSS and an immediate unfold path.
 
-**Bootstrap status:** The executable UI shell is intentionally deferred to M006. This directory currently contains only its workspace placeholder.
+## Deliberate limits
+
+This is a geometry and interaction prototype, not a claim of production 3D rendering. The scene is projected into SVG for fast iteration; the next renderer milestone must replace this adapter with the selected hardware-accelerated scene renderer while preserving these domain invariants. It is not connected to live Smithay surfaces, OpenUSD, Hyrx, or runtime scene snapshots. No native application lifecycle or focus authority is moved into this client.
+
+The geometry module is independently testable with Node's built-in test runner. The tests assert crease continuity, rigid facet dimensions and camera/topology separation.
