@@ -133,7 +133,7 @@ if (( CAPTURE_ENABLED )); then
         exit 1
       fi
       sleep 3
-      exec env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE DISPLAY=localhost:13.0 \
+      exec env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE DISPLAY=127.0.0.1:13.0 \
         chromium --ozone-platform=x11 --incognito \
           --user-data-dir="$CAPTURE_DIR/profile" --no-first-run \
           --window-size=1300,1007 --window-position=0,0 about:blank
@@ -141,7 +141,7 @@ if (( CAPTURE_ENABLED )); then
     CHROMIUM_PID=$!
     printf 'Traced Chromium: starts through the capture bridge when Xwayland is ready\n'
   else
-    printf 'Traced Chromium: chromium binary not found; launch it with DISPLAY=localhost:13.0 to be traced\n'
+    printf 'Traced Chromium: chromium binary not found; launch it with DISPLAY=127.0.0.1:13.0 to be traced\n'
   fi
 fi
 
