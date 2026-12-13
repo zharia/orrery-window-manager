@@ -102,3 +102,11 @@ Pointer focus and keyboard focus are deliberately independent for XWayland overr
 This matches the conservative part of established X11 window-manager practice: transient menus remain transient, and focus is not inferred merely from pointer containment. It also avoids treating an X11 popup as a nested XDG popup grab chain, which cannot represent every flat/sibling X11 popup relationship. A future focus exception must be based on explicit X11 input hints/window semantics and covered by an integration test; it must not be inferred from the override-redirect flag alone.
 
 Regression coverage: pointer_press_changes_keyboard_focus verifies that ordinary surfaces can receive click-to-focus while override-redirect surfaces cannot. This is a compositor policy test, not proof that Chromium's toolbar menu is fixed.
+
+### X11 active-menu pointer routing
+
+A mapped X11 override-redirect window with EWMH type `_NET_WM_WINDOW_TYPE_MENU`, `_POPUP_MENU`, or `_DROPDOWN_MENU` is treated as an active pointer-grab target. While such a menu is mapped and associated with a Wayland surface, pointer hit-testing selects that menu regardless of whether the physical pointer is inside its rectangle. The global pointer location is retained; Smithay computes coordinates relative to the menu surface, allowing XWayland to translate the grabbed stream into X11 root coordinates.
+
+This is intentionally narrower than treating every override-redirect surface as a grab target. Tooltips, drag icons and other transient windows continue to use their actual input geometry. The policy does not change keyboard focus ownership.
+
+The implementation is in `surface_under_pointer`; `is_x11_grabbed_menu` classifies only the three EWMH menu types. Unit coverage excludes tooltip, normal and untyped windows.
