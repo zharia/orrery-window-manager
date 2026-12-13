@@ -5,7 +5,7 @@
 
 ## Delivery rule
 
-**M001 is the only active milestone.** XWayland override-redirect popup mapping now triggers pointer-focus re-evaluation at the stationary pointer location; Chromium menu hardware acceptance remains outstanding under issue #90. Do not advance runtime integration, ontology expansion, Context execution, spatial presentation, strategic UI, persistence or advanced rendering until a usable native Wayland compositor has been demonstrated on the target machine.
+**M001 is the only active milestone.** XWayland override-redirect popup mapping triggers pointer-focus re-evaluation at the stationary pointer location, and pointer activation no longer transfers keyboard focus to those transient surfaces. Chromium menu hardware acceptance remains outstanding under issue #90. Do not advance runtime integration, ontology expansion, Context execution, spatial presentation, strategic UI, persistence or advanced rendering until a usable native Wayland compositor has been demonstrated on the target machine.
 
 The Working Core MVP is deliberately small:
 
