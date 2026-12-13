@@ -93,3 +93,12 @@ The override-redirect lifecycle invariants are expressed as named predicates in 
 - `x11_surface_commit_owns_mapping` — a Wayland buffer commit owns mapping for ordinary surfaces but never for override-redirect windows.
 
 These unit tests cover the compositor-side decision logic; the Chromium toolbar menu still requires hardware validation before issue #90 can be closed.
+
+
+### Pointer activation and keyboard-focus ownership
+
+Pointer focus and keyboard focus are deliberately independent for XWayland override-redirect surfaces. A mapped popup may receive pointer enter, motion, button and frame events through the normal hit-test path, but clicking it must not promote it to an independent keyboard-focused toplevel. Pointer activation therefore changes keyboard focus only for ordinary scene surfaces; override-redirect surfaces retain the owning application's existing keyboard focus.
+
+This matches the conservative part of established X11 window-manager practice: transient menus remain transient, and focus is not inferred merely from pointer containment. It also avoids treating an X11 popup as a nested XDG popup grab chain, which cannot represent every flat/sibling X11 popup relationship. A future focus exception must be based on explicit X11 input hints/window semantics and covered by an integration test; it must not be inferred from the override-redirect flag alone.
+
+Regression coverage: pointer_press_changes_keyboard_focus verifies that ordinary surfaces can receive click-to-focus while override-redirect surfaces cannot. This is a compositor policy test, not proof that Chromium's toolbar menu is fixed.
