@@ -2361,8 +2361,16 @@ impl WaylandState {
             .filter_map(|window| {
                 let surface = window.wl_surface()?;
                 let geometry = window.geometry();
-                let left = f64::from(geometry.loc.x);
-                let top = f64::from(geometry.loc.y);
+                // X11Surface::geometry().loc is not necessarily output-global:
+                // transient popup geometry may be relative to its X11 parent.
+                // Use the exact translated scene origin used when registering
+                // and rendering this surface, or pointer hit-testing will
+                // report the parent as the target and synthesize an outside
+                // crossing even while the pointer is visibly over the menu.
+                let (scene_x, scene_y) =
+                    state.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
+                let left = f64::from(scene_x);
+                let top = f64::from(scene_y);
                 x11_geometry_contains_point(
                     left,
                     top,
