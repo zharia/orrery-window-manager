@@ -1356,60 +1356,13 @@ impl WaylandState {
             );
         }
         if let Some(pointer) = self.pointer.clone() {
-            // Transfer the opening click's implicit Wayland grab to the mapped
-            // X11 menu. The pointer commonly remains on the toolbar trigger,
-            // outside the popup rectangle, while Chromium opens the menu.
-            let menu = self
-                .x11_override_redirect_surfaces
-                .iter()
-                .rev()
-                .find(|window| {
-                    self.x11_window_map_state.is_mapped(window.window_id())
-                        && is_x11_grabbed_menu(window.window_type())
-                        && window.wl_surface().is_some()
-                })
-                .and_then(|window| window.wl_surface());
-            if let (
-                Some(menu),
-                Some(GrabStartData {
-                    focus: Some((grab_start, _)),
-                    ..
-                }),
-            ) = (menu, pointer.grab_start_data())
-            {
-                let same_client = grab_start
-                    .client()
-                    .zip(menu.client())
-                    .is_some_and(|(a, b)| a.id() == b.id());
-                if pointer.current_focus().as_ref() == Some(&grab_start) && same_client {
-                    let origin = self
-                        .scene_toplevels
-                        .iter()
-                        .find(|entry| entry.surface == menu && entry.mapped)
-                        .map(|entry| {
-                            Point::from((f64::from(entry.location.0), f64::from(entry.location.1)))
-                        });
-                    if let Some(origin) = origin {
-                        println!(
-                            "XWayland menu implicit-grab transfer: from={:?} to={:?}",
-                            grab_start.id(),
-                            menu.id()
-                        );
-                        pointer.unset_grab(self, SERIAL_COUNTER.next_serial(), self.pointer_time);
-                        pointer.motion(
-                            self,
-                            Some((menu, origin)),
-                            &MotionEvent {
-                                location,
-                                serial: SERIAL_COUNTER.next_serial(),
-                                time: self.pointer_time,
-                            },
-                        );
-                        pointer.frame(self);
-                        return;
-                    }
-                }
-            }
+            // Preserve Smithay's implicit grab on the surface that received the
+            // initiating press. XWayland implements the X11 active pointer grab
+            // inside its own server and uses that grab to retarget the opening
+            // click's release to the override-redirect menu. Replacing the
+            // Wayland grab with the menu surface here bypasses that X11 routing:
+            // Chromium receives a synthetic enter/release sequence on the menu
+            // and immediately dismisses it.
             pointer.motion(
                 self,
                 focus,
