@@ -4,15 +4,6 @@ import { Runtime } from "./runtime.js";
 const logger = createConsoleLogger(parseLogLevel(process.env.ORRERY_LOG_LEVEL));
 const runtime = new Runtime({ logger, services: [] });
 
-try {
-  await runtime.start();
-} catch (error) {
-  logger.log("error", "Runtime failed to start", {
-    errorType: error instanceof Error ? error.name : typeof error,
-  });
-  process.exitCode = 1;
-}
-
 let shutdownPromise: Promise<void> | undefined;
 
 const shutdown = (signal: NodeJS.Signals): Promise<void> => {
@@ -28,5 +19,22 @@ const shutdown = (signal: NodeJS.Signals): Promise<void> => {
   return shutdownPromise;
 };
 
+// Install signal handlers before startup: a slow or blocked service must still
+// be stoppable, and Runtime serialises this stop behind any in-flight start.
 process.once("SIGINT", () => void shutdown("SIGINT"));
 process.once("SIGTERM", () => void shutdown("SIGTERM"));
+
+try {
+  await runtime.start();
+} catch (error) {
+  logger.log("error", "Runtime failed to start", {
+    errorType: error instanceof Error ? error.name : typeof error,
+  });
+  process.exitCode = 1;
+
+  // Runtime.start() rolls back attempted services. If rollback itself failed,
+  // retry the retained cleanup set once before allowing the process to exit.
+  if (runtime.state === "failed") {
+    await shutdown("SIGTERM");
+  }
+}
