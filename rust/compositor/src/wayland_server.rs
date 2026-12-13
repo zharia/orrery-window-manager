@@ -1262,10 +1262,18 @@ mod tests {
         for raw in [33, 103, 108, 105, 106] {
             let key = Keycode::new(raw);
             assert!(super::intercept_shortcut_key(
-                &mut consumed, false, true, key, KeyState::Pressed
+                &mut consumed,
+                false,
+                true,
+                key,
+                KeyState::Pressed
             ));
             assert!(super::intercept_shortcut_key(
-                &mut consumed, false, false, key, KeyState::Released
+                &mut consumed,
+                false,
+                false,
+                key,
+                KeyState::Released
             ));
         }
         assert!(consumed.is_empty());
