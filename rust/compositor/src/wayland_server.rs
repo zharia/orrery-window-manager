@@ -1573,8 +1573,7 @@ impl XwmHandler for WaylandState {
         let Some(surface) = window.wl_surface() else {
             return;
         };
-        let scene_location =
-            self.x11_surface_location(&window, (geometry.loc.x, geometry.loc.y));
+        let scene_location = self.x11_surface_location(&window, (geometry.loc.x, geometry.loc.y));
         if let Some(entry) = self
             .scene_toplevels
             .iter_mut()
