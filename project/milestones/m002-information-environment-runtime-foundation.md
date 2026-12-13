@@ -8,10 +8,10 @@
 Detailed sprint goals, work items and exit criteria: [Canonical M002 plan](../DELIVERY_PLAN.md#m002--runtime-and-messaging-foundation).
 
 ## Scope
-Runtime lifecycle and service composition; typed contracts; Unix-domain-socket IPC; OS peer identity; Hyrx capability/topology spike; global service contracts and supervision.
+Runtime lifecycle and service composition; typed contracts; Hyrx capability/topology spike; Hyrx compositor/runtime integration and peer identity; global service contracts and supervision. Existing bespoke UDS code is migration evidence only, not the target transport.
 
 ## Acceptance
-Deterministic runtime; validated versioned IPC; reconnect/backpressure; proven broker/gateway isolation semantics; explicit failure behaviour; compositor remains independent of runtime/broker availability.
+Deterministic runtime; validated versioned Hyrx contracts; measured reconnect/backpressure and broker/gateway isolation semantics; explicit failure behaviour; compositor remains independent of runtime/broker availability.
 
 ## References
 [Messaging architecture](../../docs/architecture/MESSAGING_ARCHITECTURE.md) · [ADR-0014](../../docs/decisions/ADR-0014-hyrx-standard-application-messaging.md) · [ADR-0015](../../docs/decisions/ADR-0015-hierarchical-context-messaging.md)
