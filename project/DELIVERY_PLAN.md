@@ -12,7 +12,7 @@ This is the canonical implementation plan. Per-milestone and per-sprint files li
 
 The project is governed by a strict CORE-FIRST delivery gate. The only active product objective is a working native Wayland compositor. Do not advance runtime, messaging, ontology, Context, spatial, strategic-UI, persistence or advanced-rendering work while the compositor cannot host and operate ordinary Wayland clients on the target machine.
 
-**Working Core MVP (M001):** start on a supported Linux VT; acquire one DRM/KMS output; accept an ordinary XDG-Shell Wayland client; display its committed SHM-backed content; deliver keyboard and pointer input with correct focus; support basic map/unmap, stacking, move/resize and close behaviour; and shut down cleanly. It must work without Node, Hyrx, OpenUSD, a strategic UI, a custom terminal, layer-shell, clipboard, spatial indexing or volumetric rendering. Start clients through a documented external/manual launch path; a bespoke launcher is not part of this gate.
+**Working Core MVP (M001):** the defined technical target remains a native Smithay compositor hosting ordinary XDG/SHM clients with input/focus, basic window operations and clean shutdown. The product owner has accepted the current native desktop as an interim baseline, explicitly deferring target-hardware and two-client acceptance evidence. This releases the roadmap to proceed; it does not convert unverified criteria into passed tests. Keep the compositor independently usable without Node, Hyrx, OpenUSD or strategic UI.
 
 A sprint closes only when its user-visible behaviour works end to end. A protocol harness, compiled scaffold, unit tests, design document or unrelated green CI run is supporting evidence—not acceptance. Hardware-dependent claims require a run on the target machine. Keep one active implementation sprint at a time.
 
@@ -44,7 +44,7 @@ flowchart TD
   M011 --> M012
 \`\`\`
 
-**Immediate critical path:** finish M001 and prove the Working Core MVP on the target machine. M002–M012 are gated until that acceptance. Once M001 is accepted, resume M002 → M003 → M008/M004 → M006. M005, M007, M009 and M010 remain deferred enhancements and must not displace the core or first usable desktop.
+**Immediate critical path:** M001 has been accepted by the product owner as the interim native-desktop baseline, with hardware verification deferred. Proceed through M002 → M003 → M008/M004 → M006, respecting the declared dependencies and keeping one sprint active. M004 establishes canonical spatial Workspace semantics; M006 delivers the first visual implementation of the articulated-workspace metaphor. M005, M007, M009 and M010 remain deferred enhancements and must not displace the first usable desktop.
 
 **Accepted graphical application direction (post-M001):** ORRERY-authored graphical applications use TypeScript + React DOM with standard HTML/CSS/browser APIs, hosted as ordinary Wayland clients through the system browser runtime. No WebView framework, React Native renderer, browser host, launcher or strategic UI is introduced during M001. After S001-05 target-hardware acceptance, M006 may begin with a bounded React DOM client-host proof; the acceptance evidence and authority boundaries are specified in [ADR-0023](../docs/decisions/ADR-0023-react-dom-desktop-application-stack.md) and [Desktop Component Model](../docs/architecture/DESKTOP_COMPONENT_MODEL.md).
 
@@ -87,7 +87,7 @@ The following sequence overrides any broader feature inventory in this plan. His
 
 **Scope control:** SHM is the mandatory first client-buffer path. GPU/DMA-BUF optimisation must not block SHM presentation. One output is sufficient. Do not add layer-shell, clipboard, XWayland, multi-output policy, OpenUSD projection, spatial navigation, launcher, terminal hosting, Hyrx runtime IPC or additional rendering modalities unless a concrete defect prevents the defined journey. Sprints are sequential, not parallel.
 
-**Downstream gate:** no M002–M012 sprint is active until S001-05 is accepted. Existing runtime, ontology, OpenUSD, spatial and volumetric code remains in the repository but is frozen except for build breakages or changes strictly necessary for M001. HyrxCore/HyrxMQ is the only Hyrx component eligible for future ORRERY use; Hyrx++ is explicitly out of scope.
+**Downstream gate:** the product owner's interim acceptance of M001 releases M002. M003 and M004 follow their declared dependencies; M004 is the spatial-semantic foundation for the metaphor, and M006 is its visual/presentation delivery. Existing groundwork should be reused rather than rewritten. HyrxCore/HyrxMQ is the only Hyrx component eligible for ORRERY use; Hyrx++ is explicitly out of scope.
 
 
 ## M001 — Native Compositor Foundation
