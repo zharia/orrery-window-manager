@@ -806,31 +806,31 @@ impl WaylandServer {
             .into_iter()
             .map(
                 |(surface, binding_id, local_offset, facet_index, surface_revision)| {
-                // RendererSurfaceState exposes the current logical surface
-                // extent after Smithay has processed the committed buffer and
-                // viewporter state. Never derive it from output DPI or buffer
-                // pixels. None means no valid current geometry is available.
-                let surface_size =
-                    with_renderer_surface_state(&surface, |state| state.surface_size())
-                        .flatten()
-                        .map(|size| (size.w, size.h));
-                let surface_tree_bounds = logical_surface_tree_bounds(&surface);
-                let surface_extent = surface_size.unwrap_or((640, 400));
-                let location = workspace.project_window(
-                    facet_index,
-                    local_offset,
-                    surface_extent,
-                    output_size,
-                );
-                MappedToplevel {
-                    surface,
-                    binding_id,
-                    location,
-                    facet_index,
-                    surface_size,
-                    surface_tree_bounds,
-                    surface_revision,
-                }
+                    // RendererSurfaceState exposes the current logical surface
+                    // extent after Smithay has processed the committed buffer and
+                    // viewporter state. Never derive it from output DPI or buffer
+                    // pixels. None means no valid current geometry is available.
+                    let surface_size =
+                        with_renderer_surface_state(&surface, |state| state.surface_size())
+                            .flatten()
+                            .map(|size| (size.w, size.h));
+                    let surface_tree_bounds = logical_surface_tree_bounds(&surface);
+                    let surface_extent = surface_size.unwrap_or((640, 400));
+                    let location = workspace.project_window(
+                        facet_index,
+                        local_offset,
+                        surface_extent,
+                        output_size,
+                    );
+                    MappedToplevel {
+                        surface,
+                        binding_id,
+                        location,
+                        facet_index,
+                        surface_size,
+                        surface_tree_bounds,
+                        surface_revision,
+                    }
                 },
             )
             .collect()
