@@ -17,7 +17,10 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use orrery_compositor::{origami::OrigamiWorkspace, spatial::{SurfaceBindingId, SurfaceBindingRegistry}};
+use orrery_compositor::{
+    origami::OrigamiWorkspace,
+    spatial::{SurfaceBindingId, SurfaceBindingRegistry},
+};
 
 use calloop::{
     generic::Generic,
@@ -215,7 +218,10 @@ fn initial_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Opti
 
 fn workspace_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Option<(i32, i32)> {
     let (width, height) = logical_output_size(mode, scale, transform)?;
-    Some((((i64::from(width) * 42) / 100) as i32, ((i64::from(height) * 38) / 100) as i32))
+    Some((
+        ((i64::from(width) * 42) / 100) as i32,
+        ((i64::from(height) * 38) / 100) as i32,
+    ))
 }
 
 fn bounded_toplevel_location(
@@ -461,9 +467,11 @@ impl XdgShellHandler for WaylandState {
         // facets. The compositor never scales or warps the client buffer.
         if let Some(output) = self.outputs.first() {
             if let Some(mode) = output.current_mode() {
-                if let Some((width, height)) =
-                    workspace_toplevel_size(mode, output.current_scale(), output.current_transform())
-                {
+                if let Some((width, height)) = workspace_toplevel_size(
+                    mode,
+                    output.current_scale(),
+                    output.current_transform(),
+                ) {
                     surface.with_pending_state(|pending| {
                         pending.size = Some((width, height).into());
                     });
@@ -770,10 +778,14 @@ impl WaylandServer {
     /// scene geometry and workspace assignment are intentionally not implied.
     pub fn mapped_toplevels(&self) -> Vec<MappedToplevel> {
         let state = self.state.borrow();
-        let output_size = state.outputs.first().and_then(|output| {
-            let mode = output.current_mode()?;
-            logical_output_size(mode, output.current_scale(), output.current_transform())
-        }).unwrap_or((1920, 1080));
+        let output_size = state
+            .outputs
+            .first()
+            .and_then(|output| {
+                let mode = output.current_mode()?;
+                logical_output_size(mode, output.current_scale(), output.current_transform())
+            })
+            .unwrap_or((1920, 1080));
         let workspace = state.workspace;
         let mapped = state
             .scene_toplevels
@@ -792,7 +804,8 @@ impl WaylandServer {
 
         mapped
             .into_iter()
-            .map(|(surface, binding_id, local_offset, facet_index, surface_revision)| {
+            .map(
+                |(surface, binding_id, local_offset, facet_index, surface_revision)| {
                 // RendererSurfaceState exposes the current logical surface
                 // extent after Smithay has processed the committed buffer and
                 // viewporter state. Never derive it from output DPI or buffer
@@ -803,7 +816,12 @@ impl WaylandServer {
                         .map(|size| (size.w, size.h));
                 let surface_tree_bounds = logical_surface_tree_bounds(&surface);
                 let surface_extent = surface_size.unwrap_or((640, 400));
-                let location = workspace.project_window(facet_index, local_offset, surface_extent, output_size);
+                let location = workspace.project_window(
+                    facet_index,
+                    local_offset,
+                    surface_extent,
+                    output_size,
+                );
                 MappedToplevel {
                     surface,
                     binding_id,
@@ -813,7 +831,8 @@ impl WaylandServer {
                     surface_tree_bounds,
                     surface_revision,
                 }
-            })
+                },
+            )
             .collect()
     }
 
@@ -896,14 +915,27 @@ impl WaylandServer {
         if key_state == KeyState::Pressed && super_pressed {
             match keycode.raw() {
                 33 => state.workspace.toggle_fold(), // Super+F
-                103 => { state.workspace.adjust_fold(4.0); } // Super+Up
-                108 => { state.workspace.adjust_fold(-4.0); } // Super+Down
-                105 => { state.workspace.orbit_camera(-0.08, 0.0); } // Super+Left
-                106 => { state.workspace.orbit_camera(0.08, 0.0); } // Super+Right
+                103 => {
+                    state.workspace.adjust_fold(4.0);
+                } // Super+Up
+                108 => {
+                    state.workspace.adjust_fold(-4.0);
+                } // Super+Down
+                105 => {
+                    state.workspace.orbit_camera(-0.08, 0.0);
+                } // Super+Left
+                106 => {
+                    state.workspace.orbit_camera(0.08, 0.0);
+                } // Super+Right
                 _ => {}
             }
             if matches!(keycode.raw(), 33 | 103 | 108 | 105 | 106) {
-                println!("Workspace: fold={:.1}° camera={:?} revision={}", state.workspace.fold_degrees(), state.workspace.camera_pose(), state.workspace.revision());
+                println!(
+                    "Workspace: fold={:.1}° camera={:?} revision={}",
+                    state.workspace.fold_degrees(),
+                    state.workspace.camera_pose(),
+                    state.workspace.revision()
+                );
             }
         }
 
@@ -999,10 +1031,14 @@ impl WaylandServer {
                 surface_state.surface_size()
             })
             .flatten()?;
-            let output_size = state.outputs.first().and_then(|output| {
-                let mode = output.current_mode()?;
-                logical_output_size(mode, output.current_scale(), output.current_transform())
-            }).unwrap_or((1920, 1080));
+            let output_size = state
+                .outputs
+                .first()
+                .and_then(|output| {
+                    let mode = output.current_mode()?;
+                    logical_output_size(mode, output.current_scale(), output.current_transform())
+                })
+                .unwrap_or((1920, 1080));
             let projected = state.workspace.project_window(
                 toplevel.facet_index,
                 toplevel.location,

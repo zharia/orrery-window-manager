@@ -16,7 +16,13 @@ pub struct OrigamiWorkspace {
 
 impl Default for OrigamiWorkspace {
     fn default() -> Self {
-        Self { fold_degrees: 0.0, camera_yaw: -0.12, camera_pitch: 0.18, zoom: 1.0, revision: 1 }
+        Self {
+            fold_degrees: 0.0,
+            camera_yaw: -0.12,
+            camera_pitch: 0.18,
+            zoom: 1.0,
+            revision: 1,
+        }
     }
 }
 
@@ -24,14 +30,24 @@ impl OrigamiWorkspace {
     pub const FACET_COUNT: usize = 4;
     pub const MAX_FOLD_DEGREES: f64 = 32.0;
 
-    pub fn fold_degrees(&self) -> f64 { self.fold_degrees }
-    pub fn camera_pose(&self) -> (f64, f64, f64) { (self.camera_yaw, self.camera_pitch, self.zoom) }
-    pub fn revision(&self) -> u64 { self.revision }
+    pub fn fold_degrees(&self) -> f64 {
+        self.fold_degrees
+    }
+    pub fn camera_pose(&self) -> (f64, f64, f64) {
+        (self.camera_yaw, self.camera_pitch, self.zoom)
+    }
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
 
     pub fn set_fold_degrees(&mut self, degrees: f64) -> bool {
-        if !degrees.is_finite() { return false; }
+        if !degrees.is_finite() {
+            return false;
+        }
         let next = degrees.clamp(-Self::MAX_FOLD_DEGREES, Self::MAX_FOLD_DEGREES);
-        if (next - self.fold_degrees).abs() <= f64::EPSILON { return true; }
+        if (next - self.fold_degrees).abs() <= f64::EPSILON {
+            return true;
+        }
         self.fold_degrees = next;
         self.bump_revision();
         true
@@ -42,12 +58,18 @@ impl OrigamiWorkspace {
     }
 
     pub fn toggle_fold(&mut self) {
-        self.set_fold_degrees(if self.fold_degrees.abs() < 0.5 { 22.0 } else { 0.0 });
+        self.set_fold_degrees(if self.fold_degrees.abs() < 0.5 {
+            22.0
+        } else {
+            0.0
+        });
     }
 
     /// Camera navigation changes projection only; it does not alter topology.
     pub fn orbit_camera(&mut self, yaw_delta: f64, pitch_delta: f64) -> bool {
-        if !yaw_delta.is_finite() || !pitch_delta.is_finite() { return false; }
+        if !yaw_delta.is_finite() || !pitch_delta.is_finite() {
+            return false;
+        }
         self.camera_yaw = (self.camera_yaw + yaw_delta).rem_euclid(2.0 * PI);
         self.camera_pitch = (self.camera_pitch + pitch_delta).clamp(-0.35, 0.8);
         self.bump_revision();
@@ -55,7 +77,9 @@ impl OrigamiWorkspace {
     }
 
     pub fn dolly_camera(&mut self, zoom_delta: f64) -> bool {
-        if !zoom_delta.is_finite() { return false; }
+        if !zoom_delta.is_finite() {
+            return false;
+        }
         self.zoom = (self.zoom + zoom_delta).clamp(0.65, 1.45);
         self.bump_revision();
         true
@@ -72,8 +96,14 @@ impl OrigamiWorkspace {
         output_size: (i32, i32),
     ) -> (i32, i32) {
         let facet = facet_index % Self::FACET_COUNT;
-        let (width, height) = (f64::from(output_size.0.max(1)), f64::from(output_size.1.max(1)));
-        let (window_width, window_height) = (f64::from(window_size.0.max(1)), f64::from(window_size.1.max(1)));
+        let (width, height) = (
+            f64::from(output_size.0.max(1)),
+            f64::from(output_size.1.max(1)),
+        );
+        let (window_width, window_height) = (
+            f64::from(window_size.0.max(1)),
+            f64::from(window_size.1.max(1)),
+        );
         let column = if facet % 2 == 0 { -1.0 } else { 1.0 };
         let row = if facet < 2 { -1.0 } else { 1.0 };
         let x = column * width * 0.235;
@@ -93,10 +123,15 @@ impl OrigamiWorkspace {
         let top = centre_y - window_height * 0.5 + f64::from(local_offset.1);
         let max_x = (width - window_width).max(0.0);
         let max_y = (height - window_height).max(0.0);
-        (left.round().clamp(0.0, max_x) as i32, top.round().clamp(0.0, max_y) as i32)
+        (
+            left.round().clamp(0.0, max_x) as i32,
+            top.round().clamp(0.0, max_y) as i32,
+        )
     }
 
-    fn bump_revision(&mut self) { self.revision = self.revision.saturating_add(1); }
+    fn bump_revision(&mut self) {
+        self.revision = self.revision.saturating_add(1);
+    }
 }
 
 #[cfg(test)]
@@ -133,7 +168,10 @@ mod tests {
         assert!(workspace.set_fold_degrees(100.0));
         assert_eq!(workspace.fold_degrees(), OrigamiWorkspace::MAX_FOLD_DEGREES);
         assert!(workspace.set_fold_degrees(-100.0));
-        assert_eq!(workspace.fold_degrees(), -OrigamiWorkspace::MAX_FOLD_DEGREES);
+        assert_eq!(
+            workspace.fold_degrees(),
+            -OrigamiWorkspace::MAX_FOLD_DEGREES
+        );
     }
 
     #[test]
