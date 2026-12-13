@@ -1115,6 +1115,46 @@ impl WaylandState {
         x11_surface_location(parent, geometry_location)
     }
 
+    /// Keep XWayland's own root-coordinate model aligned with compositor-owned
+    /// placement. Otherwise a transient menu is positioned using the parent's
+    /// scene offset while XWayland still believes the parent is at its old X11
+    /// origin; pointer crossing coordinates then disagree and Chromium cancels
+    /// the menu as an outside-pointer transition.
+    fn sync_x11_toplevel_position(&self, surface: &WlSurface) {
+        let Some(window) = self
+            .x11_toplevels
+            .iter()
+            .find(|window| window.wl_surface().as_ref() == Some(surface))
+        else {
+            return;
+        };
+        let Some(entry) = self
+            .scene_toplevels
+            .iter()
+            .find(|entry| entry.surface == *surface)
+        else {
+            return;
+        };
+        let mut geometry = window.geometry();
+        if (geometry.loc.x, geometry.loc.y) == entry.location {
+            return;
+        }
+        let previous = (geometry.loc.x, geometry.loc.y);
+        geometry.loc.x = entry.location.0;
+        geometry.loc.y = entry.location.1;
+        match window.configure(geometry) {
+            Ok(()) => println!(
+                "XWayland toplevel position synchronized: window={:?} from={previous:?} to={:?}",
+                window.window_id(),
+                entry.location
+            ),
+            Err(error) => eprintln!(
+                "XWayland toplevel position synchronization failed: window={:?}: {error}",
+                window.window_id()
+            ),
+        }
+    }
+
     fn apply_x11_mapping(&mut self, window: &X11Surface, mapped: bool) {
         // XWM may deliver UnmapNotify with a handle that no longer resolves
         // WL_SURFACE_SERIAL. Keep using the associated handle captured earlier
@@ -2522,7 +2562,11 @@ impl WaylandState {
                         state.move_drag = Some((surface, state.pointer_location));
                     }
                 }
-                ButtonState::Released => state.move_drag = None,
+                ButtonState::Released => {
+                    if let Some((surface, _)) = state.move_drag.take() {
+                        state.sync_x11_toplevel_position(&surface);
+                    }
+                }
             }
         }
 
@@ -2584,7 +2628,9 @@ impl WaylandState {
         // Consume the release matching a swallowed Super+left press: the client
         // never saw the press, so it must not receive an unmatched release.
         if button == 0x110 && button_state == ButtonState::Released && state.super_move_active {
-            state.move_drag = None;
+            if let Some((surface, _)) = state.move_drag.take() {
+                state.sync_x11_toplevel_position(&surface);
+            }
             state.super_move_active = false;
             let location = state.pointer_location;
             if let Some(pointer) = state.pointer.clone() {
