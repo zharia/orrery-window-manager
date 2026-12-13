@@ -1169,8 +1169,7 @@ impl WaylandState {
         }
 
         let geometry = window.geometry();
-        let scene_location =
-            self.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
+        let scene_location = self.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
 
         // XWayland override-redirect windows (including many X11 application
         // menus and tooltips) do not participate in the normal toplevel
