@@ -773,9 +773,9 @@ impl WaylandServer {
         count
     }
 
-    /// Snapshot mapped XDG toplevel roots for the compositor renderer.
-    /// The returned protocol objects keep surfaces alive while a frame is built;
-    /// scene geometry and workspace assignment are intentionally not implied.
+    /// Snapshot mapped XDG roots with stable facet identity and evaluated
+    /// workspace placement for the compositor renderer. The returned protocol
+    /// objects keep surfaces alive while a frame is built.
     pub fn mapped_toplevels(&self) -> Vec<MappedToplevel> {
         let state = self.state.borrow();
         let output_size = state
