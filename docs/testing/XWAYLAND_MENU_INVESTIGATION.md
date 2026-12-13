@@ -318,3 +318,31 @@ A dedicated unit test covers the decision predicate. This is a narrow correction
 ### Acceptance remains unchanged
 
 Retest Chromium's XWayland toolbar menu and right-click context menu on target hardware. Confirm visibility, hover, item activation, Escape/outside-click dismissal and continued parent interaction. If the toolbar menu still withdraws, proceed with the controlled working-context-menu versus failing-toolbar-menu protocol trace comparison. Do not add keyboard-grab protocol support, speculative focus exceptions or further rendering workarounds without evidence identifying the violated contract.
+
+---
+
+## 2026-12-13 — issue #90 evidence: rendered popup, incorrect pointer target
+
+The latest hardware report (issue #90, comment `7676501834`) establishes that the popup is no longer failing at scene registration or buffer presentation:
+
+- XWayland associates the override-redirect menu with a Wayland surface.
+- The menu receives a buffer and a logical size.
+- Its render tree is created and rebuilt with one render element and accepted for presentation.
+- The compositor's subsequent pointer press/release hit-test still identifies the parent Chromium surface.
+- The menu is then unmapped.
+
+This moves the primary investigation from rendering to X11 active-pointer-grab routing. The ICCCM specifies that override-redirect popup menus use an active pointer grab. A normal rectangle hit-test is insufficient: while an EWMH menu is mapped, XWayland must receive the pointer stream at the menu surface even when the physical pointer is outside the menu, so it can translate the global position into X11 root coordinates and deliver dismissal events.
+
+### Implementation
+
+Commit `a3a0dcd` adds a narrow menu-target policy:
+- `_NET_WM_WINDOW_TYPE_MENU`, `_POPUP_MENU` and `_DROPDOWN_MENU` are active-menu targets while mapped and associated;
+- pointer hit-testing routes to the menu independently of pointer containment;
+- non-menu override-redirect windows retain geometry-based hit-testing;
+- keyboard focus remains with the owner application.
+
+The CI failure in the preceding commit `ec90ce8` was a test-module scope error: the new predicate was not imported into the test module. Commit `a3a0dcd` corrects that import as part of the current change.
+
+### Acceptance and next check
+
+CI must pass, then target-hardware testing must confirm that the menu remains mapped after the initiating release, receives subsequent pointer motion and selection, and dismisses on Escape/outside click. The issue remains open until this is observed.
