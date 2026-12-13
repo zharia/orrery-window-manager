@@ -260,14 +260,18 @@ fn should_release_grab_for_x11_menu(
 /// compositor's output-global scene coordinates when the transient parent is
 /// known; root-level override-redirect windows already use global coordinates.
 fn x11_surface_location(
-    parent_location: Option<(i32, i32)>,
+    parent: Option<((i32, i32), (i32, i32))>,
     geometry_location: (i32, i32),
 ) -> (i32, i32) {
-    parent_location
-        .map(|(x, y)| {
+    parent
+        .map(|(scene_location, x11_location)| {
             (
-                x.saturating_add(geometry_location.0),
-                y.saturating_add(geometry_location.1),
+                scene_location
+                    .0
+                    .saturating_add(geometry_location.0.saturating_sub(x11_location.0)),
+                scene_location
+                    .1
+                    .saturating_add(geometry_location.1.saturating_sub(x11_location.1)),
             )
         })
         .unwrap_or(geometry_location)
@@ -1079,23 +1083,29 @@ impl WaylandState {
     /// Resolve transient X11 child geometry into output-global coordinates.
     /// Chromium toolbar menus are transient children; treating their local
     /// coordinates as output coordinates places them at the output's origin.
-    fn x11_surface_location(&self, window: &X11Surface) -> (i32, i32) {
-        let geometry = window.geometry();
-        let parent_location = window
-            .is_transient_for()
-            .and_then(|parent_id| {
-                self.x11_toplevels
-                    .iter()
-                    .find(|parent| parent.window_id() == parent_id)
-            })
-            .and_then(X11Surface::wl_surface)
-            .and_then(|parent_surface| {
-                self.scene_toplevels
-                    .iter()
-                    .find(|entry| entry.surface == parent_surface)
-            })
-            .map(|entry| entry.location);
-        x11_surface_location(parent_location, (geometry.loc.x, geometry.loc.y))
+    fn x11_surface_location(
+        &self,
+        window: &X11Surface,
+        geometry_location: (i32, i32),
+    ) -> (i32, i32) {
+        let parent = window.is_transient_for().and_then(|parent_id| {
+            let parent = self
+                .x11_toplevels
+                .iter()
+                .find(|parent| parent.window_id() == parent_id)?;
+            let parent_surface = parent.wl_surface()?;
+            let scene_location = self
+                .scene_toplevels
+                .iter()
+                .find(|entry| entry.surface == parent_surface)?
+                .location;
+            let parent_geometry = parent.geometry();
+            Some((
+                scene_location,
+                (parent_geometry.loc.x, parent_geometry.loc.y),
+            ))
+        });
+        x11_surface_location(parent, geometry_location)
     }
 
     fn apply_x11_mapping(&mut self, window: &X11Surface, mapped: bool) {
@@ -1122,7 +1132,8 @@ impl WaylandState {
             return;
         };
         let geometry = window.geometry();
-        let scene_location = self.x11_surface_location(window);
+        let scene_location =
+            self.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
 
         // XWayland override-redirect windows (including many X11 application
         // menus and tooltips) do not participate in the normal toplevel
@@ -1523,7 +1534,8 @@ impl XwmHandler for WaylandState {
         let Some(surface) = window.wl_surface() else {
             return;
         };
-        let scene_location = self.x11_surface_location(&window);
+        let scene_location =
+            self.x11_surface_location(&window, (geometry.loc.x, geometry.loc.y));
         if let Some(entry) = self
             .scene_toplevels
             .iter_mut()
@@ -2324,7 +2336,9 @@ impl WaylandState {
                 if !mapped_in_scene {
                     return None;
                 }
-                let origin = state.x11_surface_location(window);
+                let geometry = window.geometry();
+                let origin = state
+                    .x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
                 Some((
                     surface,
                     Point::from((f64::from(origin.0), f64::from(origin.1))),
@@ -2740,12 +2754,16 @@ mod tests {
     #[test]
     fn transient_x11_child_geometry_is_parent_relative() {
         assert_eq!(
-            x11_surface_location(Some((903, 394)), (164, 9)),
+            x11_surface_location(Some(((903, 394), (0, 0))), (164, 9)),
             (1067, 403)
+        );
+        assert_eq!(
+            x11_surface_location(Some(((903, 394), (903, 394))), (164, 9)),
+            (164, 9)
         );
         assert_eq!(x11_surface_location(None, (164, 9)), (164, 9));
         assert_eq!(
-            x11_surface_location(Some((i32::MAX, i32::MAX)), (1, 1)),
+            x11_surface_location(Some(((i32::MAX, i32::MAX), (0, 0))), (1, 1)),
             (i32::MAX, i32::MAX)
         );
     }
