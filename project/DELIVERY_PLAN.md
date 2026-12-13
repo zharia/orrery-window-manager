@@ -57,7 +57,7 @@ The approved post-M001 visual direction is documented in [ORRERY Art Direction](
 | ID | Milestone | Depends on | Sprints | Status |
 |---|---|---|---:|---|
 | M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Product-owner accepted as interim baseline** — target-hardware and two-client verification remain deferred, not claimed |
-| M002 | Runtime and Messaging Foundation | M001 interim baseline accepted | 4 | **Active** — S002-01 runtime shell/contracts; S002-02 transport integration foundations |
+| M002 | Runtime and Messaging Foundation | M001 interim baseline accepted | 4 | **Active** — S002-01 runtime shell/contracts; Hyrx topology gate S002-03 follows |
 | M003 | Ontology and Semantic Record Foundation | M002 | 3 | Existing registry/envelope groundwork retained; S003-03 remains to complete |
 | M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Sequenced after M002/M003; first spatial-semantic milestone for the metaphor |
 | M005 | Transformation Engine | M003 | 3 | Parked — blocked by core-first gate |
