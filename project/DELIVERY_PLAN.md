@@ -1,7 +1,7 @@
 # ORRERY Implementation Plan
 
-- Plan revision: 2026-12-10
-- Execution directive: working compositor core before all feature expansion
+- Plan revision: 2026-12-14
+- Execution directive: preserve the accepted native core; advance one bounded golden-path sprint at a time
 - Status: Approved planning baseline; implementation status remains tracked separately
 - Normative architecture: `docs/architecture/`, `docs/decisions/` and `docs/ontology/`
 - Tracking: [Project Status](tracking/STATUS.md) · [Sprint Status](tracking/SPRINT_STATUS.md) · [Risk Register](tracking/RISKS.md)
@@ -10,7 +10,7 @@ This is the canonical implementation plan. Per-milestone and per-sprint files li
 
 ## 1. Delivery strategy
 
-The project is governed by a strict CORE-FIRST delivery gate. The only active product objective is a working native Wayland compositor. Do not advance runtime, messaging, ontology, Context, spatial, strategic-UI, persistence or advanced-rendering work while the compositor cannot host and operate ordinary Wayland clients on the target machine.
+The project is governed by a core-first delivery strategy, not an indefinite freeze. The product owner has accepted the current native desktop as the interim baseline and authorised downstream work. Preserve compositor correctness and independence, but do not hold runtime, ontology, Workspace or visual-system work hostage to deferred hardware validation.
 
 **Working Core MVP (M001):** the defined technical target remains a native Smithay compositor hosting ordinary XDG/SHM clients with input/focus, basic window operations and clean shutdown. The product owner has accepted the current native desktop as an interim baseline, explicitly deferring target-hardware and two-client acceptance evidence. This releases the roadmap to proceed; it does not convert unverified criteria into passed tests. Keep the compositor independently usable without Node, Hyrx, OpenUSD or strategic UI.
 
@@ -18,7 +18,7 @@ A sprint closes only when its user-visible behaviour works end to end. A protoco
 
 \`\`\`mermaid
 flowchart TD
-  M001[M001 Working native compositor core] --> GATE{Core MVP accepted on target hardware}
+  M001[M001 Working native compositor core] --> GATE{Owner accepts interim native baseline}
   GATE --> M002[M002 Runtime and messaging]
   M002 --> M003[M003 Ontology and semantic validation]
   M003 --> M008[M008 Context execution and Dev Containers]
@@ -46,22 +46,22 @@ flowchart TD
 
 **Immediate critical path:** M001 has been accepted by the product owner as the interim native-desktop baseline, with hardware verification deferred. Proceed through M002 → M003 → M008/M004 → M006, respecting the declared dependencies and keeping one sprint active. M004 establishes canonical spatial Workspace semantics; M006 delivers the first visual implementation of the articulated-workspace metaphor. M005, M007, M009 and M010 remain deferred enhancements and must not displace the first usable desktop.
 
-**Accepted graphical application direction (post-M001):** ORRERY-authored graphical applications use TypeScript + React DOM with standard HTML/CSS/browser APIs, hosted as ordinary Wayland clients through the system browser runtime. No WebView framework, React Native renderer, browser host, launcher or strategic UI is introduced during M001. After S001-05 target-hardware acceptance, M006 may begin with a bounded React DOM client-host proof; the acceptance evidence and authority boundaries are specified in [ADR-0023](../docs/decisions/ADR-0023-react-dom-desktop-application-stack.md) and [Desktop Component Model](../docs/architecture/DESKTOP_COMPONENT_MODEL.md).
+**Accepted graphical application direction (post-M001):** ORRERY-authored graphical applications use TypeScript + React DOM with standard HTML/CSS/browser APIs, hosted as ordinary Wayland clients through the system browser runtime. No WebView framework, React Native renderer, browser host, launcher or strategic UI is introduced during M001. With the interim M001 baseline accepted and M002/M003/M004/M008 dependencies satisfied, M006 may begin with a bounded React DOM client-host proof; the acceptance evidence and authority boundaries are specified in [ADR-0023](../docs/decisions/ADR-0023-react-dom-desktop-application-stack.md) and [Desktop Component Model](../docs/architecture/DESKTOP_COMPONENT_MODEL.md).
 
 ## Product design direction
 
-The approved post-M001 visual direction is documented in [ORRERY Art Direction](../docs/design/ART_DIRECTION.md): an articulated origami application workspace within a procedural 3D environment, with activity-responsive visual emphasis and genuine environmental evolution. Settled application content surfaces are regular rectangles, while limited triangular facets may create non-rectangular intermediate transition geometry that resolves back to valid rectangular surfaces; applications remain legible; folding and camera navigation are independent; transient HUD controls auto-hide during inactivity; and environmental visibility gradually increases when the user is not interacting. Spatial composition keeps the active application dominant while retaining environmental context through independent camera framing, application-prominence and environmental-depth controls: zoom changes visible extent, not workspace layout or fold state, and zooming must not mechanically scale away active-app priority. The default visual hierarchy places the active application in a crisp foreground tier, secondary applications in a recognisable middle tier, and the environment in an expansive background/peripheral tier. The world is not merely animated scenery: it evolves coherently through day/night, seasons, weather, ecological response and, at slower scales, geological or architectural ageing. Environmental state has continuity and history, respects configurable geographic/climatic context, and supports natural, accelerated and curated time. The environment remains subordinate to applications and independent of application identity, layout and lifecycle. This direction does not change milestone sequencing or authorise implementation before the core-first gate. M004 owns spatial semantics/navigation, M006 owns the first visual identity and time-aware presentation contracts, M007 owns optional advanced geometry/volumetrics, and M010 remains the planned home for general temporal information and durable temporal semantics.
+The approved post-M001 visual direction is documented in [ORRERY Art Direction](../docs/design/ART_DIRECTION.md): an articulated origami application workspace within a procedural 3D environment, with activity-responsive visual emphasis and genuine environmental evolution. Settled application content surfaces are regular rectangles, while limited triangular facets may create non-rectangular intermediate transition geometry that resolves back to valid rectangular surfaces; applications remain legible; folding and camera navigation are independent; transient HUD controls auto-hide during inactivity; and environmental visibility gradually increases when the user is not interacting. Spatial composition keeps the active application dominant while retaining environmental context through independent camera framing, application-prominence and environmental-depth controls: zoom changes visible extent, not workspace layout or fold state, and zooming must not mechanically scale away active-app priority. The default visual hierarchy places the active application in a crisp foreground tier, secondary applications in a recognisable middle tier, and the environment in an expansive background/peripheral tier. The world is not merely animated scenery: it evolves coherently through day/night, seasons, weather, ecological response and, at slower scales, geological or architectural ageing. Environmental state has continuity and history, respects configurable geographic/climatic context, and supports natural, accelerated and curated time. The environment remains subordinate to applications and independent of application identity, layout and lifecycle. This direction is the approved product target; implementation follows the revised milestone dependencies and active-sprint discipline. M004 owns spatial semantics/navigation, M006 owns the first visual identity and time-aware presentation contracts, M007 owns optional advanced geometry/volumetrics, and M010 remains the planned home for general temporal information and durable temporal semantics.
 
 ## 2. Milestone register
 
 | ID | Milestone | Depends on | Sprints | Status |
 |---|---|---|---:|---|
-| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Only active milestone** — XDG/SHM presentation, input/focus and provisional window controls exist; CI/hardware verification and two-client acceptance remain open |
-| M002 | Runtime and Messaging Foundation | M001 accepted | 4 | Blocked — no expansion until Core MVP gate passes |
-| M003 | Ontology and Semantic Record Foundation | M002 | 3 | Parked — preserve completed groundwork; no active implementation |
-| M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Parked — blocked by core-first gate |
+| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Product-owner accepted as interim baseline** — target-hardware and two-client verification remain deferred, not claimed |
+| M002 | Runtime and Messaging Foundation | M001 interim baseline accepted | 4 | **Active** — S002-01 runtime shell/contracts; S002-02 transport integration foundations |
+| M003 | Ontology and Semantic Record Foundation | M002 | 3 | Existing registry/envelope groundwork retained; S003-03 remains to complete |
+| M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Sequenced after M002/M003; first spatial-semantic milestone for the metaphor |
 | M005 | Transformation Engine | M003 | 3 | Parked — blocked by core-first gate |
-| M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Parked — blocked by core-first gate |
+| M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Visual delivery milestone; follows Workspace and Context foundations |
 | M007 | Geometric Engine | M004, M005, M006 | 5 | Parked — blocked by core-first gate |
 | M008 | Context Execution and Dev Container Integration | M002, M003; minimum durable registry port | 6 | Parked — blocked by core-first gate |
 | M009 | Multidimensional Representation and Interpolation | M005, M006, M007 | 2 | Parked — blocked by core-first gate |
