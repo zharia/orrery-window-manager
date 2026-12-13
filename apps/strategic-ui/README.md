@@ -1,37 +1,26 @@
-# Strategic Interface — Articulated Workspace Experiment
+# Native ORRERY desktop
 
-This directory now contains the first executable visual experiment for ORRERY's desktop metaphor. It is deliberately dependency-free and runs as a static browser application; it is not yet the production compositor renderer or the final M006 visual system.
+The experimental desktop metaphor is implemented in the Rust/Smithay compositor, not in a browser client. The compositor assigns each native XDG toplevel to a stable workspace facet and projects the four facets as a connected articulated sheet.
 
-## Run
+## Start
 
-From this directory:
+Build and launch the native compositor from a Linux VT using the repository's existing hardware-backed path:
 
 ```sh
-python3 -m http.server 4173
+cargo build --manifest-path rust/Cargo.toml --package orrery-compositor
+ORRERY_DRM_DEVICE=/dev/dri/by-path/<your-pci-device>-card \
+  cargo run --manifest-path rust/Cargo.toml --package orrery-compositor -- --compositor-smoke
 ```
 
-Open `http://localhost:4173`.
+Use the repository's DRM diagnostic scripts to identify the correct device. Do not start the compositor from inside an existing Wayland session.
 
-## Interaction
+## Native controls
 
-- Drag the scene to orbit the camera; use the wheel to dolly.
-- Select a facet to change application emphasis.
-- Adjust **Crease Articulation** to fold or unfold the connected workspace.
-- Use **Unfold** or press `F` to return to the flat arrangement.
-- Arrow keys move selection between facets.
-- Adjust **World Time** or pause it independently of the workspace.
+- `Super+F`: toggle between flat and folded workspace.
+- `Super+Up` / `Super+Down`: increase or decrease crease articulation.
+- `Super+Left` / `Super+Right`: orbit the camera independently.
+- `Super+Enter`: launch Kitty.
 
-## Implemented experiment
+The compositor owns facet identity, fold angle, camera projection, native surface placement and matching pointer hit-testing. Wayland client surfaces remain rigid, axis-aligned rectangles; their buffers are not scaled, skewed or warped by the fold. Camera orbit changes only the projected positions and does not change facet assignment or fold angle.
 
-- Four rigid, rectangular application facets joined edge-to-edge by explicit crease boundaries.
-- A single constrained hinge angle applied between neighbouring facets; each facet remains a rigid rectangle.
-- Camera yaw, pitch and distance are transient presentation state and do not modify facet topology.
-- Application surfaces are rendered as independent, crisp rectangular planes with no content warp, skew or blur.
-- Environmental drift and Highveld temporal ambience are updated in an isolated SVG/CSS layer. Pausing or advancing the world does not mutate the workspace.
-- Keyboard selection, pointer selection, reduced-motion CSS and an immediate unfold path.
-
-## Deliberate limits
-
-This is a geometry and interaction prototype, not a claim of production 3D rendering. The scene is projected into SVG for fast iteration; the next renderer milestone must replace this adapter with the selected hardware-accelerated scene renderer while preserving these domain invariants. It is not connected to live Smithay surfaces, OpenUSD, Hyrx, or runtime scene snapshots. No native application lifecycle or focus authority is moved into this client.
-
-The geometry module is independently testable with Node's built-in test runner. The tests assert crease continuity, rigid facet dimensions and camera/topology separation.
+This is the first native interaction slice. The current Smithay/GLES surface path presents the native clients; later work will replace the provisional 2x2 facet projection with the full scene renderer while retaining the domain invariants. No HTML, JavaScript or browser process is involved.

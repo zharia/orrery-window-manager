@@ -17,7 +17,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
+use orrery_compositor::{origami::OrigamiWorkspace, spatial::{SurfaceBindingId, SurfaceBindingRegistry}};
 
 use calloop::{
     generic::Generic,
@@ -85,7 +85,7 @@ fn intercept_shortcut_key(
 ) -> bool {
     let raw = keycode.raw();
     let alt_shortcut_key = matches!(raw, 62 | 103 | 105 | 106 | 108);
-    let super_shortcut_key = raw == 28;
+    let super_shortcut_key = matches!(raw, 28 | 33 | 103 | 105 | 106 | 108);
     match key_state {
         KeyState::Pressed => {
             let intercept =
@@ -213,6 +213,11 @@ fn initial_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Opti
     ))
 }
 
+fn workspace_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Option<(i32, i32)> {
+    let (width, height) = logical_output_size(mode, scale, transform)?;
+    Some((((i64::from(width) * 42) / 100) as i32, ((i64::from(height) * 38) / 100) as i32))
+}
+
 fn bounded_toplevel_location(
     index: usize,
     output_size: (i32, i32),
@@ -242,6 +247,7 @@ struct SceneToplevel {
     surface: WlSurface,
     binding_id: SurfaceBindingId,
     location: (i32, i32),
+    facet_index: usize,
     mapped: bool,
     /// Monotonic root-surface commit revision; scopes the captured logical size.
     surface_revision: u64,
@@ -254,6 +260,8 @@ pub struct MappedToplevel {
     /// Generation-scoped identity used to join this native surface to the scene projection.
     pub binding_id: SurfaceBindingId,
     pub location: (i32, i32),
+    /// Stable workspace facet identity; independent of camera pose.
+    pub facet_index: usize,
     /// Pending scene-snapshot input; not yet consumed by render scheduling.
     #[allow(dead_code)]
     pub surface_size: Option<(i32, i32)>,
@@ -272,6 +280,7 @@ struct WaylandState {
     shm: ShmState,
     outputs: Vec<Output>,
     scene_toplevels: Vec<SceneToplevel>,
+    workspace: OrigamiWorkspace,
     surface_bindings: SurfaceBindingRegistry<WlSurface>,
     frame_callbacks: HashMap<u64, Vec<wl_callback::WlCallback>>,
     next_toplevel_index: usize,
@@ -422,22 +431,14 @@ impl XdgShellHandler for WaylandState {
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         let wl_surface = surface.wl_surface().clone();
-        // A temporary deterministic cascade keeps new roots distinguishable
-        // until workspace layout and interactive placement are implemented.
+        // Assign each new native surface to a stable facet. Additional
+        // surfaces on a facet receive a small local cascade offset.
         let index = self.next_toplevel_index;
         self.next_toplevel_index = self.next_toplevel_index.saturating_add(1);
-        let output_geometry = self.outputs.first().and_then(|output| {
-            let mode = output.current_mode()?;
-            let scale = output.current_scale();
-            let transform = output.current_transform();
-            let logical_size = logical_output_size(mode, scale, transform)?;
-            let suggested_size = initial_toplevel_size(mode, scale, transform)?;
-            Some((logical_size, suggested_size))
-        });
-        let location = output_geometry.map_or_else(
-            || initial_toplevel_location(index),
-            |(output_size, window_size)| bounded_toplevel_location(index, output_size, window_size),
-        );
+        let slot = i32::try_from(index / OrigamiWorkspace::FACET_COUNT)
+            .unwrap_or(i32::MAX / 28)
+            .saturating_mul(28);
+        let location = (slot, slot);
         let binding_id = self
             .surface_bindings
             .register(wl_surface.clone())
@@ -446,21 +447,22 @@ impl XdgShellHandler for WaylandState {
             surface: wl_surface.clone(),
             binding_id,
             location,
+            facet_index: index % OrigamiWorkspace::FACET_COUNT,
             mapped: false,
             surface_revision: 0,
         });
         println!(
-            "Scene toplevel created: {:?} location={location:?}",
-            wl_surface.id()
+            "Scene toplevel created: {:?} facet={} local={location:?}",
+            wl_surface.id(),
+            index % OrigamiWorkspace::FACET_COUNT
         );
 
-        // Suggest a logical client size derived from the active output mode,
-        // transform and scale. The client remains free to choose its actual
-        // buffer size; mapping is still driven by its first non-null commit.
+        // Suggest a compact client surface for one of the four workspace
+        // facets. The compositor never scales or warps the client buffer.
         if let Some(output) = self.outputs.first() {
             if let Some(mode) = output.current_mode() {
                 if let Some((width, height)) =
-                    initial_toplevel_size(mode, output.current_scale(), output.current_transform())
+                    workspace_toplevel_size(mode, output.current_scale(), output.current_transform())
                 {
                     surface.with_pending_state(|pending| {
                         pending.size = Some((width, height).into());
@@ -567,6 +569,7 @@ impl WaylandServer {
             shm,
             outputs: Vec::new(),
             scene_toplevels: Vec::new(),
+            workspace: OrigamiWorkspace::default(),
             surface_bindings: SurfaceBindingRegistry::new(binding_generation),
             frame_callbacks: HashMap::new(),
             next_toplevel_index: 0,
@@ -766,9 +769,13 @@ impl WaylandServer {
     /// The returned protocol objects keep surfaces alive while a frame is built;
     /// scene geometry and workspace assignment are intentionally not implied.
     pub fn mapped_toplevels(&self) -> Vec<MappedToplevel> {
-        let mapped = self
-            .state
-            .borrow()
+        let state = self.state.borrow();
+        let output_size = state.outputs.first().and_then(|output| {
+            let mode = output.current_mode()?;
+            logical_output_size(mode, output.current_scale(), output.current_transform())
+        }).unwrap_or((1920, 1080));
+        let workspace = state.workspace;
+        let mapped = state
             .scene_toplevels
             .iter()
             .filter(|toplevel| toplevel.mapped)
@@ -777,6 +784,7 @@ impl WaylandServer {
                     toplevel.surface.clone(),
                     toplevel.binding_id,
                     toplevel.location,
+                    toplevel.facet_index,
                     toplevel.surface_revision,
                 )
             })
@@ -784,7 +792,7 @@ impl WaylandServer {
 
         mapped
             .into_iter()
-            .map(|(surface, binding_id, location, surface_revision)| {
+            .map(|(surface, binding_id, local_offset, facet_index, surface_revision)| {
                 // RendererSurfaceState exposes the current logical surface
                 // extent after Smithay has processed the committed buffer and
                 // viewporter state. Never derive it from output DPI or buffer
@@ -794,10 +802,13 @@ impl WaylandServer {
                         .flatten()
                         .map(|size| (size.w, size.h));
                 let surface_tree_bounds = logical_surface_tree_bounds(&surface);
+                let surface_extent = surface_size.unwrap_or((640, 400));
+                let location = workspace.project_window(facet_index, local_offset, surface_extent, output_size);
                 MappedToplevel {
                     surface,
                     binding_id,
                     location,
+                    facet_index,
                     surface_size,
                     surface_tree_bounds,
                     surface_revision,
@@ -881,6 +892,20 @@ impl WaylandServer {
             keycode,
             key_state,
         );
+
+        if key_state == KeyState::Pressed && super_pressed {
+            match keycode.raw() {
+                33 => state.workspace.toggle_fold(), // Super+F
+                103 => { state.workspace.adjust_fold(4.0); } // Super+Up
+                108 => { state.workspace.adjust_fold(-4.0); } // Super+Down
+                105 => { state.workspace.orbit_camera(-0.08, 0.0); } // Super+Left
+                106 => { state.workspace.orbit_camera(0.08, 0.0); } // Super+Right
+                _ => {}
+            }
+            if matches!(keycode.raw(), 33 | 103 | 108 | 105 | 106) {
+                println!("Workspace: fold={:.1}° camera={:?} revision={}", state.workspace.fold_degrees(), state.workspace.camera_pose(), state.workspace.revision());
+            }
+        }
 
         if keycode.raw() == 28 && key_state == KeyState::Pressed && super_pressed {
             match Command::new("kitty")
@@ -974,8 +999,18 @@ impl WaylandServer {
                 surface_state.surface_size()
             })
             .flatten()?;
-            let left = f64::from(toplevel.location.0);
-            let top = f64::from(toplevel.location.1);
+            let output_size = state.outputs.first().and_then(|output| {
+                let mode = output.current_mode()?;
+                logical_output_size(mode, output.current_scale(), output.current_transform())
+            }).unwrap_or((1920, 1080));
+            let projected = state.workspace.project_window(
+                toplevel.facet_index,
+                toplevel.location,
+                (size.w, size.h),
+                output_size,
+            );
+            let left = f64::from(projected.0);
+            let top = f64::from(projected.1);
             let right = left + f64::from(size.w);
             let bottom = top + f64::from(size.h);
             if location.x >= left && location.x < right && location.y >= top && location.y < bottom
