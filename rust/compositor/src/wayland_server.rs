@@ -827,7 +827,6 @@ impl WaylandServer {
                         surface,
                         binding_id,
                         location,
-                        facet_index,
                         surface_size,
                         surface_tree_bounds,
                         surface_revision,
