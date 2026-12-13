@@ -1,0 +1,31 @@
+name: Experimental Desktop Metaphor
+
+on:
+  push:
+    branches:
+      - experiment/origami-desktop-metaphor
+    paths:
+      - "apps/strategic-ui/**"
+      - ".github/workflows/experimental-desktop-metaphor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  articulated-workspace:
+    name: Articulated workspace geometry and UI
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate browser module syntax
+        working-directory: apps/strategic-ui
+        run: |
+          node --check src/main.js
+          node --check src/geometry.mjs
+      - name: Verify articulated geometry invariants
+        working-directory: apps/strategic-ui
+        run: node --test
