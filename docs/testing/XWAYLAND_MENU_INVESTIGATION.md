@@ -9,7 +9,7 @@
 
 The compositor has received several source-grounded corrections covering override-redirect scene mapping, keyboard-focus ownership, menu pointer targeting, implicit-grab handling and parent-relative popup geometry. These changes have not yet established a hardware-validated resolution.
 
-The latest reported session showed the popup being associated with a Wayland surface, receiving a buffer and entering the render tree before it was unmapped. The report also identified a runtime commit that could not be matched to the published repository history. Consequently, that run does not validate the current published `main`.
+The latest reported session showed the popup being associated with a Wayland surface, receiving a buffer and entering the render tree before it was unmapped. Its runtime commit could not be matched to the published repository history, so it does not validate the current published `main`. See the [2026-12-13 retest report](xwayland-menu/2026-12-13-runtime-provenance-and-popup-unmap.md).
 
 Do not infer a root cause from map/render/unmap ordering alone. The remaining task is to identify the first causal divergence in a reproducible run built from the exact current `main` head, then make only a correction supported by that evidence.
 
