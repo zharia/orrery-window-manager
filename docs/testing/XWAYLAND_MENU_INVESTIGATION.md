@@ -346,3 +346,11 @@ The CI failure in the preceding commit `ec90ce8` was a test-module scope error: 
 ### Acceptance and next check
 
 CI must pass, then target-hardware testing must confirm that the menu remains mapped after the initiating release, receives subsequent pointer motion and selection, and dismisses on Escape/outside click. The issue remains open until this is observed.
+
+### Follow-up: transfer the implicit click grab
+
+A further source comparison with Pixelflux exposed an important detail: merely choosing the menu as the hit-test target does not override Smithay's implicit click grab. While that grab remains attached to the parent, pointer motion and the initiating release can continue to be delivered through the parent surface.
+
+Commit `9a738e6` therefore adds a constrained grab transfer during pointer-focus refresh. It unsets the implicit grab only when the newly mapped target is an EWMH menu, the current focus still matches the grab-start surface, and both surfaces belong to the same XWayland Wayland client. It then sends pointer motion to the menu target. This is the missing part of the Pixelflux/wlroots-style interaction model; it does not release unrelated client grabs.
+
+Commit `8ff4485` adds the predicate to the test module. CI must validate the implementation before hardware retest.
