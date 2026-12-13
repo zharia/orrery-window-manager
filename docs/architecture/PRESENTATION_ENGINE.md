@@ -132,3 +132,10 @@ Presentation traversal may support bounds, visibility, LOD, selection, hit testi
 Record scene build duration, node counts, context-resolution cost, layout duration, LOD distribution, culling ratios, page-in/out latency, CPU/GPU residency, allocation failures, cache hit rates, stale-build discards, transition duration, frame/present timing, draw calls, GPU timings where available, resource counts and revision lag.
 
 Acceptance requires deterministic results for identical inputs/policies, stale-result rejection, no canonical-state mutation from presentation, bounded memory, graceful paging/OOM behaviour, identity continuity across views, deterministic resource retirement and no blocking work in frame/input-critical paths.
+
+
+## Organic visual language and design tokens
+
+The Presentation Engine consumes renderer-neutral visual descriptions and design tokens; it does not own palette generation or domain semantics. The approved [Living Computational Ecosystem Art Direction](../design/ART_DIRECTION.md) defines the visual language. M006's pure Chromatic Engine supplies deterministic theme tokens, semantic roles and material parameters. Renderer adapters translate these into backend-specific materials, geometry and effects. Environmental variation must not redefine semantic colours, canonical identity, visibility or authorisation.
+
+Organic branching, landmarks, atmospheric depth and adaptive detail are presentation concerns. Persistent spatial landmarks may be represented in OpenUSD when they have durable presentation value; transient particles, shader noise and decorative geometry remain renderer-owned and disposable. All generated work is bounded, revision-aware, LOD-aware and kept off compositor input/frame-critical paths. The interface remains functional with effects disabled.

@@ -1,7 +1,7 @@
 # ORRERY Implementation Plan
 
-- Plan revision: 2026-12-10
-- Execution directive: working compositor core before all feature expansion
+- Plan revision: 2026-12-14
+- Execution directive: preserve the accepted native core; advance one bounded golden-path sprint at a time
 - Status: Approved planning baseline; implementation status remains tracked separately
 - Normative architecture: `docs/architecture/`, `docs/decisions/` and `docs/ontology/`
 - Tracking: [Project Status](tracking/STATUS.md) · [Sprint Status](tracking/SPRINT_STATUS.md) · [Risk Register](tracking/RISKS.md)
@@ -10,22 +10,22 @@ This is the canonical implementation plan. Per-milestone and per-sprint files li
 
 ## 1. Delivery strategy
 
-The project is governed by a strict CORE-FIRST delivery gate. The only active product objective is a working native Wayland compositor. Do not advance runtime, messaging, ontology, Context, spatial, strategic-UI, persistence or advanced-rendering work while the compositor cannot host and operate ordinary Wayland clients on the target machine.
+The project is governed by a core-first delivery strategy, not an indefinite freeze. The product owner has accepted the current native desktop as the interim baseline and authorised downstream work. Preserve compositor correctness and independence, but do not hold runtime, ontology, Workspace or visual-system work hostage to deferred hardware validation.
 
-**Working Core MVP (M001):** start on a supported Linux VT; acquire one DRM/KMS output; accept an ordinary XDG-Shell Wayland client; display its committed SHM-backed content; deliver keyboard and pointer input with correct focus; support basic map/unmap, stacking, move/resize and close behaviour; and shut down cleanly. It must work without Node, Hyrx, OpenUSD, a strategic UI, a custom terminal, layer-shell, clipboard, spatial indexing or volumetric rendering. Start clients through a documented external/manual launch path; a bespoke launcher is not part of this gate.
+**Working Core MVP (M001):** the defined technical target remains a native Smithay compositor hosting ordinary XDG/SHM clients with input/focus, basic window operations and clean shutdown. The product owner has accepted the current native desktop as an interim baseline, explicitly deferring target-hardware and two-client acceptance evidence. This releases the roadmap to proceed; it does not convert unverified criteria into passed tests. Keep the compositor independently usable without Node, Hyrx, OpenUSD or strategic UI.
 
 A sprint closes only when its user-visible behaviour works end to end. A protocol harness, compiled scaffold, unit tests, design document or unrelated green CI run is supporting evidence—not acceptance. Hardware-dependent claims require a run on the target machine. Keep one active implementation sprint at a time.
 
 \`\`\`mermaid
 flowchart TD
-  M001[M001 Working native compositor core] --> GATE{Core MVP accepted on target hardware}
+  M001[M001 Working native compositor core] --> GATE{Owner accepts interim native baseline}
   GATE --> M002[M002 Runtime and messaging]
   M002 --> M003[M003 Ontology and semantic validation]
   M003 --> M008[M008 Context execution and Dev Containers]
   M003 --> M004[M004 Workspace and spatial navigation]
   M008 --> M006[M006 Strategic interface and desktop integration]
   M004 --> M006
-  M005[M005 Transformation engine] -. deferred .-> M007[M007 Geometric engine + procedural scenes]
+  M005[M005 Transformation engine] -. deferred .-> M007[M007 Geometric engine]
   M006 -. deferred .-> M007
   M005 -. deferred .-> M009[M009 Multidimensional representation]
   M007 -. deferred .-> M009
@@ -44,28 +44,32 @@ flowchart TD
   M011 --> M012
 \`\`\`
 
-**Immediate critical path:** finish M001 and prove the Working Core MVP on the target machine. M002–M012 are gated until that acceptance. Once M001 is accepted, resume M002 → M003 → M008/M004 → M006. M005, M007, M009 and M010 remain deferred enhancements and must not displace the core or first usable desktop.
+**Immediate critical path:** M001 has been accepted by the product owner as the interim native-desktop baseline, with hardware verification deferred. Proceed through M002 → M003 → M008/M004 → M006, respecting the declared dependencies and keeping one sprint active. M004 establishes canonical spatial Workspace semantics; M006 delivers the first visual implementation of the articulated-workspace metaphor. M005, M007, M009 and M010 remain deferred enhancements and must not displace the first usable desktop.
 
-**Accepted graphical application direction (post-M001):** ORRERY-authored graphical applications use TypeScript + React DOM with standard HTML/CSS/browser APIs, hosted as ordinary Wayland clients through the system browser runtime. No WebView framework, React Native renderer, browser host, launcher or strategic UI is introduced during M001. After S001-05 target-hardware acceptance, M006 may begin with a bounded React DOM client-host proof; the acceptance evidence and authority boundaries are specified in [ADR-0023](../docs/decisions/ADR-0023-react-dom-desktop-application-stack.md) and [Desktop Component Model](../docs/architecture/DESKTOP_COMPONENT_MODEL.md).
+**Accepted graphical application direction (post-M001):** ORRERY-authored graphical applications use TypeScript + React DOM with standard HTML/CSS/browser APIs, hosted as ordinary Wayland clients through the system browser runtime. No WebView framework, React Native renderer, browser host, launcher or strategic UI is introduced during M001. With the interim M001 baseline accepted and M002/M003/M004/M008 dependencies satisfied, M006 may begin with a bounded React DOM client-host proof; the acceptance evidence and authority boundaries are specified in [ADR-0023](../docs/decisions/ADR-0023-react-dom-desktop-application-stack.md) and [Desktop Component Model](../docs/architecture/DESKTOP_COMPONENT_MODEL.md).
+
+## Product design direction
+
+The approved post-M001 visual direction is documented in [ORRERY Art Direction](../docs/design/ART_DIRECTION.md): an articulated origami application workspace within a procedural 3D environment, with activity-responsive visual emphasis and genuine environmental evolution. Settled application content surfaces are regular rectangles, while limited triangular facets may create non-rectangular intermediate transition geometry that resolves back to valid rectangular surfaces; applications remain legible; folding and camera navigation are independent; transient HUD controls auto-hide during inactivity; and environmental visibility gradually increases when the user is not interacting. Spatial composition keeps the active application dominant while retaining environmental context through independent camera framing, application-prominence and environmental-depth controls: zoom changes visible extent, not workspace layout or fold state, and zooming must not mechanically scale away active-app priority. The default visual hierarchy places the active application in a crisp foreground tier, secondary applications in a recognisable middle tier, and the environment in an expansive background/peripheral tier. The world is not merely animated scenery: it evolves coherently through day/night, seasons, weather, ecological response and, at slower scales, geological or architectural ageing. Environmental state has continuity and history, respects configurable geographic/climatic context, and supports natural, accelerated and curated time. The environment remains subordinate to applications and independent of application identity, layout and lifecycle. This direction is the approved product target; implementation follows the revised milestone dependencies and active-sprint discipline. M004 owns spatial semantics/navigation, M006 owns the first visual identity and time-aware presentation contracts, M007 owns optional advanced geometry/volumetrics, and M010 remains the planned home for general temporal information and durable temporal semantics.
 
 ## 2. Milestone register
 
 | ID | Milestone | Depends on | Sprints | Status |
 |---|---|---|---:|---|
-| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Only active milestone** — XDG/SHM presentation, input/focus, window controls and compositor-owned XDG/XWayland transitions are implemented; CI passes; target-hardware and two-client acceptance remain open |
-| M002 | Runtime and Messaging Foundation | M001 accepted | 4 | Blocked — no expansion until Core MVP gate passes |
-| M003 | Ontology and Semantic Record Foundation | M002 | 3 | Parked — preserve completed groundwork; no active implementation |
-| M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Parked — blocked by core-first gate |
+| M001 | Native Compositor Foundation / Working Core MVP | Repository bootstrap | 5 | **Product-owner accepted as interim baseline** — target-hardware and two-client verification remain deferred, not claimed |
+| M002 | Runtime and Messaging Foundation | M001 interim baseline accepted | 4 | **Active** — S002-01 runtime shell/contracts; Hyrx topology gate S002-03 follows |
+| M003 | Ontology and Semantic Record Foundation | M002 | 3 | Existing registry/envelope groundwork retained; S003-03 remains to complete |
+| M004 | Workspace, Spatial Model and Navigation | M001, M002, M003 | 3 | Sequenced after M002/M003; first spatial-semantic milestone for the metaphor |
 | M005 | Transformation Engine | M003 | 3 | Parked — blocked by core-first gate |
-| M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Parked — blocked by core-first gate |
-| M007 | Geometric Engine and Procedural Scene Generation | M004, M005, M006 | 6 | Parked — blocked by core-first gate; procedural environment generation is a planned capability |
+| M006 | Strategic Interface and Desktop Integration | M001, M002, M003, M004, M008 | 5 | Visual delivery milestone; follows Workspace and Context foundations |
+| M007 | Geometric Engine | M004, M005, M006 | 5 | Parked — blocked by core-first gate |
 | M008 | Context Execution and Dev Container Integration | M002, M003; minimum durable registry port | 6 | Parked — blocked by core-first gate |
 | M009 | Multidimensional Representation and Interpolation | M005, M006, M007 | 2 | Parked — blocked by core-first gate |
 | M010 | Temporal and Dynamic Information | M003, M005, M008, M011 | 3 | Parked — blocked by core-first gate |
 | M011 | Persistence and Recovery | M002, M003, M008 | 4 | Parked — blocked by core-first gate |
 | M012 | Production Hardening and Release | M001–M011 | 4 | Parked — blocked by core-first gate |
 
-Total: **48 bounded sprints**. IDs are retained from the existing repository; dependency order is explicit and is not required to follow numeric milestone order.
+Total: **47 bounded sprints**. IDs are retained from the existing repository; dependency order is explicit and is not required to follow numeric milestone order.
 
 ## 3. Milestones and sprint breakdown
 
@@ -81,9 +85,9 @@ The following sequence overrides any broader feature inventory in this plan. His
 | S001-04 | Minimal window-management policy | Map/unmap, stacking, click-to-focus, middle-button drag move, Alt+Arrow resize and Alt+F4 close; verify two-client operation | Two ordinary clients can be focused, moved, resized and closed in one session |
 | S001-05 | Working Core MVP integration and target-hardware acceptance | Start compositor, launch ordinary clients through manual/external path, operate them, shut down cleanly | Complete end-to-end target-hardware acceptance |
 
-**Scope control:** SHM is the mandatory first client-buffer path. GPU/DMA-BUF optimisation must not block SHM presentation. One output is sufficient. Do not add layer-shell, clipboard, multi-output policy, OpenUSD projection, spatial navigation, launcher, terminal hosting, Hyrx runtime IPC or additional rendering modalities unless a concrete defect prevents the defined journey. XWayland compatibility is an explicit operator requirement and is tracked in issue #71; it is implemented as a bounded compatibility milestone without displacing native Wayland acceptance. Sprints are sequential, not parallel.
+**Scope control:** SHM is the mandatory first client-buffer path. GPU/DMA-BUF optimisation must not block SHM presentation. One output is sufficient. Do not add layer-shell, clipboard, XWayland, multi-output policy, OpenUSD projection, spatial navigation, launcher, terminal hosting, Hyrx runtime IPC or additional rendering modalities unless a concrete defect prevents the defined journey. Sprints are sequential, not parallel.
 
-**Downstream gate:** no M002–M012 sprint is active until S001-05 is accepted. Existing runtime, ontology, OpenUSD, spatial and volumetric code remains in the repository but is frozen except for build breakages or changes strictly necessary for M001. HyrxCore/HyrxMQ is the only Hyrx component eligible for future ORRERY use; Hyrx++ is explicitly out of scope.
+**Downstream gate:** the product owner's interim acceptance of M001 releases M002. M003 and M004 follow their declared dependencies; M004 is the spatial-semantic foundation for the metaphor, and M006 is its visual/presentation delivery. Existing groundwork should be reused rather than rewritten. HyrxCore/HyrxMQ is the only Hyrx component eligible for ORRERY use; Hyrx++ is explicitly out of scope.
 
 
 ## M001 — Native Compositor Foundation
@@ -96,7 +100,7 @@ The following sequence overrides any broader feature inventory in this plan. His
 
 ### S001-01 — Repository and Toolchain Baseline *(In progress; target-machine acceptance outstanding)*
 - **Goal:** Reproducible clean-checkout build and engineering gates.
-- **Work:** Pin Rust/Node/pnpm; align package scripts/CI; document clean Linux bootstrap and agent onboarding.
+- **Work:** Pin Rust/Node/pnpm; validate Nix shell and lockfiles; align package scripts/CI; document clean Linux bootstrap and agent onboarding.
 - **Exit:** Clean locked build; Rust format/clippy/test and TS build/typecheck/test in CI; commands match docs; lockfiles committed; reproducible clean-run evidence attached.
 
 ### S001-02 — DRM/KMS and Client Presentation *(Implementation path present; target-machine acceptance outstanding)*
@@ -118,8 +122,6 @@ The following sequence overrides any broader feature inventory in this plan. His
 - **Exit:** Test client maps, draws, resizes, receives input and closes; popup/client failure cleanup works; no Node dependency.
 
 ### S001-04 — Input, Outputs and Desktop Protocol Interoperability
-
-**XWayland popup lifecycle correction (issue #90):** override-redirect X11 map/unmap transitions now re-run pointer hit-testing at the last physical pointer location and send Smithay pointer focus/motion/frame updates without waiting for physical movement. The last libinput timestamp is retained for this lifecycle-generated refresh. A regression unit test covers timestamp/location retention. Chromium's own pre-release XUnmapWindow request is established by the X protocol evidence bundle; its exact cancellation trigger remains under investigation. Hardware acceptance (toolbar menu, context menu, navigation, selection and dismissal) is still required; CI alone does not close this gate.
 - **Goal:** Reliable input/output handling and selected desktop protocols.
 - **Work:** libinput; output announce/hotplug/reconfigure; coordinate frames; layer-shell and clipboard only for selected integrations; record XWayland decision from actual client requirements.
 - **Exit:** Input/output lifecycle works; hotplug does not crash; selected clients interoperate; clipboard paths and protocol gaps documented.
@@ -142,15 +144,14 @@ The following sequence overrides any broader feature inventory in this plan. His
 - **Work:** Runtime configuration/lifecycle; service composition; command/query/event/error/snapshot envelopes; schema/version validation; structured logs/correlation/health; startup rollback.
 - **Exit:** Deterministic start/stop/restart; malformed/unsupported contracts rejected; strict public types; domain packages independent of app entrypoints and storage SDKs.
 
-### S002-02 — Compositor/Runtime IPC and Peer Identity *(In progress — transport primitives)*
-- **Goal:** Bounded asynchronous local control protocol.
-- **Work:** Unix-domain-socket framing/negotiation; OS peer credentials; size/deadline/rate limits; correlation/ack/error taxonomy; bounded queues/backpressure; reconnect/snapshot; Rust/TS fixtures.
-- **Implemented foundations:** TypeScript framing/client, correlated ack/error handling, deadlines, bounded outstanding requests/bytes, backpressure and no automatic replay; Rust framing, private socket binding and Linux SO_PEERCRED process-identity verification. Tests cover codecs, partial/coalesced frames, malformed input, ack/error, deadline ambiguity, queue saturation and disconnect.
-- **Implemented since initial transport:** The TypeScript client performs a nonce-bound `hello`/`welcome` exchange on every connection and holds queued application traffic until the selected protocol version is verified. Rust now decodes bounded JSON protocol messages and enforces a per-connection `IpcProtocolSession` inside `IpcConnection::read_ready`; handshake responses are queued, and application payloads are returned only after negotiation. Both languages consume the shared handshake fixtures in tests. CI run [132](https://github.com/zharia/orrery-window-manager/actions/runs/47718278894) passed both Rust and TypeScript jobs, including formatting, Clippy, build, typecheck and tests.
-- **Outstanding:** Register the non-blocking Rust listener/connection with Smithay's calloop loop; connect runtime supervision and process identity refresh; add real Rust/Node endpoint integration; implement snapshot reconciliation/sequence gaps and command idempotency/deduplication.
-- **Exit:** Both sides reject malformed/unsupported frames; process identity is verified from trusted supervisor evidence; reconnect reconciles snapshot; retries bounded/idempotent as declared; compositor frame/input/DRM paths never block.
+### S002-02 — Compositor/Runtime Hyrx Integration and Peer Identity *(Planned after the Hyrx capability gate)*
+- **Goal:** Bounded asynchronous compositor/runtime communication over the sole approved ORRERY IPC substrate: Hyrx.
+- **Work:** Versioned typed Hyrx contracts; Rust compositor and Node runtime bindings; service/process identity; authorization independent of connectivity; correlation and outcome semantics; bounded queues, deadlines and backpressure; reconnect and authoritative snapshot reconciliation; Rust/TypeScript contract fixtures.
+- **Migration baseline:** The existing bespoke UDS framing/client/server and SO_PEERCRED implementation are migration evidence only. Preserve their useful requirements and adversarial tests, but do not extend that protocol or wire it into the production compositor. ADR-0001 and `docs/architecture/COMPOSITOR_RUNTIME_IPC.md` make Hyrx the sole ORRERY-owned IPC substrate.
+- **Outstanding:** Complete the S002-03 Hyrx capability/topology gate first; select supported Rust/Node Hyrx bindings; prove process/service identity and authorization; implement actual cross-process exchange; demonstrate ordered discrete transitions, coalesced continuous state, bounded backpressure and snapshot recovery; retire bespoke UDS code only after equivalent Hyrx integration tests pass.
+- **Exit:** Rust and Node exchange typed Hyrx contracts end to end; identity and authorization are independently enforced; disconnect/restart reconcile from authoritative state without unsafe replay; compositor frame/input/DRM paths remain independent of runtime and broker availability.
 
-### S002-03 — Hyrx Capability and Hierarchical Topology Spike
+### S002-03 — Hyrx Capability and Hierarchical Topology Spike *(required gate before S002-02 production integration)*
 - **Goal:** Prove actual Hyrx semantics before choosing deployment topology.
 - **Work:** Inspect Hyrx source; test independent broker namespaces, Unix sockets/shared memory, inter-broker transport/forwarding, request/reply, delivery/order/ack/duplicate semantics, quotas/backpressure/restart; prototype global broker + two Context brokers + two gateways; adversarial identity/lateral tests.
 - **Exit:** Capability matrix marks proven/unsupported/unknown; local traffic isolated; unapproved lateral traffic denied; authorised forwarding preserves correlation and safe reply routing; gateway identity host-bound; failures/resource overhead measured; topology ADR recorded.
@@ -185,7 +186,7 @@ The following sequence overrides any broader feature inventory in this plan. His
 
 **Objective:** Implement canonical Workspace/window assignment and deterministic spatial navigation independently of Context execution.
 
-**Scope:** Workspace/window state; OpenUSD stage/layer contracts; stable ORRERY-ID-to-prim correspondence; coordinate frames; regions/anchors; deterministic layout; focus/navigation/history/bookmarks; three Workspace window policies (i3/Sway-style tiling by default, Niri-inspired scrolling columns, and floating); per-window floating overrides; policy conversion and persistence.
+**Scope:** Workspace/window state; OpenUSD stage/layer contracts; stable ORRERY-ID-to-prim correspondence; coordinate frames; regions/anchors; deterministic layout; focus/navigation/history/bookmarks.
 
 **Non-goals:** Hyperbolic/conformal requirement; scene hierarchy as semantic containment; multi-Workspace window cloning.
 
@@ -195,8 +196,8 @@ The following sequence overrides any broader feature inventory in this plan. His
 - **Exit:** Exactly one canonical Workspace assignment owned by Node; move changes assignment only and is reflected in USD only after Node acceptance; Workspace switch navigates continuously to its default camera view without scene replacement, Workspace-based hide/show or execution side effects; all Workspaces remain composed; coordinate frames and conversion scales explicit and validated against affine matrices per owner; no assumed global DPI; Wayland handles are not canonical IDs; USD prim paths are not durable ORRERY IDs; stale scene/view revisions reject; durable Workspace view/arrangement is separate from transient navigation state; persistence excludes runtime/session state; duplicate/dangling identities reject; the production scene-service process/binding is selected and hardened, and the end-to-end Node event integration is verified against that production binding. The current Python process integration is evaluation evidence only.
 
 ### S004-02 — Deterministic Spatial Layout, Regions and Anchors
-- **Work:** OpenUSD-backed work-area/region hierarchy; Workspace-local spatial frames; one durable default `UsdGeomCamera` view per Workspace (the v2 contract, rigid camera-pose validation and evaluation adapter are implemented; production adapter integration remains); reusable references and variants for Workspace templates/constellations; payload-backed bounded optional regions; explicit layer/edit-target policy; layout inputs/constraints; deterministic Euclidean layout; anchor/pin/lock; replaceable spatial index; stable canonical correspondence; output topology handling; sandboxed asset resolution and resource budgets. Implement the normative [Window Layout Policies](../docs/architecture/WINDOW_LAYOUT_POLICIES.md): default i3/Sway-style tiling container tree, Niri-inspired horizontal scrolling columns, floating workspaces, per-window floating overlays, deterministic policy conversion, durable arrangement and transient viewport/focus separation.
-- **Exit:** Identical inputs yield stable layout within tolerance; anchors survive camera/view/output changes; each Workspace has a valid default camera view in its local frame; all Workspaces remain in the composed scene; layer strength and session-layer isolation are tested; scene hierarchy creates no ontology facts; USD asset resolution is sandboxed and budgeted; large/optional scene branches are bounded and cancellable. New Workspaces default to tiling; tiling tree operations preserve identity/order/weights; scrolling columns navigate smoothly and deterministically; floating windows move/resize/overlap; Workspaces may use different policies; per-window floating overrides rejoin their prior logical arrangement; policy/arrangement persist without native handles; policy changes do not alter Workspace membership or camera navigation.
+- **Work:** OpenUSD-backed work-area/region hierarchy; Workspace-local spatial frames; one durable default `UsdGeomCamera` view per Workspace (the v2 contract, rigid camera-pose validation and evaluation adapter are implemented; production adapter integration remains); reusable references and variants for Workspace templates/constellations; payload-backed bounded optional regions; explicit layer/edit-target policy; layout inputs/constraints; deterministic Euclidean layout; anchor/pin/lock; replaceable spatial index; stable canonical correspondence; output topology handling; sandboxed asset resolution and resource budgets.
+- **Exit:** Identical inputs yield stable layout within tolerance; anchors survive camera/view/output changes; each Workspace has a valid default camera view in its local frame; all Workspaces remain in the composed scene; layer strength and session-layer isolation are tested; scene hierarchy creates no ontology facts; USD asset resolution is sandboxed and budgeted; large/optional scene branches are bounded and cancellable.
 
 ### S004-03 — Navigation, Focus and Spatial Memory
 - **Work:** Continuous, smooth and interruptible camera navigation between Workspace default views; world-space position interpolation and stable orientation interpolation (pure Rust `CameraPose`/`CameraTransition` and revision-aware `WorkspaceNavigationController` now implemented; live WorkspaceRegistry/Hyrx/session/renderer wiring remains); transition duration/easing policy; separate navigation from Window movement and input focus; history/bookmarks; deterministic focus; stale scene/view-result cancellation; keyboard-first operations; reduced-motion policy.
@@ -226,7 +227,7 @@ The following sequence overrides any broader feature inventory in this plan. His
 
 **Objective:** Deliver the first usable ORRERY desktop interface: strategic spatial view, safe commands/launcher and native terminal surface.
 
-**Scope:** React-based ORRERY client UI where useful; runtime client; OpenUSD scene service and revisioned stage snapshots; 2D-first/optional 3D renderer adapters (including measured Three.js/Hydra candidates); command engine; launcher/gesture adapters; adopted terminal emulator and PTY integration.
+**Scope:** React DOM client UI; runtime client; OpenUSD scene service and revisioned stage snapshots; 2D-first/optional 3D renderer adapters; Chromatic Engine and shared design tokens; organic multi-scale visual language; activity-responsive and time-aware environmental presentation; command engine; launcher/gesture adapters; adopted terminal emulator and PTY integration. See [Art Direction](../docs/design/ART_DIRECTION.md).
 
 **Non-goals:** React as compositor component model; in-house terminal emulator; replacement of conventional desktop utilities where integration suffices.
 
@@ -251,11 +252,23 @@ The following sequence overrides any broader feature inventory in this plan. His
 - **Work:** libghostty API/licence/packaging/render/input/focus/resize/clipboard/accessibility feasibility; embedded adapter or external-host fallback; PTY/session coordination; compositor-managed terminal surface; session independent of placement; one interactive attachment/geometry; OpenTUI authored apps; external terminal compatibility.
 - **Exit:** No in-house parser/glyph renderer; emulator owns VT/rendering; Context owns process lifecycle; compositor owns surface/focus/geometry; external terminal works; moving surface does not restart process; unsupported embedding degrades cleanly.
 
+
+
+**Visual-system architecture:** S006-02 is the principal visual delivery sprint. Introduce a small pure TypeScript design-system package with deterministic OKLCH palette generation, user-adjustable seed hue/temperature/chroma/lightness/contrast/accent parameters, semantic tokens, material/surface roles and a serialisable theme format. Keep environmental, interface and semantic colour domains distinct; semantic status/focus colours cannot be remapped by ambient theme changes. The package has no compositor, OpenUSD, renderer or Hyrx dependency. Renderer adapters consume tokens without leaking backend objects into canonical contracts. Advanced effects are optional and the interface remains usable with them disabled.
+
+**Sprint visual responsibilities (retain the five existing IDs):**
+- S006-01: prove the React DOM host and accelerated rendering/resource isolation; consume shared tokens without owning native surface lifecycle.
+- S006-02: Chromatic Engine, visual tokens, organic composition, material/surface roles, multi-scale hierarchy, spatial landmarks, LOD-aware presentation, contrast and reduced-effects mode.
+- S006-03: tokenised focus/selection/command states; explicit keyboard-first interaction that remains legible without animation.
+- S006-04: branching/radial/clustered launcher presentation and theme-derived iconography, with complete keyboard/search and accessibility paths.
+- S006-05: terminal palette/typography integration, Kitty config export for the current external-host path, and evidence-based libghostty feasibility evaluation.
+
+**M006 acceptance additions:** theme generation is deterministic and user-adjustable; semantic colours and focus survive environmental changes; visual identity is coherent across interface/launcher/terminal surfaces; 2D is a complete fallback; low-effects mode preserves all functionality; performance, accessibility and hardware acceleration are demonstrated. The terminal remains emulator-rendered and text remains crisp and rectangular.
 ## M007 — Geometric Engine
 
 **Objective:** Provide efficient spatial queries and optional advanced geometric/volumetric capabilities that improve spatial comprehension and enable rich 3D environments without burdening the first usable desktop.
 
-**Scope:** Metric interfaces; Euclidean baseline; spatial acceleration structures; OpenUSD-derived index snapshots; point/landmark indexing; sparse volumetric fields and assets; clouds/smoke/fog playback; Poincaré/hyperbolic prototype; conformal scale fields; numerical stability and landmarks.
+**Scope:** Metric interfaces; Euclidean baseline; spatial acceleration structures; OpenUSD-derived index snapshots; point/landmark indexing; deterministic procedural organic geometry; multi-scale/adaptive detail; sparse volumetric fields and assets; bounded precomputed clouds/smoke/fog playback; Poincaré/hyperbolic prototype; conformal scale fields; numerical stability and landmarks.
 
 **Non-goals:** Advanced geometry or volumetrics as a prerequisite for desktop; projection mislabelled as intrinsic geometry; visual transforms as canonical entity movement; OpenVDB as the universal object index; real-time fluid/weather simulation as a first-release requirement.
 
@@ -281,10 +294,8 @@ The following sequence overrides any broader feature inventory in this plan. His
 - **Work:** Validate OpenUSD volume-schema and OpenVDB asset/plugin interoperability; define volume asset/grid/material/transform contracts; prototype bounded precomputed cloud, smoke and fog assets; implement a wgpu volume-sampling/compositing prototype; compare CPU, GPU texture/brick and NanoVDB paths; add LOD, streaming, eviction, voxel/byte limits and graceful 2D fallback.
 - **Exit:** USDA/USD composition and asset round-trip are verified on supported builds; at least one precomputed volume renders correctly with depth-aware compositing during camera movement; coordinate transforms and bounds are validated; memory/upload/frame-time budgets and hardware limitations are documented; volume failure cannot impair desktop/input/navigation. Real-time simulation is explicitly not required.
 
-### S007-06 — Procedural Scene Generation and Materialisation
-- **Goal:** Generate substantial, reproducible 3D environments from compact descriptions without storing or expanding every repeated object as unique authored geometry.
-- **Work:** Define a versioned, deterministic generator contract (generator identity/version, seed, parameters, coordinate convention and explicit user overrides); separate procedural source definitions from composed OpenUSD scene description; generate reusable prototypes and instance transforms; support bounded spatial chunks, asynchronous/cancellable generation, progressive materialisation and deterministic cache keys; project generated content into OpenUSD using composition, references, variants and UsdGeomPointInstancer where appropriate; derive compact GPU-oriented batches, instance buffers and material tables for wgpu; preserve provenance and user-authored edits when regenerating; define CPU/GPU/memory/prim-count/asset budgets and graceful degradation. Evaluate whether generator execution belongs in the scene service or a separately supervised worker; do not put generation on compositor input or frame-critical paths.
-- **Exit:** The same versioned definition and seed reconstruct the same scene within declared numeric tolerances; a large repeated-object environment remains compact in its authored representation; generated content composes with hand-authored USD layers without overwriting user opinions; chunk loading/unloading and cancellation are bounded and deterministic; GPU materialisation avoids per-instance mesh duplication; cache invalidation follows generator/version/parameter/source revision; measured generation time, authored file size, prim count, CPU/GPU memory, upload volume and frame cost are recorded; a representative scene renders through the selected hardware renderer on the target GPU. This is an optional post-desktop capability, not a prerequisite for M001 or the first 2D desktop.
+
+**Organic geometry responsibility:** M007 may evaluate bounded L-systems/recursive branching, phyllotaxis, fractal motifs, reaction-diffusion and mycelial fields where they improve spatial comprehension. S007-03 is the natural home for conformal/adaptive multi-scale detail; S007-04 supplies spatial queries, culling and landmark lookup; S007-05 may supply bounded precomputed atmospheric volumes. These are optional techniques, not a required checklist. Generated geometry must be deterministic where it affects layout/navigation, cancellable, LOD-aware and budgeted. Transient decorative detail remains renderer-owned; it does not become canonical ontology. OpenVDB remains specialised for sparse fields/volumes. Real-time weather, fluid and particle simulation is not required. M007 remains deferred and cannot be a prerequisite for M006 acceptance. See [Art Direction](../docs/design/ART_DIRECTION.md).
 
 ## M008 — Context Execution and Dev Container Integration
 
@@ -479,7 +490,7 @@ The shared Wayland server now supports Smithay `wl_output` globals. In `--compos
 
 ## S001-03 — Initial wl_seat and libinput device discovery
 
-`WaylandServer` now publishes a real Smithay `wl_seat` global (`seat0`) with no capabilities until the input path can route events to scene focus. In `--compositor-smoke`, libinput is created through `LibinputSessionInterface<LibSeatSession>`, assigned to the same libseat seat as DRM, and registered on the compositor's shared calloop loop. Device add/remove events maintain a deterministic inventory of actual keyboard, pointer and touch devices; non-device events are observed/countable but are not dispatched to clients. Session pause suspends libinput before DRM access is paused; session activation resumes libinput and reactivates the retained Smithay DRM device with `DrmDevice::activate(false)`. The libseat-opened DRM FD, GBM device, EGL context and output surfaces remain owned across the VT switch; ORRERY does not reopen the same DRM node or replace the resource generation. Failure to resume input fails the backend closed. No input capability is advertised until client event delivery exists. The standalone `--wayland-smoke` remains hardware-independent. Physical input devices, key/pointer delivery, seat capability changes, and real VT switching remain unverified/outstanding.
+`WaylandServer` now publishes a real Smithay `wl_seat` global (`seat0`) with no capabilities until the input path can route events to scene focus. In `--compositor-smoke`, libinput is created through `LibinputSessionInterface<LibSeatSession>`, assigned to the same libseat seat as DRM, and registered on the compositor's shared calloop loop. Device add/remove events maintain a deterministic inventory of actual keyboard, pointer and touch devices; non-device events are observed/countable but are not dispatched to clients. Session pause suspends libinput before DRM access is paused; session activation resumes libinput before the DRM resource generation is reacquired. Failure to resume input fails the backend closed. No input capability is advertised until client event delivery exists. The standalone `--wayland-smoke` remains hardware-independent. Physical input devices, key/pointer delivery, seat capability changes, and real VT switching remain unverified/outstanding.
 
 
 ### S001-03 libinput/seat verification result

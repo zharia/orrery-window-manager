@@ -1,6 +1,6 @@
 # M004 — Workspace, Spatial Model and Navigation
 
-- Status: In progress — S004-01 OpenUSD foundation
+- Status: Parked — existing S004-01 groundwork retained; core-first gate applies
 - Dependencies: M001, M002, M003
 - Objective: Implement canonical Workspace/window assignment and deterministic spatial navigation independently of Context execution.
 - Sprint count: 3
@@ -49,3 +49,8 @@ SceneSnapshot v2 and `SceneWorkspaceView` now describe each Workspace's local ca
 ## S004-03 foundation — camera transition mathematics
 
 The compositor support library exposes `CameraPose`, `UnitQuaternion` and `CameraTransition` in `rust/compositor/src/navigation.rs`. It decodes rigid OpenUSD Gf row-vector camera transforms, composes a Workspace-local view with its Workspace-to-world pose, and rejects non-finite, non-affine, scaled, sheared or reflected camera matrices. Position uses smoothstep interpolation and orientation uses shortest-arc quaternion slerp. The renderer advances transitions with frame deltas; retargeting begins at the current interpolated pose, preventing a positional/orientational snap. This guarantees pose continuity, not velocity continuity: retargeting currently restarts the smoothstep velocity profile. A `WorkspaceNavigationController` now accepts the Node-owned destination Workspace ID and strictly increasing navigation revision alongside the already-composed world camera pose. It owns the transient active destination and camera transition, rejects stale intents, supports immediate reduced-motion navigation and retargets from the currently evaluated pose. It is not yet connected to the live `WorkspaceRegistry`, Hyrx/session transport, persisted/recoverable session state, renderer frame loop or camera used for picking/rendering. Retargeting is pose-continuous but not yet velocity-continuous.
+
+
+## Visual responsibility — spatial foundations
+
+M004 provides the spatial semantics that a later organic visual language may inhabit; it does not deliver the forest aesthetic or a renderer. Workspaces remain work areas in one persistent shared 3D world, with local frames and default camera views. Optional neutral landmarks may be introduced only where they support spatial orientation and acceptance. Workspace-as-clearing, application-as-grove and similar language are presentation metaphors, never ontology or mandatory layout rules. Organic materials, generated foliage, environmental colour and renderer effects belong to M006/M007 as specified in [Art Direction](../../docs/design/ART_DIRECTION.md). M004 remains parked until its roadmap dependencies and core-first gate permit resumption.

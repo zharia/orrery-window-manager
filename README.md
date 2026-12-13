@@ -19,17 +19,9 @@ A **Context is a persistent owner of a containerised execution environment**. Ap
 
 The Dev Container specification and devcontainer.json are the definitive base specification for every Context. An ORRERY Context is a superset of a Dev Container: standard fields retain their native semantics, while ORRERY adds persistent Context identity, lifecycle and data policy, isolation enforcement, and mediated desktop integration. ORRERY does not maintain a parallel native schema for standard Dev Container concepts; it intends to leverage the upstream CLI and ecosystem as extensively as practicable. Implementation support is staged and documented, and unsupported required settings fail explicitly.
 
-### Run ORRERY
+### Working Core MVP
 
-From a Linux virtual terminal (TTY), log in, enter this repository and run `bash run.sh`. The script checks the active VT and graphics device, builds with the native host Rust toolchain and starts the interactive Wayland session. It deliberately refuses to run from a terminal inside another graphical desktop. Every launch attempt is saved under `~/.local/state/orrery/logs/`; on failure, the script offers to submit the log as a GitHub issue (with your confirmation). See the [Working Core MVP operator guide](project/WORKING_CORE_MVP.md) for controls and limitations.
-
-**Core controls:** Super+Enter launches Kitty; Super+Shift+Q fades ORRERY to black over 440 ms and exits only after the final page flip retires; Ctrl+Alt+F1–F12 switches virtual terminals; Alt+F4 closes the focused window. Ctrl+C is forwarded normally to the focused application.
-
-The first delivery target is a usable native Wayland compositor, not the complete spatial desktop. Only after the end-to-end client journey passes on target hardware will feature expansion resume.
-
-### Development automation
-
-Developers and coding agents can use the [GitHub-to-local OpenCode bridge](docs/development/OPENCODE_GITHUB_BRIDGE.md) to dispatch implementation assignments to a developer's local OpenCode installation. The guide documents queue authoring, agent operating rules, monitoring and failure diagnosis.
+The first delivery target is a usable native Wayland compositor, not the complete spatial desktop. See the [Working Core MVP operator guide](project/WORKING_CORE_MVP.md) for launch instructions, current controls, acceptance steps and explicit limitations. Only after that end-to-end client journey passes on target hardware will feature expansion resume.
 
 ### Core ontology
 
@@ -62,7 +54,7 @@ An Environment profile is a reusable reference to standard Dev Container configu
 - SQLite via the maintained Node binding (`better-sqlite3`): preferred persistence core, owned by Node and still gated for production integration. SQLite supplies its own WAL/transaction machinery; ORRERY does not implement a WAL. SurrealKV remains an isolated comparison spike, not the runtime default.
 - HyrxCore/HyrxMQ: the sole ORRERY-owned messaging and service-contract substrate, including compositor/runtime communication and Context gateways. Node/amqplib and Rust/Lapin broker-level interoperability against HyrxMQ is verified; Context broker isolation/topology and ORRERY-specific application request/reply remain integration gates. Hyrx may carry application payload data where workload measurements and transport limits justify it; out-of-band transfer is an option, not a mandate. Standard Wayland protocols remain the client-facing interface for Wayland applications.
 - OpenUSD-backed spatial presentation and modality-independent 3D interaction are foundational. Conventional Wayland surfaces are 2D content planes in the shared 3D scene; native 3D objects use the same target-resolution and semantic-action model.
-- Native Rust/Cargo, Node.js and pnpm toolchains for development.
+- Nix, Cargo and pnpm for development and dependency management.
 
 ### Why OpenUSD is a strategic advantage
 
@@ -112,6 +104,7 @@ ORRERY is an integration and orchestration project, not an attempt to recreate a
 - [ADR-0017: OpenUSD as the Canonical Scene Graph](docs/decisions/ADR-0017-openusd-canonical-scene-graph.md) · [OpenUSD Prim Schema](docs/architecture/OPENUSD_PRIM_SCHEMA.md) · [OpenUSD Scene Service](docs/architecture/OPENUSD_SCENE_SERVICE.md)
 
 - [ORRERY Ontology](docs/ontology/ORRERY_ONTOLOGY.md) · [Machine-readable ontology registry](packages/ontology/ontology.json) · [Ontology Governance](docs/ontology/ONTOLOGY_GOVERNANCE.md) · [Ontology Changelog](docs/ontology/ONTOLOGY_CHANGELOG.md)
+- [UI/UX Specification — The Articulated Living Workspace](docs/design/UI_UX_SPECIFICATION.md) · [Art Direction](docs/design/ART_DIRECTION.md)
 - [Design Principles](docs/architecture/DESIGN_PRINCIPLES.md)
 - [Architecture and Separation of Duties](docs/architecture/ARCHITECTURE.md)
 - [Spatial Input Model](docs/architecture/SPATIAL_INPUT_MODEL.md)
@@ -174,7 +167,7 @@ bash show.sh
 
 Run it from the **active Linux virtual terminal**, not from a terminal emulator inside COSMIC or another graphical session. For the established hardware setup, switch to VT4 (Ctrl+Alt+F4), log in, enter the repository checkout and run the command. The launcher checks that it is running on the foreground VT, pulls the latest fast-forwardable revision, builds the Rust compositor and starts `--monitor-drm` against `/dev/dri/card1` by default. Override the device with `ORRERY_DRM_DEVICE=/dev/dri/cardN bash show.sh` only when the selected primary node differs.
 
-**This is an actual display takeover test:** ORRERY applies a KMS modeset and continuously submits GBM-backed diagnostic frames. It will replace the active VT's display while running; it is not a read-only probe and does not preserve the previous desktop image. Stop the monitor with an external `SIGTERM` (for example, from another VT). `Ctrl-C` is forwarded to the focused Wayland client and is not a compositor shutdown shortcut; in terminal applications it retains its conventional interrupt meaning. `SIGINT`/`SIGTERM` remain available as process-level shutdown signals when delivered externally. `run.sh` retains a local launch log and, on a non-zero exit, automatically creates a GitHub issue with a bounded excerpt of that log when the GitHub CLI (`gh`) is installed and authenticated. This error report excludes screenshots, strace traces and profiling artefacts; the local log is retained. Do not run it from the graphical desktop session. No `sudo`, permission changes or process termination are required.
+**This is an actual display takeover test:** ORRERY applies a KMS modeset and continuously submits GBM-backed diagnostic frames. It will replace the active VT's display while running; it is not a read-only probe and does not preserve the previous desktop image. Press **Ctrl-C** to stop the monitor and release its DRM resources. Because ORRERY owns the VT keyboard while active, Ctrl-C is recognised through libinput as a compositor shutdown shortcut; it cannot rely solely on the VT line discipline generating `SIGINT`. `SIGTERM` remains supported as an external shutdown signal. Do not run it from the graphical desktop session. No `sudo`, permission changes or process termination are required.
 
 The test pattern is a dark-blue field with a cyan frame counter and orientation markers. A white, dark-outlined software mouse arrow is composited into every GBM frame. Relative mouse deltas are scaled against the selected output extent; absolute pointing-device coordinates are mapped directly into the normalised output space. The pointer begins at the centre of the display and is clamped to the output bounds. This is a visible diagnostic cursor only: pointer focus, buttons, grabs, window hit-testing and Wayland client delivery are not yet implemented. The complete console output is retained in `reports/presentation/<timestamp>/`. A successful build is not proof of presentation: look for `Initial diagnostic frames queued`, subsequent DRM vblank/page-flip completions, and a non-zero completed-frame count in the shutdown summary. Report the generated directory if the screen remains unchanged or the command fails.
 
@@ -195,10 +188,10 @@ Future messaging integration may use HyrxCore/HyrxMQ only; Hyrx++ is not part of
 
 ### Development
 
-See [Development Bootstrap](docs/development/BOOTSTRAP.md) for native host toolchain installation, verification and test commands.
+The root flake.nix defines the Linux development shell. See [Development Bootstrap](docs/development/BOOTSTRAP.md) for toolchain verification, lockfile generation and the full test commands.
 
 ```sh
-Install the native host toolchains listed in [Development Bootstrap](docs/development/BOOTSTRAP.md)
+nix develop
 corepack prepare pnpm@9.15.9 --activate
 pnpm install
 pnpm build

@@ -5,7 +5,7 @@
 
 ## Delivery rule
 
-**M001 is the only active milestone.** XWayland override-redirect popup mapping triggers pointer-focus re-evaluation at the stationary pointer location, and pointer activation no longer transfers keyboard focus to those transient surfaces. Chromium menu hardware acceptance remains outstanding under issue #90. Do not advance runtime integration, ontology expansion, Context execution, spatial presentation, strategic UI, persistence or advanced rendering until a usable native Wayland compositor has been demonstrated on the target machine.
+**M001 is the only active milestone.** Do not advance runtime integration, ontology expansion, Context execution, spatial presentation, strategic UI, persistence or advanced rendering until a usable native Wayland compositor has been demonstrated on the target machine.
 
 The Working Core MVP is deliberately small:
 
@@ -31,6 +31,10 @@ A passing unit test, protocol smoke harness, architectural decision, renderer be
 
 Only one sprint is the active implementation focus at a time. Reuse existing partial implementation; do not rewrite working infrastructure merely to match this table. The immediate work is missing behaviour, not another test framework or architecture layer.
 
+## Product design direction
+
+The approved visual direction is the **Living Computational Ecosystem**: an organic, forest-like, multi-scale interface with deterministic, user-adjustable colour. It is a post-M001 design specification, not active implementation scope. See [Art Direction](../docs/design/ART_DIRECTION.md). M004 owns spatial Workspace semantics and navigation; M006 owns the Chromatic Engine and first usable visual identity; M007 owns optional advanced geometry and bounded volumetric enrichment. Existing terminal-hosting and renderer ownership decisions remain authoritative.
+
 ## Deferred milestones
 
 | Milestone | Purpose | Gate |
@@ -38,18 +42,16 @@ Only one sprint is the active implementation focus at a time. Reuse existing par
 | M002 | Runtime and messaging | M001 accepted |
 | M003 | Ontology and semantic validation | M002 accepted |
 | M008 | Context execution and Dev Containers | M002 and M003 accepted |
-| M004 | Workspace, spatial navigation and window layout policies (i3/Sway tiling default, Niri-style scrolling, floating) | M001–M003 contracts stable; must not delay M008/M006 |
-| M006 | Strategic interface and desktop integration, including broad freedesktop.org interoperability | M004 and M008 accepted |
+| M004 | Workspace and spatial navigation | M001–M003 contracts stable; must not delay M008/M006 |
+| M006 | Strategic interface and desktop integration | M004 and M008 accepted |
 | M005 | Transformation engine | First usable desktop delivered |
-| M007 | Geometric engine, procedural scene generation, spatial indexing and volumetric fields | First usable desktop delivered; M004–M006 foundations stable |
+| M007 | Geometric engine, spatial indexing and volumetric fields | First usable desktop delivered |
 | M009 | Multidimensional representation | First usable desktop delivered |
 | M010 | Temporal and dynamic information | First usable desktop delivered |
 | M011 | Persistence and recovery | Context/runtime integration is real |
 | M012 | Production hardening and release | Required product milestones integrated |
 
-Future 3D scene direction: generated environments will be authored from compact, deterministic procedural definitions (generator/version, seed, parameters and explicit user overrides), composed through OpenUSD, and materialised into bounded GPU-oriented scene data. Repeated content must use shared prototypes/instancing; large environments must use spatial chunks, progressive detail and explicit CPU/GPU budgets. USD remains the canonical composed scene description, not a mandate to store every repeated generated object as unique geometry. See [Procedural Scene Generation](../docs/architecture/PROCEDURAL_SCENE_GENERATION.md). This is planning only; it does not change the active M001 scope or authorise implementation before the existing gates.
-
-Freedesktop interoperability is a cross-cutting product requirement, not a notification-only feature. The complete applicability register, layer ownership and maturity policy are defined in [Freedesktop Interoperability Architecture](../docs/architecture/FREEDESKTOP_INTEROPERABILITY.md). Implementation remains gated behind M001 and is delivered in coherent M006 desktop-integration slices, with foundational services scheduled earlier where dependency order requires.\n\nDeferred means parked, not cancelled. Existing code and decisions remain available, but no new scope is added while M001 is open. Future messaging may use HyrxCore/HyrxMQ only; Hyrx++ is not part of ORRERY.
+Deferred means parked, not cancelled. Existing code and decisions remain available, but no new scope is added while M001 is open. Future messaging may use HyrxCore/HyrxMQ only; Hyrx++ is not part of ORRERY.
 
 ## Governance
 
