@@ -1319,26 +1319,52 @@ impl WaylandState {
             // Transfer the opening click's implicit Wayland grab to the mapped
             // X11 menu. The pointer commonly remains on the toolbar trigger,
             // outside the popup rectangle, while Chromium opens the menu.
-            let menu = self.x11_override_redirect_surfaces.iter().rev().find(|window| {
-                self.x11_window_map_state.is_mapped(window.window_id())
-                    && is_x11_grabbed_menu(window.window_type())
-                    && window.wl_surface().is_some()
-            }).and_then(|window| window.wl_surface());
-            if let (Some(menu), Some(GrabStartData { focus: Some((grab_start, _)), .. })) =
-                (menu, pointer.grab_start_data())
+            let menu = self
+                .x11_override_redirect_surfaces
+                .iter()
+                .rev()
+                .find(|window| {
+                    self.x11_window_map_state.is_mapped(window.window_id())
+                        && is_x11_grabbed_menu(window.window_type())
+                        && window.wl_surface().is_some()
+                })
+                .and_then(|window| window.wl_surface());
+            if let (
+                Some(menu),
+                Some(GrabStartData {
+                    focus: Some((grab_start, _)),
+                    ..
+                }),
+            ) = (menu, pointer.grab_start_data())
             {
-                let same_client = grab_start.client().zip(menu.client())
+                let same_client = grab_start
+                    .client()
+                    .zip(menu.client())
                     .is_some_and(|(a, b)| a.id() == b.id());
                 if pointer.current_focus().as_ref() == Some(&grab_start) && same_client {
-                    let origin = self.scene_toplevels.iter()
+                    let origin = self
+                        .scene_toplevels
+                        .iter()
                         .find(|entry| entry.surface == menu && entry.mapped)
-                        .map(|entry| Point::from((f64::from(entry.location.0), f64::from(entry.location.1))));
-                    if let Some(origin) = origin {
-                        println!("XWayland menu implicit-grab transfer: from={:?} to={:?}", grab_start.id(), menu.id());
-                        pointer.unset_grab(self, SERIAL_COUNTER.next_serial(), self.pointer_time);
-                        pointer.motion(self, Some((menu, origin)), &MotionEvent {
-                            location, serial: SERIAL_COUNTER.next_serial(), time: self.pointer_time
+                        .map(|entry| {
+                            Point::from((f64::from(entry.location.0), f64::from(entry.location.1)))
                         });
+                    if let Some(origin) = origin {
+                        println!(
+                            "XWayland menu implicit-grab transfer: from={:?} to={:?}",
+                            grab_start.id(),
+                            menu.id()
+                        );
+                        pointer.unset_grab(self, SERIAL_COUNTER.next_serial(), self.pointer_time);
+                        pointer.motion(
+                            self,
+                            Some((menu, origin)),
+                            &MotionEvent {
+                                location,
+                                serial: SERIAL_COUNTER.next_serial(),
+                                time: self.pointer_time,
+                            },
+                        );
                         pointer.frame(self);
                         return;
                     }
@@ -2343,13 +2369,22 @@ impl WaylandState {
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
         // A mapped X11 menu remains the pointer target during the opening
         // click, even while the physical pointer is still on its parent.
-        if let Some((surface, origin)) = state.x11_override_redirect_surfaces.iter().rev()
+        if let Some((surface, origin)) = state
+            .x11_override_redirect_surfaces
+            .iter()
+            .rev()
             .filter(|window| state.x11_window_map_state.is_mapped(window.window_id()))
             .filter(|window| is_x11_grabbed_menu(window.window_type()))
             .find_map(|window| {
                 let surface = window.wl_surface()?;
-                let entry = state.scene_toplevels.iter().find(|entry| entry.surface == surface && entry.mapped)?;
-                Some((surface, Point::from((f64::from(entry.location.0), f64::from(entry.location.1)))))
+                let entry = state
+                    .scene_toplevels
+                    .iter()
+                    .find(|entry| entry.surface == surface && entry.mapped)?;
+                Some((
+                    surface,
+                    Point::from((f64::from(entry.location.0), f64::from(entry.location.1))),
+                ))
             })
         {
             return Some((surface, origin));
@@ -2752,10 +2787,9 @@ mod tests {
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
         is_x11_grabbed_menu, logical_output_size, pointer_press_changes_keyboard_focus,
-        scene_entry_holds_keyboard_focus,
-        should_replace_override_redirect_handle, x11_geometry_contains_point,
-        x11_surface_commit_owns_mapping, x11_surface_location, KeyState, Keycode, Mode, Scale,
-        Transform, X11WindowMapState,
+        scene_entry_holds_keyboard_focus, should_replace_override_redirect_handle,
+        x11_geometry_contains_point, x11_surface_commit_owns_mapping, x11_surface_location,
+        KeyState, Keycode, Mode, Scale, Transform, X11WindowMapState,
     };
 
     #[test]
