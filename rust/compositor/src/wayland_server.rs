@@ -2370,8 +2370,7 @@ impl WaylandState {
             .filter_map(|window| {
                 let surface = window.wl_surface()?;
                 let geometry = window.geometry();
-                let (x, y) =
-                    state.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
+                let (x, y) = state.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
                 Some((surface, Point::from((f64::from(x), f64::from(y)))))
             })
             .next()
@@ -2633,7 +2632,11 @@ impl WaylandState {
                         .filter(|window| {
                             matches!(
                                 window.window_type(),
-                                Some(WmWindowType::PopupMenu | WmWindowType::DropdownMenu | WmWindowType::Menu)
+                                Some(
+                                    WmWindowType::PopupMenu
+                                        | WmWindowType::DropdownMenu
+                                        | WmWindowType::Menu
+                                )
                             )
                         })
                         .map(|_| surface)
@@ -2642,12 +2645,9 @@ impl WaylandState {
                     .grab_start_data()
                     .and_then(|data| data.focus.map(|(surface, _)| surface));
                 if let (Some(menu), Some(start)) = (menu_focus, start_surface) {
-                    let same_client = menu
-                        .client()
-                        .zip(start.client())
-                        .is_some_and(|(menu_client, start_client)| {
-                            menu_client.id() == start_client.id()
-                        });
+                    let same_client = menu.client().zip(start.client()).is_some_and(
+                        |(menu_client, start_client)| menu_client.id() == start_client.id(),
+                    );
                     if same_client
                         && pointer
                             .current_focus()
