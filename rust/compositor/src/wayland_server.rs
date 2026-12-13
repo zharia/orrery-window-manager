@@ -17,7 +17,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use crate::origami::OrigamiWorkspace;
+use orrery_compositor::origami::OrigamiWorkspace;
 use crate::window_animation::WindowAnimation;
 use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
 
