@@ -1,13 +1,15 @@
 # M001 — Native Compositor Foundation / Working Core MVP
 
-- Status: **Only active milestone**
+- Status: **Product-owner accepted as interim baseline; hardware acceptance evidence deferred**
 - Dependencies: Repository bootstrap
 - Sprint count: 5
 - Objective: Deliver a usable DRM/KMS-backed Smithay Wayland compositor that hosts and operates ordinary native Wayland clients without Node, Hyrx or higher-level ORRERY services.
 
 ## Definition of the Working Core MVP
 
-M001 is complete only when, on the target Linux machine:
+The technical acceptance definition remains the target state. The product owner has elected to accept the current native desktop as the interim baseline and proceed without claiming that every item below has been demonstrated. Outstanding verification is retained as known limitation rather than a roadmap blocker.
+
+The full technical acceptance definition is:
 
 1. ORRERY starts on a supported virtual terminal and acquires one DRM/KMS output.
 2. An ordinary XDG-Shell Wayland client connects, maps a toplevel and displays committed SHM-backed pixels on the physical display.
@@ -17,6 +19,10 @@ M001 is complete only when, on the target Linux machine:
 6. ORRERY shuts down cleanly and releases VT, DRM, GBM and input resources.
 
 A protocol smoke harness or diagnostic test pattern does not satisfy client presentation. CI is necessary, but target-hardware acceptance is mandatory.
+
+## Product-owner disposition
+
+The current native desktop is accepted for continued ORRERY development. This decision does not certify physical-output presentation, two-client operation or clean target-hardware lifecycle. Reopen M001 only if a concrete defect prevents subsequent runtime, Workspace or interface work, or when a deliberate hardware-validation pass is scheduled.
 
 ## Sequential sprint gates
 
