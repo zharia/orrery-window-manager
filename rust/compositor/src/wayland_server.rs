@@ -1309,10 +1309,15 @@ impl WaylandState {
             );
         }
 
-        // Re-evaluate the physical hit-test after scene membership changes.
-        // Keep any active Wayland implicit grab intact: XWayland owns the X11
-        // active grab and must route the opening click's release to its menu.
-        self.refresh_pointer_focus();
+        // Do not synthesize a Wayland pointer focus transition when an
+        // override-redirect X11 popup maps or unmaps. XWayland owns the X11
+        // active pointer grab and its crossing semantics; injecting a motion
+        // here can generate XI2 enter/leave events that make Chromium dismiss
+        // the menu before its grab has completed. Ordinary toplevel mapping
+        // still refreshes the compositor's pointer focus normally.
+        if !window.is_override_redirect() {
+            self.refresh_pointer_focus();
+        }
 
         // The entering window becomes keyboard-focusable only after its visual
         // transition completes; advance_window_animations repairs that focus.
