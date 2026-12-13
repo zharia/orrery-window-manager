@@ -1,6 +1,7 @@
 # ORRERY Art Direction — Articulated Workspace within a Procedural World
 
 - **Status:** Approved design direction; implementation remains gated by the roadmap.
+- **UI/UX specification:** [The Articulated Living Workspace](UI_UX_SPECIFICATION.md)
 - **Applies to:** M006 visual identity and presentation; M004 spatial-workspace semantics; M007 optional geometric and volumetric enrichment.
 - **Canonical plan:** [Project delivery plan](../../project/DELIVERY_PLAN.md)
 - **Architecture:** [Presentation Engine](../architecture/PRESENTATION_ENGINE.md), [Terminal Hosting](../architecture/TERMINAL_HOSTING_ARCHITECTURE.md), [Project Scope](../architecture/PROJECT_SCOPE.md)
