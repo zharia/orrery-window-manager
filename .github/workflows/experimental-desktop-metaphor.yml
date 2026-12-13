@@ -1,0 +1,43 @@
+name: Experimental Native Desktop Metaphor
+
+on:
+  push:
+    branches:
+      - experiment/origami-desktop-metaphor
+    paths:
+      - "rust/**"
+      - "apps/strategic-ui/README.md"
+      - ".github/workflows/experimental-desktop-metaphor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-compositor:
+    name: Native Smithay workspace
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native compositor development dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libdrm-dev libegl-dev libgbm-dev libinput-dev libseat-dev \
+            libudev-dev libxkbcommon-dev libwayland-dev wayland-protocols
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.89.0
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
+      - name: Run Clippy
+        run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
+      - name: Run native compositor tests
+        run: cargo test --manifest-path rust/Cargo.toml --workspace
+      - name: Build native compositor
+        run: cargo build --manifest-path rust/Cargo.toml --package orrery-compositor
