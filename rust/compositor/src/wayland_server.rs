@@ -622,14 +622,19 @@ impl WaylandState {
     /// Project a stable facet into output coordinates. The same result is used by
     /// rendering and pointer hit-testing; client surface extents remain untouched.
     fn projected_location(&self, toplevel: &SceneToplevel) -> (i32, i32) {
-        let output_size = self.outputs.first().and_then(|output| {
-            let mode = output.current_mode()?;
-            logical_output_size(mode, output.current_scale(), output.current_transform())
-        }).unwrap_or((1920, 1080));
-        let window_size = with_renderer_surface_state(&toplevel.surface, |state| state.surface_size())
-            .flatten()
-            .map(|size| (size.w, size.h))
-            .unwrap_or((output_size.0 * 4 / 5, output_size.1 * 4 / 5));
+        let output_size = self
+            .outputs
+            .first()
+            .and_then(|output| {
+                let mode = output.current_mode()?;
+                logical_output_size(mode, output.current_scale(), output.current_transform())
+            })
+            .unwrap_or((1920, 1080));
+        let window_size =
+            with_renderer_surface_state(&toplevel.surface, |state| state.surface_size())
+                .flatten()
+                .map(|size| (size.w, size.h))
+                .unwrap_or((output_size.0 * 4 / 5, output_size.1 * 4 / 5));
         self.origami_workspace.project_window(
             toplevel.facet_index,
             toplevel.location,
@@ -2274,7 +2279,10 @@ impl WaylandState {
             match keycode.raw() {
                 41 => {
                     state.origami_workspace.toggle_fold();
-                    println!("Origami fold toggled: {} degrees", state.origami_workspace.fold_degrees());
+                    println!(
+                        "Origami fold toggled: {} degrees",
+                        state.origami_workspace.fold_degrees()
+                    );
                     state.render_requested = true;
                 }
                 111 => {
