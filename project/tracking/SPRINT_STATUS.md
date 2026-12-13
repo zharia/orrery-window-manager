@@ -1,9 +1,9 @@
 # Sprint Status
 
-- Execution policy: **Working Core MVP first. M001 is the only active milestone.**
-- Active implementation focus: **S001-03 — correct input delivery and physical-client verification.**
-- S001-04 implementation is in place provisionally; its two-client acceptance is coupled to S001-03 verification. S001-05 is final integrated acceptance.
-- M002–M012 remain parked until the full M001 acceptance journey passes on target hardware.
+- Execution policy: **one active sprint; preserve the working native compositor and advance the golden path.**
+- M001 has been accepted by the product owner as the interim native-desktop baseline. Target-hardware and two-client verification remain documented follow-up work, not a claim of completed evidence.
+- Active milestone: **M002 — Runtime and Messaging Foundation**.
+- Active implementation focus: **S002-01 — Runtime Shell and Typed Contracts**. S002-02 transport work remains the next adjacent integration focus; do not run parallel feature sprints.
 
 A sprint closes only with evidence for its user-visible exit criterion. Tests and documentation support delivery; neither is a substitute for working behaviour. Keep one active sprint at a time.
 
@@ -13,17 +13,18 @@ A sprint closes only with evidence for its user-visible exit criterion. Tests an
 | 2 | S001-02 | Present ordinary XDG/SHM client buffers on DRM/KMS | Renderer path imports surface-tree elements and submits GBM frames; physical client presentation still needs target-hardware acceptance |
 | 3 | S001-03 | Functional seat, keyboard, pointer and focus | libinput forwarding, dynamic seat capabilities, hit-testing and click-to-focus/raise are present in code; keyboard and pointer events use Smithay's millisecond timestamp conversion; Alt+F4 and Alt+Arrow target the keyboard-focused mapped toplevel; compositor shortcuts consume matching press/release events and clear stale modifier state when the keyboard capability disappears; focus falls back to the topmost mapped client after unmap/destruction; full CI, Clippy, workspace tests and live Wayland SHM/XDG smoke pass; physical client testing remains open |
 | 4 | S001-04 | Basic window management | Middle-button drag move, Alt+Arrow resize, Alt+F4 close and Super+Enter Kitty launch (with explicit Wayland socket selection) are implemented in code; keyboard shortcuts target keyboard focus; two-client operation and target-hardware behaviour remain unverified |
-| 5 | S001-05 | Integrated Working Core MVP | Blocked until S001-01 through S001-04 are demonstrated; then execute full launch/interact/shutdown on target hardware |
+| 5 | S001-05 | Integrated Working Core MVP | Product-owner accepted as interim baseline; target-hardware journey remains unverified and deferred |
 
 ## Immediate work order
 
-1. Verify keyboard/pointer events, focus changes and focus recovery with real clients on target hardware; CI and protocol-level SHM/XDG smoke now pass.
-2. Verify Super+Enter launches Kitty and S001-04 controls with two mapped clients; fix only observed failures. Do not build a full shell.
-3. Verify two ordinary clients: mapping, stacking, click-to-focus, keyboard/pointer delivery, move, resize, close and continued compositor operation.
-4. Complete S001-05 target-hardware acceptance and document the exact tested environment and remaining limitations.
+1. Complete S002-01: deterministic runtime lifecycle, service composition, public command/query/event/error/snapshot envelopes, schema/version validation, structured logs, correlation, health and startup rollback.
+2. Consolidate S002-02: connect the bounded Rust/TypeScript IPC transport to the actual compositor event loop and runtime supervisor; add real endpoint integration and reconnect/snapshot reconciliation.
+3. Complete S002-03 as an evidence-based Hyrx capability/topology decision; HyrxCore/HyrxMQ only, never Hyrx++.
+4. Complete S002-04 only after the topology gate; keep the compositor independent of runtime and broker failure.
+5. Resume M003 registry-aware semantic validation, then M004 Workspace/spatial semantics. M006 delivers the visual metaphor; M007 remains optional.
 
-## Scope lock
+## Scope discipline
 
-No work on M002–M012 until M001 acceptance. Do not introduce Node, Hyrx, OpenUSD, Contexts, strategic UI, general-purpose launcher, terminal hosting, spatial navigation, OpenVDB/NanoVDB, multi-output policy, clipboard, layer-shell or XWayland to solve problems outside the MVP.
+M001's product-owner acceptance releases the roadmap gate. Do not reopen or expand the native compositor unless a concrete defect blocks the accepted baseline. Keep M002 bounded to runtime contracts, IPC, Hyrx topology evidence and global service supervision. M004 is the first milestone that should change canonical Workspace/spatial behaviour; M006 is the first visual delivery milestone. Do not pull advanced geometry, volumetrics or decorative environmental simulation forward.
 
 Future messaging is HyrxCore/HyrxMQ only; Hyrx++ is not part of ORRERY. Pull requests are reserved for significant milestones, not incremental commits.
