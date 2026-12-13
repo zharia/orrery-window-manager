@@ -60,6 +60,9 @@ fn main() {
                 "MVP controls: middle-button drag moves a window; Alt+Arrow resizes; Alt+F4 requests close."
             );
             println!(
+                "Workspace controls: Super+F folds/unfolds; Super+Up/Down adjusts the crease; Super+Left/Right orbits the camera."
+            );
+            println!(
                 "Target-hardware MVP acceptance and remaining interaction verification are still required."
             );
             return;

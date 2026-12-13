@@ -1221,6 +1221,21 @@ mod tests {
     }
 
     #[test]
+    fn native_workspace_controls_consume_both_key_edges() {
+        let mut consumed = HashSet::new();
+        for raw in [33, 103, 108, 105, 106] {
+            let key = Keycode::new(raw);
+            assert!(super::intercept_shortcut_key(
+                &mut consumed, false, true, key, KeyState::Pressed
+            ));
+            assert!(super::intercept_shortcut_key(
+                &mut consumed, false, false, key, KeyState::Released
+            ));
+        }
+        assert!(consumed.is_empty());
+    }
+
+    #[test]
     fn ordinary_key_events_are_not_consumed_as_shortcuts() {
         let mut consumed = HashSet::new();
         let letter = Keycode::new(30);

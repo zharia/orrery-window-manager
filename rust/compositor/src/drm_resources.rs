@@ -392,6 +392,8 @@ pub struct DrmResourceOwner {
     identity: SelectedDrmDevice,
     next_frame_id: u64,
     cursor_sprite: Option<CursorSprite>,
+    /// Autonomous world ambience clock; never drives workspace or camera state.
+    environment_epoch: Instant,
 }
 
 impl DrmResourceOwner {
@@ -451,6 +453,7 @@ impl DrmResourceOwner {
                 identity,
                 next_frame_id: 1,
                 cursor_sprite: None,
+                environment_epoch: Instant::now(),
             },
             notifier,
         ))
@@ -573,7 +576,15 @@ impl DrmResourceOwner {
             ));
             let mut frame = renderer.render(size, Transform::Normal)?;
             let full = Rectangle::from_size(size);
-            frame.clear(Color32F::new(0.025, 0.055, 0.10, 1.0), &[full])?;
+            let world_phase = self.environment_epoch.elapsed().as_secs_f64() * 0.018;
+            let world_light = 0.5 + 0.5 * world_phase.sin();
+            let world_ambient = Color32F::new(
+                0.018 + world_light as f32 * 0.012,
+                0.038 + world_light as f32 * 0.018,
+                0.065 + world_light as f32 * 0.024,
+                1.0,
+            );
+            frame.clear(world_ambient, &[full])?;
             draw_render_elements::<GlesRenderer, f64, WaylandSurfaceRenderElement<GlesRenderer>>(
                 &mut frame,
                 1.0,
