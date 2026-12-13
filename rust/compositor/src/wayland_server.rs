@@ -2126,10 +2126,11 @@ impl WaylandState {
             } else {
                 None
             };
+            let projected_location = self.projected_location(toplevel);
             mapped.push(MappedToplevel {
                 surface: toplevel.surface.clone(),
                 binding_id: toplevel.binding_id,
-                location: self.projected_location(toplevel),
+                location: projected_location,
                 surface_size,
                 surface_tree_bounds: None,
                 surface_revision: toplevel.surface_revision,
@@ -2157,8 +2158,8 @@ impl WaylandState {
                         // includes each popup's geometry origin. Use it directly
                         // as the popup surface-tree origin.
                         location: (
-                            self.projected_location(toplevel).0.saturating_add(relative_location.x),
-                            self.projected_location(toplevel).1.saturating_add(relative_location.y),
+                            projected_location.0.saturating_add(relative_location.x),
+                            projected_location.1.saturating_add(relative_location.y),
                         ),
                         surface_size: popup_size,
                         surface_tree_bounds: None,
