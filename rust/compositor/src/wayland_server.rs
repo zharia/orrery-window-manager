@@ -520,6 +520,9 @@ pub struct WaylandState {
     pointer_location: Point<f64, Logical>,
     /// Last hardware pointer timestamp, reused for lifecycle-driven focus refreshes.
     pointer_time: u32,
+    /// Button whose press caused an X11 menu to map; consume its release once.
+    last_pressed_button: Option<u32>,
+    menu_opening_release: Option<u32>,
     /// Active middle-button drag; the compositor owns top-level placement.
     move_drag: Option<(WlSurface, Point<f64, Logical>)>,
     /// Tracks physical Alt state for the minimal Alt+F4/window-resize bindings.
@@ -1283,6 +1286,15 @@ impl WaylandState {
             return;
         }
 
+        if mapped && window.is_override_redirect() && is_x11_grabbed_menu(window.window_type()) {
+            // The popup was opened by the currently held physical press. Do
+            // not deliver that press's release into the newly mapped menu.
+            if let Some(button) = self.last_pressed_button {
+                self.menu_opening_release = Some(button);
+                println!("XWayland menu opening release armed: window={:?} button=0x{button:x}", window.window_id());
+            }
+        }
+
         if mapped && window.is_override_redirect() {
             // Override-redirect windows are unmanaged X11 popups (menus,
             // tooltips and similar transient UI). X11 maps them above the
@@ -1722,6 +1734,8 @@ impl WaylandState {
             pointer: Some(pointer),
             pointer_location: Point::from((0.0, 0.0)),
             pointer_time: 0,
+            last_pressed_button: None,
+            menu_opening_release: None,
             move_drag: None,
             left_alt_pressed: false,
             right_alt_pressed: false,
@@ -2504,6 +2518,21 @@ impl WaylandState {
         let state = self;
         state.pointer_time = time;
         state.render_requested = true;
+
+        match button_state {
+            ButtonState::Pressed => state.last_pressed_button = Some(button),
+            ButtonState::Released => {
+                if state.menu_opening_release == Some(button) {
+                    state.menu_opening_release = None;
+                    state.last_pressed_button = None;
+                    println!("XWayland menu opening release consumed: button=0x{button:x}");
+                    return;
+                }
+                if state.last_pressed_button == Some(button) {
+                    state.last_pressed_button = None;
+                }
+            }
+        }
 
         // BTN_MIDDLE (0x112) starts/stops compositor-side window movement.
         if button == 0x112 {
