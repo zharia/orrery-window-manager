@@ -2734,8 +2734,7 @@ mod tests {
         scene_entry_holds_keyboard_focus, should_release_grab_for_x11_menu,
         should_replace_override_redirect_handle, x11_geometry_contains_point,
         x11_surface_commit_owns_mapping, x11_surface_location, KeyState, Keycode, Mode, Scale,
-        Transform,
-        X11WindowMapState,
+        Transform, X11WindowMapState,
     };
 
     #[test]
