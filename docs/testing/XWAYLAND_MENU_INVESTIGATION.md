@@ -375,14 +375,16 @@ This reconciles the otherwise confusing sequence in the trace: grab transfer and
 
 ### Correction committed directly to main
 
-- b59adff — resolve a transient X11 child's parent-relative geometry against its parent toplevel scene location. Apply the resolved output-global origin consistently to scene placement, pointer targeting and configure notifications.
-- e645532 — apply Rust formatting and add regression coverage for parent-relative coordinate conversion and saturating coordinate arithmetic.
+- b59adff — initial transient-parent scene-coordinate correction.
+- 7c2c6b0 — translate popup geometry by the delta between parent X11 and compositor scene origins, covering both root-relative and parent-relative geometry.
+- e645532 and dd466de — add regression coverage and correct Rust formatting.
+- cec6d0e — clarify the coordinate-space invariant and regression-test intent.
 
-The resolution uses X11Surface::is_transient_for() to locate the parent X11 toplevel and its associated scene entry. Root-level override-redirect windows retain their existing root-relative geometry.
+The resolution uses X11Surface::is_transient_for() to locate the parent X11 toplevel, then translates the popup by the difference between the parent's X11 geometry origin and its compositor scene origin. This is deliberately not a blind addition: it handles both parent-relative and root-relative X11 geometry, including cases where the compositor has repositioned the parent. If the transient parent cannot be resolved, the popup retains its X11 root coordinates.
 
 ### Verification
 
-CI run [49143808268](https://github.com/zharia/orrery-window-manager/actions/runs/49143808268) is queued for e645532. The preceding CI run on b59adff is not the final formatted revision. Once CI passes, retest on VT4:
+CI run [49143969363](https://github.com/zharia/orrery-window-manager/actions/runs/49143969363) is validating the coordinate translation on 7c2c6b0; later commits only clarify comments and test naming. Earlier runs stopped at Rust formatting and are not acceptance evidence. Once CI passes, retest on VT4:
 1. Chromium toolbar menu appears at the toolbar rather than the output origin.
 2. It survives the initiating button release.
 3. Pointer hover and item selection work.
