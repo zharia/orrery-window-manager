@@ -205,6 +205,7 @@ fn logical_output_size(mode: Mode, scale: Scale, transform: Transform) -> Option
     Some((width as i32, height as i32))
 }
 
+#[cfg(test)]
 fn initial_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Option<(i32, i32)> {
     let (width, height) = logical_output_size(mode, scale, transform)?;
 
@@ -224,6 +225,7 @@ fn workspace_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Op
     ))
 }
 
+#[cfg(test)]
 fn bounded_toplevel_location(
     index: usize,
     output_size: (i32, i32),
@@ -243,6 +245,7 @@ fn bounded_toplevel_location(
     (cascade.0.min(max_x), cascade.1.min(max_y))
 }
 
+#[cfg(test)]
 fn initial_toplevel_location(index: usize) -> (i32, i32) {
     let column = (index % 5) as i32;
     let row = i32::try_from(index / 5).unwrap_or(i32::MAX / 48);
@@ -266,8 +269,6 @@ pub struct MappedToplevel {
     /// Generation-scoped identity used to join this native surface to the scene projection.
     pub binding_id: SurfaceBindingId,
     pub location: (i32, i32),
-    /// Stable workspace facet identity; independent of camera pose.
-    pub facet_index: usize,
     /// Pending scene-snapshot input; not yet consumed by render scheduling.
     #[allow(dead_code)]
     pub surface_size: Option<(i32, i32)>,
