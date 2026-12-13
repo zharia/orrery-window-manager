@@ -159,7 +159,10 @@ mod tests {
         let folded = workspace.project_window(0, (0, 0), (640, 400), (1920, 1080));
         let delta_x = (folded.0 - flat.0).abs();
         let delta_y = (folded.1 - flat.1).abs();
-        assert!(delta_x + delta_y >= 40, "fold displacement too subtle: {delta_x}, {delta_y}");
+        assert!(
+            delta_x + delta_y >= 40,
+            "fold displacement too subtle: {delta_x}, {delta_y}"
+        );
     }
 
     #[test]
