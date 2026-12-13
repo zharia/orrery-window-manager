@@ -2,7 +2,7 @@
 
 - Status: In progress — S002-01 scaffold
 - Dependencies: M001 assumptions; contract work may proceed in parallel
-- Objective: Deliver Node/TypeScript runtime, bounded versioned compositor/runtime IPC and evidence-based Hyrx topology decision.
+- Objective: Deliver the Node/TypeScript runtime, an evidence-based Hyrx topology decision and the typed Hyrx compositor/runtime service boundary.
 - Sprint count: 4
 
 Detailed sprint goals, work items and exit criteria: [Canonical M002 plan](../DELIVERY_PLAN.md#m002--runtime-and-messaging-foundation).
