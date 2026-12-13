@@ -241,7 +241,14 @@ fn pointer_press_changes_keyboard_focus(is_override_redirect: bool) -> bool {
 
 /// X11 menu windows use an active pointer grab and must receive the initiating click's release.
 fn is_x11_grabbed_menu(window_type: Option<smithay::xwayland::xwm::WmWindowType>) -> bool {
-    matches!(window_type, Some(smithay::xwayland::xwm::WmWindowType::PopupMenu | smithay::xwayland::xwm::WmWindowType::DropdownMenu | smithay::xwayland::xwm::WmWindowType::Menu))
+    matches!(
+        window_type,
+        Some(
+            smithay::xwayland::xwm::WmWindowType::PopupMenu
+                | smithay::xwayland::xwm::WmWindowType::DropdownMenu
+                | smithay::xwayland::xwm::WmWindowType::Menu
+        )
+    )
 }
 
 /// Translate X11 geometry into compositor scene coordinates using the offset
