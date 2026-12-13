@@ -2489,8 +2489,9 @@ impl WaylandState {
                     // PopupManager's accumulated position includes the
                     // popup geometry origin; hit-test the same surface origin
                     // used by the renderer.
-                    let left = f64::from(toplevel.location.0 + relative_location.x);
-                    let top = f64::from(toplevel.location.1 + relative_location.y);
+                    let projected = state.projected_location(toplevel);
+                    let left = f64::from(projected.0 + relative_location.x);
+                    let top = f64::from(projected.1 + relative_location.y);
                     let right = left + f64::from(size.w);
                     let bottom = top + f64::from(size.h);
                     (location.x >= left
