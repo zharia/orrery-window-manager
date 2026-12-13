@@ -18,8 +18,8 @@ impl Default for OrigamiWorkspace {
     fn default() -> Self {
         Self {
             fold_degrees: 0.0,
-            camera_yaw: -0.12,
-            camera_pitch: 0.18,
+            camera_yaw: -0.38,
+            camera_pitch: 0.32,
             zoom: 1.0,
             revision: 1,
         }
@@ -106,10 +106,12 @@ impl OrigamiWorkspace {
         );
         let column = if facet % 2 == 0 { -1.0 } else { 1.0 };
         let row = if facet < 2 { -1.0 } else { 1.0 };
-        let x = column * width * 0.235;
-        let y = row * height * 0.225;
-        // A cross-crease raises opposite corners of the folded sheet.
-        let z = column * row * width.min(height) * 0.19 * self.fold_degrees.to_radians().sin();
+        let fold = self.fold_degrees.to_radians();
+        let x = column * width * 0.235 * fold.cos();
+        let y = row * height * 0.225 * fold.cos();
+        // A cross-crease raises opposite corners of the folded sheet. The
+        // stronger depth term makes the initial fold legible at desktop scale.
+        let z = column * row * width.min(height) * 0.32 * fold.sin();
         let cy = self.camera_yaw.cos();
         let sy = self.camera_yaw.sin();
         let cp = self.camera_pitch.cos();
@@ -147,6 +149,17 @@ mod tests {
         assert_ne!(flat, folded);
         // Extents are not an output of this layout transform: Smithay receives
         // the client's original surface tree and only this projected location.
+    }
+
+    #[test]
+    fn default_fold_has_a_desktop_visible_projection_delta() {
+        let mut workspace = OrigamiWorkspace::default();
+        let flat = workspace.project_window(0, (0, 0), (640, 400), (1920, 1080));
+        workspace.set_fold_degrees(22.0);
+        let folded = workspace.project_window(0, (0, 0), (640, 400), (1920, 1080));
+        let delta_x = (folded.0 - flat.0).abs();
+        let delta_y = (folded.1 - flat.1).abs();
+        assert!(delta_x + delta_y >= 40, "fold displacement too subtle: {delta_x}, {delta_y}");
     }
 
     #[test]
