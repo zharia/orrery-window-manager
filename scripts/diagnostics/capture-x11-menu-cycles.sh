@@ -129,7 +129,7 @@ if [[ "$SESSION_MODE" == "1" ]]; then
 else
   echo "Perform the one-time hardware action on the VT session now:"
   echo "  1. Launch Chromium through the bridge:"
-  echo "       env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE DISPLAY=localhost:13.0 \\"
+  echo "       env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE DISPLAY=127.0.0.1:13.0 \\"
   echo "         chromium --ozone-platform=x11 --incognito \\"
   echo "           --user-data-dir=$DIR/profile --no-first-run \\"
   echo "           --window-size=1300,1007 --window-position=0,0 about:blank"
