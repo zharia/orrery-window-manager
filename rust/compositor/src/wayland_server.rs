@@ -510,6 +510,9 @@ pub struct WaylandState {
     x11_toplevels: Vec<X11Surface>,
     /// Override-redirect X11 popups, retained for geometry-based input before first buffer.
     x11_override_redirect_surfaces: Vec<X11Surface>,
+    /// Parent X11 toplevel captured when an override-redirect popup maps. The
+    /// active implicit grab identifies the owner even when WM_TRANSIENT_FOR is absent.
+    x11_override_redirect_parents: HashMap<u32, u32>,
     /// Actual XWM map notifications, independent of wl_surface association order.
     x11_window_map_state: X11WindowMapState,
     surface_bindings: SurfaceBindingRegistry<WlSurface>,
@@ -1088,7 +1091,12 @@ impl WaylandState {
         window: &X11Surface,
         geometry_location: (i32, i32),
     ) -> (i32, i32) {
-        let parent = window.is_transient_for().and_then(|parent_id| {
+        let parent_id = self
+            .x11_override_redirect_parents
+            .get(&window.window_id())
+            .copied()
+            .or_else(|| window.is_transient_for());
+        let parent = parent_id.and_then(|parent_id| {
             let parent = self
                 .x11_toplevels
                 .iter()
@@ -1131,6 +1139,35 @@ impl WaylandState {
             );
             return;
         };
+        if mapped && window.is_override_redirect() {
+            // WM_TRANSIENT_FOR is preferred, but Chromium's menu windows do
+            // not consistently publish it. During the opening click, the
+            // implicit grab's start surface is the authoritative owner.
+            let parent_id = window
+                .is_transient_for()
+                .filter(|parent_id| {
+                    self.x11_toplevels
+                        .iter()
+                        .any(|parent| parent.window_id() == *parent_id)
+                })
+                .or_else(|| {
+                    self.pointer
+                        .as_ref()
+                        .and_then(|pointer| pointer.grab_start_data())
+                        .and_then(|data| data.focus.map(|(surface, _)| surface))
+                        .and_then(|surface| {
+                            self.x11_toplevels
+                                .iter()
+                                .find(|parent| parent.wl_surface().as_ref() == Some(&surface))
+                        })
+                        .map(X11Surface::window_id)
+                });
+            if let Some(parent_id) = parent_id {
+                self.x11_override_redirect_parents
+                    .insert(window.window_id(), parent_id);
+            }
+        }
+
         let geometry = window.geometry();
         let scene_location =
             self.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
@@ -1449,6 +1486,8 @@ impl XwmHandler for WaylandState {
             .retain(|existing| existing.window_id() != window.window_id());
         self.x11_override_redirect_surfaces
             .retain(|existing| existing.window_id() != window.window_id());
+        self.x11_override_redirect_parents
+            .remove(&window.window_id());
         let Some(surface) = window.wl_surface() else {
             return;
         };
@@ -1674,6 +1713,7 @@ impl WaylandState {
             scene_toplevels: Vec::new(),
             x11_toplevels: Vec::new(),
             x11_override_redirect_surfaces: Vec::new(),
+            x11_override_redirect_parents: HashMap::new(),
             x11_window_map_state: X11WindowMapState::default(),
             surface_bindings: SurfaceBindingRegistry::new(binding_generation),
             frame_callbacks: HashMap::new(),
