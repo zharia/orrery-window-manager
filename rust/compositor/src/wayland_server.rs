@@ -2581,19 +2581,26 @@ impl WaylandState {
         );
 
         if let Some(pointer) = state.pointer.clone() {
-            // Refresh pointer focus before dispatching the button. This matters
-            // when a window was mapped beneath a stationary pointer.
-            let location = state.pointer_location;
-            let focus = Self::surface_under_pointer(state, location);
-            pointer.motion(
-                &mut *state,
-                focus,
-                &MotionEvent {
-                    location,
-                    serial: SERIAL_COUNTER.next_serial(),
-                    time,
-                },
-            );
+            // A press may need to pick up a surface mapped beneath a stationary
+            // pointer. A release must never re-hit-test: during an X11 menu
+            // opening sequence the popup is mapped between the initiating
+            // press and its release, while the implicit grab still belongs to
+            // the parent surface. Sending pointer.motion here would synthesize
+            // an enter/leave transition to the popup immediately before the
+            // release and cause clients such as Chromium to dismiss the menu.
+            if button_state == ButtonState::Pressed {
+                let location = state.pointer_location;
+                let focus = Self::surface_under_pointer(state, location);
+                pointer.motion(
+                    &mut *state,
+                    focus,
+                    &MotionEvent {
+                        location,
+                        serial: SERIAL_COUNTER.next_serial(),
+                        time,
+                    },
+                );
+            }
             pointer.button(
                 &mut *state,
                 &ButtonEvent {
