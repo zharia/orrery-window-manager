@@ -121,3 +121,11 @@ Pointer retargeting alone is insufficient while Smithay's implicit click grab re
 The pointer is then moved to the menu surface while preserving the global pointer location. This lets XWayland translate the event coordinates into X11 root coordinates and deliver the initiating button release to the actual menu window. Grabs crossing client boundaries are never released by this rule.
 
 The policy is implemented in `refresh_pointer_focus` and tested through `should_release_grab_for_x11_menu`.
+
+### Synchronising compositor moves with XWayland coordinates
+
+The compositor owns scene placement, but XWayland maintains a separate X11 root-coordinate model. Moving an X11 toplevel only in the compositor scene leaves its X11 geometry at the old origin. Override-redirect menus are positioned relative to that X11 parent, so translating the menu into scene coordinates alone is insufficient: XWayland can calculate pointer root coordinates from the stale parent origin and Chromium may interpret the resulting crossing as an outside-menu transition.
+
+After a compositor-owned move completes (middle-button move or Super+left move), ORRERY now configures the corresponding managed X11 toplevel to the final scene origin. This keeps the X11 parent origin, popup-relative geometry, scene position and pointer coordinate transform in the same coordinate space. The configure is issued once at drag completion, not on every pointer-motion event. Native Wayland surfaces are unaffected.
+
+CI verifies the implementation compiles and passes the Rust workspace checks. Chromium toolbar-menu visibility and interaction remain subject to hardware acceptance on VT4.
