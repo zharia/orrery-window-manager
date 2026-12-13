@@ -379,12 +379,13 @@ This reconciles the otherwise confusing sequence in the trace: grab transfer and
 - 7c2c6b0 — translate popup geometry by the delta between parent X11 and compositor scene origins, covering both root-relative and parent-relative geometry.
 - e645532 and dd466de — add regression coverage and correct Rust formatting.
 - cec6d0e — clarify the coordinate-space invariant and regression-test intent.
+- c124be9 — capture the parent from the opening pointer grab when WM_TRANSIENT_FOR is absent, and retain that relationship for subsequent popup geometry updates.
 
-The resolution uses X11Surface::is_transient_for() to locate the parent X11 toplevel, then translates the popup by the difference between the parent's X11 geometry origin and its compositor scene origin. This is deliberately not a blind addition: it handles both parent-relative and root-relative X11 geometry, including cases where the compositor has repositioned the parent. If the transient parent cannot be resolved, the popup retains its X11 root coordinates.
+The resolution first uses X11Surface::is_transient_for() to locate the parent X11 toplevel. If Chromium does not publish WM_TRANSIENT_FOR, the compositor captures the owner from the initiating implicit pointer grab's start surface while the menu maps, then caches that relationship for later configure notifications. It translates the popup by the difference between the parent's X11 geometry origin and its compositor scene origin. This is deliberately not a blind addition: it handles both parent-relative and root-relative X11 geometry, including cases where the compositor has repositioned the parent. If neither owner source can be resolved, the popup retains its X11 root coordinates.
 
 ### Verification
 
-CI run [49143969363](https://github.com/zharia/orrery-window-manager/actions/runs/49143969363) is validating the coordinate translation on 7c2c6b0; later commits only clarify comments and test naming. Earlier runs stopped at Rust formatting and are not acceptance evidence. Once CI passes, retest on VT4:
+CI run [49144158408](https://github.com/zharia/orrery-window-manager/actions/runs/49144158408) is validating the final parent-resolution path on c124be9. Earlier runs stopped at Rust formatting or were superseded and are not acceptance evidence. Once CI passes, retest on VT4:
 1. Chromium toolbar menu appears at the toolbar rather than the output origin.
 2. It survives the initiating button release.
 3. Pointer hover and item selection work.
