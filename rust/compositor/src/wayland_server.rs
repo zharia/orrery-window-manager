@@ -38,7 +38,7 @@ use smithay::{
     input::{
         keyboard::{FilterResult, KeyboardHandle, XkbConfig},
         pointer::{
-            ButtonEvent, CursorImageStatus, Focus, GrabStartData, MotionEvent, PointerHandle,
+            ButtonEvent, CursorImageStatus, Focus, MotionEvent, PointerHandle,
         },
         Seat, SeatHandler, SeatState,
     },
