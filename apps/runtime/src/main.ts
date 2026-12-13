@@ -35,6 +35,10 @@ try {
   // Runtime.start() rolls back attempted services. If rollback itself failed,
   // retry the retained cleanup set once before allowing the process to exit.
   if (runtime.state === "failed") {
-    await shutdown("SIGTERM");
+    await runtime.stop().catch((cleanupError: unknown) => {
+      logger.log("error", "Runtime cleanup after startup failure failed", {
+        errorType: cleanupError instanceof Error ? cleanupError.name : typeof cleanupError,
+      });
+    });
   }
 }
