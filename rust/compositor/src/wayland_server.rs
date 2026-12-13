@@ -65,7 +65,7 @@ use smithay::{
         xwayland_shell::{XWaylandShellHandler, XWaylandShellState},
     },
     xwayland::{
-        xwm::{Reorder, ResizeEdge, XwmId},
+        xwm::{Reorder, ResizeEdge, WmWindowType, XwmId},
         X11Surface, X11Wm, XWayland, XWaylandClientData, XWaylandEvent, XwmHandler,
     },
 };
@@ -2351,8 +2351,36 @@ impl WaylandState {
         state: &WaylandState,
         location: Point<f64, Logical>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
-        // Non-menu override-redirect popups are hit-tested against their
-        // actual X11 geometry, including before the first Wayland buffer.
+        // X11 menu grabs are delivered through the menu surface even when the
+        // pointer is outside its rectangle. Rootless XWayland otherwise never
+        // sees clicks on other clients, so it cannot dismiss the grabbed menu.
+        // Do not select a menu until its wl_surface association exists: XWayland
+        // drops pointer motion after focus is assigned to an unassociated window.
+        if let Some((surface, origin)) = state
+            .x11_override_redirect_surfaces
+            .iter()
+            .rev()
+            .filter(|window| state.x11_window_map_state.is_mapped(window.window_id()))
+            .filter(|window| {
+                matches!(
+                    window.window_type(),
+                    Some(WmWindowType::PopupMenu | WmWindowType::DropdownMenu | WmWindowType::Menu)
+                )
+            })
+            .filter_map(|window| {
+                let surface = window.wl_surface()?;
+                let geometry = window.geometry();
+                let (x, y) =
+                    state.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
+                Some((surface, Point::from((f64::from(x), f64::from(y)))))
+            })
+            .next()
+        {
+            return Some((surface, origin));
+        }
+
+        // Other override-redirect popups are hit-tested against their actual
+        // X11 geometry, including before the first Wayland buffer.
         if let Some((surface, origin)) = state
             .x11_override_redirect_surfaces
             .iter()
@@ -2589,16 +2617,59 @@ impl WaylandState {
         );
 
         if let Some(pointer) = state.pointer.clone() {
-            // A press may need to pick up a surface mapped beneath a stationary
-            // pointer. A release must never re-hit-test: during an X11 menu
-            // opening sequence the popup is mapped between the initiating
-            // press and its release, while the implicit grab still belongs to
-            // the parent surface. Sending pointer.motion here would synthesize
-            // an enter/leave transition to the popup immediately before the
-            // release and cause clients such as Chromium to dismiss the menu.
-            if button_state == ButtonState::Pressed {
-                let location = state.pointer_location;
-                let focus = Self::surface_under_pointer(state, location);
+            // When an X11 menu appears beneath the still-held opening click,
+            // release the parent's Wayland implicit grab if the menu belongs
+            // to that same X11 client. This mirrors XWayland's owner-events
+            // pointer-grab semantics: the menu receives the opening release
+            // (and subsequent outside clicks) instead of the parent surface.
+            let location = state.pointer_location;
+            let focus = Self::surface_under_pointer(state, location);
+            if button_state == ButtonState::Released {
+                let menu_focus = focus.as_ref().and_then(|(surface, _)| {
+                    state
+                        .x11_override_redirect_surfaces
+                        .iter()
+                        .find(|window| window.wl_surface().as_ref() == Some(surface))
+                        .filter(|window| {
+                            matches!(
+                                window.window_type(),
+                                Some(WmWindowType::PopupMenu | WmWindowType::DropdownMenu | WmWindowType::Menu)
+                            )
+                        })
+                        .map(|_| surface)
+                });
+                let start_surface = pointer
+                    .grab_start_data()
+                    .and_then(|data| data.focus.map(|(surface, _)| surface));
+                if let (Some(menu), Some(start)) = (menu_focus, start_surface) {
+                    let same_client = menu
+                        .client()
+                        .zip(start.client())
+                        .is_some_and(|(menu_client, start_client)| {
+                            menu_client.id() == start_client.id()
+                        });
+                    if same_client
+                        && pointer
+                            .current_focus()
+                            .as_ref()
+                            .is_some_and(|current| *current == start)
+                    {
+                        pointer.unset_grab(&mut *state, SERIAL_COUNTER.next_serial(), time);
+                        pointer.motion(
+                            &mut *state,
+                            focus.clone(),
+                            &MotionEvent {
+                                location,
+                                serial: SERIAL_COUNTER.next_serial(),
+                                time,
+                            },
+                        );
+                    }
+                }
+            } else {
+                // A press may need to pick up a surface mapped beneath a
+                // stationary pointer. Releases are handled above so they
+                // cannot synthesize an outside crossing before delivery.
                 pointer.motion(
                     &mut *state,
                     focus,
