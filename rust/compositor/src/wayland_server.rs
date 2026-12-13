@@ -37,9 +37,7 @@ use smithay::{
     },
     input::{
         keyboard::{FilterResult, KeyboardHandle, XkbConfig},
-        pointer::{
-            ButtonEvent, CursorImageStatus, Focus, MotionEvent, PointerHandle,
-        },
+        pointer::{ButtonEvent, CursorImageStatus, Focus, MotionEvent, PointerHandle},
         Seat, SeatHandler, SeatState,
     },
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
@@ -1291,7 +1289,10 @@ impl WaylandState {
             // not deliver that press's release into the newly mapped menu.
             if let Some(button) = self.last_pressed_button {
                 self.menu_opening_release = Some(button);
-                println!("XWayland menu opening release armed: window={:?} button=0x{button:x}", window.window_id());
+                println!(
+                    "XWayland menu opening release armed: window={:?} button=0x{button:x}",
+                    window.window_id()
+                );
             }
         }
 
