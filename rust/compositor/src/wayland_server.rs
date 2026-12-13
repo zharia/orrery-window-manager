@@ -37,7 +37,9 @@ use smithay::{
     },
     input::{
         keyboard::{FilterResult, KeyboardHandle, XkbConfig},
-        pointer::{ButtonEvent, CursorImageStatus, Focus, GrabStartData, MotionEvent, PointerHandle},
+        pointer::{
+            ButtonEvent, CursorImageStatus, Focus, GrabStartData, MotionEvent, PointerHandle,
+        },
         Seat, SeatHandler, SeatState,
     },
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
@@ -1285,8 +1287,13 @@ impl WaylandState {
                         && is_x11_grabbed_menu(window.window_type())
                 })
             });
-            if let (true, Some(GrabStartData { focus: Some((grab_start, _)), .. })) =
-                (target_is_menu, pointer.grab_start_data())
+            if let (
+                true,
+                Some(GrabStartData {
+                    focus: Some((grab_start, _)),
+                    ..
+                }),
+            ) = (target_is_menu, pointer.grab_start_data())
             {
                 let current_focus_is_grab_start =
                     pointer.current_focus().as_ref() == Some(&grab_start);
@@ -2724,15 +2731,19 @@ mod tests {
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
         logical_output_size, pointer_press_changes_keyboard_focus,
-        scene_entry_holds_keyboard_focus, should_replace_override_redirect_handle,
-        should_release_grab_for_x11_menu, x11_geometry_contains_point,
-        x11_surface_commit_owns_mapping, KeyState, Keycode, Mode, Scale, Transform,
+        scene_entry_holds_keyboard_focus, should_release_grab_for_x11_menu,
+        should_replace_override_redirect_handle, x11_geometry_contains_point,
+        x11_surface_commit_owns_mapping, x11_surface_location, KeyState, Keycode, Mode, Scale,
+        Transform,
         X11WindowMapState,
     };
 
     #[test]
     fn transient_x11_child_geometry_is_parent_relative() {
-        assert_eq!(x11_surface_location(Some((903, 394)), (164, 9)), (1067, 403));
+        assert_eq!(
+            x11_surface_location(Some((903, 394)), (164, 9)),
+            (1067, 403)
+        );
         assert_eq!(x11_surface_location(None, (164, 9)), (164, 9));
         assert_eq!(
             x11_surface_location(Some((i32::MAX, i32::MAX)), (1, 1)),
