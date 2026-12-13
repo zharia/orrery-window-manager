@@ -37,7 +37,9 @@ use smithay::{
     },
     input::{
         keyboard::{FilterResult, KeyboardHandle, XkbConfig},
-        pointer::{ButtonEvent, CursorImageStatus, Focus, GrabStartData, MotionEvent, PointerHandle},
+        pointer::{
+            ButtonEvent, CursorImageStatus, Focus, GrabStartData, MotionEvent, PointerHandle,
+        },
         Seat, SeatHandler, SeatState,
     },
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
@@ -261,6 +263,27 @@ fn should_release_grab_for_x11_menu(
     target_is_x11_menu: bool,
 ) -> bool {
     current_focus_is_grab_start && same_wayland_client && target_is_x11_menu
+}
+
+/// Translate X11 geometry into compositor scene coordinates using the offset
+/// between a transient parent's X11 origin and its compositor-owned scene
+/// origin. Without a resolvable parent, retain the X11 root coordinates.
+fn x11_surface_location(
+    parent: Option<((i32, i32), (i32, i32))>,
+    geometry_location: (i32, i32),
+) -> (i32, i32) {
+    parent
+        .map(|(scene_location, x11_location)| {
+            (
+                scene_location
+                    .0
+                    .saturating_add(geometry_location.0.saturating_sub(x11_location.0)),
+                scene_location
+                    .1
+                    .saturating_add(geometry_location.1.saturating_sub(x11_location.1)),
+            )
+        })
+        .unwrap_or(geometry_location)
 }
 
 /// X11 geometry containment for override-redirect popup hit-testing before
@@ -496,6 +519,9 @@ pub struct WaylandState {
     x11_toplevels: Vec<X11Surface>,
     /// Override-redirect X11 popups, retained for geometry-based input before first buffer.
     x11_override_redirect_surfaces: Vec<X11Surface>,
+    /// Parent X11 toplevel captured when an override-redirect popup maps. The
+    /// active implicit grab identifies the owner even when WM_TRANSIENT_FOR is absent.
+    x11_override_redirect_parents: HashMap<u32, u32>,
     /// Actual XWM map notifications, independent of wl_surface association order.
     x11_window_map_state: X11WindowMapState,
     surface_bindings: SurfaceBindingRegistry<WlSurface>,
@@ -1070,6 +1096,39 @@ impl WaylandState {
             .any(|window| window.wl_surface().as_ref() == Some(surface))
     }
 
+    /// Translate a transient popup's X11 position into compositor scene space.
+    /// The X11 parent may have been repositioned by the compositor, so apply
+    /// the difference between the parent's X11 and scene origins.
+    fn x11_surface_location(
+        &self,
+        window: &X11Surface,
+        geometry_location: (i32, i32),
+    ) -> (i32, i32) {
+        let parent_id = self
+            .x11_override_redirect_parents
+            .get(&window.window_id())
+            .copied()
+            .or_else(|| window.is_transient_for());
+        let parent = parent_id.and_then(|parent_id| {
+            let parent = self
+                .x11_toplevels
+                .iter()
+                .find(|parent| parent.window_id() == parent_id)?;
+            let parent_surface = parent.wl_surface()?;
+            let scene_location = self
+                .scene_toplevels
+                .iter()
+                .find(|entry| entry.surface == parent_surface)?
+                .location;
+            let parent_geometry = parent.geometry();
+            Some((
+                scene_location,
+                (parent_geometry.loc.x, parent_geometry.loc.y),
+            ))
+        });
+        x11_surface_location(parent, geometry_location)
+    }
+
     fn apply_x11_mapping(&mut self, window: &X11Surface, mapped: bool) {
         // XWM may deliver UnmapNotify with a handle that no longer resolves
         // WL_SURFACE_SERIAL. Keep using the associated handle captured earlier
@@ -1093,7 +1152,37 @@ impl WaylandState {
             );
             return;
         };
+        if mapped && window.is_override_redirect() {
+            // WM_TRANSIENT_FOR is preferred, but Chromium's menu windows do
+            // not consistently publish it. During the opening click, the
+            // implicit grab's start surface is the authoritative owner.
+            let parent_id = window
+                .is_transient_for()
+                .filter(|parent_id| {
+                    self.x11_toplevels
+                        .iter()
+                        .any(|parent| parent.window_id() == *parent_id)
+                })
+                .or_else(|| {
+                    self.pointer
+                        .as_ref()
+                        .and_then(|pointer| pointer.grab_start_data())
+                        .and_then(|data| data.focus.map(|(surface, _)| surface))
+                        .and_then(|surface| {
+                            self.x11_toplevels
+                                .iter()
+                                .find(|parent| parent.wl_surface().as_ref() == Some(&surface))
+                        })
+                        .map(X11Surface::window_id)
+                });
+            if let Some(parent_id) = parent_id {
+                self.x11_override_redirect_parents
+                    .insert(window.window_id(), parent_id);
+            }
+        }
+
         let geometry = window.geometry();
+        let scene_location = self.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
 
         // XWayland override-redirect windows (including many X11 application
         // menus and tooltips) do not participate in the normal toplevel
@@ -1155,8 +1244,9 @@ impl WaylandState {
                 transitioned = true;
             }
             if mapped {
-                // XWayland owns the X11-side position; adopt it for hit testing.
-                entry.location = (geometry.loc.x, geometry.loc.y);
+                // XWayland owns the X11-side position. Transient child
+                // coordinates are relative to their parent, not the output.
+                entry.location = scene_location;
                 entry.surface_revision = entry.surface_revision.saturating_add(1);
             }
         } else {
@@ -1190,7 +1280,7 @@ impl WaylandState {
             let surface_size =
                 with_renderer_surface_state(&surface, |state| state.surface_size()).flatten();
             println!(
-                "XWayland override-redirect scene mapping: window={:?} surface={:?} geometry={:?} surface_size={:?} scene_index={scene_index:?} raised=true",
+                "XWayland override-redirect scene mapping: window={:?} surface={:?} geometry={:?} scene_location={scene_location:?} surface_size={:?} scene_index={scene_index:?} raised=true",
                 window.window_id(),
                 surface.id(),
                 geometry,
@@ -1257,8 +1347,13 @@ impl WaylandState {
                         && is_x11_grabbed_menu(window.window_type())
                 })
             });
-            if let (true, Some(GrabStartData { focus: Some((grab_start, _)), .. })) =
-                (target_is_menu, pointer.grab_start_data())
+            if let (
+                true,
+                Some(GrabStartData {
+                    focus: Some((grab_start, _)),
+                    ..
+                }),
+            ) = (target_is_menu, pointer.grab_start_data())
             {
                 let current_focus_is_grab_start =
                     pointer.current_focus().as_ref() == Some(&grab_start);
@@ -1403,6 +1498,8 @@ impl XwmHandler for WaylandState {
             .retain(|existing| existing.window_id() != window.window_id());
         self.x11_override_redirect_surfaces
             .retain(|existing| existing.window_id() != window.window_id());
+        self.x11_override_redirect_parents
+            .remove(&window.window_id());
         let Some(surface) = window.wl_surface() else {
             return;
         };
@@ -1488,12 +1585,13 @@ impl XwmHandler for WaylandState {
         let Some(surface) = window.wl_surface() else {
             return;
         };
+        let scene_location = self.x11_surface_location(&window, (geometry.loc.x, geometry.loc.y));
         if let Some(entry) = self
             .scene_toplevels
             .iter_mut()
             .find(|entry| entry.surface == surface)
         {
-            entry.location = (geometry.loc.x, geometry.loc.y);
+            entry.location = scene_location;
             entry.surface_revision = entry.surface_revision.saturating_add(1);
             self.render_requested = true;
         }
@@ -1626,6 +1724,7 @@ impl WaylandState {
             scene_toplevels: Vec::new(),
             x11_toplevels: Vec::new(),
             x11_override_redirect_surfaces: Vec::new(),
+            x11_override_redirect_parents: HashMap::new(),
             x11_window_map_state: X11WindowMapState::default(),
             surface_bindings: SurfaceBindingRegistry::new(binding_generation),
             frame_callbacks: HashMap::new(),
@@ -2296,9 +2395,10 @@ impl WaylandState {
                     return None;
                 }
                 let geometry = window.geometry();
+                let origin = state.x11_surface_location(window, (geometry.loc.x, geometry.loc.y));
                 Some((
                     surface,
-                    Point::from((f64::from(geometry.loc.x), f64::from(geometry.loc.y))),
+                    Point::from((f64::from(origin.0), f64::from(origin.1))),
                 ))
             })
         {
@@ -2701,12 +2801,29 @@ mod tests {
 
     use super::{
         bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
-        logical_output_size, pointer_press_changes_keyboard_focus,
-        scene_entry_holds_keyboard_focus, should_replace_override_redirect_handle,
-        should_release_grab_for_x11_menu, x11_geometry_contains_point,
-        x11_surface_commit_owns_mapping, KeyState, Keycode, Mode, Scale, Transform,
-        X11WindowMapState,
+        is_x11_grabbed_menu, logical_output_size, pointer_press_changes_keyboard_focus,
+        scene_entry_holds_keyboard_focus, should_release_grab_for_x11_menu,
+        should_replace_override_redirect_handle, x11_geometry_contains_point,
+        x11_surface_commit_owns_mapping, x11_surface_location, KeyState, Keycode, Mode, Scale,
+        Transform, X11WindowMapState,
     };
+
+    #[test]
+    fn transient_x11_geometry_tracks_parent_scene_offset() {
+        assert_eq!(
+            x11_surface_location(Some(((903, 394), (0, 0))), (164, 9)),
+            (1067, 403)
+        );
+        assert_eq!(
+            x11_surface_location(Some(((903, 394), (903, 394))), (164, 9)),
+            (164, 9)
+        );
+        assert_eq!(x11_surface_location(None, (164, 9)), (164, 9));
+        assert_eq!(
+            x11_surface_location(Some(((i32::MAX, i32::MAX), (0, 0))), (1, 1)),
+            (i32::MAX, i32::MAX)
+        );
+    }
 
     #[test]
     fn frame_snapshot_accepts_popup_surface_with_its_registered_root_binding() {
