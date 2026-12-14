@@ -199,7 +199,7 @@ impl FacetMesh {
                 normal,
                 uv: [0.0, 1.0],
             },
-        ];;
+        ];
         if vertices.iter().any(|vertex| {
             let p = vertex.position;
             !p.x.is_finite() || !p.y.is_finite() || !p.z.is_finite()
