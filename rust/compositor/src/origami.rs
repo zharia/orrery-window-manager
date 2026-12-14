@@ -615,7 +615,7 @@ mod tests {
         let mut workspace = OrigamiWorkspace::default();
         let flat = workspace.project_window(1, (0, 0), (640, 400), (1920, 1080));
         workspace.set_fold_degrees(24.0);
-        let folded = workspace.project_window(0, (0, 0), (640, 400), (1920, 1080));
+        let folded = workspace.project_window(1, (0, 0), (640, 400), (1920, 1080));
         assert_ne!(flat, folded);
         // Extents are not an output of this layout transform: Smithay receives
         // the client's original surface tree and only this projected location.
@@ -624,9 +624,9 @@ mod tests {
     #[test]
     fn default_fold_has_a_desktop_visible_projection_delta() {
         let mut workspace = OrigamiWorkspace::default();
-        let flat = workspace.project_window(0, (0, 0), (640, 400), (1920, 1080));
+        let flat = workspace.project_window(1, (0, 0), (640, 400), (1920, 1080));
         workspace.set_fold_degrees(22.0);
-        let folded = workspace.project_window(0, (0, 0), (640, 400), (1920, 1080));
+        let folded = workspace.project_window(1, (0, 0), (640, 400), (1920, 1080));
         let delta_x = (folded.0 - flat.0).abs();
         let delta_y = (folded.1 - flat.1).abs();
         assert!(
