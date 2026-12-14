@@ -1309,7 +1309,7 @@ impl DrmResourceOwner {
             let sheet_uniform = Uniform::new(
                 "u_workspace",
                 UniformValue::_4f(
-                    (fold_degrees.to_radians().sin() * 0.28) as f32,
+                    fold_degrees.to_radians() as f32,
                     camera_yaw as f32,
                     (camera_yaw * 0.18) as f32,
                     (camera_pitch * 0.18) as f32,
