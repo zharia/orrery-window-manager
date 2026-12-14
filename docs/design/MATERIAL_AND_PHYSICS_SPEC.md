@@ -114,19 +114,59 @@ Environmental colour and illumination may evolve, but interface and semantic col
 
 The target material workflow is metallic-roughness PBR using a documented microfacet BRDF (GGX/Trowbridge-Reitz is a suitable baseline), energy-conserving Fresnel response and physically coherent direct/indirect illumination.
 
+The renderer MUST treat the environment as an illumination system, not merely as scenery behind the workspace. World lighting is an input to material response and must remain independent of material albedo, camera exposure and atmospheric appearance.
+
+### 4.1 World-lighting model
+
+The world-lighting state MUST represent these contributors independently:
+
+- **Primary celestial light:** a directional sun with a world-space direction, photometric illuminance in lux, linear chromaticity and angular diameter. Angular diameter controls apparent source size and therefore directional-shadow softness.
+- **Sky dome:** hemispherical sky radiance, with at least zenith and horizon samples or an equivalent environment map. The sky supplies broad diffuse illumination and specular reflections.
+- **Ground bounce:** a separate lower-hemisphere irradiance contribution. It must not be approximated by indiscriminately raising ambient brightness.
+- **Image-based illumination:** an HDR environment map or prefiltered equivalent for diffuse irradiance and roughness-dependent specular reflection. Environment rotation follows world orientation, not screen coordinates.
+- **Atmosphere:** Rayleigh and Mie scattering, extinction, density/scale height and phase anisotropy. Atmospheric perspective must be depth-dependent and coherent with the sun and sky state.
+- **Local emitters:** future point, spot and area lights must declare position, orientation, emitted intensity and physical extent. They must be spatially bounded and must not become arbitrary screen-space glow effects.
+
+Sun, sky and ground contributions are not interchangeable. A cloudy sky may suppress direct sunlight while retaining broad diffuse illumination; sunset changes the sun's direction and chromaticity as well as sky radiance; night reduces solar illumination rather than merely applying a blue tint.
+
+### 4.2 Time, weather and world state
+
+The environment runtime SHOULD derive lighting from explicit world state:
+
+- time, date and geographic/world orientation determine the sun path;
+- weather controls direct-sun attenuation, sky radiance, cloud shadowing, precipitation and atmospheric extinction;
+- haze and dust alter aerial perspective and sun visibility;
+- wetness changes material roughness and reflectance, not base colour alone;
+- snow/frost changes surface coverage and reflectance while preserving the underlying material;
+- vegetation state changes foliage density, translucency and seasonal appearance;
+- night conditions use the sky/environment and declared artificial emitters, not a global post-process tint.
+
+The Highveld environment should have a recognisable high-altitude daylight character, strong but plausible direct illumination, expansive sky contribution and dry atmospheric clarity. This is an environment preset, not a hard-coded lighting mode: sun position, weather and season evolve through world state.
+
+### 4.3 Exposure, shadows and compositing
+
+- Perform lighting, BRDF evaluation, volumetric integration and blending in linear HDR space.
+- Keep physical light intensity separate from exposure compensation. Exposure belongs to the camera/view pipeline and must not mutate world lights or material values.
+- Use a documented photometric/radiometric convention throughout. Do not mix lux, radiance and arbitrary shader multipliers without explicit conversion.
+- Directional shadows must account for source angular size; contact shadows supplement, rather than replace, geometric shadowing.
+- Environment reflections must use roughness-aware prefiltering. A single constant ambient colour is not an acceptable substitute for image-based lighting.
+- Atmospheric scattering and fog must be depth-aware, with stable integration and bounded cost.
+- Apply tone mapping and display encoding once, after scene-light accumulation. Evaluate AgX and ACES-family transforms against the intended display.
+- UI/application surfaces remain in a protected presentation layer: world illumination, fog, exposure adaptation, bloom, colour grading and environment reflections MUST NOT alter their pixels. Their structural frame/bevel may be lit independently.
+
+### 4.4 Renderer acceptance
+
 The renderer SHOULD support:
-
-- linear HDR lighting and a documented exposure model;
-- directional/sun lighting with shadowing;
-- environment lighting / image-based lighting where available;
+- linear HDR lighting with explicit units and a documented exposure model;
+- directional sunlight, sky/ground illumination and HDR image-based lighting;
 - physically coherent dielectric and metallic response;
-- contact shadows or a bounded ambient-occlusion approximation;
-- depth-aware atmospheric scattering;
-- tone mapping (AgX or ACES-family output transform may be evaluated) and correct display encoding;
-- normal mapping, mipmapping and anisotropic filtering;
-- quality tiers that reduce samples, texture resolution or volumetric steps without changing material semantics.
+- source-size-aware directional shadows and bounded contact shadows;
+- depth-aware atmospheric scattering and fog;
+- roughness-aware environment reflections;
+- tone mapping and correct display encoding;
+- quality tiers that reduce samples, texture resolution or volumetric steps without changing material semantics or silently disabling hardware rendering.
 
-Do not claim physically based rendering merely because a shader has a metallic or roughness uniform. The BRDF, colour-space handling, lighting units, exposure, texture interpretation and output transform must agree.
+Do not claim physically based rendering merely because a shader has a metallic or roughness uniform. The BRDF, colour-space handling, light units, exposure, texture interpretation, shadowing and output transform must agree.
 
 The current GLES workspace-sheet pixel shader is a stylised procedural pass. It does not yet implement this material contract, physically based lighting, a complete environment model or textured articulated facet meshes. Treat it as a temporary visual scaffold. Material descriptors should be introduced at the scene/design-system boundary and translated by the renderer when the geometry path can consume them. Do not add arbitrary PBR-looking uniforms to the existing shader and call the result a completed material system.
 
