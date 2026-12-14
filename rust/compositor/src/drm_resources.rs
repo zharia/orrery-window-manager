@@ -662,6 +662,8 @@ pub struct DrmResourceOwner {
     // context; output surfaces retire before their allocator/DRM generation.
     outputs: Vec<ManagedDrmOutput>,
     matrix_shader: Option<GlesPixelProgram>,
+    /// Full-output GPU pass for the continuous, camera-relative workspace sheet.
+    workspace_sheet_shader: Option<GlesPixelProgram>,
     startup_handover: Option<StartupHandoverImage>,
     cursor_sprite: Option<CursorSprite>,
     surface_element_cache: Vec<CachedSurfaceElements>,
@@ -730,6 +732,7 @@ impl DrmResourceOwner {
             Self {
                 outputs: Vec::new(),
                 matrix_shader: None,
+                workspace_sheet_shader: None,
                 startup_handover: None,
                 cursor_sprite: None,
                 surface_element_cache: Vec::new(),
@@ -775,6 +778,10 @@ impl DrmResourceOwner {
             include_str!("../assets/shaders/matrix_rain.glsl"),
             &[UniformName::new("u_transition", UniformType::_4f)],
         )?;
+        let workspace_sheet_shader = renderer.compile_custom_pixel_shader(
+            include_str!("../assets/shaders/origami_workspace_sheet.glsl"),
+            &[UniformName::new("u_workspace", UniformType::_4f)],
+        )?;
         let dmabuf_format_count = renderer
             .egl_context()
             .dmabuf_render_formats()
@@ -811,6 +818,7 @@ impl DrmResourceOwner {
         }
         self.cursor_sprite = cursor_sprite;
         self.matrix_shader = Some(matrix_shader);
+        self.workspace_sheet_shader = Some(workspace_sheet_shader);
         self.renderer = Some(renderer);
         Ok(())
     }
@@ -1011,6 +1019,27 @@ impl DrmResourceOwner {
             let full = Rectangle::from_size(size);
             let target_clear_started = Instant::now();
             frame.clear(Color32F::new(0.025, 0.055, 0.10, 1.0), &[full])?;
+            // The sheet is an unbounded procedural GPU surface, not a finite
+            // platform mesh. Perspective coordinates continue beyond every
+            // output edge; crease bands and low-amplitude fold ridges are
+            // evaluated per fragment before any client surfaces are drawn.
+            let sheet_shader = self.workspace_sheet_shader.as_ref().ok_or(
+                "workspace sheet shader was not compiled for this renderer generation",
+            )?;
+            let sheet_uniform = Uniform::new(
+                "u_workspace",
+                UniformValue::_4f(0.28, 0.0, 0.0, 0.0),
+            );
+            let buffer_size = Size::<i32, BufferCoord>::from((size.w, size.h));
+            frame.render_pixel_shader_to(
+                sheet_shader,
+                Rectangle::from_size(buffer_size).to_f64(),
+                full,
+                buffer_size,
+                Some(&[full]),
+                1.0,
+                &[sheet_uniform],
+            )?;
             if let Some((texture, texture_size)) = startup_image.as_ref() {
                 <_ as Frame>::render_texture_from_to(
                     &mut frame,

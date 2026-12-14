@@ -5,7 +5,6 @@
 //! presentation state and never changes facet identity or fold topology.
 use std::f64::consts::PI;
 
-
 /// Integer coordinates on the persistent workspace sheet. Coordinates are
 /// unbounded; viewport bounds are a camera concern, never topology boundaries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -196,7 +195,6 @@ impl OrigamiWorkspace {
 mod tests {
     use super::{FacetCoordinate, OrigamiWorkspace, WorkspaceTopology};
 
-
     #[test]
     fn workspace_sheet_has_unbounded_stable_coordinates() {
         let distant = WorkspaceTopology::coordinate_for_index(10_000);
@@ -211,8 +209,14 @@ mod tests {
     #[test]
     fn adjacent_facets_share_a_crease_but_diagonal_facets_do_not() {
         let origin = FacetCoordinate { x: 0, y: 0 };
-        assert!(WorkspaceTopology::shared_crease(origin, FacetCoordinate { x: 1, y: 0 }));
-        assert!(!WorkspaceTopology::shared_crease(origin, FacetCoordinate { x: 1, y: 1 }));
+        assert!(WorkspaceTopology::shared_crease(
+            origin,
+            FacetCoordinate { x: 1, y: 0 }
+        ));
+        assert!(!WorkspaceTopology::shared_crease(
+            origin,
+            FacetCoordinate { x: 1, y: 1 }
+        ));
     }
 
     #[test]

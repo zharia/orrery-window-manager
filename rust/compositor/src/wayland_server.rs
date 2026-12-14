@@ -569,7 +569,8 @@ impl WaylandState {
         {
             return Ok(false);
         }
-        let facet_coordinate = WorkspaceTopology::coordinate_for_index(self.next_toplevel_index as u64);
+        let facet_coordinate =
+            WorkspaceTopology::coordinate_for_index(self.next_toplevel_index as u64);
         let location = self.place_toplevel_location();
         let binding_id = self
             .surface_bindings
