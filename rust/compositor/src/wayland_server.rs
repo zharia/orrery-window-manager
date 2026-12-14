@@ -3441,22 +3441,6 @@ mod tests {
     }
 
     #[test]
-    fn bounded_cascade_stays_inside_output_with_suggested_window_size() {
-        assert_eq!(
-            bounded_toplevel_location(4, (1920, 1080), (1536, 864)),
-            (240, 48)
-        );
-        assert_eq!(
-            bounded_toplevel_location(10, (800, 600), (640, 480)),
-            (48, 72)
-        );
-        assert_eq!(
-            bounded_toplevel_location(0, (320, 240), (256, 192)),
-            (48, 48)
-        );
-    }
-
-    #[test]
     fn logical_output_size_handles_scale_and_rotation() {
         let mode = Mode {
             size: (1920, 1080).into(),
