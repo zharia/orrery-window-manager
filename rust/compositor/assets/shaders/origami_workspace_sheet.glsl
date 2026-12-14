@@ -25,20 +25,25 @@ void main() {
     world.x = ((uv.x - 0.5) * aspect + u_workspace.z) / depth;
     world.y = (uv.y - 0.34 + u_workspace.w) / depth;
 
-    // Each 2.88-unit cell is a planar strip. Its height is a triangular
-    // wave: the slope is constant inside each facet and changes only at
-    // the alternating mountain/valley hinges. This is a piecewise-planar
-    // folded sheet, not a sinusoidal wobble or a finite platform.
-    float fold = clamp(u_workspace.x, -0.45, 0.45);
-    float cell = fract((world.x + u_workspace.y * 0.25) / 2.88);
+    // Workspace facets and initial native surfaces share an 80% output
+    // extent. Express that same cell size in the shader's height-normalised
+    // world coordinates: width is aspect-scaled, height is not. This keeps
+    // the continuous sheet's creases registered with application facets.
+    float facetWidth = 0.80 * aspect;
+    float facetHeight = 0.80;
+
+    // Each cell is a rigid planar strip. Its height is a triangular wave;
+    // slope changes only at alternating mountain/valley hinges.
+    float fold = clamp(u_workspace.x, -0.56, 0.56);
+    float cell = fract((world.x + u_workspace.y * 0.25) / facetWidth);
     float triangle = abs(cell - 0.5) * 2.0;
-    float facetHeight = (triangle - 0.5) * 2.88 * tan(fold);
-    vec2 folded = vec2(world.x, world.y + facetHeight);
-    float fineX = gridLine(folded.x, 0.72, 0.012);
-    float fineY = gridLine(folded.y, 0.72, 0.012);
+    float foldOffset = (triangle - 0.5) * facetWidth * tan(fold);
+    vec2 folded = vec2(world.x, world.y + foldOffset);
+    float fineX = gridLine(folded.x, facetWidth * 0.25, facetWidth * 0.0042);
+    float fineY = gridLine(folded.y, facetHeight * 0.25, facetHeight * 0.015);
     float hingeX = gridLine(cell, 1.0, 0.028);
     float hingeMid = 1.0 - smoothstep(0.018, 0.035, abs(cell - 0.5));
-    float creaseY = gridLine(folded.y, 2.88, 0.028);
+    float creaseY = gridLine(folded.y, facetHeight, facetHeight * 0.01);
     float fine = max(fineX, fineY) * smoothstep(0.0, 0.28, uv.y);
     float crease = max(max(hingeX, hingeMid), creaseY) * smoothstep(0.0, 0.2, uv.y);
     float facetLight = (triangle < 0.5 ? 0.82 : 1.0) * (1.0 - abs(fold) * 0.35);
