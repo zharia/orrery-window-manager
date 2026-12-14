@@ -2574,7 +2574,7 @@ impl WaylandState {
             if !toplevel.mapped || toplevel.animation.is_active() {
                 return None;
             }
-                let (root_width, root_height) =
+            let (root_width, root_height) =
                 with_renderer_surface_state(&toplevel.surface, |surface_state| {
                     surface_state.surface_size()
                 })
@@ -2600,12 +2600,12 @@ impl WaylandState {
                         && local_x < f64::from(size.w)
                         && local_y >= 0.0
                         && local_y < f64::from(size.h))
-                        .then(|| {
-                            (
-                                popup_surface,
-                                Point::from((location.x - local_x, location.y - local_y)),
-                            )
-                        })
+                    .then(|| {
+                        (
+                            popup_surface,
+                            Point::from((location.x - local_x, location.y - local_y)),
+                        )
+                    })
                 });
             if popup_hit.is_some() {
                 return popup_hit;
