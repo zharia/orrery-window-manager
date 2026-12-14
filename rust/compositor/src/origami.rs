@@ -649,6 +649,17 @@ mod tests {
     use super::{FacetCoordinate, OrigamiWorkspace, WorkspaceTopology};
 
     #[test]
+    fn facet_dimensions_match_the_initial_native_surface_extent() {
+        let dimensions = OrigamiWorkspace::facet_dimensions((1920, 1080));
+        assert_eq!(dimensions, (1536.0, 864.0));
+        assert_eq!(
+            OrigamiWorkspace::FACET_EXTENT_RATIO,
+            0.80,
+            "surface and facet dimensions must share one layout contract"
+        );
+    }
+
+    #[test]
     fn facet_mesh_preserves_rigid_dimensions_and_surface_uvs() {
         use super::{FacetCoordinate, FacetMesh, OrigamiWorkspace};
         let mut workspace = OrigamiWorkspace::default();
