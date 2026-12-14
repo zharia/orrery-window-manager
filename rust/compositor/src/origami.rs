@@ -160,6 +160,115 @@ pub struct FacetMesh {
     pub indices: [u32; 6],
 }
 
+
+/// A vertex after camera projection into output-local physical pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProjectedFacetVertex {
+    pub position: [f32; 2],
+    /// Positive camera-space distance; smaller values are nearer.
+    pub depth: f32,
+    pub uv: [f32; 2],
+}
+
+/// Screen-space counterpart of a rigid facet mesh. The same projection is
+/// intended for rendering and pointer-ray intersection, avoiding separate
+/// camera approximations in the compositor.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProjectedFacetMesh {
+    pub vertices: [ProjectedFacetVertex; 4],
+    pub indices: [u32; 6],
+}
+
+/// Perspective camera shared by facet rendering and input geometry.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CameraProjection {
+    output_size: (f64, f64),
+    yaw: f64,
+    pitch: f64,
+    zoom: f64,
+    focal_length: f64,
+    camera_distance: f64,
+}
+
+impl CameraProjection {
+    pub fn new(
+        output_size: (i32, i32),
+        yaw: f64,
+        pitch: f64,
+        zoom: f64,
+    ) -> Option<Self> {
+        let (width, height) = (f64::from(output_size.0), f64::from(output_size.1));
+        if !width.is_finite()
+            || !height.is_finite()
+            || width <= 0.0
+            || height <= 0.0
+            || !yaw.is_finite()
+            || !pitch.is_finite()
+            || !zoom.is_finite()
+            || zoom <= 0.0
+        {
+            return None;
+        }
+        let extent = width.max(height);
+        Some(Self {
+            output_size: (width, height),
+            yaw,
+            pitch,
+            zoom,
+            focal_length: extent * 1.35,
+            camera_distance: extent * 2.5,
+        })
+    }
+
+    /// Project a workspace point. Points on or behind the camera plane are
+    /// rejected rather than producing infinities or mirrored geometry.
+    pub fn project_point(self, point: Vec3) -> Option<ProjectedFacetVertex> {
+        if !point.x.is_finite() || !point.y.is_finite() || !point.z.is_finite() {
+            return None;
+        }
+        let (sin_yaw, cos_yaw) = self.yaw.sin_cos();
+        let (sin_pitch, cos_pitch) = self.pitch.sin_cos();
+        let camera_x = point.x * cos_yaw - point.z * sin_yaw;
+        let yaw_depth = point.x * sin_yaw + point.z * cos_yaw;
+        let camera_y = point.y * cos_pitch - yaw_depth * sin_pitch;
+        let camera_depth_axis = point.y * sin_pitch + yaw_depth * cos_pitch;
+        let depth = self.camera_distance - camera_depth_axis;
+        if !depth.is_finite() || depth <= 1.0e-6 {
+            return None;
+        }
+        let perspective = self.focal_length * self.zoom / depth;
+        let screen_x = self.output_size.0 * 0.5 + camera_x * perspective;
+        let screen_y = self.output_size.1 * 0.5 - camera_y * perspective;
+        if !screen_x.is_finite() || !screen_y.is_finite() {
+            return None;
+        }
+        Some(ProjectedFacetVertex {
+            position: [screen_x as f32, screen_y as f32],
+            depth: depth as f32,
+            uv: [0.0, 0.0],
+        })
+    }
+
+    pub fn project_mesh(self, mesh: FacetMesh) -> Option<ProjectedFacetMesh> {
+        let vertices = mesh.vertices;
+        let projected = [
+            self.project_point(vertices[0].position)?,
+            self.project_point(vertices[1].position)?,
+            self.project_point(vertices[2].position)?,
+            self.project_point(vertices[3].position)?,
+        ];
+        Some(ProjectedFacetMesh {
+            vertices: [
+                ProjectedFacetVertex { uv: vertices[0].uv, ..projected[0] },
+                ProjectedFacetVertex { uv: vertices[1].uv, ..projected[1] },
+                ProjectedFacetVertex { uv: vertices[2].uv, ..projected[2] },
+                ProjectedFacetVertex { uv: vertices[3].uv, ..projected[3] },
+            ],
+            indices: mesh.indices,
+        })
+    }
+}
+
 impl FacetMesh {
     /// Construct a planar quad with stable top-left-origin surface UVs.
     /// Invalid dimensions or a degenerate pose are rejected before upload.
@@ -454,6 +563,15 @@ impl OrigamiWorkspace {
         }
     }
 
+    pub fn camera_projection(&self, output_size: (i32, i32)) -> Option<CameraProjection> {
+        CameraProjection::new(
+            output_size,
+            self.camera_yaw,
+            self.camera_pitch,
+            self.zoom,
+        )
+    }
+
     /// Project a persistent facet coordinate. There is deliberately no output
     /// clamp: the sheet continues beyond the viewport and camera motion reveals
     /// neighbouring coordinates rather than compressing them onto the screen.
@@ -479,18 +597,12 @@ impl OrigamiWorkspace {
         let facet_height = height * 0.62;
         let pose = self.facet_pose_at(coordinate, facet_width, facet_height);
         let facet_centre = pose.transform_point((facet_width * 0.5, facet_height * 0.5));
-        let x = facet_centre.x - facet_width * 0.5;
-        let y = facet_centre.y - facet_height * 0.5;
-        let z = facet_centre.z;
-        let cy = self.camera_yaw.cos();
-        let sy = self.camera_yaw.sin();
-        let cp = self.camera_pitch.cos();
-        let sp = self.camera_pitch.sin();
-        let camera_x = x * cy - z * sy;
-        let camera_z = x * sy + z * cy;
-        let camera_y = y * cp - camera_z * sp;
-        let centre_x = width * 0.5 + camera_x * self.zoom;
-        let centre_y = height * 0.5 + camera_y * self.zoom;
+        let projected = self
+            .camera_projection(output_size)
+            .and_then(|camera| camera.project_point(facet_centre));
+        let (centre_x, centre_y) = projected
+            .map(|point| (f64::from(point.position[0]), f64::from(point.position[1])))
+            .unwrap_or((width * 0.5, height * 0.5));
         let left = centre_x - window_width * 0.5 + f64::from(local_offset.0);
         let top = centre_y - window_height * 0.5 + f64::from(local_offset.1);
         (left.round() as i32, top.round() as i32)
@@ -525,6 +637,38 @@ mod tests {
         assert_eq!(mesh.vertices[0].uv, [0.0, 0.0]);
         assert_eq!(mesh.vertices[2].uv, [1.0, 1.0]);
         assert_eq!(mesh.indices, [0, 1, 2, 0, 2, 3]);
+    }
+
+    #[test]
+    fn camera_projection_preserves_uvs_and_orders_depth() {
+        use super::{CameraProjection, FacetCoordinate, FacetMesh, OrigamiWorkspace};
+        let mut workspace = OrigamiWorkspace::default();
+        workspace.set_fold_degrees(22.0);
+        let pose = workspace.facet_pose_at(FacetCoordinate { x: 1, y: 0 }, 2.0, 1.0);
+        let mesh = FacetMesh::from_pose(pose, 2.0, 1.0).unwrap();
+        let camera = CameraProjection::new((1920, 1080), -0.38, 0.32, 1.0).unwrap();
+        let projected = camera.project_mesh(mesh).unwrap();
+        assert_eq!(projected.indices, mesh.indices);
+        assert_eq!(projected.vertices[0].uv, [0.0, 0.0]);
+        assert_eq!(projected.vertices[2].uv, [1.0, 1.0]);
+        assert!(projected.vertices.iter().all(|vertex| {
+            vertex.position[0].is_finite()
+                && vertex.position[1].is_finite()
+                && vertex.depth.is_finite()
+                && vertex.depth > 0.0
+        }));
+    }
+
+    #[test]
+    fn camera_projection_rejects_invalid_and_behind_camera_points() {
+        use super::{CameraProjection, Vec3};
+        assert!(CameraProjection::new((0, 1080), 0.0, 0.0, 1.0).is_none());
+        let camera = CameraProjection::new((1920, 1080), 0.0, 0.0, 1.0).unwrap();
+        assert!(camera.project_point(Vec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 10_000.0,
+        }).is_none());
     }
 
     #[test]
