@@ -338,6 +338,38 @@ impl OrigamiWorkspace {
         self.project_window_at(coordinate, local_offset, window_size, output_size)
     }
 
+    /// Build a rigid accordion-sheet facet frame from its persistent grid
+    /// coordinate. Every vertical crease is shared by its two neighbouring
+    /// facets; alternating hinge signs keep the sheet connected without
+    /// accumulating arbitrary per-window offsets.
+    pub fn facet_pose_at(
+        &self,
+        coordinate: FacetCoordinate,
+        facet_width: f64,
+        facet_height: f64,
+    ) -> FacetPose {
+        let steps = coordinate.x.unsigned_abs();
+        let direction = if coordinate.x < 0 { -1.0 } else { 1.0 };
+        let angle = self.fold_degrees.to_radians() * direction;
+        let pairs = (steps / 2) as f64;
+        let remainder = (steps % 2) as f64;
+        let cosine = angle.cos();
+        let sine = angle.sin();
+        let origin = Vec3 {
+            x: direction * (pairs * facet_width * (1.0 + cosine) + remainder * facet_width),
+            y: coordinate.y as f64 * facet_height,
+            z: pairs * facet_width * sine,
+        };
+        let orientation = if steps % 2 == 1 { angle } else { 0.0 };
+        let (sin_orientation, cos_orientation) = orientation.sin_cos();
+        FacetPose {
+            origin,
+            u: Vec3 { x: cos_orientation, y: 0.0, z: sin_orientation },
+            v: Vec3 { x: 0.0, y: 1.0, z: 0.0 },
+            normal: Vec3 { x: -sin_orientation, y: 0.0, z: cos_orientation },
+        }
+    }
+
     /// Project a persistent facet coordinate. There is deliberately no output
     /// clamp: the sheet continues beyond the viewport and camera motion reveals
     /// neighbouring coordinates rather than compressing them onto the screen.
@@ -356,14 +388,13 @@ impl OrigamiWorkspace {
             f64::from(window_size.0.max(1)),
             f64::from(window_size.1.max(1)),
         );
-        let grid_x = coordinate.x as f64;
-        let grid_y = coordinate.y as f64;
-        let x = grid_x * width * 0.62;
-        let y = grid_y * height * 0.62;
-        // A periodic height field gives the sheet a coherent folded profile;
-        // app buffers themselves remain rigid, rectangular presentation planes.
-        let phase = (grid_x + grid_y) * std::f64::consts::FRAC_PI_2;
-        let z = phase.sin() * width.min(height) * 0.18 * self.fold_degrees.to_radians().sin();
+        // Each workspace cell is an articulated facet. The app remains a
+        // crisp axis-aligned rectangle; only its owning facet anchor is
+        // projected through the 3D accordion geometry.
+        let pose = self.facet_pose_at(coordinate, width * 0.62, height * 0.62);
+        let x = pose.origin.x;
+        let y = pose.origin.y;
+        let z = pose.origin.z;
         let cy = self.camera_yaw.cos();
         let sy = self.camera_yaw.sin();
         let cp = self.camera_pitch.cos();
@@ -493,6 +524,38 @@ mod tests {
                 z: 0.0,
             })
             .is_none());
+    }
+
+    #[test]
+    fn adjacent_facet_origins_share_their_hinge_edge() {
+        let workspace = OrigamiWorkspace {
+            fold_degrees: 28.0,
+            ..OrigamiWorkspace::default()
+        };
+        let first = workspace.facet_pose_at(FacetCoordinate { x: 0, y: 0 }, 100.0, 80.0);
+        let second = workspace.facet_pose_at(FacetCoordinate { x: 1, y: 0 }, 100.0, 80.0);
+        let hinge = first.transform_point((100.0, 0.0));
+        let delta = hinge.subtract(second.origin);
+        assert!(delta.dot(delta).sqrt() < 1.0e-9);
+        let first_far = first.transform_point((100.0, 80.0));
+        let second_far = second.transform_point((0.0, 80.0));
+        let edge_delta = first_far.subtract(second_far);
+        assert!(edge_delta.dot(edge_delta).sqrt() < 1.0e-9);
+    }
+
+    #[test]
+    fn accordion_facet_frames_remain_rigid_and_alternate_orientation() {
+        let workspace = OrigamiWorkspace {
+            fold_degrees: 28.0,
+            ..OrigamiWorkspace::default()
+        };
+        let flat = workspace.facet_pose_at(FacetCoordinate { x: 0, y: 0 }, 100.0, 80.0);
+        let folded = workspace.facet_pose_at(FacetCoordinate { x: 1, y: 0 }, 100.0, 80.0);
+        let next = workspace.facet_pose_at(FacetCoordinate { x: 2, y: 0 }, 100.0, 80.0);
+        assert!((folded.u.dot(folded.v)).abs() < 1.0e-9);
+        assert!((folded.u.dot(folded.u) - 1.0).abs() < 1.0e-9);
+        assert!((flat.u.dot(next.u) - 1.0).abs() < 1.0e-9);
+        assert!(folded.normal.z < flat.normal.z);
     }
 
     #[test]
