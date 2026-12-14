@@ -2961,8 +2961,7 @@ mod tests {
     use std::{collections::HashSet, ffi::OsStr};
 
     use super::{
-        initial_toplevel_size,
-        logical_output_size, pointer_press_changes_keyboard_focus,
+        initial_toplevel_size, logical_output_size, pointer_press_changes_keyboard_focus,
         scene_entry_holds_keyboard_focus, should_replace_override_redirect_handle,
         x11_geometry_contains_point, x11_surface_commit_owns_mapping, x11_surface_location,
         KeyState, Keycode, Mode, Scale, Transform, X11WindowMapState,
