@@ -330,11 +330,12 @@ fn draw_projected_surface_elements(
                         UniformValue::_2f(width as f32, height as f32),
                     ),
                 ];
+                let local_damage = [Rectangle::from_size(destination.size)];
                 frame.render_texture_from_to(
                     texture,
                     element.src(),
                     destination,
-                    &[destination],
+                    &local_damage,
                     &[],
                     element.transform(),
                     alpha,
