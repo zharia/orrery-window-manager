@@ -693,11 +693,8 @@ mod tests {
             })
             .is_none());
 
-        let pose = OrigamiWorkspace::default().facet_pose_at(
-            FacetCoordinate { x: 0, y: 0 },
-            2.0,
-            1.0,
-        );
+        let pose =
+            OrigamiWorkspace::default().facet_pose_at(FacetCoordinate { x: 0, y: 0 }, 2.0, 1.0);
         let mut mesh = FacetMesh::from_pose(pose, 2.0, 1.0).unwrap();
         mesh.vertices[0].uv = [f32::NAN, 0.0];
         assert!(camera.project_mesh(mesh).is_none());
