@@ -264,8 +264,19 @@ impl CameraProjection {
     ) -> Option<(f64, f64)> {
         if !screen.0.is_finite()
             || !screen.1.is_finite()
-            || ![plane_origin.x, plane_origin.y, plane_origin.z,
-                u.x, u.y, u.z, v.x, v.y, v.z].iter().all(|value| value.is_finite())
+            || ![
+                plane_origin.x,
+                plane_origin.y,
+                plane_origin.z,
+                u.x,
+                u.y,
+                u.z,
+                v.x,
+                v.y,
+                v.z,
+            ]
+            .iter()
+            .all(|value| value.is_finite())
         {
             return None;
         }
