@@ -120,10 +120,7 @@ fn project_surface_corner(
     facet_size: (f64, f64),
     camera: CameraProjection,
 ) -> Option<(f64, f64)> {
-    let local = (
-        point.0 - window_centre.0,
-        point.1 - window_centre.1,
-    );
+    let local = (point.0 - window_centre.0, point.1 - window_centre.1);
     let half_width = facet_size.0 * 0.5;
     let half_height = facet_size.1 * 0.5;
     let world = facet_pose.transform_point((half_width + local.0, half_height + local.1));
@@ -214,8 +211,7 @@ fn draw_projected_surface_elements(
             f64::from(toplevel.location.1) + f64::from(root_height) * 0.5,
         );
         let (_, yaw, pitch, zoom) = toplevel.workspace_pose;
-        let Some(camera) =
-            CameraProjection::new((output_size.w, output_size.h), yaw, pitch, zoom)
+        let Some(camera) = CameraProjection::new((output_size.w, output_size.h), yaw, pitch, zoom)
         else {
             continue;
         };
