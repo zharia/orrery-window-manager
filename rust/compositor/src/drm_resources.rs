@@ -203,10 +203,10 @@ fn draw_projected_surface_elements(
         let (root_width, root_height) = toplevel
             .surface_size
             .unwrap_or((geometry.size.w, geometry.size.h));
-        let window_centre = (
+        let window_centre = toplevel.facet_anchor.unwrap_or((
             f64::from(toplevel.location.0) + f64::from(root_width) * 0.5,
             f64::from(toplevel.location.1) + f64::from(root_height) * 0.5,
-        );
+        ));
         let (_, yaw, pitch, zoom) = toplevel.workspace_pose;
         let Some(camera) = CameraProjection::new((output_size.w, output_size.h), yaw, pitch, zoom)
         else {
