@@ -269,13 +269,19 @@ fn draw_projected_surface_elements(
                 let Some(inverse) = inverse_homography_for_quad(quad, (left, top)) else {
                     continue;
                 };
-                let uniforms = [Uniform::new(
-                    "u_inverse_homography",
-                    UniformValue::Matrix3x3 {
-                        matrices: vec![inverse],
-                        transpose: false,
-                    },
-                )];
+                let uniforms = [
+                    Uniform::new(
+                        "u_inverse_homography",
+                        UniformValue::Matrix3x3 {
+                            matrices: vec![inverse],
+                            transpose: false,
+                        },
+                    ),
+                    Uniform::new(
+                        "u_destination_size",
+                        UniformValue::_2f(width as f32, height as f32),
+                    ),
+                ];
                 frame.render_texture_from_to(
                     texture,
                     element.src(),
@@ -982,10 +988,10 @@ impl DrmResourceOwner {
         )?;
         let facet_surface_shader = renderer.compile_custom_texture_shader(
             include_str!("../assets/shaders/origami_surface.frag"),
-            &[UniformName::new(
-                "u_inverse_homography",
-                UniformType::Matrix3x3,
-            )],
+            &[
+                UniformName::new("u_inverse_homography", UniformType::Matrix3x3),
+                UniformName::new("u_destination_size", UniformType::_2f),
+            ],
         )?;
         let dmabuf_format_count = renderer
             .egl_context()
