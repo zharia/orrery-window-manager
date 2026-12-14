@@ -593,7 +593,7 @@ mod tests {
     #[test]
     fn folding_repositions_a_facet_without_changing_its_native_extent() {
         let mut workspace = OrigamiWorkspace::default();
-        let flat = workspace.project_window(0, (0, 0), (640, 400), (1920, 1080));
+        let flat = workspace.project_window(1, (0, 0), (640, 400), (1920, 1080));
         workspace.set_fold_degrees(24.0);
         let folded = workspace.project_window(0, (0, 0), (640, 400), (1920, 1080));
         assert_ne!(flat, folded);
