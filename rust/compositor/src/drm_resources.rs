@@ -13,11 +13,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{
-    matrix_rain::MatrixTransitionSample,
-    origami::{CameraProjection, Vec3},
-    wayland_server::MappedToplevel,
-};
+use crate::{matrix_rain::MatrixTransitionSample, wayland_server::MappedToplevel};
+use orrery_compositor::origami::{CameraProjection, FacetPose, Vec3};
 
 use smithay::{
     backend::{
@@ -116,7 +113,7 @@ fn project_surface_corner(
     point: (f64, f64),
     window_centre: (f64, f64),
     screen_offset: (f64, f64),
-    facet_pose: crate::origami::FacetPose,
+    facet_pose: FacetPose,
     facet_size: (f64, f64),
     camera: CameraProjection,
 ) -> Option<(f64, f64)> {
