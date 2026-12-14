@@ -185,7 +185,7 @@ impl Material {
                     &self.clearcoat,
                     &self.clearcoat_roughness,
                 ]
-                .into_iter(),
+
             )
             .all(|value| value.is_finite());
         if !finite {
