@@ -1022,21 +1022,32 @@ impl DrmResourceOwner {
         let mut renderer = unsafe { GlesRenderer::new(context) }
             .map_err(|error| format!("Smithay GLES renderer initialisation failed: {error}"))?;
         let cursor_sprite = load_cursor_sprite(&mut renderer)?;
-        let matrix_shader = renderer.compile_custom_pixel_shader(
-            include_str!("../assets/shaders/matrix_rain.glsl"),
-            &[UniformName::new("u_transition", UniformType::_4f)],
-        )?;
-        let workspace_sheet_shader = renderer.compile_custom_pixel_shader(
-            include_str!("../assets/shaders/origami_workspace_sheet.glsl"),
-            &[UniformName::new("u_workspace", UniformType::_4f)],
-        )?;
-        let facet_surface_shader = renderer.compile_custom_texture_shader(
-            include_str!("../assets/shaders/origami_surface.frag"),
-            &[
-                UniformName::new("u_inverse_homography", UniformType::Matrix3x3),
-                UniformName::new("u_destination_size", UniformType::_2f),
-            ],
-        )?;
+        println!("GLES shader compilation: matrix_rain.glsl (normal + debug variants)");
+        let matrix_shader = renderer
+            .compile_custom_pixel_shader(
+                include_str!("../assets/shaders/matrix_rain.glsl"),
+                &[UniformName::new("u_transition", UniformType::_4f)],
+            )
+            .map_err(|error| format!("GLES shader compilation failed for matrix_rain.glsl: {error:?}"))?;
+
+        println!("GLES shader compilation: origami_workspace_sheet.glsl (normal + debug variants)");
+        let workspace_sheet_shader = renderer
+            .compile_custom_pixel_shader(
+                include_str!("../assets/shaders/origami_workspace_sheet.glsl"),
+                &[UniformName::new("u_workspace", UniformType::_4f)],
+            )
+            .map_err(|error| format!("GLES shader compilation failed for origami_workspace_sheet.glsl: {error:?}"))?;
+
+        println!("GLES shader compilation: origami_surface.frag (texture normal + debug variants)");
+        let facet_surface_shader = renderer
+            .compile_custom_texture_shader(
+                include_str!("../assets/shaders/origami_surface.frag"),
+                &[
+                    UniformName::new("u_inverse_homography", UniformType::Matrix3x3),
+                    UniformName::new("u_destination_size", UniformType::_2f),
+                ],
+            )
+            .map_err(|error| format!("GLES shader compilation failed for origami_surface.frag: {error:?}"))?;
         let dmabuf_format_count = renderer
             .egl_context()
             .dmabuf_render_formats()
