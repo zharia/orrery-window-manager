@@ -758,6 +758,38 @@ mod tests {
     }
 
     #[test]
+    fn inverse_camera_projection_recovers_facet_local_pointer_coordinates() {
+        use super::{CameraProjection, FacetCoordinate, OrigamiWorkspace, Vec3};
+        let mut workspace = OrigamiWorkspace::default();
+        workspace.set_fold_degrees(22.0);
+        let output = (1920, 1080);
+        let facet_size = OrigamiWorkspace::facet_dimensions(output);
+        let pose = workspace.facet_pose_at(FacetCoordinate { x: 1, y: 0 }, facet_size.0, facet_size.1);
+        let camera = workspace.camera_projection(output).unwrap();
+        let expected = (173.25, 291.75);
+        let world = pose.transform_point((facet_size.0 * 0.5 + expected.0, facet_size.1 * 0.5 + expected.1));
+        let projected = camera.project_point(Vec3 {
+            x: world.x - facet_size.0 * 0.5,
+            y: world.y - facet_size.1 * 0.5,
+            z: world.z,
+        }).unwrap();
+        let centre = pose.transform_point((facet_size.0 * 0.5, facet_size.1 * 0.5));
+        let plane_origin = Vec3 {
+            x: centre.x - facet_size.0 * 0.5,
+            y: centre.y - facet_size.1 * 0.5,
+            z: centre.z,
+        };
+        let actual = camera.unproject_point_on_plane(
+            (f64::from(projected.position[0]), f64::from(projected.position[1])),
+            plane_origin,
+            pose.u,
+            pose.v,
+        ).unwrap();
+        assert!((actual.0 - expected.0).abs() < 0.02, "x: {actual:?}");
+        assert!((actual.1 - expected.1).abs() < 0.02, "y: {actual:?}");
+    }
+
+    #[test]
     fn camera_projection_rejects_values_outside_f32_render_range() {
         use super::{CameraProjection, FacetCoordinate, FacetMesh, OrigamiWorkspace, Vec3};
         let camera = CameraProjection::new((1920, 1080), 0.0, 0.0, 1.0).unwrap();
