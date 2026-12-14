@@ -142,6 +142,53 @@ impl FacetPose {
     }
 }
 
+/// One vertex of an application-bearing facet mesh. Positions are in
+/// workspace-local metres; UVs address the unmodified Wayland surface.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FacetVertex {
+    pub position: Vec3,
+    pub normal: Vec3,
+    pub uv: [f32; 2],
+}
+
+/// Two-triangle representation of a rigid application facet. The mesh is a
+/// rendering representation only: its corners derive from the canonical pose
+/// and never become an independent source of kinematics.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FacetMesh {
+    pub vertices: [FacetVertex; 4],
+    pub indices: [u32; 6],
+}
+
+impl FacetMesh {
+    /// Construct a planar quad with stable top-left-origin surface UVs.
+    /// Invalid dimensions or a degenerate pose are rejected before upload.
+    pub fn from_pose(pose: FacetPose, width: f64, height: f64) -> Option<Self> {
+        if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
+            return None;
+        }
+        let normal = pose.normal.normalized()?;
+        let u = pose.u.normalized()?;
+        let v = pose.v.normalized()?;
+        if u.dot(v).abs() > 1.0e-6
+            || u.dot(normal).abs() > 1.0e-6
+            || v.dot(normal).abs() > 1.0e-6
+        {
+            return None;
+        }
+        let point = |x, y| pose.transform_point((x, y));
+        Some(Self {
+            vertices: [
+                FacetVertex { position: point(0.0, 0.0), normal, uv: [0.0, 0.0] },
+                FacetVertex { position: point(width, 0.0), normal, uv: [1.0, 0.0] },
+                FacetVertex { position: point(width, height), normal, uv: [1.0, 1.0] },
+                FacetVertex { position: point(0.0, height), normal, uv: [0.0, 1.0] },
+            ],
+            indices: [0, 1, 2, 0, 2, 3],
+        })
+    }
+}
+
 /// Deterministic, interruptible fold interpolation. The compositor samples
 /// this with its frame clock; retargeting starts from the currently displayed
 /// angle, so reversing direction never jumps back to an obsolete endpoint.
@@ -433,6 +480,34 @@ impl OrigamiWorkspace {
 #[cfg(test)]
 mod tests {
     use super::{FacetCoordinate, OrigamiWorkspace, WorkspaceTopology};
+
+    #[test]
+    fn facet_mesh_preserves_rigid_dimensions_and_surface_uvs() {
+        use super::{FacetCoordinate, FacetMesh, OrigamiWorkspace};
+        let mut workspace = OrigamiWorkspace::default();
+        workspace.set_fold_degrees(22.0);
+        let pose = workspace.facet_pose_at(FacetCoordinate { x: 1, y: 0 }, 2.0, 1.0);
+        let mesh = FacetMesh::from_pose(pose, 2.0, 1.0).unwrap();
+        let distance = |a: super::Vec3, b: super::Vec3| {
+            let delta = a.subtract(b);
+            delta.dot(delta).sqrt()
+        };
+        assert!((distance(mesh.vertices[0].position, mesh.vertices[1].position) - 2.0).abs() < 1.0e-9);
+        assert!((distance(mesh.vertices[1].position, mesh.vertices[2].position) - 1.0).abs() < 1.0e-9);
+        assert_eq!(mesh.vertices[0].uv, [0.0, 0.0]);
+        assert_eq!(mesh.vertices[2].uv, [1.0, 1.0]);
+        assert_eq!(mesh.indices, [0, 1, 2, 0, 2, 3]);
+    }
+
+    #[test]
+    fn facet_mesh_rejects_invalid_dimensions_and_degenerate_frames() {
+        use super::{FacetMesh, FacetPose, Vec3};
+        let pose = FacetPose::flat(Vec3 { x: 0.0, y: 0.0, z: 0.0 });
+        assert!(FacetMesh::from_pose(pose, 0.0, 1.0).is_none());
+        let mut invalid = pose;
+        invalid.normal = Vec3 { x: 0.0, y: 0.0, z: 0.0 };
+        assert!(FacetMesh::from_pose(invalid, 1.0, 1.0).is_none());
+    }
 
     #[test]
     fn fold_transition_is_continuous_when_retargeted_or_reversed() {
