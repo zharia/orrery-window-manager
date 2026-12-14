@@ -19,7 +19,8 @@ use std::{
 
 use crate::window_animation::WindowAnimation;
 use orrery_compositor::origami::{
-    FacetCoordinate, FacetPose, FoldTransition, OrigamiWorkspace, WorkspaceTopology,
+    CameraProjection, FacetCoordinate, FacetPose, FoldTransition, OrigamiWorkspace, Vec3,
+    WorkspaceTopology,
 };
 use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
 
@@ -624,6 +625,40 @@ impl WaylandState {
     /// Keep keyboard focus on a mapped toplevel after unmap or destruction.
     /// If the current focus is no longer eligible, fall back to the topmost
     /// mapped toplevel; an empty scene receives no keyboard focus.
+    /// Convert a pointer position into root-surface coordinates by intersecting
+    /// its ray with the same rigid facet plane used by the surface renderer.
+    fn surface_local_position(
+        &self,
+        toplevel: &SceneToplevel,
+        location: Point<f64, Logical>,
+    ) -> Option<(f64, f64)> {
+        let output_size = self.outputs.first().and_then(|output| {
+            let mode = output.current_mode()?;
+            logical_output_size(mode, output.current_scale(), output.current_transform())
+        }).unwrap_or((1920, 1080));
+        let (root_width, root_height) = with_renderer_surface_state(&toplevel.surface, |state| {
+            state.surface_size()
+        }).flatten().map(|size| (f64::from(size.w), f64::from(size.h)))?;
+        let facet_size = OrigamiWorkspace::facet_dimensions(output_size);
+        let pose = self.origami_workspace.facet_pose_at(
+            toplevel.facet_coordinate, facet_size.0, facet_size.1,
+        );
+        let half_width = facet_size.0 * 0.5;
+        let half_height = facet_size.1 * 0.5;
+        let plane_origin = pose.transform_point((half_width, half_height)).subtract(Vec3 {
+            x: half_width, y: half_height, z: 0.0,
+        });
+        let (yaw, pitch, zoom) = self.origami_workspace.camera_pose();
+        let camera = CameraProjection::new(output_size, yaw, pitch, zoom)?;
+        let screen = (
+            location.x - f64::from(toplevel.location.0),
+            location.y - f64::from(toplevel.location.1),
+        );
+        let centred = camera.unproject_point_on_plane(screen, plane_origin, pose.u, pose.v)?;
+        let local = (centred.0 + root_width * 0.5, centred.1 + root_height * 0.5);
+        (local.0.is_finite() && local.1.is_finite()).then_some(local)
+    }
+
     fn repair_keyboard_focus(&mut self) {
         let focused_is_mapped = self
             .keyboard
@@ -2529,50 +2564,34 @@ impl WaylandState {
             if !toplevel.mapped || toplevel.animation.is_active() {
                 return None;
             }
+            let (root_width, root_height) = with_renderer_surface_state(
+                &toplevel.surface, |surface_state| surface_state.surface_size(),
+            ).flatten().map(|size| (f64::from(size.w), f64::from(size.h)))?;
+            let root_local = state.surface_local_position(toplevel, location)?;
 
-            // Popup surfaces are above their parent and must receive pointer
-            // focus before the root surface. PopupManager supplies accumulated
-            // root-relative offsets, including nested popup ancestry.
+            // PopupManager offsets are root-relative. Test popups in the same
+            // unprojected coordinates, preserving their exact client-local origin.
             let popups: Vec<_> = PopupManager::popups_for_surface(&toplevel.surface).collect();
-            let popup_hit = popups
-                .into_iter()
-                .rev()
-                .find_map(|(popup, relative_location)| {
-                    let popup_surface = popup.wl_surface().clone();
-                    let size = with_renderer_surface_state(&popup_surface, |surface_state| {
-                        surface_state.surface_size()
-                    })
-                    .flatten()?;
-                    // PopupManager's accumulated position includes the
-                    // popup geometry origin; hit-test the same surface origin
-                    // used by the renderer.
-                    let projected = state.projected_location(toplevel);
-                    let left = f64::from(projected.0 + relative_location.x);
-                    let top = f64::from(projected.1 + relative_location.y);
-                    let right = left + f64::from(size.w);
-                    let bottom = top + f64::from(size.h);
-                    (location.x >= left
-                        && location.x < right
-                        && location.y >= top
-                        && location.y < bottom)
-                        .then(|| (popup_surface, Point::from((left, top))))
-                });
+            let popup_hit = popups.into_iter().rev().find_map(|(popup, relative_location)| {
+                let popup_surface = popup.wl_surface().clone();
+                let size = with_renderer_surface_state(&popup_surface, |surface_state| {
+                    surface_state.surface_size()
+                }).flatten()?;
+                let local_x = root_local.0 - f64::from(relative_location.x);
+                let local_y = root_local.1 - f64::from(relative_location.y);
+                (local_x >= 0.0 && local_x < f64::from(size.w)
+                    && local_y >= 0.0 && local_y < f64::from(size.h))
+                    .then(|| (popup_surface, Point::from((location.x - local_x, location.y - local_y))))
+            });
             if popup_hit.is_some() {
                 return popup_hit;
             }
-
-            let size = with_renderer_surface_state(&toplevel.surface, |surface_state| {
-                surface_state.surface_size()
-            })
-            .flatten()?;
-            let projected = state.projected_location(toplevel);
-            let left = f64::from(projected.0);
-            let top = f64::from(projected.1);
-            let right = left + f64::from(size.w);
-            let bottom = top + f64::from(size.h);
-            if location.x >= left && location.x < right && location.y >= top && location.y < bottom
+            if root_local.0 >= 0.0 && root_local.0 < root_width
+                && root_local.1 >= 0.0 && root_local.1 < root_height
             {
-                Some((toplevel.surface.clone(), Point::from((left, top))))
+                Some((toplevel.surface.clone(), Point::from((
+                    location.x - root_local.0, location.y - root_local.1,
+                ))))
             } else {
                 None
             }
