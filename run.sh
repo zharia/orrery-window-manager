@@ -195,7 +195,7 @@ capture_graphics_diagnostics() {
       [[ ! -d "$manifest_dir" ]] || find "$manifest_dir" -maxdepth 1 -type f -name '*.json' -print -exec cat {} \; 2>&1
     done
     printf '\n=== EGL diagnostic utility ===\n'
-    if command -v eglinfo >/dev/null 2>&1; then timeout 12s eglinfo --display surfaceless 2>&1 | head -n 180 || true; else echo 'eglinfo unavailable (optional egl-utils package)'; fi
+    if command -v eglinfo >/dev/null 2>&1; then timeout 12s eglinfo -p surfaceless 2>&1 | head -n 180 || true; else echo 'eglinfo unavailable (optional egl-utils package)'; fi
     printf '\n=== Rust toolchain ===\n'; rustc --version --verbose 2>&1 || true; cargo --version 2>&1 || true
     printf '\n=== Executable graphics dependencies ===\n'
     if [[ -x rust/target/debug/orrery-compositor ]]; then ldd rust/target/debug/orrery-compositor 2>&1 | grep -Ei 'EGL|GLES|GLX|OpenGL|gbm|drm|nvidia|not found' || true; else echo 'Compositor executable was not produced.'; fi
