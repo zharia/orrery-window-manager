@@ -16,6 +16,7 @@ pub enum OpacityMode {
 /// hard-coded shader behaviour; every material remains explicitly editable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaterialRole {
+    ApplicationContent,
     WorkspaceSubstrate,
     MetallicFacetEdge,
     CeramicFacetEdge,
@@ -40,6 +41,14 @@ pub struct MaterialTextures {
     pub opacity_linear: Option<String>,
 }
 
+/// Material response model. Application content is unlit so scene lighting
+/// cannot wash out or recolour the client's own pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShadingModel {
+    Unlit,
+    MetallicRoughness,
+}
+
 /// Metallic-roughness material descriptor.
 ///
 /// base_color and emissive are linear RGB values. roughness is the perceptual
@@ -49,6 +58,7 @@ pub struct MaterialTextures {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Material {
     pub role: MaterialRole,
+    pub shading_model: ShadingModel,
     pub base_color: [f32; 4],
     pub metallic: f32,
     pub roughness: f32,
@@ -69,6 +79,7 @@ impl Material {
     pub fn for_role(role: MaterialRole) -> Self {
         let mut material = Self {
             role,
+            shading_model: ShadingModel::MetallicRoughness,
             base_color: [0.018, 0.034, 0.052, 1.0],
             metallic: 0.0,
             roughness: 0.68,
@@ -84,6 +95,14 @@ impl Material {
             textures: MaterialTextures::default(),
         };
         match role {
+            MaterialRole::ApplicationContent => {
+                material.shading_model = ShadingModel::Unlit;
+                material.base_color = [1.0, 1.0, 1.0, 1.0];
+                material.roughness = 1.0;
+                material.normal_strength = 0.0;
+                material.height_scale_metres = 0.0;
+                material.ambient_occlusion_strength = 0.0;
+            }
             MaterialRole::WorkspaceSubstrate => {}
             MaterialRole::MetallicFacetEdge => {
                 material.base_color = [0.16, 0.21, 0.24, 1.0];
@@ -232,13 +251,24 @@ mod tests {
     #[test]
     fn every_surface_role_has_a_valid_material() {
         for role in [
-            MaterialRole::WorkspaceSubstrate, MaterialRole::MetallicFacetEdge,
+            MaterialRole::ApplicationContent, MaterialRole::WorkspaceSubstrate, MaterialRole::MetallicFacetEdge,
             MaterialRole::CeramicFacetEdge, MaterialRole::CreaseGroove,
             MaterialRole::Bedrock, MaterialRole::Soil, MaterialRole::Water,
             MaterialRole::Vegetation, MaterialRole::Glass,
         ] {
             Material::for_role(role).validate().unwrap();
         }
+    }
+
+    #[test]
+    fn application_content_is_unlit_and_has_no_surface_displacement() {
+        let material = Material::for_role(MaterialRole::ApplicationContent);
+        assert_eq!(material.shading_model, ShadingModel::Unlit);
+        assert_eq!(material.base_color, [1.0, 1.0, 1.0, 1.0]);
+        assert_eq!(material.normal_strength, 0.0);
+        assert_eq!(material.height_scale_metres, 0.0);
+        assert_eq!(material.ambient_occlusion_strength, 0.0);
+        material.validate().unwrap();
     }
 
     #[test]
