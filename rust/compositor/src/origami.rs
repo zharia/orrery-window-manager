@@ -160,7 +160,6 @@ pub struct FacetMesh {
     pub indices: [u32; 6],
 }
 
-
 /// A vertex after camera projection into output-local physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ProjectedFacetVertex {
@@ -191,12 +190,7 @@ pub struct CameraProjection {
 }
 
 impl CameraProjection {
-    pub fn new(
-        output_size: (i32, i32),
-        yaw: f64,
-        pitch: f64,
-        zoom: f64,
-    ) -> Option<Self> {
+    pub fn new(output_size: (i32, i32), yaw: f64, pitch: f64, zoom: f64) -> Option<Self> {
         let (width, height) = (f64::from(output_size.0), f64::from(output_size.1));
         if !width.is_finite()
             || !height.is_finite()
@@ -259,10 +253,22 @@ impl CameraProjection {
         ];
         Some(ProjectedFacetMesh {
             vertices: [
-                ProjectedFacetVertex { uv: vertices[0].uv, ..projected[0] },
-                ProjectedFacetVertex { uv: vertices[1].uv, ..projected[1] },
-                ProjectedFacetVertex { uv: vertices[2].uv, ..projected[2] },
-                ProjectedFacetVertex { uv: vertices[3].uv, ..projected[3] },
+                ProjectedFacetVertex {
+                    uv: vertices[0].uv,
+                    ..projected[0]
+                },
+                ProjectedFacetVertex {
+                    uv: vertices[1].uv,
+                    ..projected[1]
+                },
+                ProjectedFacetVertex {
+                    uv: vertices[2].uv,
+                    ..projected[2]
+                },
+                ProjectedFacetVertex {
+                    uv: vertices[3].uv,
+                    ..projected[3]
+                },
             ],
             indices: mesh.indices,
         })
@@ -564,12 +570,7 @@ impl OrigamiWorkspace {
     }
 
     pub fn camera_projection(&self, output_size: (i32, i32)) -> Option<CameraProjection> {
-        CameraProjection::new(
-            output_size,
-            self.camera_yaw,
-            self.camera_pitch,
-            self.zoom,
-        )
+        CameraProjection::new(output_size, self.camera_yaw, self.camera_pitch, self.zoom)
     }
 
     /// Project a persistent facet coordinate. There is deliberately no output
@@ -669,11 +670,13 @@ mod tests {
         use super::{CameraProjection, Vec3};
         assert!(CameraProjection::new((0, 1080), 0.0, 0.0, 1.0).is_none());
         let camera = CameraProjection::new((1920, 1080), 0.0, 0.0, 1.0).unwrap();
-        assert!(camera.project_point(Vec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 10_000.0,
-        }).is_none());
+        assert!(camera
+            .project_point(Vec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 10_000.0,
+            })
+            .is_none());
     }
 
     #[test]
