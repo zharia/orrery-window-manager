@@ -174,19 +174,16 @@ impl Material {
             .base_color
             .iter()
             .chain(self.emissive.iter())
-            .chain(
-                [
-                    &self.metallic,
-                    &self.roughness,
-                    &self.normal_strength,
-                    &self.height_scale_metres,
-                    &self.ambient_occlusion_strength,
-                    &self.transmission,
-                    &self.clearcoat,
-                    &self.clearcoat_roughness,
-                ]
-
-            )
+            .chain([
+                &self.metallic,
+                &self.roughness,
+                &self.normal_strength,
+                &self.height_scale_metres,
+                &self.ambient_occlusion_strength,
+                &self.transmission,
+                &self.clearcoat,
+                &self.clearcoat_roughness,
+            ])
             .all(|value| value.is_finite());
         if !finite {
             return Err(MaterialValidationError::NonFiniteParameter);
