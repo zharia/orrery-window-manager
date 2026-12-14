@@ -200,7 +200,8 @@ impl FacetHinge {
     pub fn is_valid(self) -> bool {
         WorkspaceTopology::shared_crease(self.a, self.b)
             && self.angle_radians.is_finite()
-            && self.axis_end
+            && self
+                .axis_end
                 .subtract(self.axis_start)
                 .normalized()
                 .is_some()
@@ -433,9 +434,13 @@ mod tests {
     fn fold_transition_clamps_to_the_supported_articulation_range() {
         use super::{FoldTransition, OrigamiWorkspace};
         let transition = FoldTransition::new(-90.0, 90.0).unwrap();
-        assert_eq!(transition.sample(0.0), Some(-OrigamiWorkspace::MAX_FOLD_DEGREES)
+        assert_eq!(
+            transition.sample(0.0),
+            Some(-OrigamiWorkspace::MAX_FOLD_DEGREES)
         );
-        assert_eq!(transition.sample(1.0), Some(OrigamiWorkspace::MAX_FOLD_DEGREES)
+        assert_eq!(
+            transition.sample(1.0),
+            Some(OrigamiWorkspace::MAX_FOLD_DEGREES)
         );
     }
 
@@ -481,15 +486,15 @@ mod tests {
             angle_radians: 0.7,
         };
         let p = Vec3 {
-                x: 0.3,
-                y: 2.0,
-                z: 0.0,
-            };
+            x: 0.3,
+            y: 2.0,
+            z: 0.0,
+        };
         let q = Vec3 {
-                x: 0.8,
-                y: -1.0,
-                z: 0.5,
-            };
+            x: 0.8,
+            y: -1.0,
+            z: 0.5,
+        };
         let before = p.subtract(q);
         let after = hinge
             .rotate_point(p)
