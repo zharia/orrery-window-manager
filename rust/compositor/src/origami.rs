@@ -775,27 +775,38 @@ mod tests {
         workspace.set_fold_degrees(22.0);
         let output = (1920, 1080);
         let facet_size = OrigamiWorkspace::facet_dimensions(output);
-        let pose = workspace.facet_pose_at(FacetCoordinate { x: 1, y: 0 }, facet_size.0, facet_size.1);
+        let pose =
+            workspace.facet_pose_at(FacetCoordinate { x: 1, y: 0 }, facet_size.0, facet_size.1);
         let camera = workspace.camera_projection(output).unwrap();
         let expected = (173.25, 291.75);
-        let world = pose.transform_point((facet_size.0 * 0.5 + expected.0, facet_size.1 * 0.5 + expected.1));
-        let projected = camera.project_point(Vec3 {
-            x: world.x - facet_size.0 * 0.5,
-            y: world.y - facet_size.1 * 0.5,
-            z: world.z,
-        }).unwrap();
+        let world = pose.transform_point((
+            facet_size.0 * 0.5 + expected.0,
+            facet_size.1 * 0.5 + expected.1,
+        ));
+        let projected = camera
+            .project_point(Vec3 {
+                x: world.x - facet_size.0 * 0.5,
+                y: world.y - facet_size.1 * 0.5,
+                z: world.z,
+            })
+            .unwrap();
         let centre = pose.transform_point((facet_size.0 * 0.5, facet_size.1 * 0.5));
         let plane_origin = Vec3 {
             x: centre.x - facet_size.0 * 0.5,
             y: centre.y - facet_size.1 * 0.5,
             z: centre.z,
         };
-        let actual = camera.unproject_point_on_plane(
-            (f64::from(projected.position[0]), f64::from(projected.position[1])),
-            plane_origin,
-            pose.u,
-            pose.v,
-        ).unwrap();
+        let actual = camera
+            .unproject_point_on_plane(
+                (
+                    f64::from(projected.position[0]),
+                    f64::from(projected.position[1]),
+                ),
+                plane_origin,
+                pose.u,
+                pose.v,
+            )
+            .unwrap();
         assert!((actual.0 - expected.0).abs() < 0.02, "x: {actual:?}");
         assert!((actual.1 - expected.1).abs() < 0.02, "y: {actual:?}");
     }
