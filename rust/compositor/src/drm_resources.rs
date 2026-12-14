@@ -26,11 +26,16 @@ use smithay::{
         egl::{context::EGLContext, fence::EGLFence, EGLDisplay},
         renderer::{
             element::{
-                surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
+                surface::{
+                    render_elements_from_surface_tree, WaylandSurfaceRenderElement,
+                    WaylandSurfaceTexture,
+                },
+                Element,
                 Kind,
             },
             gles::{
-                GlesPixelProgram, GlesRenderer, GlesTexture, Uniform, UniformName, UniformType,
+                GlesPixelProgram, GlesRenderer, GlesTexProgram, GlesTexture, Uniform, UniformName,
+                UniformType,
                 UniformValue,
             },
             sync::SyncPoint,
@@ -46,7 +51,9 @@ use smithay::{
         rustix::fs::OFlags,
         wayland_server::{protocol::wl_surface::WlSurface, Resource},
     },
-    utils::{Buffer as BufferCoord, DeviceFd, Physical, Rectangle, Size, Transform},
+    utils::{
+        Buffer as BufferCoord, DeviceFd, Physical, Point, Rectangle, Scale, Size, Transform,
+    },
 };
 
 /// Opaque horizontal runs rasterised from the bundled SVG cursor.
@@ -101,6 +108,194 @@ fn replace_cached_surface_elements<T>(current: &mut Vec<T>, next: Vec<T>) -> boo
     }
     *current = next;
     true
+}
+
+
+/// Project one application surface tree onto a perspective facet. The app's
+/// local rectangle is preserved; only its four corners move in camera space.
+fn project_surface_corner(
+    point: (f64, f64),
+    centre: (f64, f64),
+    output_size: (i32, i32),
+    fold_degrees: f64,
+    yaw: f64,
+    pitch: f64,
+) -> Option<(f64, f64)> {
+    if ![point.0, point.1, centre.0, centre.1, fold_degrees, yaw, pitch]
+        .iter()
+        .all(|value| value.is_finite())
+    {
+        return None;
+    }
+    let extent = f64::from(output_size.0.max(output_size.1));
+    if extent <= 0.0 {
+        return None;
+    }
+    let focal_length = extent * 1.35;
+    let camera_distance = extent * 2.5;
+    let local_x = point.0 - centre.0;
+    let local_y = point.1 - centre.1;
+    let (sin_fold, cos_fold) = fold_degrees.to_radians().sin_cos();
+    let world_x = local_x * cos_fold;
+    let world_z = local_x * sin_fold;
+    let (sin_yaw, cos_yaw) = yaw.sin_cos();
+    let (sin_pitch, cos_pitch) = pitch.sin_cos();
+    let camera_x = world_x * cos_yaw - world_z * sin_yaw;
+    let yaw_depth = world_x * sin_yaw + world_z * cos_yaw;
+    let camera_y = local_y * cos_pitch - yaw_depth * sin_pitch;
+    let camera_depth_axis = local_y * sin_pitch + yaw_depth * cos_pitch;
+    let depth = camera_distance - camera_depth_axis;
+    if !depth.is_finite() || depth <= 1.0e-6 {
+        return None;
+    }
+    let perspective = focal_length / depth;
+    let projected = (
+        centre.0 + camera_x * perspective,
+        centre.1 - camera_y * perspective,
+    );
+    (projected.0.is_finite() && projected.1.is_finite()).then_some(projected)
+}
+
+/// Solve the inverse homography mapping output-quad pixel coordinates to the
+/// original app rectangle's unit UVs. The returned matrix is column-major GLSL.
+fn inverse_homography_for_quad(
+    quad: [(f64, f64); 4],
+    bounds_origin: (i32, i32),
+) -> Option<[f32; 9]> {
+    let source_uv = [(0.0_f64, 0.0_f64), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
+    let mut equations = [[0.0_f64; 9]; 8];
+    for index in 0..4 {
+        let x = quad[index].0 - f64::from(bounds_origin.0);
+        let y = quad[index].1 - f64::from(bounds_origin.1);
+        let (u, v) = source_uv[index];
+        equations[index * 2] = [x, y, 1.0, 0.0, 0.0, 0.0, -u * x, -u * y, u];
+        equations[index * 2 + 1] =
+            [0.0, 0.0, 0.0, x, y, 1.0, -v * x, -v * y, v];
+    }
+
+    for column in 0..8 {
+        let pivot = (column..8).max_by(|left, right| {
+            equations[*left][column]
+                .abs()
+                .total_cmp(&equations[*right][column].abs())
+        })?;
+        if equations[pivot][column].abs() < 1.0e-10 {
+            return None;
+        }
+        equations.swap(column, pivot);
+        let divisor = equations[column][column];
+        for entry in column..=8 {
+            equations[column][entry] /= divisor;
+        }
+        for row in 0..8 {
+            if row == column {
+                continue;
+            }
+            let factor = equations[row][column];
+            for entry in column..=8 {
+                equations[row][entry] -= factor * equations[column][entry];
+            }
+        }
+    }
+
+    let solution: [f64; 8] = std::array::from_fn(|index| equations[index][8]);
+    if solution.iter().any(|value| !value.is_finite() || value.abs() > f64::from(f32::MAX)) {
+        return None;
+    }
+    let [a, b, c, d, e, f, g, h] = solution;
+    Some([
+        a as f32, d as f32, g as f32,
+        b as f32, e as f32, h as f32,
+        c as f32, f as f32, 1.0,
+    ])
+}
+
+/// Render texture-backed Wayland elements through Smithay's normal texture
+/// import, crop and buffer-transform path, replacing only the final quad map.
+fn draw_projected_surface_elements(
+    frame: &mut smithay::backend::renderer::gles::GlesFrame<'_>,
+    shader: &GlesTexProgram,
+    output_size: Size<i32, Physical>,
+    toplevel: &MappedToplevel,
+    elements: &[WaylandSurfaceRenderElement<GlesRenderer>],
+) -> Result<(), Box<dyn Error>> {
+    for element in elements {
+        let geometry = element.geometry(Scale::from(1.0));
+        if geometry.size.w <= 0 || geometry.size.h <= 0 {
+            continue;
+        }
+        let (root_width, root_height) = toplevel
+            .surface_size
+            .unwrap_or((geometry.size.w, geometry.size.h));
+        let centre = (
+            f64::from(toplevel.location.0) + f64::from(root_width) * 0.5,
+            f64::from(toplevel.location.1) + f64::from(root_height) * 0.5,
+        );
+        let (fold_degrees, yaw, pitch) = toplevel.workspace_pose;
+        let left = f64::from(geometry.loc.x);
+        let top = f64::from(geometry.loc.y);
+        let right = left + f64::from(geometry.size.w);
+        let bottom = top + f64::from(geometry.size.h);
+        let quad = [
+            project_surface_corner((left, top), centre, (output_size.w, output_size.h), fold_degrees, yaw, pitch),
+            project_surface_corner((right, top), centre, (output_size.w, output_size.h), fold_degrees, yaw, pitch),
+            project_surface_corner((right, bottom), centre, (output_size.w, output_size.h), fold_degrees, yaw, pitch),
+            project_surface_corner((left, bottom), centre, (output_size.w, output_size.h), fold_degrees, yaw, pitch),
+        ];
+        let Some(quad) = quad.into_iter().collect::<Option<Vec<_>>>() else {
+            continue;
+        };
+        let quad: [(f64, f64); 4] = quad.try_into().map_err(|_| "invalid projected surface quad")?;
+        let min_x = quad.iter().map(|point| point.0).fold(f64::INFINITY, f64::min);
+        let min_y = quad.iter().map(|point| point.1).fold(f64::INFINITY, f64::min);
+        let max_x = quad.iter().map(|point| point.0).fold(f64::NEG_INFINITY, f64::max);
+        let max_y = quad.iter().map(|point| point.1).fold(f64::NEG_INFINITY, f64::max);
+        let left = min_x.floor().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
+        let top = min_y.floor().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
+        let right = max_x.ceil().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
+        let bottom = max_y.ceil().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
+        let width = right.saturating_sub(left);
+        let height = bottom.saturating_sub(top);
+        if width <= 0 || height <= 0 {
+            continue;
+        }
+        let destination = Rectangle::new(
+            Point::<i32, Physical>::from((left, top)),
+            Size::<i32, Physical>::from((width, height)),
+        );
+        let alpha = element.alpha() * toplevel.opacity;
+        match element.texture() {
+            WaylandSurfaceTexture::Texture(texture) => {
+                let Some(inverse) = inverse_homography_for_quad(quad, (left, top)) else {
+                    continue;
+                };
+                let uniforms = [Uniform::new(
+                    "u_inverse_homography",
+                    UniformValue::Matrix3x3 {
+                        matrices: vec![inverse],
+                        transpose: false,
+                    },
+                )];
+                frame.render_texture_from_to(
+                    texture,
+                    element.src(),
+                    destination,
+                    &[destination],
+                    &[],
+                    element.transform(),
+                    alpha,
+                    Some(shader),
+                    &uniforms,
+                )?;
+            }
+            WaylandSurfaceTexture::SolidColor(color) => {
+                // Single-pixel protocol surfaces are rare; retain their colour
+                // and alpha semantics until they share the texture warp path.
+                frame.draw_solid(destination, &[destination], *color * alpha)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Identify Mesa and other common software rasterisers. ORRERY requires a
@@ -664,6 +859,8 @@ pub struct DrmResourceOwner {
     matrix_shader: Option<GlesPixelProgram>,
     /// Full-output GPU pass for the continuous, camera-relative workspace sheet.
     workspace_sheet_shader: Option<GlesPixelProgram>,
+    /// Projective texture pass for application surfaces attached to folded facets.
+    facet_surface_shader: Option<GlesTexProgram>,
     startup_handover: Option<StartupHandoverImage>,
     cursor_sprite: Option<CursorSprite>,
     surface_element_cache: Vec<CachedSurfaceElements>,
@@ -733,6 +930,7 @@ impl DrmResourceOwner {
                 outputs: Vec::new(),
                 matrix_shader: None,
                 workspace_sheet_shader: None,
+                facet_surface_shader: None,
                 startup_handover: None,
                 cursor_sprite: None,
                 surface_element_cache: Vec::new(),
@@ -782,6 +980,13 @@ impl DrmResourceOwner {
             include_str!("../assets/shaders/origami_workspace_sheet.glsl"),
             &[UniformName::new("u_workspace", UniformType::_4f)],
         )?;
+        let facet_surface_shader = renderer.compile_custom_texture_shader(
+            include_str!("../assets/shaders/origami_surface.frag"),
+            &[UniformName::new(
+                "u_inverse_homography",
+                UniformType::Matrix3x3,
+            )],
+        )?;
         let dmabuf_format_count = renderer
             .egl_context()
             .dmabuf_render_formats()
@@ -819,6 +1024,7 @@ impl DrmResourceOwner {
         self.cursor_sprite = cursor_sprite;
         self.matrix_shader = Some(matrix_shader);
         self.workspace_sheet_shader = Some(workspace_sheet_shader);
+        self.facet_surface_shader = Some(facet_surface_shader);
         self.renderer = Some(renderer);
         Ok(())
     }
@@ -1073,15 +1279,16 @@ impl DrmResourceOwner {
                     .find(|cached| cached.surface == toplevel.surface)
                 {
                     element_count += cached.elements.len();
-                    draw_render_elements::<
-                        GlesRenderer,
-                        f64,
-                        WaylandSurfaceRenderElement<GlesRenderer>,
-                    >(
+                    let facet_shader = self
+                        .facet_surface_shader
+                        .as_ref()
+                        .ok_or("facet surface shader was not compiled for this renderer generation")?;
+                    draw_projected_surface_elements(
                         &mut frame,
-                        f64::from(toplevel.opacity),
+                        facet_shader,
+                        size,
+                        toplevel,
                         &cached.elements,
-                        &[full],
                     )?;
                 }
             }
