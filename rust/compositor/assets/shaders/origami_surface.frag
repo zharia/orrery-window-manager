@@ -4,7 +4,10 @@
 #extension GL_OES_EGL_image_external : require
 #endif
 
-precision mediump float;
+// Projective coordinates are expressed in output pixels. mediump is not
+// sufficiently precise for 1080p/4K quads and can visibly quantise the
+// inverse homography near edges; desktop GLES implementations support highp.
+precision highp float;
 
 #if defined(EXTERNAL)
 uniform samplerExternalOES tex;
