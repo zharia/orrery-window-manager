@@ -180,26 +180,26 @@ impl FacetMesh {
         let point = |x, y| pose.transform_point((x, y));
         let vertices = [
             FacetVertex {
-                    position: point(0.0, 0.0),
-                    normal,
-                    uv: [0.0, 0.0],
-                },
+                position: point(0.0, 0.0),
+                normal,
+                uv: [0.0, 0.0],
+            },
             FacetVertex {
-                    position: point(width, 0.0),
-                    normal,
-                    uv: [1.0, 0.0],
-                },
+                position: point(width, 0.0),
+                normal,
+                uv: [1.0, 0.0],
+            },
             FacetVertex {
-                    position: point(width, height),
-                    normal,
-                    uv: [1.0, 1.0],
-                },
+                position: point(width, height),
+                normal,
+                uv: [1.0, 1.0],
+            },
             FacetVertex {
-                    position: point(0.0, height),
-                    normal,
-                    uv: [0.0, 1.0],
-                },
-        ];
+                position: point(0.0, height),
+                normal,
+                uv: [0.0, 1.0],
+            },
+        ];;
         if vertices.iter().any(|vertex| {
             let p = vertex.position;
             !p.x.is_finite() || !p.y.is_finite() || !p.z.is_finite()
