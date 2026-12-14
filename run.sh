@@ -162,21 +162,21 @@ capture_graphics_diagnostics() {
   {
     printf 'ORRERY GRAPHICS DIAGNOSTICS\n'
     printf 'Timestamp (UTC): %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    printf 'Exit status: %s\n' "\${1:-not-started}"
+    printf 'Exit status: %s\n' "${1:-not-started}"
     printf 'Commit: %s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)"
     printf 'Kernel: %s\n' "$(uname -a)"
-    printf 'User/session: uid=%s gid=%s tty=%s active_vt=%s\n' "$(id -u)" "$(id -g)" "$(tty 2>/dev/null || echo unavailable)" "\${ACTIVE_VT:-unknown}"
+    printf 'User/session: uid=%s gid=%s tty=%s active_vt=%s\n' "$(id -u)" "$(id -g)" "$(tty 2>/dev/null || echo unavailable)" "${ACTIVE_VT:-unknown}"
     printf '\n=== Selected environment ===\n'
     for variable in ORRERY_DRM_DEVICE XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR WAYLAND_DISPLAY DISPLAY EGL_PLATFORM GBM_BACKEND __EGL_VENDOR_LIBRARY_FILENAMES __GLX_VENDOR_LIBRARY_NAME LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE DRI_PRIME LD_LIBRARY_PATH LD_PRELOAD RUST_LOG RUST_BACKTRACE; do
-      if [[ -v "$variable" ]]; then printf '%s=%s\n' "$variable" "\${!variable}"; else printf '%s=<unset>\n' "$variable"; fi
+      if [[ -v "$variable" ]]; then printf '%s=%s\n' "$variable" "${!variable}"; else printf '%s=<unset>\n' "$variable"; fi
     done
     printf '\n=== DRM device nodes ===\n'; ls -la /dev/dri 2>&1 || true
     printf '\n=== DRM device identity ===\n'
-    if [[ -n "\${ORRERY_DRM_DEVICE:-}" ]]; then
+    if [[ -n "${ORRERY_DRM_DEVICE:-}" ]]; then
       printf 'Selected path: %s\nResolved path: %s\n' "$ORRERY_DRM_DEVICE" "$(readlink -f "$ORRERY_DRM_DEVICE" 2>/dev/null || echo unresolved)"
       stat "$ORRERY_DRM_DEVICE" 2>&1 || true
       local node; node="$(readlink -f "$ORRERY_DRM_DEVICE" 2>/dev/null || printf '%s' "$ORRERY_DRM_DEVICE")"
-      local card="\${node##*/}"
+      local card="${node##*/}"
       [[ ! -r "/sys/class/drm/$card/device/uevent" ]] || cat "/sys/class/drm/$card/device/uevent"
       for property in vendor device subsystem_vendor subsystem_device revision; do
         [[ ! -r "/sys/class/drm/$card/device/$property" ]] || { printf '%s=' "$property"; cat "/sys/class/drm/$card/device/$property"; }
