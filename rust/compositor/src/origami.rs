@@ -470,6 +470,16 @@ impl Default for OrigamiWorkspace {
 
 impl OrigamiWorkspace {
     pub const FACET_COUNT: usize = 4;
+    /// Native toplevel configure size and its owning facet use the same extent,
+    /// so adjacent application surfaces meet at shared workspace creases.
+    pub const FACET_EXTENT_RATIO: f64 = 0.80;
+
+    pub fn facet_dimensions(output_size: (i32, i32)) -> (f64, f64) {
+        (
+            f64::from(output_size.0.max(1)) * Self::FACET_EXTENT_RATIO,
+            f64::from(output_size.1.max(1)) * Self::FACET_EXTENT_RATIO,
+        )
+    }
     pub const MAX_FOLD_DEGREES: f64 = 32.0;
 
     pub fn fold_degrees(&self) -> f64 {
@@ -610,8 +620,7 @@ impl OrigamiWorkspace {
         // Each workspace cell is an articulated facet. The app remains a
         // crisp axis-aligned rectangle; only its owning facet anchor is
         // projected through the 3D accordion geometry.
-        let facet_width = width * 0.62;
-        let facet_height = height * 0.62;
+        let (facet_width, facet_height) = Self::facet_dimensions(output_size);
         let pose = self.facet_pose_at(coordinate, facet_width, facet_height);
         let facet_centre = pose.transform_point((facet_width * 0.5, facet_height * 0.5));
         let camera_relative_centre = facet_centre.subtract(Vec3 {
