@@ -14,6 +14,7 @@ uniform sampler2D tex;
 
 uniform mat3 tex_matrix;
 uniform mat3 u_inverse_homography;
+uniform vec2 u_destination_size;
 uniform float alpha;
 varying vec2 v_coords;
 
@@ -50,7 +51,7 @@ void main() {
         discard;
     }
 
-    vec2 texture_coordinates = (tex_matrix * vec3(uv, 1.0)).xy;
+    vec2 texture_coordinates = (tex_matrix * vec3(uv * u_destination_size, 1.0)).xy;
     vec4 color = texture2D(tex, texture_coordinates);
 
 #if defined(NO_ALPHA)
