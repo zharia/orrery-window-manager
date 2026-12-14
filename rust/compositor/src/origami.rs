@@ -818,7 +818,7 @@ mod tests {
 
     #[test]
     fn inverse_camera_projection_recovers_facet_local_pointer_coordinates() {
-        use super::{CameraProjection, FacetCoordinate, OrigamiWorkspace, Vec3};
+        use super::{FacetCoordinate, OrigamiWorkspace, Vec3};
         let mut workspace = OrigamiWorkspace::default();
         workspace.set_fold_degrees(22.0);
         let output = (1920, 1080);
