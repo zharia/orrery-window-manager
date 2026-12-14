@@ -461,6 +461,9 @@ pub struct MappedToplevel {
     /// Canonical rigid facet frame and dimensions used by rendering and input.
     pub facet_pose: FacetPose,
     pub facet_size: (f64, f64),
+    /// Root toplevel centre shared by its popup descendants. Keeping one
+    /// anchor prevents each popup from independently recentering the facet.
+    pub facet_anchor: Option<(f64, f64)>,
     /// Pending scene-snapshot input; not yet consumed by render scheduling.
     #[allow(dead_code)]
     pub surface_size: Option<(i32, i32)>,
@@ -2193,6 +2196,12 @@ impl WaylandState {
                 facet_size.0,
                 facet_size.1,
             );
+            let facet_anchor = surface_size.map(|(width, height)| {
+                (
+                    f64::from(projected_location.0) + f64::from(width) * 0.5,
+                    f64::from(projected_location.1) + f64::from(height) * 0.5,
+                )
+            });
             let (yaw, pitch, zoom) = self.origami_workspace.camera_pose();
             let workspace_pose = (self.origami_workspace.fold_degrees(), yaw, pitch, zoom);
             mapped.push(MappedToplevel {
@@ -2202,6 +2211,7 @@ impl WaylandState {
                 workspace_pose,
                 facet_pose,
                 facet_size,
+                facet_anchor,
                 surface_size,
                 surface_tree_bounds: None,
                 surface_revision: toplevel.surface_revision,
@@ -2235,6 +2245,7 @@ impl WaylandState {
                         workspace_pose,
                         facet_pose,
                         facet_size,
+                        facet_anchor,
                         surface_size: popup_size,
                         surface_tree_bounds: None,
                         surface_revision: toplevel.surface_revision,
