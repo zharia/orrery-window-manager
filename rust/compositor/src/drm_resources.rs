@@ -1036,7 +1036,7 @@ impl DrmResourceOwner {
         let workspace_sheet_shader = renderer
             .compile_custom_pixel_shader(
                 include_str!("../assets/shaders/origami_workspace_sheet.glsl"),
-                &[UniformName::new("u_workspace", UniformType::_4f)],
+                &[UniformName::new("u_camera", UniformType::_4f)],
             )
             .map_err(|error| {
                 format!(
@@ -1307,7 +1307,7 @@ impl DrmResourceOwner {
                 .map(|surface| surface.workspace_pose)
                 .unwrap_or((0.0, -0.38, 0.32, 1.0));
             let sheet_uniform = Uniform::new(
-                "u_workspace",
+                "u_camera",
                 UniformValue::_4f(
                     fold_degrees.to_radians() as f32,
                     camera_yaw as f32,
