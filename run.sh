@@ -157,6 +157,59 @@ else
   unset ORRERY_SCREENSHOT_PATH
   printf 'Automatic screenshot capture/upload: disabled\n'
 fi
+capture_graphics_diagnostics() {
+  local destination="$LOG_DIR/graphics-diagnostics.txt"
+  {
+    printf 'ORRERY GRAPHICS DIAGNOSTICS\n'
+    printf 'Timestamp (UTC): %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf 'Exit status: %s\n' "\${1:-not-started}"
+    printf 'Commit: %s\n' "$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+    printf 'Kernel: %s\n' "$(uname -a)"
+    printf 'User/session: uid=%s gid=%s tty=%s active_vt=%s\n' "$(id -u)" "$(id -g)" "$(tty 2>/dev/null || echo unavailable)" "\${ACTIVE_VT:-unknown}"
+    printf '\n=== Selected environment ===\n'
+    for variable in ORRERY_DRM_DEVICE XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR WAYLAND_DISPLAY DISPLAY EGL_PLATFORM GBM_BACKEND __EGL_VENDOR_LIBRARY_FILENAMES __GLX_VENDOR_LIBRARY_NAME LIBGL_ALWAYS_SOFTWARE MESA_LOADER_DRIVER_OVERRIDE DRI_PRIME LD_LIBRARY_PATH LD_PRELOAD RUST_LOG RUST_BACKTRACE; do
+      if [[ -v "$variable" ]]; then printf '%s=%s\n' "$variable" "\${!variable}"; else printf '%s=<unset>\n' "$variable"; fi
+    done
+    printf '\n=== DRM device nodes ===\n'; ls -la /dev/dri 2>&1 || true
+    printf '\n=== DRM device identity ===\n'
+    if [[ -n "\${ORRERY_DRM_DEVICE:-}" ]]; then
+      printf 'Selected path: %s\nResolved path: %s\n' "$ORRERY_DRM_DEVICE" "$(readlink -f "$ORRERY_DRM_DEVICE" 2>/dev/null || echo unresolved)"
+      stat "$ORRERY_DRM_DEVICE" 2>&1 || true
+      local node; node="$(readlink -f "$ORRERY_DRM_DEVICE" 2>/dev/null || printf '%s' "$ORRERY_DRM_DEVICE")"
+      local card="\${node##*/}"
+      [[ ! -r "/sys/class/drm/$card/device/uevent" ]] || cat "/sys/class/drm/$card/device/uevent"
+      for property in vendor device subsystem_vendor subsystem_device revision; do
+        [[ ! -r "/sys/class/drm/$card/device/$property" ]] || { printf '%s=' "$property"; cat "/sys/class/drm/$card/device/$property"; }
+      done
+    fi
+    printf '\n=== NVIDIA driver ===\n'
+    if [[ -r /proc/driver/nvidia/version ]]; then cat /proc/driver/nvidia/version; else echo 'NVIDIA proc version unavailable'; fi
+    if command -v nvidia-smi >/dev/null 2>&1; then nvidia-smi --query-gpu=name,pci.bus_id,driver_version,vbios_version,memory.total --format=csv 2>&1 || nvidia-smi -q 2>&1 || true; else echo 'nvidia-smi unavailable'; fi
+    if command -v modinfo >/dev/null 2>&1; then modinfo nvidia 2>&1 | grep -E '^(filename|version|srcversion):' || true; fi
+    printf '\n=== PCI display controllers and bound drivers ===\n'
+    if command -v lspci >/dev/null 2>&1; then lspci -nnk 2>&1 | grep -A4 -Ei 'VGA compatible|3D controller|Display controller' || true; else echo 'lspci unavailable'; fi
+    printf '\n=== EGL / GL shared libraries ===\n'
+    if command -v ldconfig >/dev/null 2>&1; then ldconfig -p 2>&1 | grep -Ei 'lib(EGL|GLES|GLX|OpenGL|gbm|drm|nvidia-egl)' || true; fi
+    printf '\n=== EGL vendor manifests ===\n'
+    for manifest_dir in /usr/share/glvnd/egl_vendor.d /etc/glvnd/egl_vendor.d; do
+      [[ ! -d "$manifest_dir" ]] || find "$manifest_dir" -maxdepth 1 -type f -name '*.json' -print -exec cat {} \; 2>&1
+    done
+    printf '\n=== EGL diagnostic utility ===\n'
+    if command -v eglinfo >/dev/null 2>&1; then timeout 12s eglinfo --display surfaceless 2>&1 | head -n 180 || true; else echo 'eglinfo unavailable (optional egl-utils package)'; fi
+    printf '\n=== Rust toolchain ===\n'; rustc --version --verbose 2>&1 || true; cargo --version 2>&1 || true
+    printf '\n=== Executable graphics dependencies ===\n'
+    if [[ -x rust/target/debug/orrery-compositor ]]; then ldd rust/target/debug/orrery-compositor 2>&1 | grep -Ei 'EGL|GLES|GLX|OpenGL|gbm|drm|nvidia|not found' || true; else echo 'Compositor executable was not produced.'; fi
+    printf '\n=== Kernel graphics messages (permission permitting) ===\n'
+    if command -v journalctl >/dev/null 2>&1; then journalctl -k -b --no-pager -n 120 2>&1 | grep -Ei 'nvidia|nouveau|drm|gpu|firmware|egl|gsp' | tail -n 100 || true
+    elif command -v dmesg >/dev/null 2>&1; then dmesg 2>&1 | grep -Ei 'nvidia|nouveau|drm|gpu|firmware|egl|gsp' | tail -n 100 || true; fi
+  } > "$destination" 2>&1
+  printf '\n=== Graphics diagnostic snapshot: %s ===\n' "$destination"
+  cat "$destination"
+  printf '\n=== Shader / EGL / GLES / compiler failure context ===\n'
+  grep -Ein -C 8 'shader|GLSL|compile|compiler|EGL|GLES|GL_INVALID|link(er|ing)?|fragment|vertex|renderer|panicked|error:' "$LOG" | tail -n 260 || true
+  printf '\n=== End graphics diagnostics ===\n'
+}
+
 printf 'Starting compositor. Press Ctrl+C to stop.\n\n'
 
 export ORRERY_DRM_DEVICE
@@ -167,6 +220,11 @@ else
   status=$?
 fi
 printf '\nORRERY exited with status %s. Local launch log: %s\n' "$status" "$LOG"
+if (( status != 0 )); then
+  echo "Runtime/build failure: collecting graphics, EGL, driver and shader diagnostics."
+  capture_graphics_diagnostics "$status"
+  printf 'Diagnostic bundle retained at: %s/graphics-diagnostics.txt\n' "$LOG_DIR"
+fi
 if [[ -n "$CAPTURE_PID" ]]; then
   printf 'Stopping X11 menu-cycle capture and waiting for the bounded cycle summary.\n'
   stop_capture
