@@ -17,6 +17,10 @@ uniform mat3 u_inverse_homography;
 uniform float alpha;
 varying vec2 v_coords;
 
+#if defined(DEBUG_FLAGS)
+uniform float tint;
+#endif
+
 void main() {
     // Smithay's vertex shader supplies texture coordinates after its normal
     // crop, buffer transform and Y-inversion matrix. Invert that affine map
@@ -56,7 +60,6 @@ void main() {
 #endif
 
 #if defined(DEBUG_FLAGS)
-    uniform float tint;
     if (tint == 1.0) {
         color = vec4(0.0, 0.2, 0.0, 0.2) + color * 0.8;
     }
