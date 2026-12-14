@@ -404,10 +404,13 @@ impl OrigamiWorkspace {
         // Each workspace cell is an articulated facet. The app remains a
         // crisp axis-aligned rectangle; only its owning facet anchor is
         // projected through the 3D accordion geometry.
-        let pose = self.facet_pose_at(coordinate, width * 0.62, height * 0.62);
-        let x = pose.origin.x;
-        let y = pose.origin.y;
-        let z = pose.origin.z;
+        let facet_width = width * 0.62;
+        let facet_height = height * 0.62;
+        let pose = self.facet_pose_at(coordinate, facet_width, facet_height);
+        let facet_centre = pose.transform_point((facet_width * 0.5, facet_height * 0.5));
+        let x = facet_centre.x - facet_width * 0.5;
+        let y = facet_centre.y - facet_height * 0.5;
+        let z = facet_centre.z;
         let cy = self.camera_yaw.cos();
         let sy = self.camera_yaw.sin();
         let cp = self.camera_pitch.cos();
