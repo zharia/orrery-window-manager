@@ -170,19 +170,33 @@ impl FacetMesh {
         let normal = pose.normal.normalized()?;
         let u = pose.u.normalized()?;
         let v = pose.v.normalized()?;
-        if u.dot(v).abs() > 1.0e-6
-            || u.dot(normal).abs() > 1.0e-6
-            || v.dot(normal).abs() > 1.0e-6
+        if u.dot(v).abs() > 1.0e-6 || u.dot(normal).abs() > 1.0e-6 || v.dot(normal).abs() > 1.0e-6
             || u.cross(v).dot(normal) < 0.999
         {
             return None;
         }
         let point = |x, y| pose.transform_point((x, y));
         let vertices = [
-            FacetVertex { position: point(0.0, 0.0), normal, uv: [0.0, 0.0] },
-            FacetVertex { position: point(width, 0.0), normal, uv: [1.0, 0.0] },
-            FacetVertex { position: point(width, height), normal, uv: [1.0, 1.0] },
-            FacetVertex { position: point(0.0, height), normal, uv: [0.0, 1.0] },
+            FacetVertex {
+                    position: point(0.0, 0.0),
+                    normal,
+                    uv: [0.0, 0.0],
+                },
+            FacetVertex {
+                    position: point(width, 0.0),
+                    normal,
+                    uv: [1.0, 0.0],
+                },
+            FacetVertex {
+                    position: point(width, height),
+                    normal,
+                    uv: [1.0, 1.0],
+                },
+            FacetVertex {
+                    position: point(0.0, height),
+                    normal,
+                    uv: [0.0, 1.0],
+                },
         ];
         if vertices.iter().any(|vertex| {
             let p = vertex.position;
@@ -500,8 +514,12 @@ mod tests {
             let delta = a.subtract(b);
             delta.dot(delta).sqrt()
         };
-        assert!((distance(mesh.vertices[0].position, mesh.vertices[1].position) - 2.0).abs() < 1.0e-9);
-        assert!((distance(mesh.vertices[1].position, mesh.vertices[2].position) - 1.0).abs() < 1.0e-9);
+        assert!(
+            (distance(mesh.vertices[0].position, mesh.vertices[1].position) - 2.0).abs() < 1.0e-9
+        );
+        assert!(
+            (distance(mesh.vertices[1].position, mesh.vertices[2].position) - 1.0).abs() < 1.0e-9
+        );
         assert_eq!(mesh.vertices[0].uv, [0.0, 0.0]);
         assert_eq!(mesh.vertices[2].uv, [1.0, 1.0]);
         assert_eq!(mesh.indices, [0, 1, 2, 0, 2, 3]);
@@ -510,10 +528,18 @@ mod tests {
     #[test]
     fn facet_mesh_rejects_invalid_dimensions_and_degenerate_frames() {
         use super::{FacetMesh, FacetPose, Vec3};
-        let pose = FacetPose::flat(Vec3 { x: 0.0, y: 0.0, z: 0.0 });
+        let pose = FacetPose::flat(Vec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        });
         assert!(FacetMesh::from_pose(pose, 0.0, 1.0).is_none());
         let mut invalid = pose;
-        invalid.normal = Vec3 { x: 0.0, y: 0.0, z: 0.0 };
+        invalid.normal = Vec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
         assert!(FacetMesh::from_pose(invalid, 1.0, 1.0).is_none());
     }
 
