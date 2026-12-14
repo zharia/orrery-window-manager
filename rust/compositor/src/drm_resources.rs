@@ -105,7 +105,6 @@ fn replace_cached_surface_elements<T>(current: &mut Vec<T>, next: Vec<T>) -> boo
     true
 }
 
-
 /// Project one application surface tree onto a perspective facet. The app's
 /// local rectangle is preserved; only its four corners move in camera space.
 fn project_surface_corner(
