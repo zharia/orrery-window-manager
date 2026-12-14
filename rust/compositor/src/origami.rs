@@ -233,17 +233,33 @@ impl CameraProjection {
         let perspective = self.focal_length * self.zoom / depth;
         let screen_x = self.output_size.0 * 0.5 + camera_x * perspective;
         let screen_y = self.output_size.1 * 0.5 - camera_y * perspective;
-        if !screen_x.is_finite() || !screen_y.is_finite() {
+        let position = [screen_x as f32, screen_y as f32];
+        let depth = depth as f32;
+        if !screen_x.is_finite()
+            || !screen_y.is_finite()
+            || !position[0].is_finite()
+            || !position[1].is_finite()
+            || !depth.is_finite()
+            || depth <= 0.0
+        {
             return None;
         }
         Some(ProjectedFacetVertex {
-            position: [screen_x as f32, screen_y as f32],
-            depth: depth as f32,
+            position,
+            depth,
             uv: [0.0, 0.0],
         })
     }
 
     pub fn project_mesh(self, mesh: FacetMesh) -> Option<ProjectedFacetMesh> {
+        if mesh.indices.iter().any(|index| *index >= 4)
+            || mesh
+                .vertices
+                .iter()
+                .any(|vertex| vertex.uv.iter().any(|coordinate| !coordinate.is_finite()))
+        {
+            return None;
+        }
         let vertices = mesh.vertices;
         let projected = [
             self.project_point(vertices[0].position)?,
@@ -663,6 +679,38 @@ mod tests {
                 && vertex.depth.is_finite()
                 && vertex.depth > 0.0
         }));
+    }
+
+    #[test]
+    fn camera_projection_rejects_values_outside_f32_render_range() {
+        use super::{CameraProjection, FacetCoordinate, FacetMesh, FacetVertex, OrigamiWorkspace, Vec3};
+        let camera = CameraProjection::new((1920, 1080), 0.0, 0.0, 1.0).unwrap();
+        assert!(camera
+            .project_point(Vec3 {
+                x: f64::MAX,
+                y: 0.0,
+                z: 0.0,
+            })
+            .is_none());
+
+        let pose = OrigamiWorkspace::default().facet_pose_at(
+            FacetCoordinate { x: 0, y: 0 },
+            2.0,
+            1.0,
+        );
+        let mut mesh = FacetMesh::from_pose(pose, 2.0, 1.0).unwrap();
+        mesh.vertices[0].uv = [f32::NAN, 0.0];
+        assert!(camera.project_mesh(mesh).is_none());
+
+        let mut mesh = FacetMesh::from_pose(pose, 2.0, 1.0).unwrap();
+        mesh.indices[5] = 4;
+        assert!(camera.project_mesh(mesh).is_none());
+
+        let _ = FacetVertex {
+            position: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+            normal: Vec3 { x: 0.0, y: 0.0, z: 1.0 },
+            uv: [0.0, 0.0],
+        };
     }
 
     #[test]
