@@ -44,6 +44,8 @@ The 3D environment uses procedural architecture, terrain, abstract formations, a
 
 ### Materials and atmosphere
 
+See [Material and Physics Specification](MATERIAL_AND_PHYSICS_SPEC.md) for the renderer-neutral material contract, per-surface material roles, texture-channel requirements and physics integration boundaries.
+
 The visual vocabulary may include architectural silhouettes, monumental abstract forms, terrain, atmospheric haze, volumetric light, restrained reflections, layered depth and carefully composed environmental colour. The environment should be visible and evocative, particularly during inactivity, without becoming visually noisy.
 
 Application surfaces require strong contrast, crisp text and predictable hit targets. Facet edges and crease structures may use restrained illumination to communicate geometry and focus. Avoid excessive bloom, blur, particles, animated noise, glowing outlines and persistent HUD framing. The environment is scenery and orientation; application content remains the foreground authority.
