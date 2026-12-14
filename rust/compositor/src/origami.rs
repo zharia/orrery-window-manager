@@ -683,7 +683,7 @@ mod tests {
 
     #[test]
     fn camera_projection_rejects_values_outside_f32_render_range() {
-        use super::{CameraProjection, FacetCoordinate, FacetMesh, FacetVertex, OrigamiWorkspace, Vec3};
+        use super::{CameraProjection, FacetCoordinate, FacetMesh, OrigamiWorkspace, Vec3};
         let camera = CameraProjection::new((1920, 1080), 0.0, 0.0, 1.0).unwrap();
         assert!(camera
             .project_point(Vec3 {
@@ -706,11 +706,6 @@ mod tests {
         mesh.indices[5] = 4;
         assert!(camera.project_mesh(mesh).is_none());
 
-        let _ = FacetVertex {
-            position: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
-            normal: Vec3 { x: 0.0, y: 0.0, z: 1.0 },
-            uv: [0.0, 0.0],
-        };
     }
 
     #[test]
