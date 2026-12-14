@@ -597,9 +597,14 @@ impl OrigamiWorkspace {
         let facet_height = height * 0.62;
         let pose = self.facet_pose_at(coordinate, facet_width, facet_height);
         let facet_centre = pose.transform_point((facet_width * 0.5, facet_height * 0.5));
+        let camera_relative_centre = facet_centre.subtract(Vec3 {
+            x: facet_width * 0.5,
+            y: facet_height * 0.5,
+            z: 0.0,
+        });
         let projected = self
             .camera_projection(output_size)
-            .and_then(|camera| camera.project_point(facet_centre));
+            .and_then(|camera| camera.project_point(camera_relative_centre));
         let (centre_x, centre_y) = projected
             .map(|point| (f64::from(point.position[0]), f64::from(point.position[1])))
             .unwrap_or((width * 0.5, height * 0.5));
