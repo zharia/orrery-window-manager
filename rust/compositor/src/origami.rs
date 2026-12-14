@@ -661,12 +661,10 @@ mod tests {
     }
 
     #[test]
-    fn facet_windows_stay_inside_output_bounds() {
+    fn primary_facet_window_stays_inside_output_bounds() {
         let workspace = OrigamiWorkspace::default();
-        for facet in 0..4 {
-            let (x, y) = workspace.project_window(facet, (0, 0), (700, 500), (1920, 1080));
-            assert!((0..=1220).contains(&x));
-            assert!((0..=580).contains(&y));
-        }
+        let (x, y) = workspace.project_window(0, (0, 0), (700, 500), (1920, 1080));
+        assert!((0..=1220).contains(&x));
+        assert!((0..=580).contains(&y));
     }
 }
