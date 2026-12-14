@@ -251,6 +251,62 @@ impl CameraProjection {
         })
     }
 
+    /// Intersect an output-space pointer ray with a rigid workspace facet.
+    /// This is the inverse of project_point for a plane and is used by input
+    /// hit-testing so pointer coordinates follow the same perspective camera
+    /// as the rendered application surface.
+    pub fn unproject_point_on_plane(
+        self,
+        screen: (f64, f64),
+        plane_origin: Vec3,
+        u: Vec3,
+        v: Vec3,
+    ) -> Option<(f64, f64)> {
+        if !screen.0.is_finite()
+            || !screen.1.is_finite()
+            || ![plane_origin.x, plane_origin.y, plane_origin.z,
+                u.x, u.y, u.z, v.x, v.y, v.z].iter().all(|value| value.is_finite())
+        {
+            return None;
+        }
+        let u = u.normalized()?;
+        let v = v.normalized()?;
+        let normal = u.cross(v).normalized()?;
+        let scale = self.focal_length * self.zoom;
+        if !scale.is_finite() || scale <= 0.0 {
+            return None;
+        }
+        let ray_x = (screen.0 - self.output_size.0 * 0.5) / scale;
+        let ray_y = -(screen.1 - self.output_size.1 * 0.5) / scale;
+        let (sin_yaw, cos_yaw) = self.yaw.sin_cos();
+        let (sin_pitch, cos_pitch) = self.pitch.sin_cos();
+
+        // Invert the same yaw-then-pitch camera rotation used by project_point.
+        let camera_origin = Vec3 {
+            x: self.camera_distance * cos_pitch * sin_yaw,
+            y: self.camera_distance * sin_pitch,
+            z: self.camera_distance * cos_pitch * cos_yaw,
+        };
+        let yaw_depth = -ray_y * sin_pitch - cos_pitch;
+        let ray_direction = Vec3 {
+            x: ray_x * cos_yaw + yaw_depth * sin_yaw,
+            y: ray_y * cos_pitch - sin_pitch,
+            z: -ray_x * sin_yaw + yaw_depth * cos_yaw,
+        };
+        let denominator = ray_direction.dot(normal);
+        if !denominator.is_finite() || denominator.abs() < 1.0e-9 {
+            return None;
+        }
+        let distance = plane_origin.subtract(camera_origin).dot(normal) / denominator;
+        if !distance.is_finite() || distance <= 0.0 {
+            return None;
+        }
+        let intersection = camera_origin.add(ray_direction.scale(distance));
+        let relative = intersection.subtract(plane_origin);
+        let local = (relative.dot(u), relative.dot(v));
+        (local.0.is_finite() && local.1.is_finite()).then_some(local)
+    }
+
     pub fn project_mesh(self, mesh: FacetMesh) -> Option<ProjectedFacetMesh> {
         if mesh.indices.iter().any(|index| *index >= 4)
             || mesh
