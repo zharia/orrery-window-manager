@@ -116,6 +116,43 @@ impl FacetPose {
     }
 }
 
+/// Deterministic, interruptible fold interpolation. The compositor samples
+/// this with its frame clock; retargeting starts from the currently displayed
+/// angle, so reversing direction never jumps back to an obsolete endpoint.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FoldTransition {
+    from_degrees: f64,
+    to_degrees: f64,
+}
+
+impl FoldTransition {
+    pub fn new(from_degrees: f64, to_degrees: f64) -> Option<Self> {
+        (from_degrees.is_finite() && to_degrees.is_finite()).then_some(Self {
+            from_degrees: from_degrees.clamp(-OrigamiWorkspace::MAX_FOLD_DEGREES, OrigamiWorkspace::MAX_FOLD_DEGREES),
+            to_degrees: to_degrees.clamp(-OrigamiWorkspace::MAX_FOLD_DEGREES, OrigamiWorkspace::MAX_FOLD_DEGREES),
+        })
+    }
+
+    pub fn retarget(self, current_degrees: f64, target_degrees: f64) -> Option<Self> {
+        Self::new(current_degrees, target_degrees)
+    }
+
+    /// Smoothstep sampling is deterministic for a given normalized time.
+    /// Values outside [0, 1] clamp to the exact endpoints.
+    pub fn sample(self, progress: f64) -> Option<f64> {
+        if !progress.is_finite() {
+            return None;
+        }
+        let t = progress.clamp(0.0, 1.0);
+        let eased = t * t * (3.0 - 2.0 * t);
+        Some(self.from_degrees + (self.to_degrees - self.from_degrees) * eased)
+    }
+
+    pub fn target_degrees(self) -> f64 {
+        self.to_degrees
+    }
+}
+
 /// A revolute connection between two rigid facets. The axis endpoints are
 /// expressed in workspace-local coordinates and must be shared by both poses.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -305,6 +342,25 @@ impl OrigamiWorkspace {
 #[cfg(test)]
 mod tests {
     use super::{FacetCoordinate, OrigamiWorkspace, WorkspaceTopology};
+
+    #[test]
+    fn fold_transition_is_continuous_when_retargeted_or_reversed() {
+        use super::FoldTransition;
+        let first = FoldTransition::new(0.0, 30.0).unwrap();
+        let displayed = first.sample(0.4).unwrap();
+        let reversed = first.retarget(displayed, -18.0).unwrap();
+        assert_eq!(reversed.sample(0.0), Some(displayed));
+        assert_eq!(reversed.sample(1.0), Some(-18.0));
+        assert!(reversed.sample(f64::NAN).is_none());
+    }
+
+    #[test]
+    fn fold_transition_clamps_to_the_supported_articulation_range() {
+        use super::{FoldTransition, OrigamiWorkspace};
+        let transition = FoldTransition::new(-90.0, 90.0).unwrap();
+        assert_eq!(transition.sample(0.0), Some(-OrigamiWorkspace::MAX_FOLD_DEGREES));
+        assert_eq!(transition.sample(1.0), Some(OrigamiWorkspace::MAX_FOLD_DEGREES));
+    }
 
     #[test]
     fn hinge_rotation_keeps_both_axis_endpoints_fixed() {
