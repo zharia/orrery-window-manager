@@ -173,20 +173,27 @@ impl FacetMesh {
         if u.dot(v).abs() > 1.0e-6
             || u.dot(normal).abs() > 1.0e-6
             || v.dot(normal).abs() > 1.0e-6
+            || u.cross(v).dot(normal) < 0.999
         {
             return None;
         }
         let point = |x, y| pose.transform_point((x, y));
+        let vertices = [
+            FacetVertex { position: point(0.0, 0.0), normal, uv: [0.0, 0.0] },
+            FacetVertex { position: point(width, 0.0), normal, uv: [1.0, 0.0] },
+            FacetVertex { position: point(width, height), normal, uv: [1.0, 1.0] },
+            FacetVertex { position: point(0.0, height), normal, uv: [0.0, 1.0] },
+        ];
+        if vertices.iter().any(|vertex| {
+            let p = vertex.position;
+            !p.x.is_finite() || !p.y.is_finite() || !p.z.is_finite()
+        }) {
+            return None;
+        }
         Some(Self {
-            vertices: [
-                FacetVertex { position: point(0.0, 0.0), normal, uv: [0.0, 0.0] },
-                FacetVertex { position: point(width, 0.0), normal, uv: [1.0, 0.0] },
-                FacetVertex { position: point(width, height), normal, uv: [1.0, 1.0] },
-                FacetVertex { position: point(0.0, height), normal, uv: [0.0, 1.0] },
-            ],
+            vertices,
             indices: [0, 1, 2, 0, 2, 3],
         })
-    }
 }
 
 /// Deterministic, interruptible fold interpolation. The compositor samples
