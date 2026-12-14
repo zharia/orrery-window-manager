@@ -2096,9 +2096,7 @@ impl DrmResourceOwner {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        inverse_homography_for_quad, replace_cached_surface_elements, SelectedDrmDevice,
-    };
+    use super::{inverse_homography_for_quad, replace_cached_surface_elements, SelectedDrmDevice};
 
     #[test]
     fn inverse_homography_maps_projected_corners_to_surface_uvs() {
@@ -2108,24 +2106,16 @@ mod tests {
         let project = |point: (f64, f64)| {
             let x = point.0 - 8.0;
             let y = point.1 - 24.0;
-            let x_out = f64::from(matrix[0]) * x
-                + f64::from(matrix[3]) * y
-                + f64::from(matrix[6]);
-            let y_out = f64::from(matrix[1]) * x
-                + f64::from(matrix[4]) * y
-                + f64::from(matrix[7]);
-            let w_out = f64::from(matrix[2]) * x
-                + f64::from(matrix[5]) * y
-                + f64::from(matrix[8]);
+            let x_out = f64::from(matrix[0]) * x + f64::from(matrix[3]) * y + f64::from(matrix[6]);
+            let y_out = f64::from(matrix[1]) * x + f64::from(matrix[4]) * y + f64::from(matrix[7]);
+            let w_out = f64::from(matrix[2]) * x + f64::from(matrix[5]) * y + f64::from(matrix[8]);
             (x_out / w_out, y_out / w_out)
         };
 
-        for (point, expected) in quad.into_iter().zip([
-            (0.0, 0.0),
-            (1.0, 0.0),
-            (1.0, 1.0),
-            (0.0, 1.0),
-        ]) {
+        for (point, expected) in
+            quad.into_iter()
+                .zip([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+        {
             let actual = project(point);
             assert!((actual.0 - expected.0).abs() < 1.0e-4);
             assert!((actual.1 - expected.1).abs() < 1.0e-4);
