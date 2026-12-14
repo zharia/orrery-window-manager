@@ -165,10 +165,19 @@ pub enum LightingValidationError {
 impl std::fmt::Display for LightingValidationError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NonFiniteParameter => write!(formatter, "world lighting contains a non-finite parameter"),
-            Self::SunDirectionNotNormalized => write!(formatter, "sun direction must be normalized"),
-            Self::NegativeRadiometricValue => write!(formatter, "radiometric values cannot be negative"),
-            Self::OutOfRange => write!(formatter, "world lighting parameter is outside its valid range"),
+            Self::NonFiniteParameter => {
+                write!(formatter, "world lighting contains a non-finite parameter")
+            }
+            Self::SunDirectionNotNormalized => {
+                write!(formatter, "sun direction must be normalized")
+            }
+            Self::NegativeRadiometricValue => {
+                write!(formatter, "radiometric values cannot be negative")
+            }
+            Self::OutOfRange => write!(
+                formatter,
+                "world lighting parameter is outside its valid range"
+            ),
         }
     }
 }
