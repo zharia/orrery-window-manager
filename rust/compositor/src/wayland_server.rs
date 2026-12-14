@@ -18,7 +18,9 @@ use std::{
 };
 
 use crate::window_animation::WindowAnimation;
-use orrery_compositor::origami::{FacetCoordinate, OrigamiWorkspace, WorkspaceTopology};
+use orrery_compositor::origami::{
+    FacetCoordinate, FoldTransition, OrigamiWorkspace, WorkspaceTopology,
+};
 use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
 
 use calloop::{
@@ -492,6 +494,8 @@ pub struct WaylandState {
     outputs: Vec<Output>,
     scene_toplevels: Vec<SceneToplevel>,
     origami_workspace: OrigamiWorkspace,
+    /// Active compositor-clocked fold interpolation; independent of camera state.
+    fold_transition: Option<(FoldTransition, Instant)>,
     /// X11 toplevel handles keyed through their associated Wayland root surface.
     x11_toplevels: Vec<X11Surface>,
     /// Override-redirect X11 popups, retained for geometry-based input before first buffer.
@@ -1737,6 +1741,7 @@ impl WaylandState {
                 workspace.set_fold_degrees(22.0);
                 workspace
             },
+            fold_transition: None,
             x11_toplevels: Vec::new(),
             x11_override_redirect_surfaces: Vec::new(),
             x11_override_redirect_parents: HashMap::new(),
@@ -2069,16 +2074,54 @@ impl WaylandState {
     /// The returned protocol objects keep surfaces alive while a frame is built;
     /// scene geometry and workspace assignment are intentionally not implied.
     pub fn window_animations_active(&self) -> bool {
-        self.scene_toplevels
-            .iter()
-            .any(|toplevel| toplevel.animation.is_active())
+        self.fold_transition.is_some()
+            || self
+                .scene_toplevels
+                .iter()
+                .any(|toplevel| toplevel.animation.is_active())
+    }
+
+    fn fold_target_degrees(&self) -> f64 {
+        self.fold_transition
+            .map(|(transition, _)| transition.target_degrees())
+            .unwrap_or_else(|| self.origami_workspace.fold_degrees())
+    }
+
+    /// Retarget from the currently displayed angle, never from a stale endpoint.
+    fn begin_fold_transition(&mut self, target_degrees: f64, now: Instant) {
+        if let Some(transition) =
+            FoldTransition::new(self.origami_workspace.fold_degrees(), target_degrees)
+        {
+            self.fold_transition = Some((transition, now));
+            self.render_requested = true;
+        }
+    }
+
+    /// Sample the fold on the compositor's monotonic frame clock.
+    fn advance_fold_transition(&mut self, now: Instant) -> bool {
+        const FOLD_TRANSITION_DURATION: Duration = Duration::from_millis(420);
+        let Some((transition, started_at)) = self.fold_transition else {
+            return false;
+        };
+        let progress = now.saturating_duration_since(started_at).as_secs_f64()
+            / FOLD_TRANSITION_DURATION.as_secs_f64();
+        if let Some(angle) = transition.sample(progress) {
+            self.origami_workspace.set_fold_degrees(angle);
+        }
+        self.render_requested = true;
+        if progress >= 1.0 {
+            self.fold_transition = None;
+            false
+        } else {
+            true
+        }
     }
 
     /// Advance compositor-owned map/unmap transitions and retire fully faded
     /// windows. Closing windows remain in the render snapshot but are excluded
     /// from hit testing and focus as soon as they unmap.
     pub fn advance_window_animations(&mut self, now: Instant) -> bool {
-        let mut active = false;
+        let mut active = self.advance_fold_transition(now);
         let mut transition_completed = false;
         for toplevel in &mut self.scene_toplevels {
             let was_active = toplevel.animation.is_active();
@@ -2290,20 +2333,21 @@ impl WaylandState {
         if key_state == KeyState::Pressed && super_pressed && intercept_shortcut && launch_kitty {
             match keycode.raw() {
                 41 => {
-                    state.origami_workspace.toggle_fold();
-                    println!(
-                        "Origami fold toggled: {} degrees",
-                        state.origami_workspace.fold_degrees()
-                    );
-                    state.render_requested = true;
+                    let target = if state.fold_target_degrees().abs() < 0.5 {
+                        22.0
+                    } else {
+                        0.0
+                    };
+                    state.begin_fold_transition(target, Instant::now());
+                    println!("Origami fold transition requested: {target} degrees");
                 }
                 111 => {
-                    state.origami_workspace.adjust_fold(6.0);
-                    state.render_requested = true;
+                    let target = state.fold_target_degrees() + 6.0;
+                    state.begin_fold_transition(target, Instant::now());
                 }
                 116 => {
-                    state.origami_workspace.adjust_fold(-6.0);
-                    state.render_requested = true;
+                    let target = state.fold_target_degrees() - 6.0;
+                    state.begin_fold_transition(target, Instant::now());
                 }
                 113 => {
                     state.origami_workspace.orbit_camera(-0.12, 0.0);
