@@ -1,3 +1,6 @@
+// fwidth() is supplied by this GLSL ES 1.00 extension, not the core language.
+#extension GL_OES_standard_derivatives : enable
+
 precision highp float;
 
 varying vec2 v_coords;
