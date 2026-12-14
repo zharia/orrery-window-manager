@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and start the native ORRERY compositor. Runtime diagnostics are opt-in.
+# Build and start the native ORRERY compositor. Failures trigger a graphics diagnostic snapshot.
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
