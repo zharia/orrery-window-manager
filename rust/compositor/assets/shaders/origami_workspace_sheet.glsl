@@ -22,18 +22,23 @@ void main() {
     world.x = ((uv.x - 0.5) * aspect + u_workspace.z) / depth;
     world.y = (uv.y - 0.34 + u_workspace.w) / depth;
 
-    // A shallow corrugation makes the sheet read as articulated material.
-    // Crease lines remain continuous through the whole visible field.
-    float fold = u_workspace.x;
-    float ridge = sin(world.x * 1.35 + u_workspace.y) * fold;
-    vec2 folded = vec2(world.x, world.y + ridge);
+    // Each 2.88-unit cell is a planar strip. Its height is a triangular
+    // wave: the slope is constant inside each facet and changes only at
+    // the alternating mountain/valley hinges. This is a piecewise-planar
+    // folded sheet, not a sinusoidal wobble or a finite platform.
+    float fold = clamp(u_workspace.x, -0.45, 0.45);
+    float cell = fract((world.x + u_workspace.y * 0.25) / 2.88);
+    float triangle = abs(cell - 0.5) * 2.0;
+    float facetHeight = (triangle - 0.5) * 2.88 * tan(fold);
+    vec2 folded = vec2(world.x, world.y + facetHeight);
     float fineX = gridLine(folded.x, 0.72, 0.012);
     float fineY = gridLine(folded.y, 0.72, 0.012);
-    float creaseX = gridLine(folded.x, 2.88, 0.028);
+    float hingeX = gridLine(cell, 1.0, 0.028);
+    float hingeMid = 1.0 - smoothstep(0.018, 0.035, abs(cell - 0.5));
     float creaseY = gridLine(folded.y, 2.88, 0.028);
     float fine = max(fineX, fineY) * smoothstep(0.0, 0.28, uv.y);
-    float crease = max(creaseX, creaseY) * smoothstep(0.0, 0.2, uv.y);
-    float ridgeLight = exp(-abs(sin(world.x * 1.35 + u_workspace.y)) * 8.0) * fold;
+    float crease = max(max(hingeX, hingeMid), creaseY) * smoothstep(0.0, 0.2, uv.y);
+    float facetLight = (triangle < 0.5 ? 0.82 : 1.0) * (1.0 - abs(fold) * 0.35);
 
     vec3 base = mix(
         vec3(0.012, 0.025, 0.048),
@@ -43,6 +48,7 @@ void main() {
     vec3 color = base;
     color += vec3(0.025, 0.075, 0.092) * fine * 0.48;
     color += vec3(0.075, 0.20, 0.22) * crease * 0.68;
-    color += vec3(0.025, 0.09, 0.10) * ridgeLight * smoothstep(0.1, 0.8, uv.y);
+    color *= facetLight;
+    color += vec3(0.025, 0.09, 0.10) * abs(fold) * smoothstep(0.1, 0.8, uv.y);
     gl_FragColor = vec4(color, 1.0) * alpha;
 }
