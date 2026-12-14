@@ -1023,12 +1023,22 @@ impl DrmResourceOwner {
             // platform mesh. Perspective coordinates continue beyond every
             // output edge; crease bands and low-amplitude fold ridges are
             // evaluated per fragment before any client surfaces are drawn.
-            let sheet_shader = self.workspace_sheet_shader.as_ref().ok_or(
-                "workspace sheet shader was not compiled for this renderer generation",
-            )?;
+            let sheet_shader = self
+                .workspace_sheet_shader
+                .as_ref()
+                .ok_or("workspace sheet shader was not compiled for this renderer generation")?;
+            let (fold_degrees, camera_yaw, camera_pitch) = surfaces
+                .first()
+                .map(|surface| surface.workspace_pose)
+                .unwrap_or((0.0, -0.38, 0.32));
             let sheet_uniform = Uniform::new(
                 "u_workspace",
-                UniformValue::_4f(0.28, 0.0, 0.0, 0.0),
+                UniformValue::_4f(
+                    (fold_degrees.to_radians().sin() * 0.28) as f32,
+                    camera_yaw as f32,
+                    (camera_yaw * 0.18) as f32,
+                    (camera_pitch * 0.18) as f32,
+                ),
             );
             let buffer_size = Size::<i32, BufferCoord>::from((size.w, size.h));
             frame.render_pixel_shader_to(

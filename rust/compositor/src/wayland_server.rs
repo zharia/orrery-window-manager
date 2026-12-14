@@ -454,6 +454,8 @@ pub struct MappedToplevel {
     /// Generation-scoped identity used to join this native surface to the scene projection.
     pub binding_id: SurfaceBindingId,
     pub location: (i32, i32),
+    /// Snapshot of independent workspace fold and camera presentation state.
+    pub workspace_pose: (f64, f64, f64),
     /// Pending scene-snapshot input; not yet consumed by render scheduling.
     #[allow(dead_code)]
     pub surface_size: Option<(i32, i32)>,
@@ -2132,6 +2134,10 @@ impl WaylandState {
                 surface: toplevel.surface.clone(),
                 binding_id: toplevel.binding_id,
                 location: projected_location,
+                workspace_pose: {
+                    let (yaw, pitch, _) = self.origami_workspace.camera_pose();
+                    (self.origami_workspace.fold_degrees(), yaw, pitch)
+                },
                 surface_size,
                 surface_tree_bounds: None,
                 surface_revision: toplevel.surface_revision,
@@ -2162,6 +2168,10 @@ impl WaylandState {
                             projected_location.0.saturating_add(relative_location.x),
                             projected_location.1.saturating_add(relative_location.y),
                         ),
+                        workspace_pose: {
+                            let (yaw, pitch, _) = self.origami_workspace.camera_pose();
+                            (self.origami_workspace.fold_degrees(), yaw, pitch)
+                        },
                         surface_size: popup_size,
                         surface_tree_bounds: None,
                         surface_revision: toplevel.surface_revision,
