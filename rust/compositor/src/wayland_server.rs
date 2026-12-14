@@ -622,9 +622,6 @@ impl WaylandState {
         )
     }
 
-    /// Keep keyboard focus on a mapped toplevel after unmap or destruction.
-    /// If the current focus is no longer eligible, fall back to the topmost
-    /// mapped toplevel; an empty scene receives no keyboard focus.
     /// Convert a pointer position into root-surface coordinates by intersecting
     /// its ray with the same rigid facet plane used by the surface renderer.
     fn surface_local_position(
@@ -662,6 +659,9 @@ impl WaylandState {
         (local.0.is_finite() && local.1.is_finite()).then_some(local)
     }
 
+    /// Keep keyboard focus on a mapped toplevel after unmap or destruction.
+    /// If the current focus is no longer eligible, fall back to the topmost
+    /// mapped toplevel; an empty scene receives no keyboard focus.
     fn repair_keyboard_focus(&mut self) {
         let focused_is_mapped = self
             .keyboard
