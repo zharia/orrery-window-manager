@@ -635,10 +635,26 @@ impl OrigamiWorkspace {
         let remainder = (steps % 2) as f64;
         let cosine = angle.cos();
         let sine = angle.sin();
+        // Build the sheet outward from the origin. Positive facets extend
+        // from their left hinge; negative facets extend leftward, so their
+        // right edge must coincide with the preceding facet's left edge.
+        // The negative side therefore needs the half-facet cosine offset that
+        // a simple sign flip omits.
+        let (origin_x, origin_z) = if direction > 0.0 {
+            (
+                pairs * facet_width * (1.0 + cosine) + remainder * facet_width,
+                pairs * facet_width * sine,
+            )
+        } else {
+            (
+                -(pairs * facet_width * (1.0 + cosine) + remainder * facet_width * cosine),
+                -(pairs + remainder) * facet_width * sine,
+            )
+        };
         let origin = Vec3 {
-            x: direction * (pairs * facet_width * (1.0 + cosine) + remainder * facet_width),
+            x: origin_x,
             y: coordinate.y as f64 * facet_height,
-            z: pairs * facet_width * sine,
+            z: origin_z,
         };
         let orientation = if steps % 2 == 1 { angle } else { 0.0 };
         let (sin_orientation, cos_orientation) = orientation.sin_cos();
@@ -724,6 +740,38 @@ mod tests {
             0.80,
             "surface and facet dimensions must share one layout contract"
         );
+    }
+
+    #[test]
+    fn accordion_facets_share_hinges_on_both_sides_of_origin() {
+        use super::{FacetCoordinate, OrigamiWorkspace};
+
+        let facet_width = 1536.0;
+        let facet_height = 864.0;
+        for fold_degrees in [-22.0, 22.0] {
+            let mut workspace = OrigamiWorkspace::default();
+            workspace.set_fold_degrees(fold_degrees);
+            for x in -8..8 {
+                let left = workspace.facet_pose_at(
+                    FacetCoordinate { x, y: 0 },
+                    facet_width,
+                    facet_height,
+                );
+                let right = workspace.facet_pose_at(
+                    FacetCoordinate { x: x + 1, y: 0 },
+                    facet_width,
+                    facet_height,
+                );
+                let left_edge = left.transform_point((facet_width, 0.0));
+                let right_edge = right.transform_point((0.0, 0.0));
+                let error = left_edge.subtract(right_edge);
+                assert!(
+                    error.dot(error).sqrt() < 1.0e-8,
+                    "crease between x={x} and x={} is open at fold {fold_degrees}: {error:?}",
+                    x + 1,
+                );
+            }
+        }
     }
 
     #[test]
