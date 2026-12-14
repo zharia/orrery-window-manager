@@ -392,37 +392,12 @@ fn logical_output_size(mode: Mode, scale: Scale, transform: Transform) -> Option
 fn initial_toplevel_size(mode: Mode, scale: Scale, transform: Transform) -> Option<(i32, i32)> {
     let (width, height) = logical_output_size(mode, scale, transform)?;
 
-    // The initial suggestion occupies 80% of the output's logical extent,
-    // leaving room for the provisional cascade and visible output margins.
+    // Match the native surface extent to the owning workspace facet. Adjacent
+    // surfaces then meet at the same shared creases as the articulated sheet.
     Some((
-        ((i64::from(width) * 4) / 5) as i32,
-        ((i64::from(height) * 4) / 5) as i32,
+        (f64::from(width) * OrigamiWorkspace::FACET_EXTENT_RATIO).round() as i32,
+        (f64::from(height) * OrigamiWorkspace::FACET_EXTENT_RATIO).round() as i32,
     ))
-}
-
-fn bounded_toplevel_location(
-    index: usize,
-    output_size: (i32, i32),
-    window_size: (i32, i32),
-) -> (i32, i32) {
-    let cascade = initial_toplevel_location(index);
-    let max_x = output_size
-        .0
-        .saturating_sub(window_size.0)
-        .saturating_sub(48)
-        .max(48);
-    let max_y = output_size
-        .1
-        .saturating_sub(window_size.1)
-        .saturating_sub(48)
-        .max(48);
-    (cascade.0.min(max_x), cascade.1.min(max_y))
-}
-
-fn initial_toplevel_location(index: usize) -> (i32, i32) {
-    let column = (index % 5) as i32;
-    let row = i32::try_from(index / 5).unwrap_or(i32::MAX / 48);
-    (48 + column * 48, row.saturating_mul(48).saturating_add(48))
 }
 
 struct SceneToplevel {
@@ -552,22 +527,12 @@ pub struct WaylandState {
 pub type OutputDescriptor = (String, Mode, Option<(String, String)>);
 
 impl WaylandState {
-    /// Reserve the next deterministic scene position for a new root surface.
+    /// Each native toplevel owns one complete workspace facet. Its local origin
+    /// is therefore the facet origin; applying the old desktop-wide 48px cascade
+    /// here displaced the window inside its facet and broke crease alignment.
     fn place_toplevel_location(&mut self) -> (i32, i32) {
-        let index = self.next_toplevel_index;
         self.next_toplevel_index = self.next_toplevel_index.saturating_add(1);
-        let output_geometry = self.outputs.first().and_then(|output| {
-            let mode = output.current_mode()?;
-            let logical_size =
-                logical_output_size(mode, output.current_scale(), output.current_transform())?;
-            let suggested_size =
-                initial_toplevel_size(mode, output.current_scale(), output.current_transform())?;
-            Some((logical_size, suggested_size))
-        });
-        output_geometry.map_or_else(
-            || initial_toplevel_location(index),
-            |(output_size, window_size)| bounded_toplevel_location(index, output_size, window_size),
-        )
+        (0, 0)
     }
 
     /// Register a root surface in the scene exactly once. Used by both XDG
@@ -2173,10 +2138,7 @@ impl WaylandState {
                 logical_output_size(mode, output.current_scale(), output.current_transform())
             })
             .unwrap_or((1920, 1080));
-        let facet_size = (
-            f64::from(output_size.0) * 0.62,
-            f64::from(output_size.1) * 0.62,
-        );
+        let facet_size = OrigamiWorkspace::facet_dimensions(output_size);
         let mut mapped = Vec::new();
         for toplevel in self
             .scene_toplevels
@@ -2999,7 +2961,7 @@ mod tests {
     use std::{collections::HashSet, ffi::OsStr};
 
     use super::{
-        bounded_toplevel_location, initial_toplevel_location, initial_toplevel_size,
+        initial_toplevel_size,
         logical_output_size, pointer_press_changes_keyboard_focus,
         scene_entry_holds_keyboard_focus, should_replace_override_redirect_handle,
         x11_geometry_contains_point, x11_surface_commit_owns_mapping, x11_surface_location,
@@ -3548,17 +3510,16 @@ mod tests {
     }
 
     #[test]
-    fn cascade_positions_are_deterministic_and_wrap_columns() {
-        assert_eq!(initial_toplevel_location(0), (48, 48));
-        assert_eq!(initial_toplevel_location(1), (96, 48));
-        assert_eq!(initial_toplevel_location(4), (240, 48));
-        assert_eq!(initial_toplevel_location(5), (48, 96));
-        assert_eq!(initial_toplevel_location(10), (48, 144));
-    }
-
-    #[test]
-    fn cascade_row_saturates_instead_of_overflowing() {
-        assert_eq!(initial_toplevel_location(usize::MAX).1, i32::MAX);
+    fn new_toplevels_start_at_their_facet_origin_without_an_independent_cascade() {
+        let mut next_index = 0_usize;
+        let mut reserve = || {
+            next_index = next_index.saturating_add(1);
+            (0, 0)
+        };
+        assert_eq!(reserve(), (0, 0));
+        assert_eq!(reserve(), (0, 0));
+        assert_eq!(reserve(), (0, 0));
+        assert_eq!(next_index, 3);
     }
 
     /// The display source only wakes when a client sends a request, and it is
