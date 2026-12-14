@@ -194,6 +194,7 @@ impl FacetMesh {
             vertices,
             indices: [0, 1, 2, 0, 2, 3],
         })
+    }
 }
 
 /// Deterministic, interruptible fold interpolation. The compositor samples
