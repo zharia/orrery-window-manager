@@ -170,12 +170,23 @@ impl Material {
 
     /// Validate all numeric parameters before they cross the renderer boundary.
     pub fn validate(&self) -> Result<(), MaterialValidationError> {
-        let finite = self.base_color.iter().chain(self.emissive.iter())
-            .chain([
-                &self.metallic, &self.roughness, &self.normal_strength,
-                &self.height_scale_metres, &self.ambient_occlusion_strength,
-                &self.transmission, &self.clearcoat, &self.clearcoat_roughness,
-            ].into_iter())
+        let finite = self
+            .base_color
+            .iter()
+            .chain(self.emissive.iter())
+            .chain(
+                [
+                    &self.metallic,
+                    &self.roughness,
+                    &self.normal_strength,
+                    &self.height_scale_metres,
+                    &self.ambient_occlusion_strength,
+                    &self.transmission,
+                    &self.clearcoat,
+                    &self.clearcoat_roughness,
+                ]
+                .into_iter(),
+            )
             .all(|value| value.is_finite());
         if !finite {
             return Err(MaterialValidationError::NonFiniteParameter);
@@ -189,7 +200,10 @@ impl Material {
             ("metallic", self.metallic),
             ("roughness", self.roughness),
             ("normal_strength", self.normal_strength),
-            ("ambient_occlusion_strength", self.ambient_occlusion_strength),
+            (
+                "ambient_occlusion_strength",
+                self.ambient_occlusion_strength,
+            ),
             ("transmission", self.transmission),
             ("clearcoat", self.clearcoat),
             ("clearcoat_roughness", self.clearcoat_roughness),
@@ -235,13 +249,22 @@ pub enum MaterialValidationError {
 impl std::fmt::Display for MaterialValidationError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NonFiniteParameter => write!(formatter, "material contains a non-finite parameter"),
+            Self::NonFiniteParameter => {
+                write!(formatter, "material contains a non-finite parameter")
+            }
             Self::InvalidColour => write!(formatter, "material colour is outside its valid range"),
-            Self::OutOfRange(name) => write!(formatter, "material parameter '{name}' is outside its valid range"),
-            Self::TransmissionRequiresIor => write!(formatter, "transmission requires an explicit index of refraction"),
+            Self::OutOfRange(name) => write!(
+                formatter,
+                "material parameter '{name}' is outside its valid range"
+            ),
+            Self::TransmissionRequiresIor => write!(
+                formatter,
+                "transmission requires an explicit index of refraction"
+            ),
         }
     }
 }
+
 impl std::error::Error for MaterialValidationError {}
 
 #[cfg(test)]
@@ -251,10 +274,16 @@ mod tests {
     #[test]
     fn every_surface_role_has_a_valid_material() {
         for role in [
-            MaterialRole::ApplicationContent, MaterialRole::WorkspaceSubstrate, MaterialRole::MetallicFacetEdge,
-            MaterialRole::CeramicFacetEdge, MaterialRole::CreaseGroove,
-            MaterialRole::Bedrock, MaterialRole::Soil, MaterialRole::Water,
-            MaterialRole::Vegetation, MaterialRole::Glass,
+            MaterialRole::ApplicationContent,
+            MaterialRole::WorkspaceSubstrate,
+            MaterialRole::MetallicFacetEdge,
+            MaterialRole::CeramicFacetEdge,
+            MaterialRole::CreaseGroove,
+            MaterialRole::Bedrock,
+            MaterialRole::Soil,
+            MaterialRole::Water,
+            MaterialRole::Vegetation,
+            MaterialRole::Glass,
         ] {
             Material::for_role(role).validate().unwrap();
         }
@@ -275,21 +304,30 @@ mod tests {
     fn transmission_requires_an_explicit_ior() {
         let mut material = Material::for_role(MaterialRole::WorkspaceSubstrate);
         material.transmission = 0.5;
-        assert_eq!(material.validate(), Err(MaterialValidationError::TransmissionRequiresIor));
+        assert_eq!(
+            material.validate(),
+            Err(MaterialValidationError::TransmissionRequiresIor)
+        );
     }
 
     #[test]
     fn invalid_roughness_is_rejected() {
         let mut material = Material::for_role(MaterialRole::WorkspaceSubstrate);
         material.roughness = f32::NAN;
-        assert_eq!(material.validate(), Err(MaterialValidationError::NonFiniteParameter));
+        assert_eq!(
+            material.validate(),
+            Err(MaterialValidationError::NonFiniteParameter)
+        );
     }
 
     #[test]
     fn excessive_height_cannot_displace_the_canonical_facet() {
         let mut material = Material::for_role(MaterialRole::Bedrock);
         material.height_scale_metres = 0.1;
-        assert_eq!(material.validate(), Err(MaterialValidationError::OutOfRange("height_scale_metres")));
+        assert_eq!(
+            material.validate(),
+            Err(MaterialValidationError::OutOfRange("height_scale_metres"))
+        );
     }
 
     #[test]
