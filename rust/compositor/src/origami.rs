@@ -205,9 +205,7 @@ mod tests {
         let mut workspace = OrigamiWorkspace::default();
         workspace.orbit_camera(1.2, 0.1);
         assert_eq!(before, WorkspaceTopology::coordinate_for_index(10_000));
-        let projected = workspace.project_window_at(distant, (0, 0), (640, 400), (1920, 1080));
-        assert!(projected.0 < 0 || projected.0 > 1920 || projected.1 < 0 || projected.1 > 1080
-            || (projected.0 >= 0 && projected.0 <= 1920 && projected.1 >= 0 && projected.1 <= 1080));
+        assert!(distant.x.abs() + distant.y.abs() > 20);
     }
 
     #[test]
