@@ -30,16 +30,13 @@ use smithay::{
                     render_elements_from_surface_tree, WaylandSurfaceRenderElement,
                     WaylandSurfaceTexture,
                 },
-                Element,
-                Kind,
+                Element, Kind,
             },
             gles::{
                 GlesPixelProgram, GlesRenderer, GlesTexProgram, GlesTexture, Uniform, UniformName,
-                UniformType,
-                UniformValue,
+                UniformType, UniformValue,
             },
             sync::SyncPoint,
-            utils::draw_render_elements,
             Bind, Color32F, ExportMem, Frame, ImportDma, Offscreen, Renderer, TextureMapping,
             Unbind,
         },
@@ -51,9 +48,7 @@ use smithay::{
         rustix::fs::OFlags,
         wayland_server::{protocol::wl_surface::WlSurface, Resource},
     },
-    utils::{
-        Buffer as BufferCoord, DeviceFd, Physical, Point, Rectangle, Scale, Size, Transform,
-    },
+    utils::{Buffer as BufferCoord, DeviceFd, Physical, Point, Rectangle, Scale, Size, Transform},
 };
 
 /// Opaque horizontal runs rasterised from the bundled SVG cursor.
@@ -121,9 +116,17 @@ fn project_surface_corner(
     yaw: f64,
     pitch: f64,
 ) -> Option<(f64, f64)> {
-    if ![point.0, point.1, centre.0, centre.1, fold_degrees, yaw, pitch]
-        .iter()
-        .all(|value| value.is_finite())
+    if ![
+        point.0,
+        point.1,
+        centre.0,
+        centre.1,
+        fold_degrees,
+        yaw,
+        pitch,
+    ]
+    .iter()
+    .all(|value| value.is_finite())
     {
         return None;
     }
@@ -169,8 +172,7 @@ fn inverse_homography_for_quad(
         let y = quad[index].1 - f64::from(bounds_origin.1);
         let (u, v) = source_uv[index];
         equations[index * 2] = [x, y, 1.0, 0.0, 0.0, 0.0, -u * x, -u * y, u];
-        equations[index * 2 + 1] =
-            [0.0, 0.0, 0.0, x, y, 1.0, -v * x, -v * y, v];
+        equations[index * 2 + 1] = [0.0, 0.0, 0.0, x, y, 1.0, -v * x, -v * y, v];
     }
 
     for column in 0..8 {
@@ -199,14 +201,15 @@ fn inverse_homography_for_quad(
     }
 
     let solution: [f64; 8] = std::array::from_fn(|index| equations[index][8]);
-    if solution.iter().any(|value| !value.is_finite() || value.abs() > f64::from(f32::MAX)) {
+    if solution
+        .iter()
+        .any(|value| !value.is_finite() || value.abs() > f64::from(f32::MAX))
+    {
         return None;
     }
     let [a, b, c, d, e, f, g, h] = solution;
     Some([
-        a as f32, d as f32, g as f32,
-        b as f32, e as f32, h as f32,
-        c as f32, f as f32, 1.0,
+        a as f32, d as f32, g as f32, b as f32, e as f32, h as f32, c as f32, f as f32, 1.0,
     ])
 }
 
@@ -237,21 +240,67 @@ fn draw_projected_surface_elements(
         let right = left + f64::from(geometry.size.w);
         let bottom = top + f64::from(geometry.size.h);
         let quad = [
-            project_surface_corner((left, top), centre, (output_size.w, output_size.h), fold_degrees, yaw, pitch),
-            project_surface_corner((right, top), centre, (output_size.w, output_size.h), fold_degrees, yaw, pitch),
-            project_surface_corner((right, bottom), centre, (output_size.w, output_size.h), fold_degrees, yaw, pitch),
-            project_surface_corner((left, bottom), centre, (output_size.w, output_size.h), fold_degrees, yaw, pitch),
+            project_surface_corner(
+                (left, top),
+                centre,
+                (output_size.w, output_size.h),
+                fold_degrees,
+                yaw,
+                pitch,
+            ),
+            project_surface_corner(
+                (right, top),
+                centre,
+                (output_size.w, output_size.h),
+                fold_degrees,
+                yaw,
+                pitch,
+            ),
+            project_surface_corner(
+                (right, bottom),
+                centre,
+                (output_size.w, output_size.h),
+                fold_degrees,
+                yaw,
+                pitch,
+            ),
+            project_surface_corner(
+                (left, bottom),
+                centre,
+                (output_size.w, output_size.h),
+                fold_degrees,
+                yaw,
+                pitch,
+            ),
         ];
         let Some(quad) = quad.into_iter().collect::<Option<Vec<_>>>() else {
             continue;
         };
-        let quad: [(f64, f64); 4] = quad.try_into().map_err(|_| "invalid projected surface quad")?;
-        let min_x = quad.iter().map(|point| point.0).fold(f64::INFINITY, f64::min);
-        let min_y = quad.iter().map(|point| point.1).fold(f64::INFINITY, f64::min);
-        let max_x = quad.iter().map(|point| point.0).fold(f64::NEG_INFINITY, f64::max);
-        let max_y = quad.iter().map(|point| point.1).fold(f64::NEG_INFINITY, f64::max);
-        let left = min_x.floor().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
-        let top = min_y.floor().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
+        let quad: [(f64, f64); 4] = quad
+            .try_into()
+            .map_err(|_| "invalid projected surface quad")?;
+        let min_x = quad
+            .iter()
+            .map(|point| point.0)
+            .fold(f64::INFINITY, f64::min);
+        let min_y = quad
+            .iter()
+            .map(|point| point.1)
+            .fold(f64::INFINITY, f64::min);
+        let max_x = quad
+            .iter()
+            .map(|point| point.0)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let max_y = quad
+            .iter()
+            .map(|point| point.1)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let left = min_x
+            .floor()
+            .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
+        let top = min_y
+            .floor()
+            .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
         let right = max_x.ceil().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
         let bottom = max_y.ceil().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32;
         let width = right.saturating_sub(left);
@@ -1285,10 +1334,9 @@ impl DrmResourceOwner {
                     .find(|cached| cached.surface == toplevel.surface)
                 {
                     element_count += cached.elements.len();
-                    let facet_shader = self
-                        .facet_surface_shader
-                        .as_ref()
-                        .ok_or("facet surface shader was not compiled for this renderer generation")?;
+                    let facet_shader = self.facet_surface_shader.as_ref().ok_or(
+                        "facet surface shader was not compiled for this renderer generation",
+                    )?;
                     draw_projected_surface_elements(
                         &mut frame,
                         facet_shader,
