@@ -62,15 +62,27 @@ pub struct Vec3 {
 
 impl Vec3 {
     fn subtract(self, other: Self) -> Self {
-        Self { x: self.x - other.x, y: self.y - other.y, z: self.z - other.z }
+        Self {
+            x: self.x - other.x,
+            y: self.y - other.y,
+            z: self.z - other.z,
+        }
     }
 
     fn add(self, other: Self) -> Self {
-        Self { x: self.x + other.x, y: self.y + other.y, z: self.z + other.z }
+        Self {
+            x: self.x + other.x,
+            y: self.y + other.y,
+            z: self.z + other.z,
+        }
     }
 
     fn scale(self, factor: f64) -> Self {
-        Self { x: self.x * factor, y: self.y * factor, z: self.z * factor }
+        Self {
+            x: self.x * factor,
+            y: self.y * factor,
+            z: self.z * factor,
+        }
     }
 
     fn dot(self, other: Self) -> f64 {
@@ -105,14 +117,28 @@ impl FacetPose {
     pub fn flat(origin: Vec3) -> Self {
         Self {
             origin,
-            u: Vec3 { x: 1.0, y: 0.0, z: 0.0 },
-            v: Vec3 { x: 0.0, y: 1.0, z: 0.0 },
-            normal: Vec3 { x: 0.0, y: 0.0, z: 1.0 },
+            u: Vec3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            v: Vec3 {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            },
+            normal: Vec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
         }
     }
 
     pub fn transform_point(self, local: (f64, f64)) -> Vec3 {
-        self.origin.add(self.u.scale(local.0)).add(self.v.scale(local.1))
+        self.origin
+            .add(self.u.scale(local.0))
+            .add(self.v.scale(local.1))
     }
 }
 
@@ -128,8 +154,14 @@ pub struct FoldTransition {
 impl FoldTransition {
     pub fn new(from_degrees: f64, to_degrees: f64) -> Option<Self> {
         (from_degrees.is_finite() && to_degrees.is_finite()).then_some(Self {
-            from_degrees: from_degrees.clamp(-OrigamiWorkspace::MAX_FOLD_DEGREES, OrigamiWorkspace::MAX_FOLD_DEGREES),
-            to_degrees: to_degrees.clamp(-OrigamiWorkspace::MAX_FOLD_DEGREES, OrigamiWorkspace::MAX_FOLD_DEGREES),
+            from_degrees: from_degrees.clamp(
+                -OrigamiWorkspace::MAX_FOLD_DEGREES,
+                OrigamiWorkspace::MAX_FOLD_DEGREES,
+            ),
+            to_degrees: to_degrees.clamp(
+                -OrigamiWorkspace::MAX_FOLD_DEGREES,
+                OrigamiWorkspace::MAX_FOLD_DEGREES,
+            ),
         })
     }
 
@@ -168,7 +200,10 @@ impl FacetHinge {
     pub fn is_valid(self) -> bool {
         WorkspaceTopology::shared_crease(self.a, self.b)
             && self.angle_radians.is_finite()
-            && self.axis_end.subtract(self.axis_start).normalized().is_some()
+            && self.axis_end
+                .subtract(self.axis_start)
+                .normalized()
+                .is_some()
     }
 
     /// Rotate a point using Rodrigues' formula about the shared hinge axis.
@@ -193,9 +228,18 @@ impl FacetHinge {
     pub fn rotate_pose(self, pose: FacetPose) -> Option<FacetPose> {
         Some(FacetPose {
             origin: self.rotate_point(pose.origin)?,
-            u: self.rotate_point(pose.origin.add(pose.u))?.subtract(self.rotate_point(pose.origin)?).normalized()?,
-            v: self.rotate_point(pose.origin.add(pose.v))?.subtract(self.rotate_point(pose.origin)?).normalized()?,
-            normal: self.rotate_point(pose.origin.add(pose.normal))?.subtract(self.rotate_point(pose.origin)?).normalized()?,
+            u: self
+                .rotate_point(pose.origin.add(pose.u))?
+                .subtract(self.rotate_point(pose.origin)?)
+                .normalized()?,
+            v: self
+                .rotate_point(pose.origin.add(pose.v))?
+                .subtract(self.rotate_point(pose.origin)?)
+                .normalized()?,
+            normal: self
+                .rotate_point(pose.origin.add(pose.normal))?
+                .subtract(self.rotate_point(pose.origin)?)
+                .normalized()?,
         })
     }
 }
@@ -358,8 +402,10 @@ mod tests {
     fn fold_transition_clamps_to_the_supported_articulation_range() {
         use super::{FoldTransition, OrigamiWorkspace};
         let transition = FoldTransition::new(-90.0, 90.0).unwrap();
-        assert_eq!(transition.sample(0.0), Some(-OrigamiWorkspace::MAX_FOLD_DEGREES));
-        assert_eq!(transition.sample(1.0), Some(OrigamiWorkspace::MAX_FOLD_DEGREES));
+        assert_eq!(transition.sample(0.0), Some(-OrigamiWorkspace::MAX_FOLD_DEGREES)
+        );
+        assert_eq!(transition.sample(1.0), Some(OrigamiWorkspace::MAX_FOLD_DEGREES)
+        );
     }
 
     #[test]
@@ -368,8 +414,16 @@ mod tests {
         let hinge = FacetHinge {
             a: FacetCoordinate { x: 0, y: 0 },
             b: FacetCoordinate { x: 1, y: 0 },
-            axis_start: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
-            axis_end: Vec3 { x: 1.0, y: 0.0, z: 0.0 },
+            axis_start: Vec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            axis_end: Vec3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
             angle_radians: std::f64::consts::FRAC_PI_2,
         };
         assert!(hinge.is_valid());
@@ -383,14 +437,33 @@ mod tests {
         let hinge = FacetHinge {
             a: FacetCoordinate { x: 0, y: 0 },
             b: FacetCoordinate { x: 1, y: 0 },
-            axis_start: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
-            axis_end: Vec3 { x: 1.0, y: 0.0, z: 0.0 },
+            axis_start: Vec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            axis_end: Vec3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
             angle_radians: 0.7,
         };
-        let p = Vec3 { x: 0.3, y: 2.0, z: 0.0 };
-        let q = Vec3 { x: 0.8, y: -1.0, z: 0.5 };
+        let p = Vec3 {
+                x: 0.3,
+                y: 2.0,
+                z: 0.0,
+            };
+        let q = Vec3 {
+                x: 0.8,
+                y: -1.0,
+                z: 0.5,
+            };
         let before = p.subtract(q);
-        let after = hinge.rotate_point(p).unwrap().subtract(hinge.rotate_point(q).unwrap());
+        let after = hinge
+            .rotate_point(p)
+            .unwrap()
+            .subtract(hinge.rotate_point(q).unwrap());
         assert!((before.dot(before) - after.dot(after)).abs() < 1.0e-9);
     }
 
@@ -400,12 +473,26 @@ mod tests {
         let hinge = FacetHinge {
             a: FacetCoordinate { x: 0, y: 0 },
             b: FacetCoordinate { x: 1, y: 1 },
-            axis_start: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
-            axis_end: Vec3 { x: 1.0, y: 0.0, z: 0.0 },
+            axis_start: Vec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            axis_end: Vec3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
             angle_radians: 0.4,
         };
         assert!(!hinge.is_valid());
-        assert!(hinge.rotate_point(Vec3 { x: 0.0, y: 1.0, z: 0.0 }).is_none());
+        assert!(hinge
+            .rotate_point(Vec3 {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            })
+            .is_none());
     }
 
     #[test]
