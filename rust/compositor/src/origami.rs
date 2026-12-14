@@ -170,7 +170,9 @@ impl FacetMesh {
         let normal = pose.normal.normalized()?;
         let u = pose.u.normalized()?;
         let v = pose.v.normalized()?;
-        if u.dot(v).abs() > 1.0e-6 || u.dot(normal).abs() > 1.0e-6 || v.dot(normal).abs() > 1.0e-6
+        if u.dot(v).abs() > 1.0e-6
+            || u.dot(normal).abs() > 1.0e-6
+            || v.dot(normal).abs() > 1.0e-6
             || u.cross(v).dot(normal) < 0.999
         {
             return None;
