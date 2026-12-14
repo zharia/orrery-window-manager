@@ -1294,15 +1294,15 @@ impl DrmResourceOwner {
             let full = Rectangle::from_size(size);
             let target_clear_started = Instant::now();
             frame.clear(Color32F::new(0.025, 0.055, 0.10, 1.0), &[full])?;
-            // The sheet is an unbounded procedural GPU surface, not a finite
-            // platform mesh. Perspective coordinates continue beyond every
-            // output edge; crease bands and low-amplitude fold ridges are
-            // evaluated per fragment before any client surfaces are drawn.
+            // Reconstruct the canonical articulated sheet per fragment.
+            // Each candidate facet uses OrigamiWorkspace::facet_pose_at's
+            // hinge origin/orientation and CameraProjection's inverse camera
+            // ray, so background creases share the app-facet geometry.
             let sheet_shader = self
                 .workspace_sheet_shader
                 .as_ref()
                 .ok_or("workspace sheet shader was not compiled for this renderer generation")?;
-            let (fold_degrees, camera_yaw, camera_pitch, _camera_zoom) = surfaces
+            let (fold_degrees, camera_yaw, camera_pitch, camera_zoom) = surfaces
                 .first()
                 .map(|surface| surface.workspace_pose)
                 .unwrap_or((0.0, -0.38, 0.32, 1.0));
@@ -1311,8 +1311,8 @@ impl DrmResourceOwner {
                 UniformValue::_4f(
                     fold_degrees.to_radians() as f32,
                     camera_yaw as f32,
-                    (camera_yaw * 0.18) as f32,
-                    (camera_pitch * 0.18) as f32,
+                    camera_pitch as f32,
+                    camera_zoom as f32,
                 ),
             );
             let buffer_size = Size::<i32, BufferCoord>::from((size.w, size.h));
