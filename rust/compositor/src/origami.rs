@@ -30,7 +30,7 @@ impl WorkspaceTopology {
         let mut remaining = index;
         loop {
             for (dx, dy) in [(1_i64, 0_i64), (0, 1), (-1, 0), (0, -1)] {
-                let count = if dx == 0 || dy == 0 { step } else { step };
+                let count = step;
                 for _ in 0..count {
                     x += dx;
                     y += dy;
@@ -39,7 +39,7 @@ impl WorkspaceTopology {
                         return FacetCoordinate { x, y };
                     }
                 }
-                if dx == 0 && dy == 1 || dx == 0 && dy == -1 {
+                if dx == 0 {
                     step = step.saturating_add(1);
                 }
             }
@@ -49,6 +49,117 @@ impl WorkspaceTopology {
     /// A crease is shared exactly when two facets occupy edge-adjacent cells.
     pub fn shared_crease(a: FacetCoordinate, b: FacetCoordinate) -> bool {
         a.x.abs_diff(b.x) + a.y.abs_diff(b.y) == 1
+    }
+}
+
+/// Three-dimensional point in workspace-local metres.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Vec3 {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+impl Vec3 {
+    fn subtract(self, other: Self) -> Self {
+        Self { x: self.x - other.x, y: self.y - other.y, z: self.z - other.z }
+    }
+
+    fn add(self, other: Self) -> Self {
+        Self { x: self.x + other.x, y: self.y + other.y, z: self.z + other.z }
+    }
+
+    fn scale(self, factor: f64) -> Self {
+        Self { x: self.x * factor, y: self.y * factor, z: self.z * factor }
+    }
+
+    fn dot(self, other: Self) -> f64 {
+        self.x * other.x + self.y * other.y + self.z * other.z
+    }
+
+    fn cross(self, other: Self) -> Self {
+        Self {
+            x: self.y * other.z - self.z * other.y,
+            y: self.z * other.x - self.x * other.z,
+            z: self.x * other.y - self.y * other.x,
+        }
+    }
+
+    fn normalized(self) -> Option<Self> {
+        let length = self.dot(self).sqrt();
+        (length.is_finite() && length > 1.0e-9).then(|| self.scale(1.0 / length))
+    }
+}
+
+/// Rigid local frame for one application-bearing facet. Client content remains
+/// in 2D local coordinates; this frame is the only transform applied to it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FacetPose {
+    pub origin: Vec3,
+    pub u: Vec3,
+    pub v: Vec3,
+    pub normal: Vec3,
+}
+
+impl FacetPose {
+    pub fn flat(origin: Vec3) -> Self {
+        Self {
+            origin,
+            u: Vec3 { x: 1.0, y: 0.0, z: 0.0 },
+            v: Vec3 { x: 0.0, y: 1.0, z: 0.0 },
+            normal: Vec3 { x: 0.0, y: 0.0, z: 1.0 },
+        }
+    }
+
+    pub fn transform_point(self, local: (f64, f64)) -> Vec3 {
+        self.origin.add(self.u.scale(local.0)).add(self.v.scale(local.1))
+    }
+}
+
+/// A revolute connection between two rigid facets. The axis endpoints are
+/// expressed in workspace-local coordinates and must be shared by both poses.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FacetHinge {
+    pub a: FacetCoordinate,
+    pub b: FacetCoordinate,
+    pub axis_start: Vec3,
+    pub axis_end: Vec3,
+    pub angle_radians: f64,
+}
+
+impl FacetHinge {
+    pub fn is_valid(self) -> bool {
+        WorkspaceTopology::shared_crease(self.a, self.b)
+            && self.angle_radians.is_finite()
+            && self.axis_end.subtract(self.axis_start).normalized().is_some()
+    }
+
+    /// Rotate a point using Rodrigues' formula about the shared hinge axis.
+    /// Points on the hinge are invariant; all other points undergo a rigid
+    /// rotation, preserving distances and facet shape.
+    pub fn rotate_point(self, point: Vec3) -> Option<Vec3> {
+        if !self.is_valid() {
+            return None;
+        }
+        let axis = self.axis_end.subtract(self.axis_start).normalized()?;
+        let relative = point.subtract(self.axis_start);
+        let cosine = self.angle_radians.cos();
+        let sine = self.angle_radians.sin();
+        Some(
+            self.axis_start
+                .add(relative.scale(cosine))
+                .add(axis.cross(relative).scale(sine))
+                .add(axis.scale(axis.dot(relative) * (1.0 - cosine))),
+        )
+    }
+
+    pub fn rotate_pose(self, pose: FacetPose) -> Option<FacetPose> {
+        Some(FacetPose {
+            origin: self.rotate_point(pose.origin)?,
+            u: self.rotate_point(pose.origin.add(pose.u))?.subtract(self.rotate_point(pose.origin)?).normalized()?,
+            v: self.rotate_point(pose.origin.add(pose.v))?.subtract(self.rotate_point(pose.origin)?).normalized()?,
+            normal: self.rotate_point(pose.origin.add(pose.normal))?.subtract(self.rotate_point(pose.origin)?).normalized()?,
+        })
     }
 }
 
@@ -194,6 +305,52 @@ impl OrigamiWorkspace {
 #[cfg(test)]
 mod tests {
     use super::{FacetCoordinate, OrigamiWorkspace, WorkspaceTopology};
+
+    #[test]
+    fn hinge_rotation_keeps_both_axis_endpoints_fixed() {
+        use super::{FacetHinge, Vec3};
+        let hinge = FacetHinge {
+            a: FacetCoordinate { x: 0, y: 0 },
+            b: FacetCoordinate { x: 1, y: 0 },
+            axis_start: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+            axis_end: Vec3 { x: 1.0, y: 0.0, z: 0.0 },
+            angle_radians: std::f64::consts::FRAC_PI_2,
+        };
+        assert!(hinge.is_valid());
+        assert_eq!(hinge.rotate_point(hinge.axis_start), Some(hinge.axis_start));
+        assert_eq!(hinge.rotate_point(hinge.axis_end), Some(hinge.axis_end));
+    }
+
+    #[test]
+    fn hinge_rotation_preserves_rigid_distances() {
+        use super::{FacetHinge, Vec3};
+        let hinge = FacetHinge {
+            a: FacetCoordinate { x: 0, y: 0 },
+            b: FacetCoordinate { x: 1, y: 0 },
+            axis_start: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+            axis_end: Vec3 { x: 1.0, y: 0.0, z: 0.0 },
+            angle_radians: 0.7,
+        };
+        let p = Vec3 { x: 0.3, y: 2.0, z: 0.0 };
+        let q = Vec3 { x: 0.8, y: -1.0, z: 0.5 };
+        let before = p.subtract(q);
+        let after = hinge.rotate_point(p).unwrap().subtract(hinge.rotate_point(q).unwrap());
+        assert!((before.dot(before) - after.dot(after)).abs() < 1.0e-9);
+    }
+
+    #[test]
+    fn non_adjacent_facets_cannot_form_a_hinge() {
+        use super::{FacetHinge, Vec3};
+        let hinge = FacetHinge {
+            a: FacetCoordinate { x: 0, y: 0 },
+            b: FacetCoordinate { x: 1, y: 1 },
+            axis_start: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+            axis_end: Vec3 { x: 1.0, y: 0.0, z: 0.0 },
+            angle_radians: 0.4,
+        };
+        assert!(!hinge.is_valid());
+        assert!(hinge.rotate_point(Vec3 { x: 0.0, y: 1.0, z: 0.0 }).is_none());
+    }
 
     #[test]
     fn workspace_sheet_has_unbounded_stable_coordinates() {
