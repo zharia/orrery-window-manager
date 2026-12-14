@@ -13,7 +13,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{matrix_rain::MatrixTransitionSample, wayland_server::MappedToplevel};
+use crate::{
+    matrix_rain::MatrixTransitionSample,
+    origami::{CameraProjection, Vec3},
+    wayland_server::MappedToplevel,
+};
 
 use smithay::{
     backend::{
@@ -105,57 +109,33 @@ fn replace_cached_surface_elements<T>(current: &mut Vec<T>, next: Vec<T>) -> boo
     true
 }
 
-/// Project one application surface tree onto a perspective facet. The app's
-/// local rectangle is preserved; only its four corners move in camera space.
+/// Project a surface corner through its owning facet's canonical rigid frame.
+/// The screen-space offset is retained from scene placement; local motion and
+/// perspective are evaluated from the actual facet pose shared with the scene.
 fn project_surface_corner(
     point: (f64, f64),
-    centre: (f64, f64),
-    output_size: (i32, i32),
-    fold_degrees: f64,
-    yaw: f64,
-    pitch: f64,
+    window_centre: (f64, f64),
+    screen_offset: (f64, f64),
+    facet_pose: crate::origami::FacetPose,
+    facet_size: (f64, f64),
+    camera: CameraProjection,
 ) -> Option<(f64, f64)> {
-    if ![
-        point.0,
-        point.1,
-        centre.0,
-        centre.1,
-        fold_degrees,
-        yaw,
-        pitch,
-    ]
-    .iter()
-    .all(|value| value.is_finite())
-    {
-        return None;
-    }
-    let extent = f64::from(output_size.0.max(output_size.1));
-    if extent <= 0.0 {
-        return None;
-    }
-    let focal_length = extent * 1.35;
-    let camera_distance = extent * 2.5;
-    let local_x = point.0 - centre.0;
-    let local_y = point.1 - centre.1;
-    let (sin_fold, cos_fold) = fold_degrees.to_radians().sin_cos();
-    let world_x = local_x * cos_fold;
-    let world_z = local_x * sin_fold;
-    let (sin_yaw, cos_yaw) = yaw.sin_cos();
-    let (sin_pitch, cos_pitch) = pitch.sin_cos();
-    let camera_x = world_x * cos_yaw - world_z * sin_yaw;
-    let yaw_depth = world_x * sin_yaw + world_z * cos_yaw;
-    let camera_y = local_y * cos_pitch - yaw_depth * sin_pitch;
-    let camera_depth_axis = local_y * sin_pitch + yaw_depth * cos_pitch;
-    let depth = camera_distance - camera_depth_axis;
-    if !depth.is_finite() || depth <= 1.0e-6 {
-        return None;
-    }
-    let perspective = focal_length / depth;
-    let projected = (
-        centre.0 + camera_x * perspective,
-        centre.1 - camera_y * perspective,
+    let local = (
+        point.0 - window_centre.0,
+        point.1 - window_centre.1,
     );
-    (projected.0.is_finite() && projected.1.is_finite()).then_some(projected)
+    let half_width = facet_size.0 * 0.5;
+    let half_height = facet_size.1 * 0.5;
+    let world = facet_pose.transform_point((half_width + local.0, half_height + local.1));
+    let projected = camera.project_point(Vec3 {
+        x: world.x - half_width,
+        y: world.y - half_height,
+        z: world.z,
+    })?;
+    Some((
+        f64::from(projected.position[0]) + screen_offset.0,
+        f64::from(projected.position[1]) + screen_offset.1,
+    ))
 }
 
 /// Solve the inverse homography mapping output-quad pixel coordinates to the
@@ -229,11 +209,33 @@ fn draw_projected_surface_elements(
         let (root_width, root_height) = toplevel
             .surface_size
             .unwrap_or((geometry.size.w, geometry.size.h));
-        let centre = (
+        let window_centre = (
             f64::from(toplevel.location.0) + f64::from(root_width) * 0.5,
             f64::from(toplevel.location.1) + f64::from(root_height) * 0.5,
         );
-        let (fold_degrees, yaw, pitch) = toplevel.workspace_pose;
+        let (_, yaw, pitch, zoom) = toplevel.workspace_pose;
+        let Some(camera) =
+            CameraProjection::new((output_size.w, output_size.h), yaw, pitch, zoom)
+        else {
+            continue;
+        };
+        let half_width = toplevel.facet_size.0 * 0.5;
+        let half_height = toplevel.facet_size.1 * 0.5;
+        let facet_centre = toplevel
+            .facet_pose
+            .transform_point((half_width, half_height));
+        let projected_facet_centre = camera.project_point(Vec3 {
+            x: facet_centre.x - half_width,
+            y: facet_centre.y - half_height,
+            z: facet_centre.z,
+        });
+        let Some(projected_facet_centre) = projected_facet_centre else {
+            continue;
+        };
+        let screen_offset = (
+            window_centre.0 - f64::from(projected_facet_centre.position[0]),
+            window_centre.1 - f64::from(projected_facet_centre.position[1]),
+        );
         let left = f64::from(geometry.loc.x);
         let top = f64::from(geometry.loc.y);
         let right = left + f64::from(geometry.size.w);
@@ -241,35 +243,35 @@ fn draw_projected_surface_elements(
         let quad = [
             project_surface_corner(
                 (left, top),
-                centre,
-                (output_size.w, output_size.h),
-                fold_degrees,
-                yaw,
-                pitch,
+                window_centre,
+                screen_offset,
+                toplevel.facet_pose,
+                toplevel.facet_size,
+                camera,
             ),
             project_surface_corner(
                 (right, top),
-                centre,
-                (output_size.w, output_size.h),
-                fold_degrees,
-                yaw,
-                pitch,
+                window_centre,
+                screen_offset,
+                toplevel.facet_pose,
+                toplevel.facet_size,
+                camera,
             ),
             project_surface_corner(
                 (right, bottom),
-                centre,
-                (output_size.w, output_size.h),
-                fold_degrees,
-                yaw,
-                pitch,
+                window_centre,
+                screen_offset,
+                toplevel.facet_pose,
+                toplevel.facet_size,
+                camera,
             ),
             project_surface_corner(
                 (left, bottom),
-                centre,
-                (output_size.w, output_size.h),
-                fold_degrees,
-                yaw,
-                pitch,
+                window_centre,
+                screen_offset,
+                toplevel.facet_pose,
+                toplevel.facet_size,
+                camera,
             ),
         ];
         let Some(quad) = quad.into_iter().collect::<Option<Vec<_>>>() else {
@@ -1288,10 +1290,10 @@ impl DrmResourceOwner {
                 .workspace_sheet_shader
                 .as_ref()
                 .ok_or("workspace sheet shader was not compiled for this renderer generation")?;
-            let (fold_degrees, camera_yaw, camera_pitch) = surfaces
+            let (fold_degrees, camera_yaw, camera_pitch, _camera_zoom) = surfaces
                 .first()
                 .map(|surface| surface.workspace_pose)
-                .unwrap_or((0.0, -0.38, 0.32));
+                .unwrap_or((0.0, -0.38, 0.32, 1.0));
             let sheet_uniform = Uniform::new(
                 "u_workspace",
                 UniformValue::_4f(
