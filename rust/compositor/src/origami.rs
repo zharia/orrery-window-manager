@@ -365,9 +365,21 @@ impl OrigamiWorkspace {
         let (sin_orientation, cos_orientation) = orientation.sin_cos();
         FacetPose {
             origin,
-            u: Vec3 { x: cos_orientation, y: 0.0, z: sin_orientation },
-            v: Vec3 { x: 0.0, y: 1.0, z: 0.0 },
-            normal: Vec3 { x: -sin_orientation, y: 0.0, z: cos_orientation },
+            u: Vec3 {
+                x: cos_orientation,
+                y: 0.0,
+                z: sin_orientation,
+            },
+            v: Vec3 {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            },
+            normal: Vec3 {
+                x: -sin_orientation,
+                y: 0.0,
+                z: cos_orientation,
+            },
         }
     }
 
