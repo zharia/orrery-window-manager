@@ -1,4 +1,4 @@
-//_DEFINES_
+//_DEFINES
 
 #if defined(EXTERNAL)
 #extension GL_OES_EGL_image_external : require
