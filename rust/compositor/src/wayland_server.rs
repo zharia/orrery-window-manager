@@ -638,7 +638,7 @@ impl WaylandState {
                 .flatten()
                 .map(|size| (size.w, size.h))
                 .unwrap_or((output_size.0 * 4 / 5, output_size.1 * 4 / 5));
-        self.origami_workspace.project_window(
+        self.origami_workspace.project_window_at(
             toplevel.facet_coordinate,
             toplevel.location,
             window_size,
