@@ -705,7 +705,6 @@ mod tests {
         let mut mesh = FacetMesh::from_pose(pose, 2.0, 1.0).unwrap();
         mesh.indices[5] = 4;
         assert!(camera.project_mesh(mesh).is_none());
-
     }
 
     #[test]
