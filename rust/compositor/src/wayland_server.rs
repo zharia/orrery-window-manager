@@ -19,7 +19,7 @@ use std::{
 
 use crate::window_animation::WindowAnimation;
 use orrery_compositor::origami::{
-    FacetCoordinate, FoldTransition, OrigamiWorkspace, WorkspaceTopology,
+    FacetCoordinate, FacetPose, FoldTransition, OrigamiWorkspace, WorkspaceTopology,
 };
 use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
 
@@ -457,7 +457,10 @@ pub struct MappedToplevel {
     pub binding_id: SurfaceBindingId,
     pub location: (i32, i32),
     /// Snapshot of independent workspace fold and camera presentation state.
-    pub workspace_pose: (f64, f64, f64),
+    pub workspace_pose: (f64, f64, f64, f64),
+    /// Canonical rigid facet frame and dimensions used by rendering and input.
+    pub facet_pose: FacetPose,
+    pub facet_size: (f64, f64),
     /// Pending scene-snapshot input; not yet consumed by render scheduling.
     #[allow(dead_code)]
     pub surface_size: Option<(i32, i32)>,
@@ -2159,6 +2162,18 @@ impl WaylandState {
     /// Snapshot visible and exiting toplevels. Exiting entries retain their
     /// last compositor-imported render elements until opacity reaches zero.
     pub fn mapped_toplevels(&self) -> Vec<MappedToplevel> {
+        let output_size = self
+            .outputs
+            .first()
+            .and_then(|output| {
+                let mode = output.current_mode()?;
+                logical_output_size(mode, output.current_scale(), output.current_transform())
+            })
+            .unwrap_or((1920, 1080));
+        let facet_size = (
+            f64::from(output_size.0) * 0.62,
+            f64::from(output_size.1) * 0.62,
+        );
         let mut mapped = Vec::new();
         for toplevel in self
             .scene_toplevels
@@ -2173,14 +2188,20 @@ impl WaylandState {
                 None
             };
             let projected_location = self.projected_location(toplevel);
+            let facet_pose = self.origami_workspace.facet_pose_at(
+                toplevel.facet_coordinate,
+                facet_size.0,
+                facet_size.1,
+            );
+            let (yaw, pitch, zoom) = self.origami_workspace.camera_pose();
+            let workspace_pose = (self.origami_workspace.fold_degrees(), yaw, pitch, zoom);
             mapped.push(MappedToplevel {
                 surface: toplevel.surface.clone(),
                 binding_id: toplevel.binding_id,
                 location: projected_location,
-                workspace_pose: {
-                    let (yaw, pitch, _) = self.origami_workspace.camera_pose();
-                    (self.origami_workspace.fold_degrees(), yaw, pitch)
-                },
+                workspace_pose,
+                facet_pose,
+                facet_size,
                 surface_size,
                 surface_tree_bounds: None,
                 surface_revision: toplevel.surface_revision,
@@ -2211,10 +2232,9 @@ impl WaylandState {
                             projected_location.0.saturating_add(relative_location.x),
                             projected_location.1.saturating_add(relative_location.y),
                         ),
-                        workspace_pose: {
-                            let (yaw, pitch, _) = self.origami_workspace.camera_pose();
-                            (self.origami_workspace.fold_degrees(), yaw, pitch)
-                        },
+                        workspace_pose,
+                        facet_pose,
+                        facet_size,
                         surface_size: popup_size,
                         surface_tree_bounds: None,
                         surface_revision: toplevel.surface_revision,
