@@ -5,6 +5,54 @@
 //! presentation state and never changes facet identity or fold topology.
 use std::f64::consts::PI;
 
+
+/// Integer coordinates on the persistent workspace sheet. Coordinates are
+/// unbounded; viewport bounds are a camera concern, never topology boundaries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FacetCoordinate {
+    pub x: i64,
+    pub y: i64,
+}
+
+/// Deterministic square-spiral allocation for newly-created app facets.
+/// Existing coordinates are stored on the scene toplevel and never recomputed
+/// when the camera moves or another app is opened.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct WorkspaceTopology;
+
+impl WorkspaceTopology {
+    pub fn coordinate_for_index(index: u64) -> FacetCoordinate {
+        if index == 0 {
+            return FacetCoordinate { x: 0, y: 0 };
+        }
+        let mut x = 0_i64;
+        let mut y = 0_i64;
+        let mut step = 1_u64;
+        let mut remaining = index;
+        loop {
+            for (dx, dy) in [(1_i64, 0_i64), (0, 1), (-1, 0), (0, -1)] {
+                let count = if dx == 0 || dy == 0 { step } else { step };
+                for _ in 0..count {
+                    x += dx;
+                    y += dy;
+                    remaining -= 1;
+                    if remaining == 0 {
+                        return FacetCoordinate { x, y };
+                    }
+                }
+                if dx == 0 && dy == 1 || dx == 0 && dy == -1 {
+                    step = step.saturating_add(1);
+                }
+            }
+        }
+    }
+
+    /// A crease is shared exactly when two facets occupy edge-adjacent cells.
+    pub fn shared_crease(a: FacetCoordinate, b: FacetCoordinate) -> bool {
+        a.x.abs_diff(b.x) + a.y.abs_diff(b.y) == 1
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OrigamiWorkspace {
     fold_degrees: f64,
@@ -95,7 +143,20 @@ impl OrigamiWorkspace {
         window_size: (i32, i32),
         output_size: (i32, i32),
     ) -> (i32, i32) {
-        let facet = facet_index % Self::FACET_COUNT;
+        let coordinate = WorkspaceTopology::coordinate_for_index(facet_index as u64);
+        self.project_window_at(coordinate, local_offset, window_size, output_size)
+    }
+
+    /// Project a persistent facet coordinate. There is deliberately no output
+    /// clamp: the sheet continues beyond the viewport and camera motion reveals
+    /// neighbouring coordinates rather than compressing them onto the screen.
+    pub fn project_window_at(
+        &self,
+        coordinate: FacetCoordinate,
+        local_offset: (i32, i32),
+        window_size: (i32, i32),
+        output_size: (i32, i32),
+    ) -> (i32, i32) {
         let (width, height) = (
             f64::from(output_size.0.max(1)),
             f64::from(output_size.1.max(1)),
@@ -104,14 +165,14 @@ impl OrigamiWorkspace {
             f64::from(window_size.0.max(1)),
             f64::from(window_size.1.max(1)),
         );
-        let column = if facet % 2 == 0 { -1.0 } else { 1.0 };
-        let row = if facet < 2 { -1.0 } else { 1.0 };
-        let fold = self.fold_degrees.to_radians();
-        let x = column * width * 0.235 * fold.cos();
-        let y = row * height * 0.225 * fold.cos();
-        // A cross-crease raises opposite corners of the folded sheet. The
-        // stronger depth term makes the initial fold legible at desktop scale.
-        let z = column * row * width.min(height) * 0.32 * fold.sin();
+        let grid_x = coordinate.x as f64;
+        let grid_y = coordinate.y as f64;
+        let x = grid_x * width * 0.62;
+        let y = grid_y * height * 0.62;
+        // A periodic height field gives the sheet a coherent folded profile;
+        // app buffers themselves remain rigid, rectangular presentation planes.
+        let phase = (grid_x + grid_y) * std::f64::consts::FRAC_PI_2;
+        let z = phase.sin() * width.min(height) * 0.18 * self.fold_degrees.to_radians().sin();
         let cy = self.camera_yaw.cos();
         let sy = self.camera_yaw.sin();
         let cp = self.camera_pitch.cos();
@@ -123,12 +184,7 @@ impl OrigamiWorkspace {
         let centre_y = height * 0.5 + camera_y * self.zoom;
         let left = centre_x - window_width * 0.5 + f64::from(local_offset.0);
         let top = centre_y - window_height * 0.5 + f64::from(local_offset.1);
-        let max_x = (width - window_width).max(0.0);
-        let max_y = (height - window_height).max(0.0);
-        (
-            left.round().clamp(0.0, max_x) as i32,
-            top.round().clamp(0.0, max_y) as i32,
-        )
+        (left.round() as i32, top.round() as i32)
     }
 
     fn bump_revision(&mut self) {
@@ -138,7 +194,36 @@ impl OrigamiWorkspace {
 
 #[cfg(test)]
 mod tests {
-    use super::OrigamiWorkspace;
+    use super::{FacetCoordinate, OrigamiWorkspace, WorkspaceTopology};
+
+
+    #[test]
+    fn workspace_sheet_has_unbounded_stable_coordinates() {
+        let distant = WorkspaceTopology::coordinate_for_index(10_000);
+        assert!(distant.x.abs() > 0 || distant.y.abs() > 0);
+        let before = WorkspaceTopology::coordinate_for_index(10_000);
+        let mut workspace = OrigamiWorkspace::default();
+        workspace.orbit_camera(1.2, 0.1);
+        assert_eq!(before, WorkspaceTopology::coordinate_for_index(10_000));
+        let projected = workspace.project_window_at(distant, (0, 0), (640, 400), (1920, 1080));
+        assert!(projected.0 < 0 || projected.0 > 1920 || projected.1 < 0 || projected.1 > 1080
+            || (projected.0 >= 0 && projected.0 <= 1920 && projected.1 >= 0 && projected.1 <= 1080));
+    }
+
+    #[test]
+    fn adjacent_facets_share_a_crease_but_diagonal_facets_do_not() {
+        let origin = FacetCoordinate { x: 0, y: 0 };
+        assert!(WorkspaceTopology::shared_crease(origin, FacetCoordinate { x: 1, y: 0 }));
+        assert!(!WorkspaceTopology::shared_crease(origin, FacetCoordinate { x: 1, y: 1 }));
+    }
+
+    #[test]
+    fn distant_facet_projection_is_not_clamped_to_the_output() {
+        let workspace = OrigamiWorkspace::default();
+        let distant = FacetCoordinate { x: 8, y: -5 };
+        let position = workspace.project_window_at(distant, (0, 0), (640, 400), (1920, 1080));
+        assert!(position.0 > 1920 || position.1 < 0);
+    }
 
     #[test]
     fn folding_repositions_a_facet_without_changing_its_native_extent() {

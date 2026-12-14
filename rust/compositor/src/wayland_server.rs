@@ -18,7 +18,7 @@ use std::{
 };
 
 use crate::window_animation::WindowAnimation;
-use orrery_compositor::origami::OrigamiWorkspace;
+use orrery_compositor::origami::{FacetCoordinate, OrigamiWorkspace, WorkspaceTopology};
 use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
 
 use calloop::{
@@ -431,7 +431,7 @@ struct SceneToplevel {
     /// Monotonic root-surface commit revision; scopes the captured logical size.
     surface_revision: u64,
     animation: WindowAnimation,
-    facet_index: usize,
+    facet_coordinate: FacetCoordinate,
     destroyed: bool,
 }
 
@@ -569,7 +569,7 @@ impl WaylandState {
         {
             return Ok(false);
         }
-        let facet_index = self.next_toplevel_index % OrigamiWorkspace::FACET_COUNT;
+        let facet_coordinate = WorkspaceTopology::coordinate_for_index(self.next_toplevel_index as u64);
         let location = self.place_toplevel_location();
         let binding_id = self
             .surface_bindings
@@ -582,7 +582,7 @@ impl WaylandState {
             mapped: false,
             surface_revision: 0,
             animation: WindowAnimation::visible(),
-            facet_index,
+            facet_coordinate,
             destroyed: false,
         });
         self.render_requested = true;
@@ -636,7 +636,7 @@ impl WaylandState {
                 .map(|size| (size.w, size.h))
                 .unwrap_or((output_size.0 * 4 / 5, output_size.1 * 4 / 5));
         self.origami_workspace.project_window(
-            toplevel.facet_index,
+            toplevel.facet_coordinate,
             toplevel.location,
             window_size,
             output_size,
