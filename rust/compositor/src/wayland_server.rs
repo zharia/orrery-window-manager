@@ -3509,19 +3509,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn new_toplevels_start_at_their_facet_origin_without_an_independent_cascade() {
-        let mut next_index = 0_usize;
-        let mut reserve = || {
-            next_index = next_index.saturating_add(1);
-            (0, 0)
-        };
-        assert_eq!(reserve(), (0, 0));
-        assert_eq!(reserve(), (0, 0));
-        assert_eq!(reserve(), (0, 0));
-        assert_eq!(next_index, 3);
-    }
-
     /// The display source only wakes when a client sends a request, and it is
     /// the only place the server used to flush. Compositor-generated events -
     /// wl_callback.done after a page flip, wl_keyboard.key, focus changes,
