@@ -1039,7 +1039,9 @@ impl DrmResourceOwner {
                 &[UniformName::new("u_workspace", UniformType::_4f)],
             )
             .map_err(|error| {
-                format!("GLES shader compilation failed for origami_workspace_sheet.glsl: {error:?}")
+                format!(
+                    "GLES shader compilation failed for origami_workspace_sheet.glsl: {error:?}"
+                )
             })?;
 
         println!("GLES shader compilation: origami_surface.frag (texture normal + debug variants)");
