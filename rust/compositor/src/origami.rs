@@ -752,11 +752,8 @@ mod tests {
             let mut workspace = OrigamiWorkspace::default();
             workspace.set_fold_degrees(fold_degrees);
             for x in -8..8 {
-                let left = workspace.facet_pose_at(
-                    FacetCoordinate { x, y: 0 },
-                    facet_width,
-                    facet_height,
-                );
+                let left =
+                    workspace.facet_pose_at(FacetCoordinate { x, y: 0 }, facet_width, facet_height);
                 let right = workspace.facet_pose_at(
                     FacetCoordinate { x: x + 1, y: 0 },
                     facet_width,
