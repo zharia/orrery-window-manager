@@ -647,23 +647,17 @@ impl WaylandState {
             facet_size.0,
             facet_size.1,
         );
-        let facet_centre = pose.transform_point((facet_size.0 * 0.5, facet_size.1 * 0.5));
         let (yaw, pitch, zoom) = self.origami_workspace.camera_pose();
         let camera = CameraProjection::new(output_size, yaw, pitch, zoom)?;
-        let projected_centre = camera.project_point(facet_centre)?;
-        // Rendering translates the projected facet centre onto the toplevel
-        // centre. Undo that same translation before intersecting the pointer
-        // ray; output coordinates must not be confused with window-local ones.
-        let window_centre = (
-            f64::from(toplevel.location.0) + root_width * 0.5,
-            f64::from(toplevel.location.1) + root_height * 0.5,
+        // Applications are painted onto the facet itself. Hit-testing therefore
+        // intersects the real facet plane in output coordinates; it must not
+        // undo a screen-space recentering that no longer exists in rendering.
+        let facet_local =
+            camera.unproject_point_on_plane((location.x, location.y), pose.origin, pose.u, pose.v)?;
+        let local = (
+            facet_local.0 - (facet_size.0 - root_width) * 0.5,
+            (facet_size.1 + root_height) * 0.5 - facet_local.1,
         );
-        let screen = (
-            location.x - window_centre.0 + f64::from(projected_centre.position[0]),
-            location.y - window_centre.1 + f64::from(projected_centre.position[1]),
-        );
-        let centred = camera.unproject_point_on_plane(screen, facet_centre, pose.u, pose.v)?;
-        let local = (centred.0 + root_width * 0.5, centred.1 + root_height * 0.5);
         (local.0.is_finite() && local.1.is_finite()).then_some(local)
     }
 
