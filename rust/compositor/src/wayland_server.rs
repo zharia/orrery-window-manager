@@ -652,8 +652,12 @@ impl WaylandState {
         // Applications are painted onto the facet itself. Hit-testing therefore
         // intersects the real facet plane in output coordinates; it must not
         // undo a screen-space recentering that no longer exists in rendering.
-        let facet_local =
-            camera.unproject_point_on_plane((location.x, location.y), pose.origin, pose.u, pose.v)?;
+        let facet_local = camera.unproject_point_on_plane(
+            (location.x, location.y),
+            pose.origin,
+            pose.u,
+            pose.v,
+        )?;
         let local = (
             facet_local.0 - (facet_size.0 - root_width) * 0.5,
             (facet_size.1 + root_height) * 0.5 - facet_local.1,
