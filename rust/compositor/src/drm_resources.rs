@@ -2092,7 +2092,10 @@ impl DrmResourceOwner {
 
 #[cfg(test)]
 mod tests {
-    use super::{inverse_homography_for_quad, project_surface_corner, replace_cached_surface_elements, SelectedDrmDevice};
+    use super::{
+        inverse_homography_for_quad, project_surface_corner, replace_cached_surface_elements,
+        SelectedDrmDevice,
+    };
 
     #[test]
     fn application_surface_is_embedded_and_upright_on_the_folded_facet() {
@@ -2102,11 +2105,16 @@ mod tests {
         let facet_size = (200.0, 100.0);
         let camera = CameraProjection::new((800, 600), 0.0, 0.5, 1.0).unwrap();
         let centre = (100.0, 50.0);
-        let flat = workspace.facet_pose_at(FacetCoordinate { x: 0, y: 0 }, facet_size.0, facet_size.1);
+        let flat =
+            workspace.facet_pose_at(FacetCoordinate { x: 0, y: 0 }, facet_size.0, facet_size.1);
         let top = project_surface_corner((0.0, 0.0), centre, flat, facet_size, camera).unwrap();
-        let bottom = project_surface_corner((0.0, 100.0), centre, flat, facet_size, camera).unwrap();
+        let bottom =
+            project_surface_corner((0.0, 100.0), centre, flat, facet_size, camera).unwrap();
 
-        assert!(top.1 < bottom.1, "the UI top edge must face away from the operator");
+        assert!(
+            top.1 < bottom.1,
+            "the UI top edge must face away from the operator"
+        );
 
         workspace.set_fold_degrees(22.0);
         let folded = workspace.facet_pose_at(FacetCoordinate { x: 1, y: 0 }, facet_size.0, facet_size.1);
