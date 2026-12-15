@@ -78,12 +78,15 @@ void main() {
             vec3 axisU = vec3(cos(orientation), 0.0, sin(orientation));
             vec3 axisV = vec3(sin(orientation), 0.0, -cos(orientation));
             vec3 relative = intersection - vec3(originX, 0.0, originZ);
+            // FacetPose::origin is the shared application anchor. The
+            // background facet is centred on that anchor, matching the
+            // renderer's half-width/half-height local-surface convention.
             float localX = dot(relative, axisU);
             float localDepth = dot(relative, axisV);
-            if (localX >= -0.01 && localX <= facetWidth + 0.01) {
-                float row = floor(localDepth / facetHeight);
-                float localY = localDepth - row * facetHeight;
-                facetLocal = vec2(localX, localY);
+            if (localX >= -halfWidth - 0.01 && localX <= halfWidth + 0.01) {
+                float row = floor(localDepth / facetHeight + 0.5);
+                float localY = localDepth - row * facetHeight + halfHeight;
+                facetLocal = vec2(localX + halfWidth, localY);
                 selectedFacet = facetIndex;
                 hit = true;
                 break;
