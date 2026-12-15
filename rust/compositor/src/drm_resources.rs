@@ -106,13 +106,13 @@ fn replace_cached_surface_elements<T>(current: &mut Vec<T>, next: Vec<T>) -> boo
     true
 }
 
-/// Project a surface corner through its owning facet's canonical rigid frame.
-/// The screen-space offset is retained from scene placement; local motion and
-/// perspective are evaluated from the actual facet pose shared with the scene.
+/// Project a surface corner directly through its owning facet's rigid frame.
+/// The UI's vertical axis points towards the operator (+Z on the desk), while
+/// facet V points away from the operator (-Z). Reversing the local V coordinate
+/// keeps the application's top edge at the far side of the desk.
 fn project_surface_corner(
     point: (f64, f64),
     window_centre: (f64, f64),
-    screen_offset: (f64, f64),
     facet_pose: FacetPose,
     facet_size: (f64, f64),
     camera: CameraProjection,
@@ -120,11 +120,11 @@ fn project_surface_corner(
     let local = (point.0 - window_centre.0, point.1 - window_centre.1);
     let half_width = facet_size.0 * 0.5;
     let half_height = facet_size.1 * 0.5;
-    let world = facet_pose.transform_point((half_width + local.0, half_height + local.1));
+    let world = facet_pose.transform_point((half_width + local.0, half_height - local.1));
     let projected = camera.project_point(world)?;
     Some((
-        f64::from(projected.position[0]) + screen_offset.0,
-        f64::from(projected.position[1]) + screen_offset.1,
+        f64::from(projected.position[0]),
+        f64::from(projected.position[1]),
     ))
 }
 
@@ -208,19 +208,8 @@ fn draw_projected_surface_elements(
         else {
             continue;
         };
-        let half_width = toplevel.facet_size.0 * 0.5;
-        let half_height = toplevel.facet_size.1 * 0.5;
-        let facet_centre = toplevel
-            .facet_pose
-            .transform_point((half_width, half_height));
-        let projected_facet_centre = camera.project_point(facet_centre);
-        let Some(projected_facet_centre) = projected_facet_centre else {
-            continue;
-        };
-        let screen_offset = (
-            window_centre.0 - f64::from(projected_facet_centre.position[0]),
-            window_centre.1 - f64::from(projected_facet_centre.position[1]),
-        );
+        // Do not translate the projected facet back to the window's old
+        // 2D location: that cancels the fold transform and detaches the app.
         let left = f64::from(geometry.loc.x);
         let top = f64::from(geometry.loc.y);
         let right = left + f64::from(geometry.size.w);
@@ -229,7 +218,6 @@ fn draw_projected_surface_elements(
             project_surface_corner(
                 (left, top),
                 window_centre,
-                screen_offset,
                 toplevel.facet_pose,
                 toplevel.facet_size,
                 camera,
@@ -237,7 +225,6 @@ fn draw_projected_surface_elements(
             project_surface_corner(
                 (right, top),
                 window_centre,
-                screen_offset,
                 toplevel.facet_pose,
                 toplevel.facet_size,
                 camera,
@@ -245,7 +232,6 @@ fn draw_projected_surface_elements(
             project_surface_corner(
                 (right, bottom),
                 window_centre,
-                screen_offset,
                 toplevel.facet_pose,
                 toplevel.facet_size,
                 camera,
@@ -253,7 +239,6 @@ fn draw_projected_surface_elements(
             project_surface_corner(
                 (left, bottom),
                 window_centre,
-                screen_offset,
                 toplevel.facet_pose,
                 toplevel.facet_size,
                 camera,
