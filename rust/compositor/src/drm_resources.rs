@@ -121,11 +121,10 @@ fn project_surface_corner(
     let half_width = facet_size.0 * 0.5;
     let half_height = facet_size.1 * 0.5;
     let world = facet_pose.transform_point((half_width + local.0, half_height + local.1));
-    let projected = camera.project_point(Vec3 {
-        x: world.x - half_width,
-        y: world.y - half_height,
-        z: world.z,
-    })?;
+    let centred_world = world
+        .subtract(facet_pose.u.scale(half_width))
+        .subtract(facet_pose.v.scale(half_height));
+    let projected = camera.project_point(centred_world)?;
     Some((
         f64::from(projected.position[0]) + screen_offset.0,
         f64::from(projected.position[1]) + screen_offset.1,
@@ -217,11 +216,10 @@ fn draw_projected_surface_elements(
         let facet_centre = toplevel
             .facet_pose
             .transform_point((half_width, half_height));
-        let projected_facet_centre = camera.project_point(Vec3 {
-            x: facet_centre.x - half_width,
-            y: facet_centre.y - half_height,
-            z: facet_centre.z,
-        });
+        let centred_facet_centre = facet_centre
+            .subtract(toplevel.facet_pose.u.scale(half_width))
+            .subtract(toplevel.facet_pose.v.scale(half_height));
+        let projected_facet_centre = camera.project_point(centred_facet_centre);
         let Some(projected_facet_centre) = projected_facet_centre else {
             continue;
         };
