@@ -662,8 +662,7 @@ impl WaylandState {
             location.x - window_centre.0 + f64::from(projected_centre.position[0]),
             location.y - window_centre.1 + f64::from(projected_centre.position[1]),
         );
-        let centred =
-            camera.unproject_point_on_plane(screen, facet_centre, pose.u, pose.v)?;
+        let centred = camera.unproject_point_on_plane(screen, facet_centre, pose.u, pose.v)?;
         let local = (centred.0 + root_width * 0.5, centred.1 + root_height * 0.5);
         (local.0.is_finite() && local.1.is_finite()).then_some(local)
     }
