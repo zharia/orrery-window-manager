@@ -48,50 +48,52 @@ void main() {
         cameraDistance * cosPitch * cosYaw
     );
 
-    // Every accordion facet is horizontal, so intersect the desk plane once.
-    // The candidate loop then resolves the folded X axis and local depth rows.
-    bool hit = abs(rayDirection.y) > 0.000001;
-    float distanceAlongRay = hit ? -cameraOrigin.y / rayDirection.y : -1.0;
-    hit = hit && distanceAlongRay > 0.0;
+    // Intersect each folded desk facet independently. Adjacent panels
+    // hinge about their shared depth axis, so their planes differ in height
+    // and pitch while their V axes remain aligned across workspace rows.
+    float nearestDistance = 1.0e20;
     vec2 facetLocal = vec2(0.0);
     float selectedFacet = 0.0;
-    if (hit) {
-        vec3 intersection = cameraOrigin + rayDirection * distanceAlongRay;
-        hit = false;
-        for (int candidate = -4; candidate <= 4; candidate++) {
-            float facetIndex = float(candidate);
-            float steps = abs(facetIndex);
-            float direction = facetIndex < 0.0 ? -1.0 : 1.0;
-            float angle = fold * direction;
-            float pairs = floor(steps * 0.5);
-            float remainder = mod(steps, 2.0);
-            float cosine = cos(angle);
-            float sine = sin(angle);
-            float originX;
-            float originZ;
-            if (direction > 0.0) {
-                originX = pairs * facetWidth * (1.0 + cosine) + remainder * facetWidth;
-                originZ = pairs * facetWidth * sine;
-            } else {
-                originX = -(pairs * facetWidth * (1.0 + cosine) + remainder * facetWidth * cosine);
-                originZ = -(pairs + remainder) * facetWidth * sine;
-            }
-            float orientation = remainder > 0.5 ? angle : 0.0;
-            vec3 axisU = vec3(cos(orientation), 0.0, sin(orientation));
-            vec3 axisV = vec3(sin(orientation), 0.0, -cos(orientation));
-            vec3 relative = intersection - vec3(originX, 0.0, originZ);
-            // FacetPose::origin is the shared application anchor. The
-            // background facet is centred on that anchor, matching the
-            // renderer's half-width/half-height local-surface convention.
-            float localX = dot(relative, axisU);
-            float localDepth = dot(relative, axisV);
-            if (localX >= -halfWidth - 0.01 && localX <= halfWidth + 0.01) {
-                float row = floor(localDepth / facetHeight + 0.5);
-                float localY = localDepth - row * facetHeight + halfHeight;
-                facetLocal = vec2(localX + halfWidth, localY);
-                selectedFacet = facetIndex;
-                hit = true;
-                break;
+    bool hit = false;
+    for (int candidate = -4; candidate <= 4; candidate++) {
+        float facetIndex = float(candidate);
+        float steps = abs(facetIndex);
+        float direction = facetIndex < 0.0 ? -1.0 : 1.0;
+        float angle = fold * direction;
+        float pairs = floor(steps * 0.5);
+        float remainder = mod(steps, 2.0);
+        float cosine = cos(angle);
+        float sine = sin(angle);
+        float originX;
+        float originY;
+        if (direction > 0.0) {
+            originX = pairs * facetWidth * (1.0 + cosine) + remainder * facetWidth;
+            originY = pairs * facetWidth * sine;
+        } else {
+            originX = -(pairs * facetWidth * (1.0 + cosine) + remainder * facetWidth * cosine);
+            originY = -(pairs + remainder) * facetWidth * sine;
+        }
+        float orientation = remainder > 0.5 ? angle : 0.0;
+        vec3 axisU = vec3(cos(orientation), sin(orientation), 0.0);
+        vec3 axisV = vec3(0.0, 0.0, -1.0);
+        vec3 normal = vec3(-sin(orientation), cos(orientation), 0.0);
+        vec3 facetOrigin = vec3(originX, originY, 0.0);
+        float denominator = dot(rayDirection, normal);
+        if (abs(denominator) > 0.000001) {
+            float distanceAlongRay = dot(facetOrigin - cameraOrigin, normal) / denominator;
+            if (distanceAlongRay > 0.0 && distanceAlongRay < nearestDistance) {
+                vec3 intersection = cameraOrigin + rayDirection * distanceAlongRay;
+                vec3 relative = intersection - facetOrigin;
+                float localX = dot(relative, axisU);
+                float localDepth = dot(relative, axisV);
+                if (localX >= -halfWidth - 0.01 && localX <= halfWidth + 0.01) {
+                    float row = floor(localDepth / facetHeight + 0.5);
+                    float localY = localDepth - row * facetHeight + halfHeight;
+                    nearestDistance = distanceAlongRay;
+                    facetLocal = vec2(localX + halfWidth, localY);
+                    selectedFacet = facetIndex;
+                    hit = true;
+                }
             }
         }
     }
