@@ -1282,7 +1282,7 @@ impl DrmResourceOwner {
             let (fold_degrees, camera_yaw, camera_pitch, camera_zoom) = surfaces
                 .first()
                 .map(|surface| surface.workspace_pose)
-                .unwrap_or((0.0, -0.38, 0.32, 1.0));
+                .unwrap_or((0.0, -0.38, 0.72, 1.0));
             let sheet_uniform = Uniform::new(
                 "u_camera",
                 UniformValue::_4f(
