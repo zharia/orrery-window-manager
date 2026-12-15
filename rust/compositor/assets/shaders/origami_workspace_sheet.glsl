@@ -16,8 +16,6 @@ float gridLine(float value, float spacing, float width) {
 void main() {
     float facetWidth = max(size.x, 1.0) * 0.80;
     float facetHeight = max(size.y, 1.0) * 0.80;
-    float halfWidth = facetWidth * 0.5;
-    float halfHeight = facetHeight * 0.5;
     float fold = clamp(u_camera.x, -0.558505, 0.558505);
     float yaw = u_camera.y;
     float pitch = u_camera.z;
@@ -26,7 +24,8 @@ void main() {
     float focalLength = extent * 1.35;
     float cameraDistance = extent * 2.5;
 
-    // Invert the exact yaw-then-pitch projection used by CameraProjection.
+    // Match CameraProjection::unproject_point_on_plane exactly. World Y is
+    // vertical; the workspace itself lies in the horizontal X-Z desk plane.
     vec2 screen = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
     vec2 rayScreen = (screen - size * 0.5) / (focalLength * zoom);
     float rayX = rayScreen.x;
@@ -47,48 +46,47 @@ void main() {
         cameraDistance * cosPitch * cosYaw
     );
 
-    // Intersect a bounded neighbourhood of canonical accordion facet planes.
-    // The plane origins include the same half-facet translation used when
-    // application corners are projected by project_surface_corner().
-    float nearestDistance = 1.0e20;
+    // Every accordion facet is horizontal, so intersect the desk plane once.
+    // The candidate loop then resolves the folded X axis and local depth rows.
+    bool hit = abs(rayDirection.y) > 0.000001;
+    float distanceAlongRay = hit ? -cameraOrigin.y / rayDirection.y : -1.0;
+    hit = hit && distanceAlongRay > 0.0;
     vec2 facetLocal = vec2(0.0);
     float selectedFacet = 0.0;
-    bool hit = false;
-    for (int candidate = -4; candidate <= 4; candidate++) {
-        float facetIndex = float(candidate);
-        float steps = abs(facetIndex);
-        float direction = facetIndex < 0.0 ? -1.0 : 1.0;
-        float angle = fold * direction;
-        float pairs = floor(steps * 0.5);
-        float remainder = mod(steps, 2.0);
-        float cosine = cos(angle);
-        float sine = sin(angle);
-        float originX;
-        float originZ;
-        if (direction > 0.0) {
-            originX = pairs * facetWidth * (1.0 + cosine) + remainder * facetWidth;
-            originZ = pairs * facetWidth * sine;
-        } else {
-            originX = -(pairs * facetWidth * (1.0 + cosine) + remainder * facetWidth * cosine);
-            originZ = -(pairs + remainder) * facetWidth * sine;
-        }
-        float orientation = remainder > 0.5 ? angle : 0.0;
-        vec3 axisU = vec3(cos(orientation), 0.0, sin(orientation));
-        vec3 normal = vec3(-sin(orientation), 0.0, cos(orientation));
-        vec3 planeOrigin = vec3(originX - halfWidth, -halfHeight, originZ);
-        float denominator = dot(rayDirection, normal);
-        if (abs(denominator) > 0.000001) {
-            float distanceAlongRay = dot(planeOrigin - cameraOrigin, normal) / denominator;
-            if (distanceAlongRay > 0.0 && distanceAlongRay < nearestDistance) {
-                vec3 intersection = cameraOrigin + rayDirection * distanceAlongRay;
-                vec3 relative = intersection - planeOrigin;
-                float localX = dot(relative, axisU);
-                if (localX >= -0.01 && localX <= facetWidth + 0.01) {
-                    nearestDistance = distanceAlongRay;
-                    facetLocal = vec2(localX, relative.y);
-                    selectedFacet = facetIndex;
-                    hit = true;
-                }
+    if (hit) {
+        vec3 intersection = cameraOrigin + rayDirection * distanceAlongRay;
+        hit = false;
+        for (int candidate = -4; candidate <= 4; candidate++) {
+            float facetIndex = float(candidate);
+            float steps = abs(facetIndex);
+            float direction = facetIndex < 0.0 ? -1.0 : 1.0;
+            float angle = fold * direction;
+            float pairs = floor(steps * 0.5);
+            float remainder = mod(steps, 2.0);
+            float cosine = cos(angle);
+            float sine = sin(angle);
+            float originX;
+            float originZ;
+            if (direction > 0.0) {
+                originX = pairs * facetWidth * (1.0 + cosine) + remainder * facetWidth;
+                originZ = pairs * facetWidth * sine;
+            } else {
+                originX = -(pairs * facetWidth * (1.0 + cosine) + remainder * facetWidth * cosine);
+                originZ = -(pairs + remainder) * facetWidth * sine;
+            }
+            float orientation = remainder > 0.5 ? angle : 0.0;
+            vec3 axisU = vec3(cos(orientation), 0.0, sin(orientation));
+            vec3 axisV = vec3(sin(orientation), 0.0, -cos(orientation));
+            vec3 relative = intersection - vec3(originX, 0.0, originZ);
+            float localX = dot(relative, axisU);
+            float localDepth = dot(relative, axisV);
+            if (localX >= -0.01 && localX <= facetWidth + 0.01) {
+                float row = floor(localDepth / facetHeight);
+                float localY = localDepth - row * facetHeight;
+                facetLocal = vec2(localX, localY);
+                selectedFacet = facetIndex;
+                hit = true;
+                break;
             }
         }
     }
@@ -100,8 +98,7 @@ void main() {
         return;
     }
 
-    float row = floor(facetLocal.y / facetHeight);
-    vec2 local = vec2(facetLocal.x, facetLocal.y - row * facetHeight);
+    vec2 local = facetLocal;
     float fine = max(
         gridLine(local.x, facetWidth * 0.25, 1.0),
         gridLine(local.y, facetHeight * 0.25, 1.0)
