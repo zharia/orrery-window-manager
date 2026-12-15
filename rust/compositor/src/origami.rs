@@ -122,15 +122,17 @@ impl FacetPose {
                 y: 0.0,
                 z: 0.0,
             },
+            // Desk coordinates: X runs across the surface, -Z runs away
+            // from the operator, and +Y is the visible surface normal.
             v: Vec3 {
                 x: 0.0,
-                y: 1.0,
-                z: 0.0,
+                y: 0.0,
+                z: -1.0,
             },
             normal: Vec3 {
                 x: 0.0,
-                y: 0.0,
-                z: 1.0,
+                y: 1.0,
+                z: 0.0,
             },
         }
     }
@@ -651,13 +653,15 @@ impl OrigamiWorkspace {
                 -(pairs + remainder) * facet_width * sine,
             )
         };
-        let origin = Vec3 {
-            x: origin_x,
-            y: coordinate.y as f64 * facet_height,
-            z: origin_z,
-        };
         let orientation = if steps % 2 == 1 { angle } else { 0.0 };
         let (sin_orientation, cos_orientation) = orientation.sin_cos();
+        // The sheet is a horizontal desk. Workspace rows extend away from
+        // the operator along the facet's local V axis, not global world Y.
+        let origin = Vec3 {
+            x: origin_x + sin_orientation * coordinate.y as f64 * facet_height,
+            y: 0.0,
+            z: origin_z - cos_orientation * coordinate.y as f64 * facet_height,
+        };
         FacetPose {
             origin,
             u: Vec3 {
@@ -666,14 +670,14 @@ impl OrigamiWorkspace {
                 z: sin_orientation,
             },
             v: Vec3 {
+                x: sin_orientation,
+                y: 0.0,
+                z: -cos_orientation,
+            },
+            normal: Vec3 {
                 x: 0.0,
                 y: 1.0,
                 z: 0.0,
-            },
-            normal: Vec3 {
-                x: -sin_orientation,
-                y: 0.0,
-                z: cos_orientation,
             },
         }
     }
@@ -706,11 +710,9 @@ impl OrigamiWorkspace {
         let (facet_width, facet_height) = Self::facet_dimensions(output_size);
         let pose = self.facet_pose_at(coordinate, facet_width, facet_height);
         let facet_centre = pose.transform_point((facet_width * 0.5, facet_height * 0.5));
-        let camera_relative_centre = facet_centre.subtract(Vec3 {
-            x: facet_width * 0.5,
-            y: facet_height * 0.5,
-            z: 0.0,
-        });
+        let camera_relative_centre = facet_centre
+            .subtract(pose.u.scale(facet_width * 0.5))
+            .subtract(pose.v.scale(facet_height * 0.5));
         let projected = self
             .camera_projection(output_size)
             .and_then(|camera| camera.project_point(camera_relative_centre));
@@ -730,6 +732,27 @@ impl OrigamiWorkspace {
 #[cfg(test)]
 mod tests {
     use super::{FacetCoordinate, OrigamiWorkspace, WorkspaceTopology};
+
+    #[test]
+    fn facet_frames_are_horizontal_and_workspace_rows_follow_local_depth() {
+        use super::{FacetCoordinate, OrigamiWorkspace};
+        let mut workspace = OrigamiWorkspace::default();
+        workspace.set_fold_degrees(22.0);
+        let (width, height) = (2.0, 1.0);
+        for x in -3..=3 {
+            let near = workspace.facet_pose_at(FacetCoordinate { x, y: 0 }, width, height);
+            let far = workspace.facet_pose_at(FacetCoordinate { x, y: 1 }, width, height);
+            assert!(near.u.y.abs() < 1.0e-12);
+            assert!(near.v.y.abs() < 1.0e-12);
+            assert!((near.normal.y - 1.0).abs() < 1.0e-12);
+            assert!(near.normal.x.abs() < 1.0e-12 && near.normal.z.abs() < 1.0e-12);
+            let expected = near.v.scale(height);
+            let actual = far.origin.subtract(near.origin);
+            assert!((actual.x - expected.x).abs() < 1.0e-12);
+            assert!((actual.y - expected.y).abs() < 1.0e-12);
+            assert!((actual.z - expected.z).abs() < 1.0e-12);
+        }
+    }
 
     #[test]
     fn facet_dimensions_match_the_initial_native_surface_extent() {
@@ -828,19 +851,11 @@ mod tests {
             facet_size.0 * 0.5 + expected.0,
             facet_size.1 * 0.5 + expected.1,
         ));
-        let projected = camera
-            .project_point(Vec3 {
-                x: world.x - facet_size.0 * 0.5,
-                y: world.y - facet_size.1 * 0.5,
-                z: world.z,
-            })
-            .unwrap();
-        let centre = pose.transform_point((facet_size.0 * 0.5, facet_size.1 * 0.5));
-        let plane_origin = Vec3 {
-            x: centre.x - facet_size.0 * 0.5,
-            y: centre.y - facet_size.1 * 0.5,
-            z: centre.z,
-        };
+        let plane_origin = pose.origin;
+        let centred_world = world
+            .subtract(pose.u.scale(facet_size.0 * 0.5))
+            .subtract(pose.v.scale(facet_size.1 * 0.5));
+        let projected = camera.project_point(centred_world).unwrap();
         let actual = camera
             .unproject_point_on_plane(
                 (
