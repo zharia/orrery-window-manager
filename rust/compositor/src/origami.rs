@@ -655,28 +655,34 @@ impl OrigamiWorkspace {
         };
         let orientation = if steps % 2 == 1 { angle } else { 0.0 };
         let (sin_orientation, cos_orientation) = orientation.sin_cos();
-        // The sheet is a horizontal desk. Workspace rows extend away from
-        // the operator along the facet's local V axis, not global world Y.
+        // Fold adjacent desk panels about their shared depth-axis hinge.
+        // U tilts in the X-Y plane, while V remains the common depth axis;
+        // this preserves every hinge across all workspace rows.
+        let origin_y = if direction > 0.0 {
+            pairs * facet_width * sine
+        } else {
+            -(pairs + remainder) * facet_width * sine
+        };
         let origin = Vec3 {
-            x: origin_x + sin_orientation * coordinate.y as f64 * facet_height,
-            y: 0.0,
-            z: origin_z - cos_orientation * coordinate.y as f64 * facet_height,
+            x: origin_x,
+            y: origin_y,
+            z: -(coordinate.y as f64) * facet_height,
         };
         FacetPose {
             origin,
             u: Vec3 {
                 x: cos_orientation,
-                y: 0.0,
-                z: sin_orientation,
+                y: sin_orientation,
+                z: 0.0,
             },
             v: Vec3 {
-                x: sin_orientation,
+                x: 0.0,
                 y: 0.0,
-                z: -cos_orientation,
+                z: -1.0,
             },
             normal: Vec3 {
-                x: 0.0,
-                y: 1.0,
+                x: -sin_orientation,
+                y: cos_orientation,
                 z: 0.0,
             },
         }
@@ -734,23 +740,36 @@ mod tests {
     use super::{FacetCoordinate, OrigamiWorkspace, WorkspaceTopology};
 
     #[test]
-    fn facet_frames_are_horizontal_and_workspace_rows_follow_local_depth() {
+    fn desk_facets_keep_depth_hinges_aligned_across_rows() {
         use super::{FacetCoordinate, OrigamiWorkspace};
         let mut workspace = OrigamiWorkspace::default();
-        workspace.set_fold_degrees(22.0);
         let (width, height) = (2.0, 1.0);
-        for x in -3..=3 {
-            let near = workspace.facet_pose_at(FacetCoordinate { x, y: 0 }, width, height);
-            let far = workspace.facet_pose_at(FacetCoordinate { x, y: 1 }, width, height);
-            assert!(near.u.y.abs() < 1.0e-12);
-            assert!(near.v.y.abs() < 1.0e-12);
-            assert!((near.normal.y - 1.0).abs() < 1.0e-12);
-            assert!(near.normal.x.abs() < 1.0e-12 && near.normal.z.abs() < 1.0e-12);
-            let expected = near.v.scale(height);
-            let actual = far.origin.subtract(near.origin);
-            assert!((actual.x - expected.x).abs() < 1.0e-12);
-            assert!((actual.y - expected.y).abs() < 1.0e-12);
-            assert!((actual.z - expected.z).abs() < 1.0e-12);
+        for fold_degrees in [-22.0, 22.0] {
+            workspace.set_fold_degrees(fold_degrees);
+            for y in -3..=3 {
+                for x in -8..8 {
+                    let left = workspace.facet_pose_at(FacetCoordinate { x, y }, width, height);
+                    let right =
+                        workspace.facet_pose_at(FacetCoordinate { x: x + 1, y }, width, height);
+                    let left_hinge = left.transform_point((width, 0.0));
+                    let right_hinge = right.transform_point((0.0, 0.0));
+                    let error = left_hinge.subtract(right_hinge);
+                    assert!(
+                        error.dot(error).sqrt() < 1.0e-8,
+                        "desk hinge opened at ({x},{y}) for fold {fold_degrees}: {error:?}"
+                    );
+                    assert!(left.normal.y > 0.0, "facet normal must face above the desk");
+                    assert!((left.v.z + 1.0).abs() < 1.0e-12);
+                    assert!(left.v.x.abs() < 1.0e-12 && left.v.y.abs() < 1.0e-12);
+                }
+            }
+            for x in -3..=3 {
+                let near = workspace.facet_pose_at(FacetCoordinate { x, y: 0 }, width, height);
+                let far = workspace.facet_pose_at(FacetCoordinate { x, y: 1 }, width, height);
+                let actual = far.origin.subtract(near.origin);
+                assert!((actual.z + height).abs() < 1.0e-12);
+                assert!(actual.x.abs() < 1.0e-12 && actual.y.abs() < 1.0e-12);
+            }
         }
     }
 
