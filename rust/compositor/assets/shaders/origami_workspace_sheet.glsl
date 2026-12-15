@@ -16,8 +16,6 @@ float gridLine(float value, float spacing, float width) {
 void main() {
     float facetWidth = max(size.x, 1.0) * 0.80;
     float facetHeight = max(size.y, 1.0) * 0.80;
-    float halfWidth = facetWidth * 0.5;
-    float halfHeight = facetHeight * 0.5;
     float fold = clamp(u_camera.x, -0.558505, 0.558505);
     float yaw = u_camera.y;
     float pitch = u_camera.z;
@@ -27,7 +25,7 @@ void main() {
     float cameraDistance = extent * 2.5;
 
     // Match CameraProjection::unproject_point_on_plane exactly. World Y is
-    // vertical; the workspace itself lies in the horizontal X-Z desk plane.
+    // vertical; desk facets fold in X-Y around their shared Z-depth hinges.
     vec2 screen = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
     vec2 rayScreen = (screen - size * 0.5) / (focalLength * zoom);
     float rayX = rayScreen.x;
