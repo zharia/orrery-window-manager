@@ -19,7 +19,7 @@ use std::{
 
 use crate::window_animation::WindowAnimation;
 use orrery_compositor::origami::{
-    CameraProjection, FacetCoordinate, FacetPose, FoldTransition, OrigamiWorkspace, Vec3,
+    CameraProjection, FacetCoordinate, FacetPose, FoldTransition, OrigamiWorkspace,
     WorkspaceTopology,
 };
 use orrery_compositor::spatial::{SurfaceBindingId, SurfaceBindingRegistry};
