@@ -647,14 +647,23 @@ impl WaylandState {
             facet_size.0,
             facet_size.1,
         );
-        let plane_origin = pose.origin;
+        let facet_centre = pose.transform_point((facet_size.0 * 0.5, facet_size.1 * 0.5));
         let (yaw, pitch, zoom) = self.origami_workspace.camera_pose();
         let camera = CameraProjection::new(output_size, yaw, pitch, zoom)?;
-        let screen = (
-            location.x - f64::from(toplevel.location.0),
-            location.y - f64::from(toplevel.location.1),
+        let projected_centre = camera.project_point(facet_centre)?;
+        // Rendering translates the projected facet centre onto the toplevel
+        // centre. Undo that same translation before intersecting the pointer
+        // ray; output coordinates must not be confused with window-local ones.
+        let window_centre = (
+            f64::from(toplevel.location.0) + root_width * 0.5,
+            f64::from(toplevel.location.1) + root_height * 0.5,
         );
-        let centred = camera.unproject_point_on_plane(screen, plane_origin, pose.u, pose.v)?;
+        let screen = (
+            location.x - window_centre.0 + f64::from(projected_centre.position[0]),
+            location.y - window_centre.1 + f64::from(projected_centre.position[1]),
+        );
+        let centred =
+            camera.unproject_point_on_plane(screen, facet_centre, pose.u, pose.v)?;
         let local = (centred.0 + root_width * 0.5, centred.1 + root_height * 0.5);
         (local.0.is_finite() && local.1.is_finite()).then_some(local)
     }
