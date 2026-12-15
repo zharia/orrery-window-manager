@@ -907,10 +907,7 @@ mod tests {
                 pose.v,
             )
             .unwrap();
-        let actual = (
-            facet_local.0,
-            facet_size.1 - facet_local.1,
-        );
+        let actual = (facet_local.0, facet_size.1 - facet_local.1);
         assert!((actual.0 - expected.0).abs() < 0.02, "x: {actual:?}");
         assert!((actual.1 - expected.1).abs() < 0.02, "y: {actual:?}");
     }
