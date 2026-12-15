@@ -716,9 +716,7 @@ impl OrigamiWorkspace {
         let (facet_width, facet_height) = Self::facet_dimensions(output_size);
         let pose = self.facet_pose_at(coordinate, facet_width, facet_height);
         let facet_centre = pose.transform_point((facet_width * 0.5, facet_height * 0.5));
-        let camera_relative_centre = facet_centre
-            .subtract(pose.u.scale(facet_width * 0.5))
-            .subtract(pose.v.scale(facet_height * 0.5));
+        let camera_relative_centre = facet_centre;
         let projected = self
             .camera_projection(output_size)
             .and_then(|camera| camera.project_point(camera_relative_centre));
@@ -870,11 +868,8 @@ mod tests {
             facet_size.0 * 0.5 + expected.0,
             facet_size.1 * 0.5 + expected.1,
         ));
-        let plane_origin = pose.origin;
-        let centred_world = world
-            .subtract(pose.u.scale(facet_size.0 * 0.5))
-            .subtract(pose.v.scale(facet_size.1 * 0.5));
-        let projected = camera.project_point(centred_world).unwrap();
+        let plane_origin = pose.transform_point((facet_size.0 * 0.5, facet_size.1 * 0.5));
+        let projected = camera.project_point(world).unwrap();
         let actual = camera
             .unproject_point_on_plane(
                 (
