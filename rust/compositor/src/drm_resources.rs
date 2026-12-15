@@ -2117,7 +2117,8 @@ mod tests {
         );
 
         workspace.set_fold_degrees(22.0);
-        let folded = workspace.facet_pose_at(FacetCoordinate { x: 1, y: 0 }, facet_size.0, facet_size.1);
+        let folded =
+            workspace.facet_pose_at(FacetCoordinate { x: 1, y: 0 }, facet_size.0, facet_size.1);
         let folded_top =
             project_surface_corner((0.0, 0.0), centre, folded, facet_size, camera).unwrap();
         let folded_bottom =
