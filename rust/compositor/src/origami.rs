@@ -642,16 +642,10 @@ impl OrigamiWorkspace {
         // right edge must coincide with the preceding facet's left edge.
         // The negative side therefore needs the half-facet cosine offset that
         // a simple sign flip omits.
-        let (origin_x, origin_z) = if direction > 0.0 {
-            (
-                pairs * facet_width * (1.0 + cosine) + remainder * facet_width,
-                pairs * facet_width * sine,
-            )
+        let origin_x = if direction > 0.0 {
+            pairs * facet_width * (1.0 + cosine) + remainder * facet_width
         } else {
-            (
-                -(pairs * facet_width * (1.0 + cosine) + remainder * facet_width * cosine),
-                -(pairs + remainder) * facet_width * sine,
-            )
+            -(pairs * facet_width * (1.0 + cosine) + remainder * facet_width * cosine)
         };
         let orientation = if steps % 2 == 1 { angle } else { 0.0 };
         let (sin_orientation, cos_orientation) = orientation.sin_cos();
