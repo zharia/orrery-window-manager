@@ -86,11 +86,11 @@ void main() {
                 vec3 relative = intersection - facetOrigin;
                 float localX = dot(relative, axisU);
                 float localDepth = dot(relative, axisV);
-                if (localX >= -halfWidth - 0.01 && localX <= halfWidth + 0.01) {
-                    float row = floor(localDepth / facetHeight + 0.5);
-                    float localY = localDepth - row * facetHeight + halfHeight;
+                if (localX >= -0.01 && localX <= facetWidth + 0.01) {
+                    float row = floor(localDepth / facetHeight);
+                    float localY = localDepth - row * facetHeight;
                     nearestDistance = distanceAlongRay;
-                    facetLocal = vec2(localX + halfWidth, localY);
+                    facetLocal = vec2(localX, localY);
                     selectedFacet = facetIndex;
                     hit = true;
                 }
