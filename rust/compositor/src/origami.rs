@@ -530,7 +530,7 @@ impl Default for OrigamiWorkspace {
         Self {
             fold_degrees: 0.0,
             camera_yaw: -0.38,
-            camera_pitch: 0.32,
+            camera_pitch: 0.72,
             zoom: 1.0,
             revision: 1,
         }
