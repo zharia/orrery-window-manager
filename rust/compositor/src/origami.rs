@@ -891,10 +891,7 @@ mod tests {
             workspace.facet_pose_at(FacetCoordinate { x: 1, y: 0 }, facet_size.0, facet_size.1);
         let camera = workspace.camera_projection(output).unwrap();
         let expected = (173.25, 291.75);
-        let world = pose.transform_point((
-            facet_size.0 * 0.5 + expected.0,
-            facet_size.1 * 0.5 - expected.1,
-        ));
+        let world = pose.transform_point((expected.0, facet_size.1 - expected.1));
         let projected = camera.project_point(world).unwrap();
         let facet_local = camera
             .unproject_point_on_plane(
