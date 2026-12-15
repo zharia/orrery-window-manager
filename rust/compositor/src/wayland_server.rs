@@ -649,12 +649,7 @@ impl WaylandState {
         );
         let half_width = facet_size.0 * 0.5;
         let half_height = facet_size.1 * 0.5;
-        let facet_centre = pose.transform_point((half_width, half_height));
-        let plane_origin = Vec3 {
-            x: facet_centre.x - half_width,
-            y: facet_centre.y - half_height,
-            z: facet_centre.z,
-        };
+        let plane_origin = pose.origin;
         let (yaw, pitch, zoom) = self.origami_workspace.camera_pose();
         let camera = CameraProjection::new(output_size, yaw, pitch, zoom)?;
         let screen = (
