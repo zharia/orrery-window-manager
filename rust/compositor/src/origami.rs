@@ -1075,7 +1075,8 @@ mod tests {
         assert!((folded.u.dot(folded.v)).abs() < 1.0e-9);
         assert!((folded.u.dot(folded.u) - 1.0).abs() < 1.0e-9);
         assert!((flat.u.dot(next.u) - 1.0).abs() < 1.0e-9);
-        assert!(folded.normal.z < flat.normal.z);
+        assert!(folded.normal.x < flat.normal.x);
+        assert!(folded.normal.y < flat.normal.y);
     }
 
     #[test]
